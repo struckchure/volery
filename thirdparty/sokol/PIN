@@ -1,0 +1,8 @@
+upstream: https://github.com/floooh/sokol
+commit:   f3a42297dfe64edb390deaa5883728a558499eb5 (2026-11-08)
+files are copied unmodified (D3, D14: no patches); sha256:
+  6bbf17e7a9afab7846a927749dc503a83843ba46b2eb1dbbcccda0f0179a50fb  sokol_gfx.h
+  a8d55de21694410740e752ea8e57c4103d5951d20339ba9712e24232adef9a42  sokol_log.h
+  72f9367756dba68918b8955092c14503934681862eee33cc16495a02f40025ef  LICENSE
+sokol-shdc: floooh/sokol-tools-bin f32f75b0809f08e7cf9f5f456bc16b3f3576e981 (2026-11-05), the last
+  build before this sokol commit; fetched and sha256-checked by tools/deps.vsh

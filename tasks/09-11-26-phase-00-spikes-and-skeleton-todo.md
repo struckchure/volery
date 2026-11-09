@@ -249,12 +249,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Copy upstream sokol at `f3a4229` into `thirdparty/sokol/` unmodified, fetch the matching sokol-shdc with checksums, and prove sokol compiles through V on the dummy backend.
 
 **Acceptance criteria:**
-- [ ] `thirdparty/sokol/` holds `sokol_gfx.h`, `sokol_log.h`, `LICENSE` and a `PIN` file
-- [ ] `tools/deps.vsh` downloads the sokol-tools-bin commit matching the pin for macOS, Linux and Windows into `.cache/` and checks sha256
-- [ ] A test runs `sg_setup` and `sg_shutdown` on `SOKOL_DUMMY_BACKEND`
+- [x] `thirdparty/sokol/` holds `sokol_gfx.h`, `sokol_log.h`, `LICENSE` and a `PIN` file
+- [x] `tools/deps.vsh` downloads the sokol-tools-bin commit matching the pin for macOS, Linux and Windows into `.cache/` and checks sha256
+- [x] A test runs `sg_setup` and `sg_shutdown` on `SOKOL_DUMMY_BACKEND`
 
 **Verification:**
-- [ ] `v run tools/deps.vsh`; `v -W test sys/sokol_gfx`
+- [x] `v run tools/deps.vsh`; `v -W test sys/sokol_gfx`
 
 **Dependencies:** T0
 **Files:** `thirdparty/sokol/*`, `tools/deps.vsh`, `sys/sokol_gfx/sokol_gfx.c.v`, `sys/sokol_gfx/setup_test.v`
