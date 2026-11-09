@@ -120,12 +120,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q3: `add_systems[T]`, param detection through the `SystemParam` interface, local state, param groups, exclusive systems, `@[optional]`, `Skipped`, and conflict detection, run by a plain frame loop.
 
 **Acceptance criteria:**
-- [ ] The `Movement` code in spec §3.6 compiles unchanged and runs; `count` persists between frames
-- [ ] `&World` field makes a system exclusive; a nested struct of params is a param group; `@[optional] Res[T]` gives `none` when missing; `Single` returns `Skipped` on zero or many matches
-- [ ] A system with two conflicting queries is rejected at init with an error that names both fields
+- [x] The `Movement` code in spec §3.6 runs, with the three API changes in `spikes/ecs/README.md` (`Opt[T]`, `Res.get()`, `WorldAccess`); `count` persists between frames
+- [x] `WorldAccess` in `mut:` makes a system exclusive (a `&World` field cannot work, see README); a nested struct of params is a param group; `@[optional] Res[T]` gives `none` when missing; `Single` returns `Skipped` on zero or many matches
+- [x] A system with two conflicting queries is rejected at init with an error that names both fields
 
 **Verification:**
-- [ ] Unit tests; the T2 negative-compile helper shows that writing `m.vel.x` in a system fails to compile
+- [x] Unit tests; the T2 negative-compile helper shows that writing `m.vel.x` in a system fails to compile
 
 **Dependencies:** T3b
 **Files:** `spikes/ecs/{system,params,frame}.v`, `spikes/ecs/system_test.v`

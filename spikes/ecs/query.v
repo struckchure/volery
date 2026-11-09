@@ -6,6 +6,9 @@
 module ecs
 
 // Access is the set of components a query reads, writes or filters on.
+// `with` holds every component the query requires (data terms included), as
+// Bevy's `FilteredAccess::with` does; conflict checks use it to prove two
+// queries never see the same entity.
 pub struct Access {
 pub mut:
 	reads   []ComponentId
@@ -95,6 +98,9 @@ fn (mut st QueryState) add_term(mut w World, t Term, off int) {
 	size := if t.kind in [.data, .opt, .ref, .mut_] { w.registry.infos[t.id].size } else { 0 }
 	match t.kind {
 		.data, .ref, .mut_, .opt {
+			if t.kind != .opt {
+				add_unique(mut st.access.with, t.id)
+			}
 			if t.write {
 				add_unique(mut st.access.writes, t.id)
 			} else {
@@ -123,6 +129,7 @@ fn (mut st QueryState) add_term(mut w World, t Term, off int) {
 		}
 		.added, .changed {
 			add_unique(mut st.access.reads, t.id)
+			add_unique(mut st.access.with, t.id)
 		}
 		.or_ {
 			for alt in t.alts {

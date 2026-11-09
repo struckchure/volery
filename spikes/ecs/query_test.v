@@ -86,7 +86,9 @@ fn test_access_from_field_sections() {
 	assert acc.writes == [pos]
 	assert vel in acc.reads
 	assert w.component_id[Health]() in acc.reads
-	assert acc.with == [w.component_id[Player]()]
+	assert w.component_id[Player]() in acc.with
+	assert pos in acc.with && vel in acc.with
+	assert w.component_id[Health]() !in acc.with
 }
 
 struct EnemyView {

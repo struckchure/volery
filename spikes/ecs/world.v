@@ -9,6 +9,7 @@ mut:
 	registry   Registry
 	archetypes []&Archetype
 	arch_index map[string]u32
+	resources  map[ComponentId]Entity
 	// archetype_generation grows when an archetype is added, so cached
 	// query state knows to look for new matches.
 	archetype_generation u32
