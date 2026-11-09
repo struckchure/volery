@@ -1,0 +1,47 @@
+# V capability suite (T2)
+
+Pins every compiler behaviour the Volery designs rely on, on the V version in `.v-version` (V 0.5.2 `fe88363`). Run it on every V re-pin:
+
+```sh
+V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
+```
+
+`tools/check.vsh` runs it as part of the normal checks. Tests also pin **known limits**: if one of those starts passing, a workaround can be dropped.
+
+## Results on `fe88363` (2026-11-09)
+
+| Feature | Used by | Result | Test |
+|---|---|---|---|
+| `f.is_mut` for fields in the `mut:` section | D1 write access | Works | `comptime_test.v` |
+| `f.is_option` for `?&T` fields | D1 optional components | Works | `comptime_test.v` |
+| `f.attrs` on fields (`@[optional]`) | D1 optional params | Works; field attributes need no schema and pass `-W` | `comptime_test.v` |
+| `T.attributes` with `@[attribute]` schemas, `$if a is Schema` | D1 component options, D10 `@[Bundle]` | Works, no warning under `-W` | `comptime_test.v` |
+| Undeclared struct attribute | spec errata | Warning ("unknown attribute"), an error under `-W` | `compile_test.v` |
+| `T.methods` and `t.$method()` | D1 hooks | Works | `comptime_test.v` |
+| `isreftype(T)` | D7 column kinds | Works: false for plain-value structs, true for `string`, `&T`, arrays | `comptime_test.v` |
+| `typeof[T]().idx` | D13 registration | Works; a stable but sparse int, so registries map it to dense ids | `comptime_test.v` |
+| Type inferred from a field value, `fn f[T](_ &T)` called with `d.$(f.name)` | D1 component ids | Works | `comptime_test.v` |
+| Generic call with `f.typ` as the type argument, `f[f.typ]()` | — | **Fails** (C error: undeclared function). Use inference from the field value | `compile_test.v` |
+| `$if f.typ is SomeInterface` on generic structs (`With[T]`, `Res[T]`) | D1 field classification | Works | `comptime_test.v` |
+| `$if f.typ is With` against a generic base type | — | **Never matches**. Classify through an interface | `comptime_test.v` |
+| Method call on a field value inside `$for` | D1 filters | Works | `comptime_test.v` |
+| `$compile_error` inside a generic `$if` branch | D10 duplicates, immutable components | Works: fires only for the instantiation that reaches it | `compile_test.v` |
+| `$for v in E.values` | T10 enum mirrors | Works | `comptime_test.v` |
+| `$if volery_x ? {}` with `-d volery_x` | Feature flags | Works | `compile_test.v` |
+| Imports inside `$if !flag ? {}` | Opt-out feature flags | Works; the module is left out of the binary when the flag is set | `compile_test.v` |
+| Repeated `_` field names | spec errata | **Fails** ("duplicate"). Filters need real names | `compile_test.v` |
+| `@[aligned: 16]` | D20 SIMD types | Works: `Vec3A` is 16 bytes, array elements and heap values are 16-aligned | `memory_test.v` |
+| `malloc_noscan` | D7 plain-value columns | Works, survives `gc_collect()` | `memory_test.v` |
+| Strings held only in `malloc` (scanned) memory | D7 reference columns | Survive `gc_collect()` | `memory_test.v` |
+| Indexing a `&string` pointer (`p[i]`) | — | **Broken**: generates invalid C. Wrap the string in a struct | `compile_test.v` |
+| Partial `C.` struct declarations, nested fixed arrays | D3 sokol bindings, D2 SDL3 | Works; undeclared fields are zero-initialised, layout comes from the header | `cinterop_test.v` |
+| C enum constants (`C.NAME`) | T10 enum checks | Works without declarations | `cinterop_test.v` |
+| A module named like a vlib module (`volery.math`) importing that vlib module | D4 layout | Works, with or without an alias | `compile_test.v` |
+| Closures capturing `mut` values | D1 `each(fn)` | **Captures are copies**: ints and arrays do not write back; captured references (`&T`, heap structs) do | `closures_test.v` |
+
+## Findings that affect the designs
+
+1. **V's macOS fallback compiler.** When a build fails, V's driver silently retries with an older bundled compiler (`~/.cache/v/v1-fallback`). That compiler ignores `@[aligned: 16]`, and the retry hides regressions. `tools/check.vsh` and these tests set `V_MACOS_V3_NO_FALLBACK=1`. Builds should set it too.
+2. **`each(fn)` and closure state.** A user who writes `mut count := 0; q.each(fn [mut count] (m Moving) { count++ })` gets 0 back. The cursor form `for mut m in q.iter_mut()` has no such trap, so it is the documented default; `each` documents the rule and suggests capturing a reference. Feeds T7.
+3. **Field classification goes through interfaces.** `With[T]`, `Changed[T]` and the other markers implement small interfaces; `$if f.typ is Filter` picks them out. Confirms the approach in the D1 notes.
+4. **`$compile_error` works in generic branches**, so D10's duplicate-component check and the immutable-component check can be compile errors. The debug-build panic fallback in the spec is not needed.

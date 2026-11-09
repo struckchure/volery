@@ -220,6 +220,9 @@ fn check_tests(files []string) bool {
 }
 
 fn main() {
+	// On macOS, V's driver retries a failed build with an older bundled
+	// compiler. That hides regressions, so checks always run without it.
+	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
 	os.chdir(root)!
 	files := v_files()
 	steps := [

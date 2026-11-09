@@ -63,12 +63,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** One small test per V feature that the designs rely on, so a V re-pin that breaks something fails here first. Each failure gets a documented workaround in the README.
 
 **Acceptance criteria:**
-- [ ] Tests for: `f.is_mut`, `f.is_option`, `f.attrs`; `T.attributes` with `@[attribute]` schemas, no warning under `-W`; `T.methods` and `t.$method()`; `isreftype`; `typeof[T]().idx`; type inference from `d.$(f.name)`; `$if f.typ is SomeInterface` on generic structs; `$compile_error` in a generic `$if` branch; `$if volery_x ?`; `$for v in E.values`; `@[aligned: 16]`; `malloc_noscan`; partial `C.` struct declarations with nested fixed arrays; `volery.math` importing vlib `math`
-- [ ] Negative cases (writing a read-only field, duplicate component) compile a snippet with `v` and match the error text
-- [ ] `README.md` lists each feature as works / workaround / fails
+- [x] Tests for: `f.is_mut`, `f.is_option`, `f.attrs`; `T.attributes` with `@[attribute]` schemas, no warning under `-W`; `T.methods` and `t.$method()`; `isreftype`; `typeof[T]().idx`; type inference from `d.$(f.name)`; `$if f.typ is SomeInterface` on generic structs; `$compile_error` in a generic `$if` branch; `$if volery_x ?`; `$for v in E.values`; `@[aligned: 16]`; `malloc_noscan`; partial `C.` struct declarations with nested fixed arrays; `volery.math` importing vlib `math`
+- [x] Negative cases (writing a read-only field, duplicate component) compile a snippet with `v` and match the error text
+- [x] `README.md` lists each feature as works / workaround / fails
 
 **Verification:**
-- [ ] `v -W test spikes/v_capabilities` passes
+- [x] `v -W test spikes/v_capabilities` passes
 
 **Dependencies:** T0
 **Files:** `spikes/v_capabilities/*_test.v` (one directory), `spikes/v_capabilities/README.md`
@@ -162,7 +162,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] Flat and nested (embedded) bundles spawn with field defaults applied
-- [ ] A duplicate component is a compile error, or a debug-build panic if T2 showed `$compile_error` cannot do it
+- [ ] A duplicate component is a compile error (T2 confirmed `$compile_error` works in generic branches; no panic fallback needed)
 - [ ] `commands.spawn(a).insert(b)` applies as one archetype move; the second spawn of a bundle type reuses the cached transition; debug builds warn on a non-bundle struct whose fields are all registered components
 
 **Verification:**
@@ -178,6 +178,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] `each(fn)` and `chunks_mut()` exist; the chunk shape is chosen and the reason written down
+- [ ] `each` documents that closure captures are copies (T2 finding 2); the cursor stays the default style
 - [ ] All three tiers give identical world state for the same update
 
 **Verification:**

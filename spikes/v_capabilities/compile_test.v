@@ -1,0 +1,89 @@
+// Compiler behaviour that needs a separate build: programs that must fail
+// with a specific error, and programs built with different -d flags. The
+// programs live in testdata/ (skipped by tools/check.vsh).
+import os
+
+const data = os.join_path(os.dir(@FILE), 'testdata')
+
+fn testsuite_begin() {
+	// Never let V retry with its older fallback compiler (see README).
+	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
+}
+
+fn build(file string, flags []string) os.Result {
+	out := os.join_path(os.vtmp_dir(), 'vcap_' + os.file_name(file).all_before_last('.'))
+	mut args := [@VEXE]
+	args << flags
+	args << ['-o', out, os.join_path(data, file)]
+	return os.exec(args)
+}
+
+fn run(file string, flags []string) string {
+	res := build(file, flags)
+	assert res.exit_code == 0, res.output
+	out := os.join_path(os.vtmp_dir(), 'vcap_' + os.file_name(file).all_before_last('.'))
+	ran := os.exec([out])
+	assert ran.exit_code == 0, ran.output
+	return ran.output.trim_space()
+}
+
+fn test_write_to_read_only_field_fails() {
+	res := build('readonly_write.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('immutable'), res.output
+}
+
+fn test_generic_call_with_field_type_fails() {
+	// Known limit: recover the type from the field value instead (D1).
+	res := build('generic_typ_call.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('name_of'), res.output
+}
+
+fn test_compile_error_in_generic_branch() {
+	assert run('compile_error_generic.v', []) == 'int'
+	res := build('compile_error_generic.v', ['-d', 'trigger'])
+	assert res.exit_code != 0
+	assert res.output.contains('volery: strings are not components'), res.output
+}
+
+fn test_undeclared_attribute_rejected_under_w() {
+	assert build('undeclared_attr.v', []).exit_code == 0
+	res := build('undeclared_attr.v', ['-W'])
+	assert res.exit_code != 0
+	assert res.output.contains('NotDeclared'), res.output
+}
+
+fn test_define_flags() {
+	assert run('flags.v', []) == 'off'
+	assert run('flags.v', ['-d', 'volery_probe']) == 'on'
+}
+
+fn test_negated_conditional_import() {
+	assert run('cond_import.v', []) == 'aGk='
+	assert run('cond_import.v', ['-d', 'volery_no_b64']) == 'b64 off'
+}
+
+fn test_duplicate_underscore_fields_fail() {
+	res := build('dup_underscore.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('duplicate'), res.output
+}
+
+fn test_string_pointer_indexing_is_broken() {
+	// Known bug: if this starts passing, the workaround in memory_test.v and
+	// the README note can go.
+	res := build('string_ptr_index.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('invalid operand'), res.output
+}
+
+fn test_module_named_like_vlib_imports_vlib() {
+	// testdata/layout/volery mirrors the repo: no v.mod, directory named
+	// volery, modules named math and log.
+	out := os.join_path(os.vtmp_dir(), 'vcap_layout')
+	res := os.exec([@VEXE, '-o', out, os.join_path(data, 'layout', 'volery', 'examples', 'main.v')])
+	assert res.exit_code == 0, res.output
+	ran := os.exec([out])
+	assert ran.output.trim_space() == '4.0 3.0 info', ran.output
+}
