@@ -88,12 +88,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** The minimum storage for the prototype: entity ids, archetype tables with the D7 column kinds, and first-use registration with dense ids (Q6).
 
 **Acceptance criteria:**
-- [ ] `Entity` (index + generation); spawn and despawn of a single component; archetypes found by sorted component-id set
-- [ ] `component_id[T]()` registers on first use, maps `typeof[T]().idx` to dense ids, and builds the descriptor (name, size, `isreftype` column kind, attribute flags, hook methods); `register[T]()` is idempotent
-- [ ] Plain-value columns use `malloc_noscan`; reference-holding columns use scanned memory
+- [x] `Entity` (index + generation); spawn and despawn of a single component; archetypes found by sorted component-id set
+- [x] `component_id[T]()` registers on first use, maps `typeof[T]().idx` to dense ids, and builds the descriptor (name, size, `isreftype` column kind, attribute flags, hook methods); `register[T]()` is idempotent
+- [x] Plain-value columns use `malloc_noscan`; reference-holding columns use scanned memory
 
 **Verification:**
-- [ ] `v -W test spikes/ecs`: ids are dense and stable; a component holding a `string` survives a forced `gc_collect()` with its value intact
+- [x] `v -W test spikes/ecs`: ids are dense and stable; a component holding a `string` survives a forced `gc_collect()` with its value intact
 
 **Dependencies:** T2
 **Files:** `spikes/ecs/{world,storage,registry}.v`, `spikes/ecs/storage_test.v`

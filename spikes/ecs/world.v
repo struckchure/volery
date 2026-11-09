@@ -1,0 +1,177 @@
+// World: entities, components and archetypes. Immediate structural changes
+// only; deferred commands and bundles arrive in T6.
+module ecs
+
+@[heap]
+pub struct World {
+mut:
+	entities   Entities
+	registry   Registry
+	archetypes []&Archetype
+	arch_index map[string]u32
+	// archetype_generation grows when an archetype is added, so cached
+	// query state knows to look for new matches.
+	archetype_generation u32
+}
+
+// World.new creates a world holding only the empty archetype.
+pub fn World.new() &World {
+	mut w := &World{}
+	w.archetype_for([]ComponentId{})
+	return w
+}
+
+fn arch_key(ids []ComponentId) string {
+	return ids.map(it.str()).join(',')
+}
+
+// archetype_for returns the archetype for a sorted component-id set,
+// creating it when needed.
+fn (mut w World) archetype_for(ids []ComponentId) &Archetype {
+	key := arch_key(ids)
+	if i := w.arch_index[key] {
+		return w.archetypes[i]
+	}
+	id := u32(w.archetypes.len)
+	mut columns := []Column{cap: ids.len}
+	for cid in ids {
+		info := w.registry.infos[cid]
+		columns << Column{
+			id:      cid
+			size:    info.size
+			scanned: info.scanned
+		}
+	}
+	a := &Archetype{
+		id:         id
+		components: ids.clone()
+		columns:    columns
+	}
+	w.archetypes << a
+	w.arch_index[key] = id
+	w.archetype_generation++
+	return a
+}
+
+// entity_count is the number of live entities.
+pub fn (w &World) entity_count() int {
+	mut n := 0
+	for a in w.archetypes {
+		n += a.len()
+	}
+	return n
+}
+
+// contains reports whether `e` is alive.
+pub fn (w &World) contains(e Entity) bool {
+	return w.entities.contains(e)
+}
+
+// spawn creates an entity with one component.
+pub fn (mut w World) spawn[T](c T) Entity {
+	id := w.component_id[T]()
+	mut a := w.archetype_for([id])
+	e := w.entities.alloc()
+	row := a.push_row(e)
+	unsafe {
+		*(&T(a.columns[0].ptr(row))) = c
+	}
+	w.entities.locations[e.index] = EntityLocation{a.id, row}
+	w.run_on_add(id, a, row, e)
+	return e
+}
+
+// insert adds or replaces a component. Adding moves the entity to another
+// archetype; replacing writes in place.
+pub fn (mut w World) insert[T](e Entity, c T) ! {
+	if !w.entities.contains(e) {
+		return error('insert: entity ${e} does not exist')
+	}
+	id := w.component_id[T]()
+	loc := w.entities.locations[e.index]
+	mut from := w.archetypes[loc.archetype]
+	if col := from.column_index_opt(id) {
+		unsafe {
+			*(&T(from.columns[col].ptr(loc.row))) = c
+		}
+		return
+	}
+	mut ids := from.components.clone()
+	ids << id
+	ids.sort()
+	mut to := w.archetype_for(ids)
+	row := w.move_entity(e, mut from, mut to)
+	col := to.column_index(id)
+	unsafe {
+		*(&T(to.columns[col].ptr(row))) = c
+	}
+	w.run_on_add(id, to, row, e)
+}
+
+fn (a &Archetype) column_index_opt(id ComponentId) ?int {
+	i := a.column_index(id)
+	return if i < 0 { none } else { i }
+}
+
+// move_entity copies the entity's shared components into `to` and removes
+// it from `from`. Columns only in `to` are left for the caller to write.
+fn (mut w World) move_entity(e Entity, mut from Archetype, mut to Archetype) u32 {
+	loc := w.entities.locations[e.index]
+	row := to.push_row(e)
+	// Both component lists are sorted: merge-join them.
+	mut i := 0
+	mut j := 0
+	for i < from.components.len && j < to.components.len {
+		if from.components[i] == to.components[j] {
+			unsafe {
+				vmemcpy(to.columns[j].ptr(row), from.columns[i].ptr(loc.row), from.columns[i].size)
+			}
+			i++
+			j++
+		} else if from.components[i] < to.components[j] {
+			i++
+		} else {
+			j++
+		}
+	}
+	w.remove_row(mut from, loc.row)
+	w.entities.locations[e.index] = EntityLocation{to.id, row}
+	return row
+}
+
+fn (mut w World) remove_row(mut a Archetype, row u32) {
+	if moved := a.swap_remove(row) {
+		w.entities.locations[moved.index] = EntityLocation{a.id, row}
+	}
+}
+
+// get returns a pointer to the entity's `T`, or none.
+pub fn (mut w World) get[T](e Entity) ?&T {
+	if !w.entities.contains(e) {
+		return none
+	}
+	id := w.component_id[T]()
+	loc := w.entities.locations[e.index]
+	a := w.archetypes[loc.archetype]
+	col := a.column_index_opt(id)?
+	return unsafe { &T(a.columns[col].ptr(loc.row)) }
+}
+
+// despawn removes an entity and all its components.
+pub fn (mut w World) despawn(e Entity) bool {
+	if !w.entities.contains(e) {
+		return false
+	}
+	loc := w.entities.locations[e.index]
+	mut a := w.archetypes[loc.archetype]
+	w.remove_row(mut a, loc.row)
+	w.entities.release(e)
+	return true
+}
+
+fn (w &World) run_on_add(id ComponentId, a &Archetype, row u32, e Entity) {
+	if hook := w.registry.infos[id].on_add {
+		col := a.column_index(id)
+		hook(a.columns[col].ptr(row), e)
+	}
+}

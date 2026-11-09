@@ -32,6 +32,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | Imports inside `$if !flag ? {}` | Opt-out feature flags | Works; the module is left out of the binary when the flag is set | `compile_test.v` |
 | Repeated `_` field names | spec errata | **Fails** ("duplicate"). Filters need real names | `compile_test.v` |
 | `@[aligned: 16]` | D20 SIMD types | Works: `Vec3A` is 16 bytes, array elements and heap values are 16-aligned | `memory_test.v` |
+| `sizeof(int)` | All storage code | **8 bytes** on 64-bit targets; `isize` is deprecated. Use `u32` / `i32` where size matters (entity ids, rows, ticks, C structs) | `memory_test.v` |
 | `malloc_noscan` | D7 plain-value columns | Works, survives `gc_collect()` | `memory_test.v` |
 | Strings held only in `malloc` (scanned) memory | D7 reference columns | Survive `gc_collect()` | `memory_test.v` |
 | Indexing a `&string` pointer (`p[i]`) | — | **Broken**: generates invalid C. Wrap the string in a struct | `compile_test.v` |

@@ -21,6 +21,13 @@ struct Vec3 {
 	z f32
 }
 
+fn test_int_is_64_bit() {
+	// `int` is 8 bytes on the pinned V (and `isize` is deprecated). Storage
+	// and C-facing code uses explicit u32 / i32 wherever size matters.
+	assert sizeof(int) == 8
+	assert sizeof(i32) == 4
+}
+
 fn test_aligned_struct_size_and_address() {
 	assert sizeof(Vec3) == 12
 	assert sizeof(Vec3A) == 16
