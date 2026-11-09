@@ -177,12 +177,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q2: add `each` and the chunk API next to the cursor, and choose the chunk API's shape.
 
 **Acceptance criteria:**
-- [ ] `each(fn)` and `chunks_mut()` exist; the chunk shape is chosen and the reason written down
-- [ ] `each` documents that closure captures are copies (T2 finding 2); the cursor stays the default style
-- [ ] All three tiers give identical world state for the same update
+- [x] `each(fn)` and `chunks_mut()` exist; the chunk shape is chosen and the reason written down
+- [x] `each` documents that closure captures are copies (T2 finding 2); the cursor stays the default style
+- [x] All three tiers give identical world state for the same update
 
 **Verification:**
-- [ ] One test runs `pos += vel` through each tier on copies of the same world and compares them
+- [x] One test runs `pos += vel` through each tier on copies of the same world and compares them
 
 **Dependencies:** T4
 **Files:** `spikes/ecs/{iter,chunks}.v`, `spikes/ecs/iter_test.v`

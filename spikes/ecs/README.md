@@ -21,6 +21,8 @@ Code outside the spike imports it as `volery.spikes.ecs` (alias `ecs`).
 | `params.v` | `Single`, `Res`, `ResMut`, `WorldAccess`; resources as singleton entities |
 | `bundle.v` | `@[ecs.Bundle]` flattening, per-type cache, archetype edges, one-move placement, missing-attribute warning |
 | `commands.v` | `Commands`, `EntityCommands`, merged chains, deferred apply |
+| `iter.v` | `each(fn)` with bulk change marking |
+| `chunks.v` | `chunks()` / `chunks_mut()`: per-archetype array views over column memory |
 | `ticks.v` | Change ticks, `is_newer` (Bevy's wrapping comparison), `Ref[T]`, `Mut[T]` |
 | `frame.v` | `Runner`: `add_systems[T](.update)`, `Startup` then `Update` |
 
@@ -104,6 +106,25 @@ Also from T2: attribute schemas are module-qualified in user code (`@[ecs.Bundle
 **V bug hit here:** inside `$for a in T.attributes`, inferring a generic from `&param` gives the pointer type, so `bundle_info(&c)` became `bundle_info[&Dup]`. Explicit type arguments (`bundle_info[T](&c)`) avoid it (pinned in T2). Before the fix this produced wrong offsets and a segfault.
 
 **How commands store values:** each command keeps its components' bytes packed in one scanned allocation plus a part list (id, offset, size). Merging copies the parts into a new block, replacing parts for components already queued. The spike applies queues after every system; Bevy applies them at sync points (Phase 2/3).
+
+## T7: iteration tiers
+
+All three tiers give identical results across two archetypes (`iter_test.v`):
+
+```v
+for mut m in q.iter_mut() { m.pos.x += m.vel.x }      // cursor: the default style
+q.each(fn (mut m PosVel) { m.pos.x += m.vel.x })      // closure
+for ch in q.chunks_mut() {                            // per-archetype arrays
+	mut pos := ch.column[Pos]()
+	vel := ch.column[Vel]()
+	for i in 0 .. ch.len { pos[i].x += vel[i].x }
+}
+```
+
+- **Chunk shape chosen: array views keyed by component type.** `ch.column[Pos]()` returns a `[]Pos` whose data pointer is the column itself (no copy), flagged `nogrow | nofree` so appending panics and the GC never frees the column through it. Plain indexed loops over these arrays are what the C compiler vectorises. The alternative, raw `&T` columns indexed in `unsafe`, is as fast but moves `unsafe` into user code. Views do not enforce read-only access; chunks are the expert fast path, as contiguous iteration is in Bevy.
+- **Marking:** `each` marks plain `mut:` fields with one fill per column after the loop; `chunks_mut` fills each chunk's ticks as it is yielded; `chunks` never marks.
+- **Chunks reject `Added` / `Changed` filters** (they select single rows); Bevy's contiguous iteration has the same restriction.
+- **`each` and closure captures:** captures are copies (T2), so `[mut count]` does not write back; the doc comment says to capture a reference, and `test_each_captures_are_copies_use_a_reference` shows both. The cursor has no such trap, so it stays the documented default.
 
 ### How the query fills read-only fields
 
