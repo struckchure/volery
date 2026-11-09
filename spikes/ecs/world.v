@@ -10,6 +10,12 @@ mut:
 	archetypes []&Archetype
 	arch_index map[string]u32
 	resources  map[ComponentId]Entity
+	// change_tick is the world's clock for change detection (D9). Each
+	// system run advances it; writes outside systems use the current value.
+	change_tick u32 = 1
+	// The ticks of the system being fetched, read by its params.
+	run_last u32
+	run_this u32 = 1
 	// archetype_generation grows when an archetype is added, so cached
 	// query state knows to look for new matches.
 	archetype_generation u32
@@ -77,6 +83,7 @@ pub fn (mut w World) spawn[T](c T) Entity {
 	unsafe {
 		*(&T(a.columns[0].ptr(row))) = c
 	}
+	a.columns[0].set_ticks(row, w.change_tick, w.change_tick)
 	w.entities.locations[e.index] = EntityLocation{a.id, row}
 	w.run_on_add(id, a, row, e)
 	return e
@@ -91,9 +98,12 @@ pub fn (mut w World) insert[T](e Entity, c T) ! {
 	id := w.component_id[T]()
 	loc := w.entities.locations[e.index]
 	mut from := w.archetypes[loc.archetype]
-	if col := from.column_index_opt(id) {
+	existing := from.column_index(id)
+	if existing >= 0 {
 		unsafe {
-			*(&T(from.columns[col].ptr(loc.row))) = c
+			*(&T(from.columns[existing].ptr(loc.row))) = c
+			// Replacing a component changes it; it was not added.
+			from.columns[existing].changed[loc.row] = w.change_tick
 		}
 		return
 	}
@@ -106,6 +116,7 @@ pub fn (mut w World) insert[T](e Entity, c T) ! {
 	unsafe {
 		*(&T(to.columns[col].ptr(row))) = c
 	}
+	to.columns[col].set_ticks(row, w.change_tick, w.change_tick)
 	w.run_on_add(id, to, row, e)
 }
 
@@ -127,6 +138,7 @@ fn (mut w World) move_entity(e Entity, mut from Archetype, mut to Archetype) u32
 			unsafe {
 				vmemcpy(to.columns[j].ptr(row), from.columns[i].ptr(loc.row), from.columns[i].size)
 			}
+			to.columns[j].set_ticks(row, unsafe { from.columns[i].added[loc.row] }, unsafe { from.columns[i].changed[loc.row] })
 			i++
 			j++
 		} else if from.components[i] < to.components[j] {

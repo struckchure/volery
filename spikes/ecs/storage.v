@@ -56,13 +56,17 @@ fn (mut es Entities) release(e Entity) {
 }
 
 // Column is untyped component storage: `size` bytes per row, no length or
-// capacity of its own (the archetype tracks both).
+// capacity of its own (the archetype tracks both). Change ticks sit in two
+// separate u32 arrays, so `Changed[T]` scans 4 bytes per row and read-only
+// iteration never touches them (D9).
 struct Column {
 	id      ComponentId
 	size    int
 	scanned bool
 mut:
-	data &u8 = unsafe { nil }
+	data    &u8  = unsafe { nil }
+	added   &u32 = unsafe { nil }
+	changed &u32 = unsafe { nil }
 }
 
 @[inline]
@@ -77,13 +81,29 @@ fn (mut c Column) grow(len int, new_cap int) {
 	} else {
 		unsafe { malloc_noscan(bytes) }
 	}
+	added := unsafe { &u32(malloc_noscan(new_cap * 4)) }
+	changed := unsafe { &u32(malloc_noscan(new_cap * 4)) }
 	unsafe {
 		if c.data != nil {
 			vmemcpy(fresh, c.data, len * c.size)
+			vmemcpy(added, c.added, len * 4)
+			vmemcpy(changed, c.changed, len * 4)
 			free(c.data)
+			free(c.added)
+			free(c.changed)
 		}
 	}
 	c.data = fresh
+	c.added = added
+	c.changed = changed
+}
+
+@[inline]
+fn (mut c Column) set_ticks(row u32, added u32, changed u32) {
+	unsafe {
+		c.added[row] = added
+		c.changed[row] = changed
+	}
 }
 
 // Archetype holds every entity with exactly one set of components, one
@@ -141,6 +161,8 @@ fn (mut a Archetype) swap_remove(row u32) ?Entity {
 		unsafe {
 			if row != last {
 				vmemcpy(c.ptr(row), c.ptr(last), c.size)
+				c.added[row] = c.added[last]
+				c.changed[row] = c.changed[last]
 			}
 			if c.scanned {
 				// Clear the vacated slot so the GC does not keep its

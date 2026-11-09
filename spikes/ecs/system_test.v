@@ -95,7 +95,9 @@ fn test_spec_example_runs_and_keeps_local_state() {
 		xs << m.pos.x
 	}
 	xs.sort()
-	assert xs == [f32(2), 3, 4]
+	// `moved Changed[Vel]`: the first run sees every Vel as new (spawned before
+	// the system ever ran); the second sees no change, so rows move once.
+	assert xs == [f32(1), 2, 3]
 	meta := r.meta(.update)[0]
 	assert meta.name == 'ecs.Movement'
 	assert meta.params.map(it.name) == ['q', 'time', 'stats']

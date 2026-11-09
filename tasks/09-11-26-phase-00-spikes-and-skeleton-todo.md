@@ -145,12 +145,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q4 (D9): tick arrays per column, per-row marking for plain `mut:` fields, explicit marking for `Mut[T]`, `Ref[T]` tick queries, and a headless port of Bevy's `ecs/change_detection` logic.
 
 **Acceptance criteria:**
-- [ ] Plain `mut:` marks every yielded row; `each` marks the visited range with one fill per column
-- [ ] `Mut[T]`: `get()` does not mark; `get_mut()`, `set_if_neq()` (only when different), `set_changed()` mark; `bypass()` does not
-- [ ] `spikes/ecs/change_detection.v` reproduces the example's logic; `Changed` hits equal the rows actually changed, not all rows
+- [x] Plain `mut:` marks every yielded row; `each` marks the visited range with one fill per column
+- [x] `Mut[T]`: `get()` does not mark; `get_mut()`, `set_if_neq()` (only when different), `set_changed()` mark; `bypass()` does not
+- [x] `test_change_detection_example_port` in `change_test.v` reproduces the example's logic; `Changed` hits equal the rows actually changed, not all rows
 
 **Verification:**
-- [ ] Unit tests for each rule; the port's output compared with the Bevy example's behaviour in the README
+- [x] Unit tests for each rule; the port's output compared with the Bevy example's behaviour in the README
 
 **Dependencies:** T4
 **Files:** `spikes/ecs/{ticks,change}.v`, `spikes/ecs/change_test.v`, `spikes/ecs/change_detection.v`

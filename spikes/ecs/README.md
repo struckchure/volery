@@ -19,6 +19,7 @@ Code outside the spike imports it as `volery.spikes.ecs` (alias `ecs`).
 | `query.v` | `Query[D]`: field classification, access sets, archetype matching, cursor |
 | `system.v` | `SystemParam`, param classification and recursion, conflict checks, `Skipped`, `EcsError` |
 | `params.v` | `Single`, `Res`, `ResMut`, `WorldAccess`; resources as singleton entities |
+| `ticks.v` | Change ticks, `is_newer` (Bevy's wrapping comparison), `Ref[T]`, `Mut[T]` |
 | `frame.v` | `Runner`: `add_systems[T](.update)`, `Startup` then `Update` |
 
 ## Checkpoint B (T3a, T3b, T4)
@@ -56,6 +57,30 @@ fn (mut s Movement) run() ! {
 3. **`ecs.WorldAccess` replaces a `&World` field.** V requires reference fields to be initialised, so `&T{}` fails for a system with a `world &World` field, even in `unsafe`. `WorldAccess` in the `mut:` section makes the system exclusive (Bevy's `&mut World`); in the default section it is read access to everything (Bevy's `&World`). An exclusive system cannot have other params.
 
 Also from T2: attribute schemas are module-qualified in user code (`@[ecs.Bundle]`, `@[ecs.SparseSet]`).
+
+**Decided 2026-11-09:** `Opt[T]` replaces `?&T` (change 1); changes 2 and 3 have no alternative.
+
+## T5: change detection (D9)
+
+**Result: the D9 design works as decided.** `change_test.v`:
+
+| Rule | Test |
+|---|---|
+| Plain `mut:` fields mark every row `iter_mut` yields; `iter` never marks | `test_plain_mut_marks_every_yielded_row`, `test_read_only_iteration_never_marks` |
+| `Mut[T]`: `get()` and `bypass()` do not mark; `get_mut()` and `set_changed()` do; `set_if_neq()` marks only when the value differs | `test_mut_marks_only_explicit_writes`, `test_set_if_neq_marks_only_when_different` |
+| `Ref[T]` reports `is_added()`, `is_changed()`, `last_changed()` without filtering | `test_ref_reports_ticks_without_filtering` |
+| Replacing a component marks it changed, not added | `test_insert_replace_changes_but_does_not_add` |
+| `Or` across `Changed` filters is checked per row | `test_or_of_changed_filters` |
+| Tick comparison survives u32 wraparound (Bevy's formula) | `test_is_newer_handles_wraparound` |
+| `Res` / `ResMut` follow the same split | change-detection port |
+
+**Port of `examples/ecs/change_detection.rs`** (`test_change_detection_example_port`): four systems as in Bevy (two component writers using `set_if_neq`, a resource writer, a detector using `Query[Ref + Changed]` and `Res.is_changed()`), with Bevy's random 10% replaced by fixed rules so the expected output is exact. Over 30 frames the detector reports exactly the rows whose value really changed since its last run, and the resource only when it changed. Frame 1 reports all 40 rows as added, as Bevy does for a system's first run.
+
+**How it is stored:** each column has separate `added` and `changed` u32 arrays in noscan memory, as in Bevy, so `Changed[T]` reads 4 bytes per row and read-only iteration never touches ticks. Each system run advances the world tick; params compare against the system's previous run. `Ref`, `Mut`, `Res` and `ResMut` share one layout (value pointer, two tick pointers, two system ticks), checked by `test_tick_wrapper_layout`.
+
+**Ergonomics:** V will not assign through a call result, so `m.pos.get_mut().x += 1` does not compile ("cannot pass expression as `mut`"). Bind it first: `mut p := m.pos.get_mut()` then `p.x += 1`. Plain `mut:` fields (`m.pos.x += 1`) do not have this cost, which is one more reason they are the default and `Mut[T]` is for conditional writers.
+
+**Iteration change:** with row filters, rows can be skipped, so the cursor now computes each pointer from the row index (`base + row * size`) instead of bumping it. T8 measures whether that costs anything.
 
 ### How the query fills read-only fields
 

@@ -10,9 +10,10 @@ pub enum Schedule {
 
 struct SystemBox {
 mut:
-	meta  SystemMeta
-	fetch fn () ! @[required]
-	run   fn () ! @[required]
+	last_run u32 // the world tick of the previous run; 0 before the first
+	meta     SystemMeta
+	fetch    fn () ! @[required]
+	run      fn () ! @[required]
 }
 
 // Runner owns a world and runs systems in the order they were added.
@@ -64,13 +65,17 @@ pub fn (mut r Runner) add_systems[T](schedule Schedule) ! {
 pub fn (mut r Runner) update() {
 	if !r.started {
 		r.started = true
-		r.run_schedule(r.startup)
+		r.run_schedule(mut r.startup)
 	}
-	r.run_schedule(r.update)
+	r.run_schedule(mut r.update)
 }
 
-fn (mut r Runner) run_schedule(systems []&SystemBox) {
-	for b in systems {
+fn (mut r Runner) run_schedule(mut systems []&SystemBox) {
+	for mut b in systems {
+		// Each run gets a fresh tick; params compare against the previous run.
+		r.world.run_this = r.world.increment_change_tick()
+		r.world.run_last = b.last_run
+		b.last_run = r.world.run_this
 		b.fetch() or {
 			if err is Skipped {
 				r.skipped++

@@ -19,6 +19,16 @@ pub fn (mut w World) resource[T]() ?&T {
 	return w.get[T](e)
 }
 
+// resource_ticks returns the resource's value pointer and its added and
+// changed tick slots.
+fn (mut w World) resource_ticks(id ComponentId) ?(voidptr, &u32, &u32) {
+	e := w.resources[id] or { return none }
+	loc := w.entities.locations[e.index]
+	a := w.archetypes[loc.archetype]
+	c := a.columns[a.column_index(id)]
+	return c.ptr(loc.row), unsafe { &c.added[loc.row] }, unsafe { &c.changed[loc.row] }
+}
+
 // init_param records the query's access.
 pub fn (mut q Query[D]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	q.state = new_query_state[D](mut w)
@@ -30,9 +40,11 @@ pub fn (mut q Query[D]) init_param(mut w World, mut meta SystemMeta, field Field
 	}
 }
 
-// fetch_param has nothing to do: iteration picks up new archetypes. T5 sets
-// the change-detection ticks here.
+// fetch_param takes the running system's ticks; iteration picks up new
+// archetypes by itself.
 pub fn (mut q Query[D]) fetch_param(mut w World, field FieldInfo) ! {
+	q.last_run = w.run_last
+	q.this_run = w.run_this
 }
 
 // Single holds the only entity matching `D`. When zero or several match,
@@ -50,6 +62,7 @@ pub fn (mut s Single[D]) init_param(mut w World, mut meta SystemMeta, field Fiel
 
 // fetch_param finds the single match or skips the system.
 pub fn (mut s Single[D]) fetch_param(mut w World, field FieldInfo) ! {
+	s.q.fetch_param(mut w, field)!
 	item := s.q.single() or {
 		return Skipped{
 			param:  field.name
@@ -65,10 +78,14 @@ pub fn (s &Single[D]) get() D {
 }
 
 // Res is read access to the resource `T`. V has no deref, so the value is
-// reached through `get()`: `s.time.get().delta_secs()`.
+// reached through `get()`: `s.time.get().delta_secs()`. Same layout as
+// `Ref[T]`, with change ticks.
 pub struct Res[T] {
-mut:
-	ptr &T = unsafe { nil }
+	ptr      &T   = unsafe { nil }
+	added    &u32 = unsafe { nil }
+	changed  &u32 = unsafe { nil }
+	last_run u32
+	this_run u32
 }
 
 // init_param records read access.
@@ -84,15 +101,23 @@ pub fn (mut r Res[T]) init_param(mut w World, mut meta SystemMeta, field FieldIn
 // fetch_param finds the resource. A missing resource is an error, or
 // `none` from `opt()` when the field has `@[optional]`.
 pub fn (mut r Res[T]) fetch_param(mut w World, field FieldInfo) ! {
-	r.ptr = w.resource[T]() or {
+	unsafe {
+		r.ptr, r.added, r.changed = fetch_resource[T](mut w, field)!
+	}
+	r.last_run = w.run_last
+	r.this_run = w.run_this
+}
+
+fn fetch_resource[T](mut w World, field FieldInfo) !(&T, &u32, &u32) {
+	p, added, changed := w.resource_ticks(w.component_id[T]()) or {
 		if field.optional {
-			r.ptr = unsafe { nil }
-			return
+			return unsafe { nil }, unsafe { nil }, unsafe { nil }
 		}
 		return EcsError{
 			message: 'param `${field.name}`: resource ${T.name} does not exist'
 		}
 	}
+	return unsafe { &T(p) }, added, changed
 }
 
 // get returns the resource. Use `opt()` for `@[optional]` fields.
@@ -108,10 +133,24 @@ pub fn (r &Res[T]) opt() ?&T {
 	return r.ptr
 }
 
-// ResMut is write access to the resource `T`.
+// is_added reports whether the resource was inserted since the system last ran.
+pub fn (r &Res[T]) is_added() bool {
+	return is_newer(*r.added, r.last_run, r.this_run)
+}
+
+// is_changed reports whether the resource changed since the system last ran.
+pub fn (r &Res[T]) is_changed() bool {
+	return is_newer(*r.changed, r.last_run, r.this_run)
+}
+
+// ResMut is write access to the resource `T`; it marks changes only on
+// explicit writes, like `Mut[T]` (D9).
 pub struct ResMut[T] {
-mut:
-	ptr &T = unsafe { nil }
+	ptr      &T   = unsafe { nil }
+	added    &u32 = unsafe { nil }
+	changed  &u32 = unsafe { nil }
+	last_run u32
+	this_run u32
 }
 
 // init_param records write access.
@@ -126,24 +165,40 @@ pub fn (mut r ResMut[T]) init_param(mut w World, mut meta SystemMeta, field Fiel
 
 // fetch_param finds the resource; see `Res`.
 pub fn (mut r ResMut[T]) fetch_param(mut w World, field FieldInfo) ! {
-	r.ptr = w.resource[T]() or {
-		if field.optional {
-			r.ptr = unsafe { nil }
-			return
-		}
-		return EcsError{
-			message: 'param `${field.name}`: resource ${T.name} does not exist'
-		}
+	unsafe {
+		r.ptr, r.added, r.changed = fetch_resource[T](mut w, field)!
 	}
+	r.last_run = w.run_last
+	r.this_run = w.run_this
 }
 
-// get reads the resource.
+// get reads the resource without marking it changed.
 pub fn (r &ResMut[T]) get() &T {
 	return r.ptr
 }
 
-// get_mut returns the resource for writing. T5 adds change marking.
+// get_mut marks the resource changed and returns it for writing.
 pub fn (mut r ResMut[T]) get_mut() &T {
+	unsafe {
+		*r.changed = r.this_run
+	}
+	return r.ptr
+}
+
+// set_if_neq writes `value` and marks the change only if it differs.
+pub fn (mut r ResMut[T]) set_if_neq(value T) bool {
+	if *r.ptr == value {
+		return false
+	}
+	unsafe {
+		*r.ptr = value
+		*r.changed = r.this_run
+	}
+	return true
+}
+
+// bypass returns the resource for writing without marking it changed.
+pub fn (mut r ResMut[T]) bypass() &T {
 	return r.ptr
 }
 
@@ -153,6 +208,11 @@ pub fn (mut r ResMut[T]) opt() ?&T {
 		return none
 	}
 	return r.ptr
+}
+
+// is_changed reports whether the resource changed since the system last ran.
+pub fn (r &ResMut[T]) is_changed() bool {
+	return is_newer(*r.changed, r.last_run, r.this_run)
 }
 
 // WorldAccess gives a system the whole world. In the `mut:` section it makes
