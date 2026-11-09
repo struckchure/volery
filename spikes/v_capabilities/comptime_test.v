@@ -109,6 +109,44 @@ fn test_field_is_option() {
 	assert opt == ['hp']
 }
 
+fn optional_type_name[T](_ ?&T) string {
+	return T.name
+}
+
+fn optional_ptr[T](_ ?&T, p voidptr) ?&T {
+	if p == unsafe { nil } {
+		return none
+	}
+	return unsafe { &T(p) }
+}
+
+fn test_comptime_assigns_read_only_option_field() {
+	// `hp ?&Pos` is read-only and its address cannot be taken
+	// (compile_test.v), yet comptime field access may assign it, and the
+	// type is inferred from the option value. Queries fill `?&T` this way.
+	mut m := Moving{
+		vel: unsafe { nil }
+		pos: unsafe { nil }
+	}
+	p := Pos{3}
+	mut names := []string{}
+	$for f in Moving.fields {
+		$if f.is_option {
+			names << optional_type_name(m.$(f.name))
+			m.$(f.name) = optional_ptr(m.$(f.name), voidptr(&p))
+		}
+	}
+	assert names == ['Pos']
+	hp := m.hp or { panic('hp was not filled') }
+	assert hp.x == 3
+	$for f in Moving.fields {
+		$if f.is_option {
+			m.$(f.name) = optional_ptr(m.$(f.name), unsafe { nil })
+		}
+	}
+	assert m.hp == none
+}
+
 fn test_field_attrs() {
 	mut attrs := map[string][]string{}
 	$for f in Sys.fields {

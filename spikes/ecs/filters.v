@@ -1,16 +1,16 @@
-// Query terms (spec §3.7 Q1). Every query field that is not a plain `&T` or
-// an `Entity` is one of these types. They implement `QueryTerm`, which is
+// Query terms (spec §3.7 Q1). Every query field that is not a plain `&T`,
+// an optional `?&T` or an `Entity` is one of these types. They implement `QueryTerm`, which is
 // how `Query[D]` recognises them: `$if f.typ is QueryTerm` matches generic
 // structs, while `$if f.typ is With` would never match `With[T]` (T2).
 //
-// Wrappers that carry data (`Opt`, `Has`, `Ref`, `Mut`) keep their payload
-// at offset 0, so the query writes it directly into the item.
+// Wrappers that carry data (`Has`, `Ref`, `Mut`) fill themselves from a
+// `ColumnView` (`reset`) and step to the next row (`advance`).
 module ecs
 
 // TermKind says how a query field takes part in matching and iteration.
 pub enum TermKind {
 	data    // `&T`: required, pointer per row
-	opt     // `Opt[T]`: optional, pointer per row or nil
+	opt     // `?&T`: optional, pointer per row or none
 	has     // `Has[T]`: bool per archetype
 	ref     // `Ref[T]`: required, pointer per row, tick-aware read (T5)
 	mut_    // `Mut[T]`: required, pointer per row, explicit change marking (T5)
@@ -39,7 +39,7 @@ mut:
 	reset(c ColumnView)
 }
 
-// ColumnView is one column at row 0 of an archetype, for `reset`.
+// ColumnView is one column at a row of an archetype, for `reset`.
 pub struct ColumnView {
 	data     voidptr
 	added    &u32 = unsafe { nil }
@@ -151,44 +151,6 @@ pub fn (_ Or[S]) term(mut w World, write bool) Term {
 		kind: .or_
 		alts: alts
 	}
-}
-
-// Opt is an optional component. V cannot take the address of a `?&T` field
-// or write a read-only one, so optional components use this wrapper instead
-// of `?&T` (T3b finding). In the `mut:` section it gives write access.
-pub struct Opt[T] {
-	ptr &T = unsafe { nil }
-}
-
-// reset points at row 0, or nil when the archetype has no `T`.
-@[inline]
-pub fn (mut o Opt[T]) reset(c ColumnView) {
-	o.ptr = if c.present { unsafe { &T(c.data) } } else { unsafe { nil } }
-}
-
-// advance moves to the next row when the column is present.
-@[inline]
-pub fn (mut o Opt[T]) advance() {
-	if o.ptr != unsafe { nil } {
-		o.ptr = unsafe { o.ptr + 1 }
-	}
-}
-
-// term describes this field to `Query[D]`.
-pub fn (_ Opt[T]) term(mut w World, write bool) Term {
-	return Term{
-		kind:  .opt
-		id:    w.component_id[T]()
-		write: write
-	}
-}
-
-// get returns the component, or none when the entity does not have it.
-pub fn (o Opt[T]) get() ?&T {
-	if o.ptr == unsafe { nil } {
-		return none
-	}
-	return o.ptr
 }
 
 // Has reports whether the entity has `T`, without accessing it.

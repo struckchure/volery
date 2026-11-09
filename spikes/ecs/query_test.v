@@ -29,7 +29,7 @@ struct Enemy {}
 struct Moving {
 	id     Entity
 	vel    &Vel
-	health Opt[Health]
+	health ?&Health
 	player With[Player]
 mut:
 	pos &Pos
@@ -60,7 +60,7 @@ fn test_data_filter_entity_and_optional_fields() {
 	for mut m in q.iter_mut() {
 		assert w.contains(m.id)
 		m.pos.x += m.vel.x
-		if h := m.health.get() {
+		if h := m.health {
 			assert h.hp % 10 == 0
 			with_health++
 		}
@@ -172,6 +172,68 @@ fn test_ref_and_mut_wrappers() {
 	for v in q.iter() {
 		assert v.m.get().y == 2
 	}
+}
+
+struct Healing {
+	e Entity
+mut:
+	hp ?&Health
+}
+
+fn test_mutable_optional_field_writes_and_marks() {
+	mut w := setup()
+	spawned := w.change_tick
+	w.increment_change_tick()
+	mut q := Query.new[Healing](mut w)
+	mut healed := 0
+	for mut m in q.iter_mut() {
+		if mut h := m.hp {
+			h.hp += 1
+			healed++
+		}
+	}
+	assert healed == 3
+	acc := q.access()
+	assert w.component_id[Health]() in acc.writes
+	assert w.component_id[Health]() !in acc.with
+	mut hps := []int{}
+	for m in q.iter() {
+		if h := m.hp {
+			hps << h.hp
+		}
+	}
+	hps.sort()
+	assert hps == [1, 21, 41]
+	// iter_mut marked every Health row it yielded, after the inserts.
+	w.increment_change_tick()
+	mut changed := Query.new[ChangedHealth](mut w)
+	changed.last_run = spawned
+	assert changed.count() == 3
+}
+
+struct ChangedHealth {
+	c Changed[Health]
+}
+
+fn test_get_fills_optional_fields() {
+	mut w := setup()
+	mut q := Query.new[Healing](mut w)
+	mut with_hp := 0
+	mut without := 0
+	for m in q.iter() {
+		got := q.get(m.e) or { panic('missing ${m.e}') }
+		assert got.e == m.e
+		if h := got.hp {
+			mh := m.hp or { panic('iter and get disagree') }
+			assert voidptr(h) == voidptr(mh)
+			with_hp++
+		} else {
+			assert m.hp == none
+			without++
+		}
+	}
+	assert with_hp == 3
+	assert without == 3
 }
 
 fn test_get_and_single() {

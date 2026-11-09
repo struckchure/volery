@@ -282,19 +282,6 @@ fn test_is_newer_handles_wraparound() {
 	assert !is_newer(u32(0xffff_ffe0), u32(0xffff_fff0), 5)
 }
 
-fn test_tick_wrapper_layout() {
-	// The query writes Ref / Mut / Res / ResMut fields at fixed offsets.
-	r := Ref[Pos]{}
-	base := u64(voidptr(&r))
-	assert u64(voidptr(&r.added)) - base == tick_ref_added_offset
-	assert u64(voidptr(&r.changed)) - base == tick_ref_changed_offset
-	assert u64(voidptr(&r.last_run)) - base == tick_ref_last_run_offset
-	assert u64(voidptr(&r.this_run)) - base == tick_ref_this_run_offset
-	assert sizeof(Mut[Pos]) == sizeof(Ref[Pos])
-	assert sizeof(Res[Pos]) == sizeof(Ref[Pos])
-	assert sizeof(ResMut[Pos]) == sizeof(Ref[Pos])
-}
-
 // --- Port of examples/ecs/change_detection.rs ---------------------------
 //
 // Bevy's example changes each component with 10% probability per frame

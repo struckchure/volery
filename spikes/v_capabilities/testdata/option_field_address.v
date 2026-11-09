@@ -1,5 +1,5 @@
-// Known limit: the address of a `?&T` field cannot be taken, so a query
-// cannot fill a read-only optional field (T3b uses `ecs.Opt[T]`).
+// Known limit: the address of a `?&T` field cannot be taken. Queries fill
+// `?&T` fields with comptime assignment instead (comptime_test.v).
 struct Pos {
 	x f32
 }

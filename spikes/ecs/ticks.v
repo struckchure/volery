@@ -24,14 +24,6 @@ pub fn is_newer(tick u32, last_run u32, this_run u32) bool {
 	return this_run - last_run > this_run - tick
 }
 
-// Ref, Mut, Res and ResMut share this layout, so the query and the
-// resource params fill them the same way: pointer at offset 0, then the
-// two tick pointers and the system's ticks.
-const tick_ref_added_offset = 8
-const tick_ref_changed_offset = 16
-const tick_ref_last_run_offset = 24
-const tick_ref_this_run_offset = 28
-
 // Ref is a read-only component with access to its change ticks.
 pub struct Ref[T] {
 	ptr      &T   = unsafe { nil }

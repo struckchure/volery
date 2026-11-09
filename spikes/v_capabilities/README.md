@@ -22,7 +22,8 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | `isreftype(T)` | D7 column kinds | Works: false for plain-value structs, true for `string`, `&T`, arrays | `comptime_test.v` |
 | `typeof[T]().idx` | D13 registration | Works; a stable but sparse int, so registries map it to dense ids | `comptime_test.v` |
 | Type inferred from a field value, `fn f[T](_ &T)` called with `d.$(f.name)` | D1 component ids | Works | `comptime_test.v` |
-| Address of a `?&T` field (`&item.hp`) | D1 optional components | **Fails** ("cannot take the address of an Option field"). With read-only fields also unassignable, a query cannot fill `?&T`; optional components use `ecs.Opt[T]` | `compile_test.v` |
+| Address of a `?&T` field (`&item.hp`) | D1 optional components | **Fails** ("cannot take the address of an Option field"). Not needed: see the next row | `compile_test.v` |
+| Comptime assignment to a read-only `?&T` field, `m.$(f.name) = opt`, with `T` inferred by `fn f[T](_ ?&T)` | D1 optional components | Works: comptime field access skips the mutability check, as it does for method calls. Queries fill `?&T` fields this way | `comptime_test.v` |
 | `__offsetof(T, $(f.name))` | D1 field offsets | **Fails** (parse error). Offsets come from `&item.$(f.name)` minus the item's address | `compile_test.v` |
 | Generic call with `f.typ` as the type argument, `f[f.typ]()` | — | **Fails** (C error: undeclared function). Use inference from the field value | `compile_test.v` |
 | `$if f.typ is SomeInterface` on generic structs (`With[T]`, `Res[T]`) | D1 field classification | Works | `comptime_test.v` |

@@ -15,7 +15,7 @@ Code outside the spike imports it as `volery.spikes.ecs` (alias `ecs`).
 | `storage.v` | `Entity`, entity table, columns (D7 memory kinds), archetypes |
 | `registry.v` | First-use registration, dense `ComponentId`, descriptor from comptime, attribute schemas |
 | `world.v` | `World`: spawn, insert, get, despawn, archetype lookup |
-| `filters.v` | Query terms: `With`, `Without`, `Added`, `Changed`, `Or`, `Opt`, `Has`, `Ref`, `Mut` |
+| `filters.v` | Query terms: `With`, `Without`, `Added`, `Changed`, `Or`, `Has`, `Ref`, `Mut` (optional components are plain `?&T` fields) |
 | `query.v` | `Query[D]`: field classification, access sets, archetype matching, cursor |
 | `system.v` | `SystemParam`, param classification and recursion, conflict checks, `Skipped`, `EcsError` |
 | `params.v` | `Single`, `Res`, `ResMut`, `WorldAccess`; resources as singleton entities |
@@ -41,7 +41,7 @@ The spec §3.6 example compiles and runs with these changes (see `system_test.v`
 struct Moving {
 	id          ecs.Entity
 	vel         &Velocity
-	hp          ecs.Opt[Health]       // was ?&Health
+	hp          ?&Health
 	with_player ecs.With[Player]
 	moved       ecs.Changed[Velocity]
 mut:
@@ -56,13 +56,12 @@ fn (mut s Movement) run() ! {
 }
 ```
 
-1. **`ecs.Opt[T]` replaces `?&T`.** The engine has to fill each query field per row. V cannot take the address of an option field ("cannot take the address of an Option field"), `__offsetof` does not accept a comptime field name, and read-only fields cannot be assigned, so a read-only `?&T` field cannot be filled without relying on V's internal option layout. `Opt[T]` is a one-pointer struct; `if h := m.hp.get() {}` reads it. In the `mut:` section it gives write access.
-2. **`Res[T]` needs `get()`.** V has no deref, so `s.time.delta_secs()` cannot reach `Time`. Same for `ResMut` (`get()` / `get_mut()`), `Ref`, `Mut`, `Single`, `WorldAccess`.
-3. **`ecs.WorldAccess` replaces a `&World` field.** V requires reference fields to be initialised, so `&T{}` fails for a system with a `world &World` field, even in `unsafe`. `WorldAccess` in the `mut:` section makes the system exclusive (Bevy's `&mut World`); in the default section it is read access to everything (Bevy's `&World`). An exclusive system cannot have other params.
+1. **`Res[T]` needs `get()`.** V has no deref, so `s.time.delta_secs()` cannot reach `Time`. Same for `ResMut` (`get()` / `get_mut()`), `Ref`, `Mut`, `Single`, `WorldAccess`.
+2. **`ecs.WorldAccess` replaces a `&World` field.** V requires reference fields to be initialised, so `&T{}` fails for a system with a `world &World` field, even in `unsafe`. `WorldAccess` in the `mut:` section makes the system exclusive (Bevy's `&mut World`); in the default section it is read access to everything (Bevy's `&World`). An exclusive system cannot have other params.
 
 Also from T2: attribute schemas are module-qualified in user code (`@[ecs.Bundle]`, `@[ecs.SparseSet]`).
 
-**Decided 2026-11-09:** `Opt[T]` replaces `?&T` (change 1); changes 2 and 3 have no alternative.
+**Optional components stay `?&T`, as in the spec.** Checkpoint B first replaced them with an `Opt[T]` wrapper, because a query seemed unable to fill a read-only `?&T` field: V cannot take an option field's address, and user code cannot assign a read-only field. T8a then showed that comptime field access (`item.$(f.name) = …`) may assign read-only fields, option fields included. At Checkpoint C (2026-11-09) Mohammed chose to switch back to `?&T`. Read it with `if h := m.hp {}`; in the `mut:` section, write with `if mut h := m.hp { h.hp -= 1 }`. A `?&T` field is 16 bytes (state and pointer). Changes 1 and 2 have no alternative.
 
 ## T5: change detection (D9)
 
@@ -172,7 +171,9 @@ for ch in q.chunks_mut() {                            // per-archetype arrays
 
 Steps taken: generic slot loop with `match` per row (100 µs) → unrolled comptime field stepping (61 µs) → small inlined hot path plus out-of-line slow path, no bounds-checked marks (25 µs) → item stored by value in the iterator, typed `enter` (20.8 µs). Yielding a pointer instead of a copy did not help and lets users alias items, so it was reverted. The remaining 3× over V's own iterator floor comes from the iterator living in memory: it is passed by pointer to the per-archetype `enter`, so the item cannot stay in registers. Inlining `enter` as well bought ~10%.
 
-**What this means:** iteration speed in V follows the tier. The chunk tier is the fast path (Bevy's contiguous iteration) and is near the hand loop; the cursor is the convenient path at about 2 ns per row; `each` costs the same as the cursor (one indirect call per row). See Checkpoint C for the decision this needs.
+**What this means:** iteration speed in V follows the tier. The chunk tier is the fast path (Bevy's contiguous iteration) and is near the hand loop; the cursor is the convenient path at about 2 ns per row; `each` costs the same as the cursor (one indirect call per row). 
+
+**Decided at Checkpoint C (2026-11-09): the trigger is resolved by accepting the tiers.** Chunks are the documented fast path for hot loops, and the cursor and `each` are the convenient path at about 2 ns per row. No redesign in Phase 0. The planned fix is a two-level loop (outer loop over archetypes, inner loop over rows held in locals), aiming at V's own iterator floor (about 1.8×). It is tracked for Phase 1, when the ECS crate is built for real, along with moving code that does not depend on `D` out of the generics to cut compile time. The ECS ADRs (T16a) record this.
 
 ## T8b: compile cost
 
@@ -192,11 +193,13 @@ Steps taken: generic slot loop with `match` per row (100 µs) → unrolled compt
 
 ### How the query fills read-only fields
 
-V enforces field mutability for the engine too: `item.vel = ptr` does not compile when `vel` is read-only. At init, `Query[D]` records each field's byte offset (`&scratch.$(f.name)` minus the scratch address) and kind. Iteration writes pointers straight into those offsets in an item buffer and returns a copy of it. Wrapper types (`Opt`, `Ref`, `Mut`) keep their pointer at offset 0, so they are written the same way. Each row costs one add and one store per pointer field.
+V checks field mutability in user code: `m.vel = ptr` does not compile when `vel` is read-only. Comptime field access skips that check, so `Query[D]` fills every field with typed assignments unrolled for `D`: `item.$(f.name) = component_ptr(…)` for `&T`, `optional_ptr(…)` for `?&T` (none when the archetype lacks the component), and `reset(view)` for wrappers (`Has`, `Ref`, `Mut`). The cursor (`enter`) and `get` share this code (`fill_item`). No byte offsets or knowledge of V's struct and option layouts are involved. Each row then costs one add per pointer field (`advance_item`).
+
+**Read-only is shallow, for `&T` and `?&T` alike.** `m.vel.x = 1` fails to compile, but copying the pointer into a `mut` variable (`mut v := m.vel`, `if mut h := m.hp`) allows writes. That is V's pointer semantics, not something the query can prevent; the access set (and so the scheduler) follows the field's declared section.
 
 ### Other observations
 
-- **Comptime field access bypasses mutability for method calls.** `s.$(f.name).fetch_param()` mutates a param declared outside the `mut:` section. User code is still checked (`m.vel.x = …` fails), so the D1 guarantee holds for systems, not for engine code.
+- **Comptime field access bypasses mutability, for assignments and method calls.** `s.$(f.name).fetch_param()` mutates a param declared outside the `mut:` section, and `item.$(f.name) = p` assigns a read-only field. User code is still checked (`m.vel.x = …` fails), so the D1 guarantee holds for systems, not for engine code. The query relies on this to fill items (above).
 - **`T.name` is module-qualified** (`ecs.Pos`), which matches Bevy's type-path names.
 - **`int` is 64-bit** on the pinned V; storage uses `u32` for ids, rows and generations.
 - **Each `_test.v` file compiles on its own**, so shared test components are declared per file.

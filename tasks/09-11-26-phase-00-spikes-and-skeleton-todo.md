@@ -120,7 +120,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q3: `add_systems[T]`, param detection through the `SystemParam` interface, local state, param groups, exclusive systems, `@[optional]`, `Skipped`, and conflict detection, run by a plain frame loop.
 
 **Acceptance criteria:**
-- [x] The `Movement` code in spec §3.6 runs, with the three API changes in `spikes/ecs/README.md` (`Opt[T]`, `Res.get()`, `WorldAccess`); `count` persists between frames
+- [x] The `Movement` code in spec §3.6 runs, with the API changes in `spikes/ecs/README.md` (`Res.get()`, `WorldAccess`; `Opt[T]` was tried, then dropped for the spec's `?&T` at Checkpoint C); `count` persists between frames
 - [x] `WorldAccess` in `mut:` makes a system exclusive (a `&World` field cannot work, see README); a nested struct of params is a param group; `@[optional] Res[T]` gives `none` when missing; `Single` returns `Skipped` on zero or many matches
 - [x] A system with two conflicting queries is rejected at init with an error that names both fields
 
@@ -222,8 +222,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint C: ECS gates (G1–G4, G6)
 
-- [ ] All ECS tests pass; performance table complete
-- [ ] Review with you; any redesign trigger is resolved before the ADRs
+- [x] All ECS tests pass; performance table complete (Bevy rows deferred)
+- [x] Review with you; any redesign trigger is resolved before the ADRs: cursor trigger accepted as tiers (two-level loop deferred to Phase 1); optional components back to `?&T`
 
 ### T16a: ECS ADRs
 

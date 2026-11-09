@@ -38,12 +38,12 @@ mut:
 	seen    []string
 }
 
-// The spec §3.6 example, with two spike findings applied: `Opt[Health]`
-// replaces `?&Health`, and `s.time.get()` replaces `s.time` (no deref in V).
+// The spec §3.6 example, with one spike finding applied: `s.time.get()`
+// replaces `s.time` (no deref in V).
 struct Moving {
 	id          Entity
 	vel         &Vel
-	hp          Opt[Health]
+	hp          ?&Health
 	with_player With[Player]
 	moved       Changed[Vel]
 mut:

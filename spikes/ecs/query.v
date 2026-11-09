@@ -1,8 +1,8 @@
 // Query[D] (spec §3.7 Q1, Q2): one struct `D` holds data and filter fields.
-// At init, `$for f in D.fields` classifies each field once and records its
-// byte offset in `D`. Iteration then writes pointers into those offsets
-// directly, because the item's read-only fields cannot be assigned, even by
-// the engine (V enforces field mutability everywhere).
+// At init, `$for f in D.fields` classifies each field once. Iteration fills
+// the item with typed comptime assignments (`item.$(f.name) = …`): V checks
+// field mutability for user code, but comptime field access may assign
+// read-only fields, `?&T` ones included, so no byte offsets are needed.
 module ecs
 
 // Access is the set of components a query reads, writes or filters on.
@@ -23,21 +23,12 @@ fn add_unique(mut list []ComponentId, id ComponentId) {
 	}
 }
 
-enum SlotKind {
-	entity
-	ptr   // `&T`, `Opt[T]`: a pointer at the field offset
-	ticks // `Ref[T]`, `Mut[T]`: pointer, tick pointers and system ticks
-	has   // `Has[T]`: a bool at the field offset
-}
-
-// Slot is a field the iterator writes.
+// Slot is a field the iterator fills: an `Entity`, or a field backed by a
+// column (`&T`, `?&T`, `Ref`, `Mut`, `Has`).
 struct Slot {
-	kind     SlotKind
-	offset   int
-	id       ComponentId
-	size     int
-	required bool
-	mark     bool // a plain `mut:` field: `iter_mut` marks each row changed
+	entity bool
+	id     ComponentId
+	mark   bool // a plain `&T` or `?&T` field in `mut:`: `iter_mut` marks each row changed
 }
 
 // RowFilter is an `Added`, `Changed` or `Or` term, checked per row. A plain
@@ -80,6 +71,30 @@ fn component_ref[T](mut w World, _ &T) ComponentId {
 	return w.component_id[T]()
 }
 
+// optional_ref infers `T` from a `?&T` field value and returns its id.
+fn optional_ref[T](mut w World, _ ?&T) ComponentId {
+	return w.component_id[T]()
+}
+
+// optional_ptr types a column pointer like the `?&T` field it is stored in:
+// none when the archetype has no `T`.
+@[inline]
+fn optional_ptr[T](_ ?&T, p voidptr) ?&T {
+	if p == unsafe { nil } {
+		return none
+	}
+	return unsafe { &T(p) }
+}
+
+// optional_next steps a `?&T` field to the next row; none stays none.
+@[inline]
+fn optional_next[T](o ?&T) ?&T {
+	if p := o {
+		return unsafe { p + 1 }
+	}
+	return none
+}
+
 // Query.new builds the query state for `D` in `w`. Outside a system, every
 // existing change counts as new (the query has never run).
 pub fn Query.new[D](mut w World) Query[D] {
@@ -92,32 +107,31 @@ pub fn Query.new[D](mut w World) Query[D] {
 
 fn new_query_state[D](mut w World) &QueryState {
 	mut st := &QueryState{}
-	// A zeroed `D`, used only to read field types and offsets.
+	// A zeroed `D`, used only to infer field types.
 	scratch := unsafe { &D(vcalloc(int(sizeof(D)))) }
-	base := u64(voidptr(scratch))
 	$for f in D.fields {
-		off := int(u64(unsafe { voidptr(&scratch.$(f.name)) }) - base)
 		before := st.slots.len
 		$if f.typ is Entity {
 			st.slots << Slot{
-				kind:   .entity
-				offset: off
+				entity: true
 			}
+		} $else $if f.is_option {
+			id := optional_ref(mut w, scratch.$(f.name))
+			st.add_term(Term{ kind: .opt, id: id, write: f.is_mut })
 		} $else $if f.typ is QueryTerm {
 			t := scratch.$(f.name).term(mut w, f.is_mut)
-			st.add_term(mut w, t, off)
+			st.add_term(t)
 		} $else {
 			id := component_ref(mut w, scratch.$(f.name))
-			st.add_term(mut w, Term{ kind: .data, id: id, write: f.is_mut }, off)
+			st.add_term(Term{ kind: .data, id: id, write: f.is_mut })
 		}
 		st.field_slot << if st.slots.len > before { before } else { -1 }
 	}
 	return st
 }
 
-fn (mut st QueryState) add_term(mut w World, t Term, off int) {
+fn (mut st QueryState) add_term(t Term) {
 	st.terms << t
-	size := if t.kind in [.data, .opt, .ref, .mut_] { w.registry.infos[t.id].size } else { 0 }
 	match t.kind {
 		.data, .ref, .mut_, .opt {
 			if t.kind != .opt {
@@ -129,19 +143,13 @@ fn (mut st QueryState) add_term(mut w World, t Term, off int) {
 				add_unique(mut st.access.reads, t.id)
 			}
 			st.slots << Slot{
-				kind:     if t.kind in [.ref, .mut_] { SlotKind.ticks } else { SlotKind.ptr }
-				offset:   off
-				id:       t.id
-				size:     size
-				required: t.kind != .opt
-				mark:     t.write && t.kind in [.data, .opt]
+				id:   t.id
+				mark: t.write && t.kind in [.data, .opt]
 			}
 		}
 		.has {
 			st.slots << Slot{
-				kind:   .has
-				offset: off
-				id:     t.id
+				id: t.id
 			}
 		}
 		.with {
@@ -196,7 +204,7 @@ fn (mut st QueryState) update(w &World) {
 		st.is_matched[a.id] = true
 		st.matched << a.id
 		for s in st.slots {
-			st.cols << if s.kind == .entity { -1 } else { a.column_index(s.id) }
+			st.cols << if s.entity { -1 } else { a.column_index(s.id) }
 		}
 	}
 }
@@ -211,10 +219,9 @@ mut:
 // QueryIter is the cursor: `for m in q.iter() {}` or `for mut m in
 // q.iter_mut() {}`.
 //
-// Per archetype, `enter` points every field at row 0 (a runtime loop over
-// the slots). Per row, `next` steps every pointer field by one element with
-// code unrolled at compile time for `D` (`item.field = item.field + 1`):
-// comptime field access may assign read-only fields, so no offsets or
+// Per archetype, `enter` points every field at row 0 (`fill_item`). Per
+// row, `next` steps every pointer field by one element with code unrolled
+// at compile time for `D` (`item.field = item.field + 1`): no offsets or
 // `match` are involved on the hot path.
 pub struct QueryIter[D] {
 mut:
@@ -275,42 +282,8 @@ fn (mut it QueryIter[D]) enter() bool {
 		it.row = 0
 		it.len = a.len()
 		it.nmarks = 0
+		fill_item[D](mut it.item, it.st, mi, a, 0, it.last_run, it.this_run)
 		n := it.st.slots.len
-		// Point every field at row 0 with typed assignments (comptime field
-		// access may assign read-only fields). Nothing takes the item's
-		// address, so the compiler can keep it in registers in the hot loop.
-		mut fi := 0
-		$for f in D.fields {
-			si := it.st.field_slot[fi]
-			fi++
-			$if f.typ is Entity {
-			} $else {
-				if si >= 0 {
-					col := it.st.cols[mi * n + si]
-					view := if col >= 0 {
-						ColumnView{
-							data:     a.columns[col].data
-							added:    a.columns[col].added
-							changed:  a.columns[col].changed
-							present:  true
-							last_run: it.last_run
-							this_run: it.this_run
-						}
-					} else {
-						ColumnView{
-							data:     unsafe { nil }
-							last_run: it.last_run
-							this_run: it.this_run
-						}
-					}
-					$if f.typ is QueryTerm {
-						it.item.$(f.name).reset(view)
-					} $else {
-						it.item.$(f.name) = component_ptr(it.item.$(f.name), view.data)
-					}
-				}
-			}
-		}
 		if it.mark {
 			for si, s in it.st.slots {
 				col := it.st.cols[mi * n + si]
@@ -351,11 +324,56 @@ fn (mut it QueryIter[D]) enter() bool {
 	return false
 }
 
+// fill_item points every field of `item` at `row` of matched archetype `mi`,
+// with typed comptime assignments. Nothing takes the item's address in the
+// cursor's hot loop, so the compiler can keep it in registers there.
+@[direct_array_access]
+fn fill_item[D](mut item D, st &QueryState, mi int, a &Archetype, row u32, last_run u32, this_run u32) {
+	n := st.slots.len
+	mut fi := 0
+	$for f in D.fields {
+		si := st.field_slot[fi]
+		fi++
+		$if f.typ is Entity {
+		} $else {
+			if si >= 0 {
+				col := st.cols[mi * n + si]
+				view := if col >= 0 {
+					c := a.columns[col]
+					ColumnView{
+						data:     c.ptr(row)
+						added:    unsafe { &c.added[row] }
+						changed:  unsafe { &c.changed[row] }
+						present:  true
+						last_run: last_run
+						this_run: this_run
+					}
+				} else {
+					ColumnView{
+						data:     unsafe { nil }
+						last_run: last_run
+						this_run: this_run
+					}
+				}
+				$if f.is_option {
+					item.$(f.name) = optional_ptr(item.$(f.name), view.data)
+				} $else $if f.typ is QueryTerm {
+					item.$(f.name).reset(view)
+				} $else {
+					item.$(f.name) = component_ptr(item.$(f.name), view.data)
+				}
+			}
+		}
+	}
+}
+
 // advance_item steps every per-row field to the next row.
 @[inline]
 fn (mut it QueryIter[D]) advance_item() {
 	$for f in D.fields {
 		$if f.typ is Entity {
+		} $else $if f.is_option {
+			it.item.$(f.name) = optional_next(it.item.$(f.name))
 		} $else $if f.typ is QueryTerm {
 			it.item.$(f.name).advance()
 		} $else {
@@ -447,34 +465,14 @@ pub fn (mut q Query[D]) get(e Entity) ?D {
 	}
 	mi := q.state.matched.index(loc.archetype)
 	a := q.world.archetypes[loc.archetype]
-	mut item := unsafe { &D(vcalloc(int(sizeof(D)))) }
-	n := q.state.slots.len
-	for si, s in q.state.slots {
-		col := q.state.cols[mi * n + si]
-		unsafe {
-			slot := &u8(item) + s.offset
-			match s.kind {
-				.entity {
-					*(&Entity(slot)) = e
-				}
-				.ptr {
-					*(&voidptr(slot)) = if col >= 0 { a.columns[col].ptr(loc.row) } else { nil }
-				}
-				.ticks {
-					c := a.columns[col]
-					*(&voidptr(slot)) = c.ptr(loc.row)
-					*(&voidptr(slot + tick_ref_added_offset)) = &c.added[loc.row]
-					*(&voidptr(slot + tick_ref_changed_offset)) = &c.changed[loc.row]
-					*(&u32(slot + tick_ref_last_run_offset)) = q.last_run
-					*(&u32(slot + tick_ref_this_run_offset)) = q.this_run
-				}
-				.has {
-					*(&bool(slot)) = col >= 0
-				}
-			}
+	mut item := unsafe { *(&D(vcalloc(int(sizeof(D))))) }
+	fill_item[D](mut item, q.state, mi, a, loc.row, q.last_run, q.this_run)
+	$for f in D.fields {
+		$if f.typ is Entity {
+			item.$(f.name) = e
 		}
 	}
-	return *item
+	return item
 }
 
 // single returns the only matching item, or an error when there are zero or
