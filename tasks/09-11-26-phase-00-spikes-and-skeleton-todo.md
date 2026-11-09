@@ -265,12 +265,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** The binding subset the spike needs, as partial `C.` declarations, plus enum mirrors checked against the C constants and the vlib-sokol clash check.
 
 **Acceptance criteria:**
-- [ ] Setup, buffers, images, views, samplers, shaders, pipelines, passes, `apply_*`, `draw`, `commit`, `query_*_info`, and the Metal, D3D11 and GL native queries
-- [ ] A test compares every mirrored enum value with its C constant
-- [ ] `volery_sokol.h` raises `#error` when `SOKOL_GFX_INCLUDED` is already defined; the other include order is tested and documented
+- [x] Setup, buffers, images, views, samplers, shaders, pipelines, passes, `apply_*`, `draw`, `commit`, `query_*_info`, and the Metal, D3D11 and GL native queries
+- [x] A test compares every mirrored enum value with its C constant
+- [x] `volery_sokol.h` raises `#error` when `SOKOL_GFX_INCLUDED` is already defined; the other include order is tested and documented
 
 **Verification:**
-- [ ] A dummy-backend test creates one of each resource kind and runs an empty pass
+- [x] A dummy-backend test creates one of each resource kind and runs an empty pass
 
 **Dependencies:** T9
 **Files:** `sys/sokol_gfx/{types,funcs,enums}.c.v`, `sys/sokol_gfx/volery_sokol.h`, `sys/sokol_gfx/bindings_test.v`

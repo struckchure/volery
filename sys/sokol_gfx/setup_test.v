@@ -5,7 +5,7 @@ fn test_setup_and_shutdown_on_dummy_backend() {
 	desc := default_desc()
 	setup(&desc)
 	assert is_valid()
-	assert query_backend() == u32(C.SG_BACKEND_DUMMY)
+	assert query_backend() == .dummy
 	shutdown()
 	assert !is_valid()
 }
