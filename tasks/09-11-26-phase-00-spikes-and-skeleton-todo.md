@@ -230,8 +230,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** ADRs for D1, D4, D9, D10 and D13, each stating Bevy's mechanism, why Bevy built it that way, the V design, and the spike evidence.
 
 **Acceptance criteria:**
-- [ ] `docs/decisions/D01-…md`, `D04`, `D09`, `D10`, `D13` exist and link to the tests and numbers
-- [ ] Design changes found in Parts B and C are reflected in the roadmap's D notes
+- [x] `docs/decisions/D01-…md`, `D04`, `D09`, `D10`, `D13` exist and link to the tests and numbers
+- [x] Design changes found in Parts B and C are reflected in the roadmap's D notes
 
 **Verification:**
 - [ ] Review with you

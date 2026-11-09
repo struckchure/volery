@@ -78,7 +78,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 **Scope**
 - **ECS API prototype (gate, D1 decided):** `Query[D]` where `D` is one plain struct holding both data fields and filter marker fields, read with `$for field in T.fields`; write access from the `mut:` section (`field.is_mut`); `?&T` for optional components; a system struct whose fields are params, registered with `app.add_systems[T](.update)`; access sets built at init. Benchmark against a hand-written loop and the per-table chunk API.
 - **Change detection prototype (D9 decided):** plain `mut:` query fields mark each yielded row; `Mut[T]` fields mark only on `get_mut()` / `set_if_neq()` / `set_changed()`. Port `ecs/change_detection` against it and measure the per-row marking cost.
-- **Bundles prototype (D10 decided):** `@[Bundle]` structs flattened at compile time (nested bundles, duplicate-component `$compile_error`), cached bundle → archetype transitions, and `commands` chains merged into one archetype move. Include the missing-`@[Bundle]` check (see D10 notes).
+- **Bundles prototype (D10 decided):** `@[ecs.Bundle]` structs flattened at compile time (nested bundles; a duplicate component is an error at the bundle type's first use, since V cannot compare field types at compile time), cached bundle → archetype transitions, and `commands` chains merged into one archetype move. Include the missing-`@[ecs.Bundle]` check (see D10 notes).
 - **Registration prototype (D13 decided):** register on first use in generic entry points, plus explicit `app.register[T]()` for types that only appear in data. No codegen.
 - **Struct attribute check:** confirm which comptime data V 0.5.2 exposes (`T.fields`, field `attrs`, `is_mut`, struct-level attributes) and record the limits.
 - **SDL3 spike (D2):** pick the binding approach (existing V bindings vs our own thin C bindings, verified on V 0.5.2) and get sokol_gfx drawing into an SDL3 window on Metal, D3D11 and GL with our own environment/swapchain glue.
@@ -120,9 +120,9 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - GC mode measurement (D7): frame-time spikes under `-gc boehm_full_opt` vs `-gc boehm_incr_opt` on an ECS stress test; pick the default from the numbers.
 - Components and resources. Resources are singleton entities (0.19): they appear in unfiltered queries such as `Query[Entity]`, and a new `World` already holds one.
 - `Disabled` entities and the default query filter mechanism (needed this early because resource entities depend on it).
-- Queries: one struct per query holding data and filter fields (D1), `get`, `single`, `iter`, `iter_mut`, `iter_many` (yields results), change ticks, `Added`, `Changed`, `Ref`, `Mut` (D9), `Has`, `Or`, and the per-table chunk API for the fastest iteration.
-- System params: `Query`, `Single`, `Populated`, `Res`, `ResMut`, `Commands`, `MessageReader` / `MessageWriter`; non-param fields as local state; `@[optional]` params (D1). A `&World` field makes a system exclusive; 0.20 has no separate exclusive-system type.
-- Commands: deferred spawn, insert, remove, despawn; entity commands. Spawning several components uses the D10 design (`@[Bundle]` structs, struct field defaults instead of `..default()`); a deferred `spawn(..).insert(..)` chain is applied as one archetype move.
+- Queries: one struct per query holding data and filter fields (D1), `get`, `single`, `iter`, `iter_mut`, `iter_many` (yields results), change ticks, `Added`, `Changed`, `Ref`, `Mut` (D9), `Has`, `Or`, and the per-table chunk API for the fastest iteration. Phase 0 results to act on (D1 ADR): try a two-level cursor (archetypes, then rows in locals) to bring the cursor from 7.8× towards V's iterator floor of about 1.8× a hand loop; keep generic code to thin shims over non-generic code to cut compile time (15.8 s for 100 systems, target 10 s).
+- System params: `Query`, `Single`, `Populated`, `Res`, `ResMut`, `Commands`, `MessageReader` / `MessageWriter`; non-param fields as local state; `@[optional]` params (D1). An `ecs.WorldAccess` field in `mut:` makes a system exclusive; 0.20 has no separate exclusive-system type.
+- Commands: deferred spawn, insert, remove, despawn; entity commands. Spawning several components uses the D10 design (`@[ecs.Bundle]` structs, struct field defaults instead of `..default()`); a deferred `spawn(..).insert(..)` chain is applied as one archetype move.
 - Messages (double-buffered): swapped in `First`; unread messages are dropped silently after two updates. With `TimePlugin`, swaps wait until a `FixedUpdate` has run.
 - `App`, `Plugin` (a V interface, satisfied implicitly by any type with `build(mut app App)`), `PluginGroup`, `Main` schedule order (`StateTransition` also runs once before `PreStartup`; `Main` and `FixedMain` orders are editable resources), single-threaded executor, schedule runner for headless apps and tests, `Time` wired in.
 
@@ -142,7 +142,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - More query features: `AnyOf`, `Spawned`, `Allow`, `EntityRef` / `EntityMut`, nested queries, combinations, sort, transmute and join.
 - Relationships: `ChildOf` / `Children`, custom relationships, linked despawn.
 - Observers: `Event`, `EntityEvent`, triggers, propagation, observer run conditions. 0.20 spells lifecycle observers `On[Add[A]]`.
-- `Deferred`, param groups (struct fields), one-shot systems, custom commands, `SystemParamBuilder`. Delayed commands live in `volery.time`, as in Bevy. Main-thread work replaces `NonSend`: a per-system main-thread flag plus the D12 main-thread queue. `ParamSet` is left out (Rust needs it for aliasing; V does not); a build-time check still rejects a `&World` field next to other params that touch the world. Allowing overlapping queries in one system is a documented divergence (Bevy errors with B0001/B0002).
+- `Deferred`, param groups (struct fields), one-shot systems, custom commands, `SystemParamBuilder`. Delayed commands live in `volery.time`, as in Bevy. Main-thread work replaces `NonSend`: a per-system main-thread flag plus the D12 main-thread queue. `ParamSet` is left out (Rust needs it for aliasing; V does not); an init-time check rejects an `ecs.WorldAccess` field next to other params. Overlapping queries in one system: the Phase 0 prototype rejects them at init with both field names, as Bevy does (B0001); keep Bevy's rule unless Phase 3 finds a reason to diverge.
 - Errors per D8: systems, run conditions, observers and commands return `!`; `EcsError` with context, `Skipped` for params that cannot be fetched (`Single`, `Populated`); `FallbackErrorHandler` resource; panics fatal.
 - `state`: `States`, `SubStates`, `ComputedStates`, `OnEnter` / `OnExit` / `OnTransition`, `in_state`, despawn-on-exit.
 - `transform`: `Transform`, `GlobalTransform`, propagation (including Bevy's static-scene optimisation).
@@ -338,7 +338,7 @@ Bevy mechanisms that exist because of Rust, and what replaces them. "Decided" ro
 | Lifetimes on `SystemParam` (`'w`, `'s`) | Borrow checker | Dropped | Decided |
 | `ParamSet` | Two `&mut` aliases are illegal in Rust | Not needed for memory safety in V; the scheduler uses the union of a system's accesses | Decided, revisit in Phase 3 |
 | `Mut<T>` auto change detection via `DerefMut` | Deref overloading | V has no deref hooks. Plain `mut:` fields mark every row they visit; `Mut[T]` fields mark only on explicit writes | D9 decided |
-| `Bundle` tuples, `children![]`, `related!`, `..default()` | Variadic tuples, macros, `Default` trait | Named `@[Bundle]` structs flattened at comptime; V struct field defaults; `@[params]` structs for optional arguments; children spawned through a closure | D10 decided |
+| `Bundle` tuples, `children![]`, `related!`, `..default()` | Variadic tuples, macros, `Default` trait | Named `@[ecs.Bundle]` structs flattened at comptime; V struct field defaults; `@[params]` structs for optional arguments; children spawned through a closure | D10 decided |
 | Strong / weak `Handle<T>` via `Arc` + `Drop` | RAII reference counting | V has no deterministic destructors. Handles are plain ids; unused assets are found by a reachability sweep at the point in the frame where Bevy frees them | D11 decided |
 | async/await, `Task<T>`, async asset loaders | Rust async ecosystem | Persistent thread pools with blocking scopes and a worker index per job; long work is a pollable `Task[T]`; loaders are blocking functions on the IO pool | D12 decided |
 | `Send` / `Sync`, `NonSend` | Compiler thread-safety traits | No compiler check in V; the scheduler enforces access. A per-system main-thread flag plus the D12 main-thread queue replace `NonSend` | Decided |
@@ -399,19 +399,19 @@ Each decision gets a short ADR in `docs/decisions/` before the phase that needs 
 
 | ID | Decision | Needed by | Notes |
 |---|---|---|---|
-| D1 | Query, system-param and component-options encoding | **Decided: struct fields** | Query = `Query[D]` with data and filters in one struct; write access from `mut:`; system = struct whose fields are params. Verified on V 0.5.2 (`docs/bevy/01-ecs-data-model.md` §7.1, `02-ecs-systems-scheduling.md` §7.1). See [D1 notes](#d1-field-sections-instead-of-mut). Optional params use a field attribute: `@[optional] time ecs.Res[Time]` |
+| D1 | Query, system-param and component-options encoding | **Decided: struct fields** | Query = `Query[D]` with data and filters in one struct; write access from `mut:`; system = struct whose fields are params. Verified on V 0.5.2 (`docs/bevy/01-ecs-data-model.md` §7.1, `02-ecs-systems-scheduling.md` §7.1). See [D1 notes](#d1-field-sections-instead-of-mut). Optional params use a field attribute: `@[optional] time ecs.Res[Time]`. ADR: [D01](docs/decisions/D01-query-and-system-encoding.md) |
 | D2 | Window and input backend | **Decided: SDL3**, keep sokol_gfx | sokol_app fully covers 22 of 62 Bevy window/input features and has no gamepads, IME, monitors or multiple windows (`docs/bevy/08-math-media-platform.md` §15). SDL3 covers window, input, gamepad and clipboard. Cost: we write the sokol_gfx environment/swapchain glue ourselves. `volery.window` sits behind a narrow backend interface so a sokol_app path can stay as a fallback for tiny or web builds |
 | D3 | sokol source | **Decided: vendor upstream sokol** | See [D3 notes](#d3-vendored-upstream-sokol). Replaces the earlier `vlib/sokol` choice |
-| D4 | Module layout and import path | **Decided: `volery.*`** (`volery.ecs`, `volery.render`, …) | The spec's `engine.*` is shorthand for `volery.*`. Per-crate module list is settled in the Phase 0 spec |
+| D4 | Module layout and import path | **Decided: `volery.*`** (`volery.ecs`, `volery.render`, …) | The spec's `engine.*` is shorthand for `volery.*`. Module map in `docs/modules.md`; no root `v.mod`, checkout directory named `volery`. ADR: [D04](docs/decisions/D04-module-layout.md) |
 | D5 | Shader source language and import model | **Decided: GLSL with WESL's semantics** | See [D5 notes](#d5-shader-language) |
 | D6 | Text shaping | **Decided: HarfBuzz** | Bevy 0.20 shapes through Parley with HarfRust, a Rust port of HarfBuzz, so HarfBuzz gives the closest output. Text stack: HarfBuzz, FreeType, SheenBidi, libunibreak, platform font APIs (opt-in). No kb_text_shape benchmark needed |
 | D7 | Memory model | **Decided: GC on, three kinds of memory** | See [D7 notes](#d7-memory-model) |
 | D8 | Error and panic model | **Decided: the V way** | See [D8 notes](#d8-errors-and-panics) |
-| D9 | Change detection without `DerefMut` | **Decided: combined** | Plain `mut:` fields mark every row they yield (for systems that write everything, e.g. physics). `Mut[T]` fields mark only on `get_mut()`, `set_if_neq()`, `set_changed()`; `bypass()` writes without marking. `Ref[T]` reads ticks. `ResMut[T]` follows the same split. Coarse marking alone was rejected because it breaks `ecs/change_detection` |
-| D10 | Bundles and spawn API without tuples or macros | **Decided: named bundle structs** | See [D10 notes](#d10-named-bundle-structs) |
+| D9 | Change detection without `DerefMut` | **Decided: combined** | Plain `mut:` fields mark every row they yield (for systems that write everything, e.g. physics). `Mut[T]` fields mark only on `get_mut()`, `set_if_neq()`, `set_changed()`; `bypass()` writes without marking. `Ref[T]` reads ticks. `ResMut[T]` follows the same split. Coarse marking alone was rejected because it breaks `ecs/change_detection`. Phase 0: per-row marking costs 1.06×; ADR: [D09](docs/decisions/D09-change-detection.md) |
+| D10 | Bundles and spawn API without tuples or macros | **Decided: named bundle structs** | See [D10 notes](#d10-named-bundle-structs). ADR: [D10](docs/decisions/D10-named-bundle-structs.md) |
 | D11 | Asset handle lifetime without `Drop` | **Decided: reachability sweep** | See [D11 notes](#d11-asset-handle-lifetime) |
 | D12 | Tasks without async/await | **Decided: persistent task pool** | See [D12 notes](#d12-task-pool) |
-| D13 | Type registration without derives or `inventory` | **Decided: first use + manual** | Types register when a generic entry point first sees them (`spawn`, `insert`, `Query`, `add_systems`, `init_resource`, `init_asset`, `add_message`). Types that only appear in data (scene files, BRP requests, settings groups) are registered with `app.register[T]()`. No codegen step; debug builds warn when data names an unregistered type |
+| D13 | Type registration without derives or `inventory` | **Decided: first use + manual** | Types register when a generic entry point first sees them (`spawn`, `insert`, `Query`, `add_systems`, `init_resource`, `init_asset`, `add_message`). Types that only appear in data (scene files, BRP requests, settings groups) are registered with `app.register[T]()`. No codegen step; debug builds warn when data names an unregistered type. ADR: [D13](docs/decisions/D13-type-registration.md) |
 | D14 | sokol features upstream lacks | **Decided: work around, no patches** | See [D14 notes](#d14-working-around-sokols-gaps) |
 | D15 | GLES3 / WebGL2 tier policy | **Decided: switch off now, port selectively later** | Compute-based effects are disabled on GLES3 / WebGL2, exactly as Bevy does on WebGL2. When Android becomes a target (Phase 12), port the effects that are cheap and worth it (e.g. atmosphere LUTs) to fragment shaders. Revisit if sokol's Vulkan backend reaches Android. Known gap meanwhile: Bevy on Android runs on Vulkan with near-desktop features; Volery on Android runs on GLES3 |
 | D16 | Substitute for binding arrays (bindless) | **Decided: array textures and atlases** | See [D16 notes](#d16-substitute-for-binding-arrays) |
@@ -482,12 +482,12 @@ mut:
 
 fn (mut s Movement) run() ! {
 	for mut m in s.q.iter_mut() {
-		m.pos.x += m.vel.x * s.time.delta_secs()
+		m.pos.x += m.vel.x * s.time.get().delta_secs() // V has no deref: wrappers expose get()
 	}
 }
 ```
 
-Filter fields take no memory. Reusing the same data with a different filter means declaring a second struct. Filter fields need real names; the spec's repeated `_` names do not compile. Other system-struct rules: a field that is not a param is local state (replaces `Local`); a field whose type is a struct of params is a param group (replaces `#[derive(SystemParam)]`); a `&World` field makes the system exclusive. Component options (sparse storage, immutability) use declared attributes; hooks are methods on the component. All of this was tested on V 0.5.2 during the Bevy scan; see `docs/bevy/01-ecs-data-model.md` §4 and §7.
+Filter fields take no memory. Reusing the same data with a different filter means declaring a second struct. Filter fields need real names; the spec's repeated `_` names do not compile. Other system-struct rules: a field that is not a param is local state (replaces `Local`); a field whose type is a struct of params is a param group (replaces `#[derive(SystemParam)]`); an `ecs.WorldAccess` field in `mut:` makes the system exclusive (a `&World` field cannot be default-initialised; Phase 0). Component options (sparse storage, immutability) use declared attributes; hooks are methods on the component. All of this was tested on V 0.5.2 during the Bevy scan; see `docs/bevy/01-ecs-data-model.md` §4 and §7. The Phase 0 prototype confirmed it; changes and measurements are in the [D1 ADR](docs/decisions/D01-query-and-system-encoding.md).
 
 ### D3: vendored upstream sokol
 
@@ -588,7 +588,7 @@ fn (mut s Movement) run() ! {
 ### D10: named bundle structs
 
 ```v
-@[Bundle]
+@[ecs.Bundle] // attribute schemas are module-qualified in user code
 struct PlayerBundle {
 	Mover                       // embedded bundle, flattened at compile time
 	hp     Health = Health{100} // field defaults replace ..default()
@@ -601,13 +601,13 @@ commands.spawn(Player{}).insert(Health{}) // deferred chain, applied as one move
 
 **Gains**
 - One archetype move per spawn, with the bundle → archetype transition cached per bundle type.
-- Flattening happens at compile time: no runtime cost, and a component that appears twice is a compile error.
+- Flattening happens at compile time. A component that appears twice is an error at the bundle type's first use, not a compile error: V cannot compare two field types at compile time (Phase 0).
 - A bundle names a concept ("what makes a player") and is reused across spawn sites. Adding a field with a default does not break existing call sites.
 - First spawn registers every component in the bundle (D13).
 
 **Costs**
 - **One-off combinations need a declared struct**, where Bevy users write an inline tuple. Required components (spawning `Sprite` adds `Transform` and `Visibility`) and merged `commands` chains keep this rare.
-- **A missing `@[Bundle]` fails silently.** Without the attribute, the whole struct is inserted as *one* component. Mitigation: a debug-build check that warns when a spawned component's fields are all registered component types.
+- **A missing `@[ecs.Bundle]` fails silently.** Without the attribute, the whole struct is inserted as *one* component. Mitigation: a debug-build check that warns when a spawned component's fields are all registered component types.
 - **Bundles exist only at compile time.** Scenes, BRP and reflection insert sets of components chosen at runtime, so they need a separate dynamic path (a list of component id + pointer pairs), as in Bevy.
 - **Immediate `world.spawn(..).insert(..)` chains move once per call.** Only deferred `commands` chains are merged.
 - **Children need a closure** (`ecs.SpawnWith(fn (mut s ecs.RelatedSpawner) { ... })`), because V has no inline list of mixed types.
