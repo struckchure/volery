@@ -78,6 +78,16 @@ fn test_string_pointer_indexing_is_broken() {
 	assert res.output.contains('invalid operand'), res.output
 }
 
+fn test_option_field_address_fails() {
+	res := build('option_field_address.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('cannot take the address of an Option field'), res.output
+}
+
+fn test_offsetof_with_comptime_field_fails() {
+	assert build('offsetof_comptime.v', []).exit_code != 0
+}
+
 fn test_module_named_like_vlib_imports_vlib() {
 	// testdata/layout/volery mirrors the repo: no v.mod, directory named
 	// volery, modules named math and log.
