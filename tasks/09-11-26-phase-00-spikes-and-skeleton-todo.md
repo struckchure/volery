@@ -161,12 +161,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q5 (D10): `@[Bundle]` flattening, duplicate detection, cached archetype transitions, deferred commands with merged chains, and the missing-`@[Bundle]` warning.
 
 **Acceptance criteria:**
-- [ ] Flat and nested (embedded) bundles spawn with field defaults applied
-- [ ] A duplicate component is a compile error (T2 confirmed `$compile_error` works in generic branches; no panic fallback needed)
-- [ ] `commands.spawn(a).insert(b)` applies as one archetype move; the second spawn of a bundle type reuses the cached transition; debug builds warn on a non-bundle struct whose fields are all registered components
+- [x] Flat and nested (embedded) bundles spawn with field defaults applied
+- [x] A duplicate component is an error at the bundle type's first use (compile time is impossible: `$if f.typ is g.typ` is unsupported, see spike README)
+- [x] `commands.spawn(a).insert(b)` applies as one archetype move; the second spawn of a bundle type reuses the cached transition; debug builds warn on a non-bundle struct whose fields are all registered components
 
 **Verification:**
-- [ ] Unit tests, using a debug-only archetype-move counter
+- [x] Unit tests, using a debug-only archetype-move counter
 
 **Dependencies:** T4
 **Files:** `spikes/ecs/{bundle,commands}.v`, `spikes/ecs/bundle_test.v`

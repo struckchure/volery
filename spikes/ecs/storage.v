@@ -116,6 +116,7 @@ mut:
 	columns  []Column
 	entities []Entity
 	cap      int
+	edges    map[int]u32 // bundle or component type → archetype after adding it
 }
 
 fn (a &Archetype) len() int {

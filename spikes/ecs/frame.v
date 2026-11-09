@@ -85,6 +85,9 @@ fn (mut r Runner) run_schedule(mut systems []&SystemBox) {
 			continue
 		}
 		b.run() or { r.errors << err }
+		// Bevy applies commands at sync points; the spike applies them after
+		// every system.
+		r.world.apply_commands()
 	}
 }
 

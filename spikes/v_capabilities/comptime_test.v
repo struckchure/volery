@@ -247,3 +247,49 @@ fn test_flag_unset_by_default() {
 	}
 	assert !on
 }
+
+fn name_of_ptr[B](_ &B) string {
+	return B.name
+}
+
+fn infer_in_attribute_loop[T](c T) string {
+	$for a in T.attributes {
+		$if a is Bundle {
+			return name_of_ptr(&c)
+		}
+	}
+	return ''
+}
+
+fn test_inference_inside_attribute_loop_adds_a_pointer() {
+	// Known bug: inside `$for a in T.attributes`, inferring a generic from
+	// `&param` yields the pointer type. Pass type arguments explicitly there
+	// (`f[T](&c)`); spike T6 hit this.
+	assert infer_in_attribute_loop(Mover{}) == '&Mover'
+	m := Mover{}
+	assert name_of_ptr(&m) == 'Mover'
+}
+
+struct Twins {
+	a Pos
+	b Pos
+}
+
+fn count_same_type_pairs[B]() int {
+	mut n := 0
+	$for f in B.fields {
+		$for g in B.fields {
+			$if f.typ is g.typ {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+fn test_comparing_two_field_types_is_silently_false_in_generics() {
+	// Known limit: `$if f.typ is g.typ` is "unknown type" in plain code and
+	// silently never matches in generic code. Bundle duplicate checks run at
+	// first use instead (spike T6).
+	assert count_same_type_pairs[Twins]() == 0
+}

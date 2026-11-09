@@ -28,6 +28,8 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | `$if f.typ is SomeInterface` on generic structs (`With[T]`, `Res[T]`) | D1 field classification | Works | `comptime_test.v` |
 | `$if f.typ is With` against a generic base type | — | **Never matches**. Classify through an interface | `comptime_test.v` |
 | Method call on a field value inside `$for` | D1 filters | Works | `comptime_test.v` |
+| `$if f.typ is g.typ` (two field types) | D10 duplicate detection | **Unsupported**: "unknown type" in plain code, **silently never matches** in generic code. Duplicates are checked at a bundle's first use | `comptime_test.v` |
+| Generic inference from `&param` inside `$for a in T.attributes` | D10 bundles | **Bug**: infers the pointer type (`&Mover`). Pass type arguments explicitly there | `comptime_test.v` |
 | `$compile_error` inside a generic `$if` branch | D10 duplicates, immutable components | Works: fires only for the instantiation that reaches it | `compile_test.v` |
 | `$for v in E.values` | T10 enum mirrors | Works | `comptime_test.v` |
 | `$if volery_x ? {}` with `-d volery_x` | Feature flags | Works | `compile_test.v` |
@@ -49,4 +51,4 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 2. **`each(fn)` and closure state.** A user who writes `mut count := 0; q.each(fn [mut count] (m Moving) { count++ })` gets 0 back. The cursor form `for mut m in q.iter_mut()` has no such trap, so it is the documented default; `each` documents the rule and suggests capturing a reference. Feeds T7.
 3. **Field classification goes through interfaces.** `With[T]`, `Changed[T]` and the other markers implement small interfaces; `$if f.typ is Filter` picks them out. Confirms the approach in the D1 notes.
 4. **User code writes `@[ecs.Bundle]`**, not `@[Bundle]`: attribute schemas are module-qualified like types. The roadmap's D10 example changes accordingly.
-5. **`$compile_error` works in generic branches**, so D10's duplicate-component check and the immutable-component check can be compile errors. The debug-build panic fallback in the spec is not needed.
+5. **`$compile_error` works in generic branches**, so the immutable-component check can be a compile error. D10's duplicate-component check cannot: comparing two field types at compile time is unsupported (and silently false in generics), so it runs at a bundle type's first use (spike T6).

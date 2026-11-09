@@ -19,6 +19,8 @@ Code outside the spike imports it as `volery.spikes.ecs` (alias `ecs`).
 | `query.v` | `Query[D]`: field classification, access sets, archetype matching, cursor |
 | `system.v` | `SystemParam`, param classification and recursion, conflict checks, `Skipped`, `EcsError` |
 | `params.v` | `Single`, `Res`, `ResMut`, `WorldAccess`; resources as singleton entities |
+| `bundle.v` | `@[ecs.Bundle]` flattening, per-type cache, archetype edges, one-move placement, missing-attribute warning |
+| `commands.v` | `Commands`, `EntityCommands`, merged chains, deferred apply |
 | `ticks.v` | Change ticks, `is_newer` (Bevy's wrapping comparison), `Ref[T]`, `Mut[T]` |
 | `frame.v` | `Runner`: `add_systems[T](.update)`, `Startup` then `Update` |
 
@@ -81,6 +83,27 @@ Also from T2: attribute schemas are module-qualified in user code (`@[ecs.Bundle
 **Ergonomics:** V will not assign through a call result, so `m.pos.get_mut().x += 1` does not compile ("cannot pass expression as `mut`"). Bind it first: `mut p := m.pos.get_mut()` then `p.x += 1`. Plain `mut:` fields (`m.pos.x += 1`) do not have this cost, which is one more reason they are the default and `Mut[T]` is for conditional writers.
 
 **Iteration change:** with row filters, rows can be skipped, so the cursor now computes each pointer from the row index (`base + row * size`) instead of bumping it. T8 measures whether that costs anything.
+
+## T6: bundles and commands (D10)
+
+**Result: the D10 design works, with one change: a duplicate component is caught at the bundle's first use, not at compile time.** `bundle_test.v`:
+
+| Rule | Test |
+|---|---|
+| Flat, embedded (`Mover` inside `PlayerBundle`) and named nested bundles flatten; field defaults replace `..default()` | `test_flat_and_embedded_bundles_with_defaults`, `test_named_nested_bundle` |
+| One archetype move per spawn; repeat spawns reuse the cached edge from the empty archetype | `test_one_move_per_spawn_and_cached_transition` |
+| Inserting a bundle moves once; when every component is present it writes in place | `test_insert_bundle_moves_once_and_replaces_in_place` |
+| `commands.spawn(a).insert(b).insert(c)` and `spawn(bundle).insert(x)` each apply as one move | `test_commands_merge_chains_into_one_move` |
+| Despawn commands; entity ids are reserved when queued | `test_despawn_command_and_reserved_ids` |
+| Queued components holding strings survive GC (scanned command memory, D7) | `test_queued_references_survive_gc` |
+| A struct spawned without `@[ecs.Bundle]` whose fields are all components warns once (debug and test builds) | `test_unmarked_bundle_warns_once` |
+| A component twice in a bundle (here `Pos` directly and inside `Mover`) is an error naming both | `test_duplicate_component_in_bundle_is_an_error` |
+
+**Duplicate detection moved from compile time to first use.** Comparing two field types at compile time (`$if f.typ is g.typ`) is unsupported; in generic code it silently never matches (pinned in T2). The check runs once per bundle type when its part list is built and cached; `insert` returns the error, `spawn` panics (as Bevy does at bundle registration).
+
+**V bug hit here:** inside `$for a in T.attributes`, inferring a generic from `&param` gives the pointer type, so `bundle_info(&c)` became `bundle_info[&Dup]`. Explicit type arguments (`bundle_info[T](&c)`) avoid it (pinned in T2). Before the fix this produced wrong offsets and a segfault.
+
+**How commands store values:** each command keeps its components' bytes packed in one scanned allocation plus a part list (id, offset, size). Merging copies the parts into a new block, replacing parts for components already queued. The spike applies queues after every system; Bevy applies them at sync points (Phase 2/3).
 
 ### How the query fills read-only fields
 

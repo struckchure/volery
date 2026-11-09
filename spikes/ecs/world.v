@@ -10,6 +10,15 @@ mut:
 	archetypes []&Archetype
 	arch_index map[string]u32
 	resources  map[ComponentId]Entity
+	bundles    map[int]BundleInfo
+	deferred   []&CommandQueue
+	warned     map[int]bool
+pub mut:
+	// moves counts archetype placements and moves, so tests can check that
+	// a spawn or a merged command chain costs exactly one.
+	moves    u64
+	warnings []string
+mut:
 	// change_tick is the world's clock for change detection (D9). Each
 	// system run advances it; writes outside systems use the current value.
 	change_tick u32 = 1
@@ -74,8 +83,19 @@ pub fn (w &World) contains(e Entity) bool {
 	return w.entities.contains(e)
 }
 
-// spawn creates an entity with one component.
+// spawn creates an entity from one component or an `@[ecs.Bundle]` struct.
+// A bundle is placed with one archetype move. A duplicate component in a
+// bundle panics at the bundle type's first use.
 pub fn (mut w World) spawn[T](c T) Entity {
+	$for a in T.attributes {
+		$if a is Bundle {
+			info := w.bundle_info[T](&c) or { panic(err) }
+			e := w.entities.alloc()
+			w.place(e, info.parts, &c, typeof[T]().idx)
+			return e
+		}
+	}
+	w.warn_unmarked_bundle(&c)
 	id := w.component_id[T]()
 	mut a := w.archetype_for([id])
 	e := w.entities.alloc()
@@ -85,13 +105,20 @@ pub fn (mut w World) spawn[T](c T) Entity {
 	}
 	a.columns[0].set_ticks(row, w.change_tick, w.change_tick)
 	w.entities.locations[e.index] = EntityLocation{a.id, row}
+	w.moves++
 	w.run_on_add(id, a, row, e)
 	return e
 }
 
-// insert adds or replaces a component. Adding moves the entity to another
-// archetype; replacing writes in place.
+// insert adds or replaces a component or a bundle. Adding moves the entity
+// to another archetype once; replacing writes in place.
 pub fn (mut w World) insert[T](e Entity, c T) ! {
+	$for a in T.attributes {
+		$if a is Bundle {
+			info := w.bundle_info[T](&c)!
+			return w.insert_parts(e, info.parts, &c, typeof[T]().idx)
+		}
+	}
 	if !w.entities.contains(e) {
 		return error('insert: entity ${e} does not exist')
 	}
@@ -149,6 +176,7 @@ fn (mut w World) move_entity(e Entity, mut from Archetype, mut to Archetype) u32
 	}
 	w.remove_row(mut from, loc.row)
 	w.entities.locations[e.index] = EntityLocation{to.id, row}
+	w.moves++
 	return row
 }
 
