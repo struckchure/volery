@@ -1,6 +1,7 @@
-# Binaries for programs and plugins
-main
-volery
+# Binaries for programs and plugins (root only: a bare `volery` would also
+# ignore directories named volery, such as the layout test fixture)
+/main
+/volery
 *.exe
 *.exe~
 *.so
