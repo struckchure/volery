@@ -28,3 +28,9 @@ bin/
 
 # Upstream reference checkouts (read-only)
 .ref/
+
+# Downloaded tools and dependencies (tools/deps.vsh)
+.cache/
+
+# Generated shader headers (tools/shaders.vsh)
+shaders/gen/

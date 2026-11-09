@@ -13,13 +13,13 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Fix the V version and the repository layout from spec §3.1, without a root `v.mod`. Create `tools/check.vsh` so every later task has one command to run.
 
 **Acceptance criteria:**
-- [ ] `.v-version` holds `fe883631f954aac0f078e527e6a33a57c40fb983`; `check.vsh` fails if `v version` differs
-- [ ] Directories from §3.1 exist; `.gitignore` covers `.cache/` and generated shader headers; there is no root `v.mod`
-- [ ] A placeholder module and `examples/app/skeleton.v` show that `import volery.<mod>`, vlib `math` and vlib `time` all resolve inside the repo
+- [x] `.v-version` holds `fe883631f954aac0f078e527e6a33a57c40fb983`; `check.vsh` fails if `v version` differs
+- [x] Directories from §3.1 are created by the task that first fills them (git does not track empty directories); `.gitignore` covers `.cache/` and generated shader headers; there is no root `v.mod`
+- [x] The root module `volery.v` and `examples/app/skeleton.v` show that `import volery.<mod>`, vlib `math` and vlib `time` all resolve inside the repo
 
 **Verification:**
-- [ ] `v run tools/check.vsh` passes
-- [ ] `v run examples/app/skeleton.v` prints the expected values
+- [x] `v run tools/check.vsh` passes
+- [x] `v run examples/app/skeleton.v` prints the expected values
 
 **Dependencies:** None
 **Files:** `.v-version`, `.gitignore`, `volery.v`, `tools/check.vsh`, `examples/app/skeleton.v`
