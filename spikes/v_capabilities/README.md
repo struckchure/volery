@@ -17,6 +17,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | `f.attrs` on fields (`@[optional]`) | D1 optional params | Works; field attributes need no schema and pass `-W` | `comptime_test.v` |
 | `T.attributes` with `@[attribute]` schemas, `$if a is Schema` | D1 component options, D10 `@[Bundle]` | Works, no warning under `-W` | `comptime_test.v` |
 | Undeclared struct attribute | spec errata | Warning ("unknown attribute"), an error under `-W` | `compile_test.v` |
+| Attribute schema from another module | D10 `@[Bundle]` in user code | Works when qualified: users write `@[ecs.Bundle]`; bare `@[Bundle]` is an unknown attribute. `$if a is Bundle` inside `ecs` matches | `compile_test.v` (layout fixture) |
 | `T.methods` and `t.$method()` | D1 hooks | Works | `comptime_test.v` |
 | `isreftype(T)` | D7 column kinds | Works: false for plain-value structs, true for `string`, `&T`, arrays | `comptime_test.v` |
 | `typeof[T]().idx` | D13 registration | Works; a stable but sparse int, so registries map it to dense ids | `comptime_test.v` |
@@ -44,4 +45,5 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 1. **V's macOS fallback compiler.** When a build fails, V's driver silently retries with an older bundled compiler (`~/.cache/v/v1-fallback`). That compiler ignores `@[aligned: 16]`, and the retry hides regressions. `tools/check.vsh` and these tests set `V_MACOS_V3_NO_FALLBACK=1`. Builds should set it too.
 2. **`each(fn)` and closure state.** A user who writes `mut count := 0; q.each(fn [mut count] (m Moving) { count++ })` gets 0 back. The cursor form `for mut m in q.iter_mut()` has no such trap, so it is the documented default; `each` documents the rule and suggests capturing a reference. Feeds T7.
 3. **Field classification goes through interfaces.** `With[T]`, `Changed[T]` and the other markers implement small interfaces; `$if f.typ is Filter` picks them out. Confirms the approach in the D1 notes.
-4. **`$compile_error` works in generic branches**, so D10's duplicate-component check and the immutable-component check can be compile errors. The debug-build panic fallback in the spec is not needed.
+4. **User code writes `@[ecs.Bundle]`**, not `@[Bundle]`: attribute schemas are module-qualified like types. The roadmap's D10 example changes accordingly.
+5. **`$compile_error` works in generic branches**, so D10's duplicate-component check and the immutable-component check can be compile errors. The debug-build panic fallback in the spec is not needed.

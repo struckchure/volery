@@ -85,5 +85,7 @@ fn test_module_named_like_vlib_imports_vlib() {
 	res := os.exec([@VEXE, '-o', out, os.join_path(data, 'layout', 'volery', 'examples', 'main.v')])
 	assert res.exit_code == 0, res.output
 	ran := os.exec([out])
-	assert ran.output.trim_space() == '4.0 3.0 info', ran.output
+	// Also: an attribute schema from another module is written qualified,
+	// `@[ecs.Bundle]`, and `$if a is Bundle` inside that module matches it.
+	assert ran.output.trim_space() == '4.0 3.0 info true false', ran.output
 }

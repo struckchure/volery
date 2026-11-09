@@ -52,7 +52,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Verification:**
 - [x] `actionlint` clean; the job's steps pass in a fresh `ubuntu:24.04` container (V built from source at the pin)
-- [ ] After a push (with your OK), the run is green on `struckchure/volery`
+- [ ] After a push, the run is green on `struckchure/volery` — **deferred: you handle the push and the CI check**
 
 **Dependencies:** T1
 **Files:** `.github/workflows/ci.yml`
