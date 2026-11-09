@@ -161,3 +161,24 @@ fn test_on_add_hook_found_and_called() {
 	w.insert(f, Hooked{})!
 	assert (w.get[Hooked](f) or { panic('') }).runs == 1
 }
+
+fn test_remove_and_clear_entities() {
+	mut w := World.new()
+	e := w.spawn(Pos{1, 2})
+	w.insert(e, Vel{3, 4})!
+	v := w.remove[Vel](e) or { panic('no Vel') }
+	assert v.x == 3
+	assert w.get[Vel](e) == none
+	assert (w.get[Pos](e) or { panic('') }).y == 2
+	assert w.remove[Vel](e) == none
+	w.insert(e, Vel{5, 6})!
+	n := w.archetypes.len
+	w.remove[Vel](e) or { panic('') }
+	assert w.archetypes.len == n // cached edge, no new archetype
+	f := w.spawn(Name{'x'})
+	w.clear_entities()
+	assert w.entity_count() == 0
+	assert !w.contains(e) && !w.contains(f)
+	g := w.spawn(Pos{})
+	assert w.contains(g)
+}

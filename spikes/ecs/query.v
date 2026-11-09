@@ -51,6 +51,7 @@ struct QueryState {
 mut:
 	terms       []Term
 	slots       []Slot
+	field_slot  []int // per field of D, in order: its slot, or -1 (filters)
 	row_filters []RowFilter
 	access      Access
 	matched     []u32  // archetype ids, in creation order
@@ -66,6 +67,12 @@ mut:
 	world    &World      = unsafe { nil }
 	last_run u32
 	this_run u32
+}
+
+// component_ptr types a column pointer like the `&T` field it is stored in.
+@[inline]
+fn component_ptr[T](_ &T, p voidptr) &T {
+	return unsafe { &T(p) }
 }
 
 // component_ref infers `T` from a `&T` field value and returns its id.
@@ -90,6 +97,7 @@ fn new_query_state[D](mut w World) &QueryState {
 	base := u64(voidptr(scratch))
 	$for f in D.fields {
 		off := int(u64(unsafe { voidptr(&scratch.$(f.name)) }) - base)
+		before := st.slots.len
 		$if f.typ is Entity {
 			st.slots << Slot{
 				kind:   .entity
@@ -102,6 +110,7 @@ fn new_query_state[D](mut w World) &QueryState {
 			id := component_ref(mut w, scratch.$(f.name))
 			st.add_term(mut w, Term{ kind: .data, id: id, write: f.is_mut }, off)
 		}
+		st.field_slot << if st.slots.len > before { before } else { -1 }
 	}
 	return st
 }
@@ -201,48 +210,42 @@ mut:
 
 // QueryIter is the cursor: `for m in q.iter() {}` or `for mut m in
 // q.iter_mut() {}`.
+//
+// Per archetype, `enter` points every field at row 0 (a runtime loop over
+// the slots). Per row, `next` steps every pointer field by one element with
+// code unrolled at compile time for `D` (`item.field = item.field + 1`):
+// comptime field access may assign read-only fields, so no offsets or
+// `match` are involved on the hot path.
 pub struct QueryIter[D] {
 mut:
 	st       &QueryState
 	world    &World
-	item     &D
-	base     []&u8  // column data per slot (nil when absent)
-	added    []&u32 // tick arrays per slot
-	changed  []&u32
+	item     D               // by value: the compiler can keep it in registers in the hot loop
+	marks    [max_marks]&u32 // changed-tick arrays of plain `mut:` fields (iter_mut)
+	nmarks   int
 	filters  []ActiveFilter
-	ents     []Entity
+	ents     &Entity = unsafe { nil }
 	mi       int // next matched archetype
-	row      int
+	row      int = -1 // row of the item last yielded
 	len      int
 	last_run u32
 	this_run u32
-	mark     bool // `iter_mut`: plain `mut:` fields mark each yielded row
+	mark     bool
 }
+
+// max_marks bounds the plain `mut:` fields one query can mark per row.
+const max_marks = 16
 
 fn (mut q Query[D]) cursor(mark bool) QueryIter[D] {
 	q.state.update(q.world)
-	n := q.state.slots.len
 	mut it := QueryIter[D]{
 		st:       q.state
 		world:    q.world
-		item:     unsafe { &D(vcalloc(int(sizeof(D)))) }
-		base:     []&u8{len: n, init: unsafe { nil }}
-		added:    []&u32{len: n, init: unsafe { nil }}
-		changed:  []&u32{len: n, init: unsafe { nil }}
+		item:     unsafe { *(&D(vcalloc(int(sizeof(D))))) }
 		filters:  []ActiveFilter{len: q.state.row_filters.len}
 		last_run: q.last_run
 		this_run: q.this_run
 		mark:     mark
-	}
-	// The system ticks in Ref / Mut items never change during iteration.
-	for s in q.state.slots {
-		if s.kind == .ticks {
-			unsafe {
-				slot := &u8(it.item) + s.offset
-				*(&u32(slot + tick_ref_last_run_offset)) = q.last_run
-				*(&u32(slot + tick_ref_this_run_offset)) = q.this_run
-			}
-		}
 	}
 	return it
 }
@@ -258,7 +261,8 @@ pub fn (mut q Query[D]) iter_mut() QueryIter[D] {
 	return q.cursor(true)
 }
 
-// enter resolves columns and filters for the next non-empty matched archetype.
+// enter points every field at row 0 of the next non-empty matched archetype
+// and resolves its row filters.
 fn (mut it QueryIter[D]) enter() bool {
 	for it.mi < it.st.matched.len {
 		mi := it.mi
@@ -267,22 +271,55 @@ fn (mut it QueryIter[D]) enter() bool {
 		if a.len() == 0 {
 			continue
 		}
-		it.ents = a.entities
+		it.ents = unsafe { &Entity(a.entities.data) }
 		it.row = 0
 		it.len = a.len()
+		it.nmarks = 0
 		n := it.st.slots.len
-		for si, s in it.st.slots {
-			col := it.st.cols[mi * n + si]
-			if col >= 0 {
-				it.base[si] = a.columns[col].data
-				it.added[si] = a.columns[col].added
-				it.changed[si] = a.columns[col].changed
-			} else {
-				it.base[si] = unsafe { nil }
+		// Point every field at row 0 with typed assignments (comptime field
+		// access may assign read-only fields). Nothing takes the item's
+		// address, so the compiler can keep it in registers in the hot loop.
+		mut fi := 0
+		$for f in D.fields {
+			si := it.st.field_slot[fi]
+			fi++
+			$if f.typ is Entity {
+			} $else {
+				if si >= 0 {
+					col := it.st.cols[mi * n + si]
+					view := if col >= 0 {
+						ColumnView{
+							data:     a.columns[col].data
+							added:    a.columns[col].added
+							changed:  a.columns[col].changed
+							present:  true
+							last_run: it.last_run
+							this_run: it.this_run
+						}
+					} else {
+						ColumnView{
+							data:     unsafe { nil }
+							last_run: it.last_run
+							this_run: it.this_run
+						}
+					}
+					$if f.typ is QueryTerm {
+						it.item.$(f.name).reset(view)
+					} $else {
+						it.item.$(f.name) = component_ptr(it.item.$(f.name), view.data)
+					}
+				}
 			}
-			if s.kind == .has {
-				unsafe {
-					*(&bool(&u8(it.item) + s.offset)) = col >= 0
+		}
+		if it.mark {
+			for si, s in it.st.slots {
+				col := it.st.cols[mi * n + si]
+				if s.mark && col >= 0 {
+					if it.nmarks == max_marks {
+						panic('query has more than ${max_marks} plain `mut:` fields')
+					}
+					it.marks[it.nmarks] = a.columns[col].changed
+					it.nmarks++
 				}
 			}
 		}
@@ -314,6 +351,19 @@ fn (mut it QueryIter[D]) enter() bool {
 	return false
 }
 
+// advance_item steps every per-row field to the next row.
+@[inline]
+fn (mut it QueryIter[D]) advance_item() {
+	$for f in D.fields {
+		$if f.typ is Entity {
+		} $else $if f.typ is QueryTerm {
+			it.item.$(f.name).advance()
+		} $else {
+			it.item.$(f.name) = unsafe { it.item.$(f.name) + 1 }
+		}
+	}
+}
+
 @[direct_array_access]
 fn (it &QueryIter[D]) row_passes(row int) bool {
 	for f in it.filters {
@@ -334,44 +384,52 @@ fn (it &QueryIter[D]) row_passes(row int) bool {
 	return true
 }
 
-// next yields the next matching row, or none at the end.
-@[direct_array_access]
+// next yields the next matching row, or none at the end. The hot path —
+// another row in the same archetype, no row filters — is small enough to
+// inline into the caller's loop; everything else goes to `next_slow`.
+@[direct_array_access; inline]
 pub fn (mut it QueryIter[D]) next() ?D {
+	if it.row + 1 < it.len && it.filters.len == 0 {
+		it.row++
+		it.advance_item()
+		return it.finish_row()
+	}
+	return it.next_slow()
+}
+
+// finish_row marks the row in plain `mut:` fields, writes entity fields
+// and returns the item.
+@[direct_array_access; inline]
+fn (mut it QueryIter[D]) finish_row() D {
+	row := it.row
+	for i in 0 .. it.nmarks {
+		unsafe {
+			it.marks[i][row] = it.this_run
+		}
+	}
+	$for f in D.fields {
+		$if f.typ is Entity {
+			it.item.$(f.name) = unsafe { it.ents[row] }
+		}
+	}
+	return it.item
+}
+
+// next_slow enters the next archetype or applies row filters.
+fn (mut it QueryIter[D]) next_slow() ?D {
 	for {
-		if it.row >= it.len {
+		if it.row + 1 >= it.len {
 			if !it.enter() {
 				return none
 			}
+		} else {
+			it.row++
+			it.advance_item()
 		}
-		row := it.row
-		it.row++
-		if it.filters.len > 0 && !it.row_passes(row) {
+		if it.filters.len > 0 && !it.row_passes(it.row) {
 			continue
 		}
-		for si, s in it.st.slots {
-			unsafe {
-				slot := &u8(it.item) + s.offset
-				match s.kind {
-					.ptr {
-						b := it.base[si]
-						*(&voidptr(slot)) = if b != nil { b + row * s.size } else { nil }
-						if it.mark && s.mark && b != nil {
-							it.changed[si][row] = it.this_run
-						}
-					}
-					.ticks {
-						*(&voidptr(slot)) = it.base[si] + row * s.size
-						*(&voidptr(slot + tick_ref_added_offset)) = &it.added[si][row]
-						*(&voidptr(slot + tick_ref_changed_offset)) = &it.changed[si][row]
-					}
-					.entity {
-						*(&Entity(slot)) = it.ents[row]
-					}
-					.has {}
-				}
-			}
-		}
-		return *it.item
+		return it.finish_row()
 	}
 	return none
 }

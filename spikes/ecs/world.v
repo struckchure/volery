@@ -216,3 +216,48 @@ fn (w &World) run_on_add(id ComponentId, a &Archetype, row u32, e Entity) {
 		hook(a.columns[col].ptr(row), e)
 	}
 }
+
+// remove takes component `T` off an entity (one archetype move) and returns
+// it, or none when the entity does not have it.
+pub fn (mut w World) remove[T](e Entity) ?T {
+	if !w.entities.contains(e) {
+		return none
+	}
+	id := w.component_id[T]()
+	loc := w.entities.locations[e.index]
+	mut from := w.archetypes[loc.archetype]
+	col := from.column_index(id)
+	if col < 0 {
+		return none
+	}
+	value := unsafe { *(&T(from.columns[col].ptr(loc.row))) }
+	// Cached as a negative edge key so it never collides with an insert edge.
+	key := -1 - typeof[T]().idx
+	mut to := if t := from.edges[key] {
+		w.archetypes[t]
+	} else {
+		ids := from.components.filter(it != id)
+		a := w.archetype_for(ids)
+		from.edges[key] = a.id
+		a
+	}
+	w.move_entity(e, mut from, mut to)
+	return value
+}
+
+// clear_entities despawns every entity; archetypes and their column memory
+// are kept for reuse, as in Bevy.
+pub fn (mut w World) clear_entities() {
+	for mut a in w.archetypes {
+		for e in a.entities {
+			w.entities.release(e)
+		}
+		for c in a.columns {
+			if c.scanned && a.entities.len > 0 {
+				unsafe { vmemset(c.data, 0, a.entities.len * c.size) }
+			}
+		}
+		a.entities.clear()
+	}
+	w.resources.clear()
+}

@@ -30,13 +30,35 @@ pub:
 	alts  []Term
 }
 
-// QueryTerm is implemented by every wrapper and filter type.
+// QueryTerm is implemented by every wrapper and filter type. `advance`
+// moves a wrapper to the next row; filters do nothing.
 pub interface QueryTerm {
 	term(mut w World, write bool) Term
+mut:
+	advance()
+	reset(c ColumnView)
+}
+
+// ColumnView is one column at row 0 of an archetype, for `reset`.
+pub struct ColumnView {
+	data     voidptr
+	added    &u32 = unsafe { nil }
+	changed  &u32 = unsafe { nil }
+	present  bool
+	last_run u32
+	this_run u32
 }
 
 // With matches entities that have `T`.
 pub struct With[T] {}
+
+// advance does nothing: filters hold no per-row data.
+@[inline]
+pub fn (mut _ With[T]) advance() {}
+
+// reset does nothing: filters hold no per-row data.
+@[inline]
+pub fn (mut _ With[T]) reset(c ColumnView) {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ With[T]) term(mut w World, write bool) Term {
@@ -49,6 +71,14 @@ pub fn (_ With[T]) term(mut w World, write bool) Term {
 // Without matches entities that do not have `T`.
 pub struct Without[T] {}
 
+// advance does nothing: filters hold no per-row data.
+@[inline]
+pub fn (mut _ Without[T]) advance() {}
+
+// reset does nothing: filters hold no per-row data.
+@[inline]
+pub fn (mut _ Without[T]) reset(c ColumnView) {}
+
 // term describes this field to `Query[D]`.
 pub fn (_ Without[T]) term(mut w World, write bool) Term {
 	return Term{
@@ -60,6 +90,14 @@ pub fn (_ Without[T]) term(mut w World, write bool) Term {
 // Added matches rows whose `T` was added since the system last ran (T5).
 pub struct Added[T] {}
 
+// advance does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Added[T]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Added[T]) reset(c ColumnView) {}
+
 // term describes this field to `Query[D]`.
 pub fn (_ Added[T]) term(mut w World, write bool) Term {
 	return Term{
@@ -70,6 +108,14 @@ pub fn (_ Added[T]) term(mut w World, write bool) Term {
 
 // Changed matches rows whose `T` changed since the system last ran (T5).
 pub struct Changed[T] {}
+
+// advance does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Changed[T]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Changed[T]) reset(c ColumnView) {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ Changed[T]) term(mut w World, write bool) Term {
@@ -83,6 +129,14 @@ pub fn (_ Changed[T]) term(mut w World, write bool) Term {
 // filters: `either ecs.Or[struct { a ecs.With[A] b ecs.With[B] }]`, or a
 // named struct.
 pub struct Or[S] {}
+
+// advance does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Or[S]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+@[inline]
+pub fn (mut _ Or[S]) reset(c ColumnView) {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ Or[S]) term(mut w World, write bool) Term {
@@ -106,6 +160,20 @@ pub struct Opt[T] {
 	ptr &T = unsafe { nil }
 }
 
+// reset points at row 0, or nil when the archetype has no `T`.
+@[inline]
+pub fn (mut o Opt[T]) reset(c ColumnView) {
+	o.ptr = if c.present { unsafe { &T(c.data) } } else { unsafe { nil } }
+}
+
+// advance moves to the next row when the column is present.
+@[inline]
+pub fn (mut o Opt[T]) advance() {
+	if o.ptr != unsafe { nil } {
+		o.ptr = unsafe { o.ptr + 1 }
+	}
+}
+
 // term describes this field to `Query[D]`.
 pub fn (_ Opt[T]) term(mut w World, write bool) Term {
 	return Term{
@@ -127,6 +195,16 @@ pub fn (o Opt[T]) get() ?&T {
 pub struct Has[T] {
 pub:
 	value bool
+}
+
+// advance does nothing: `Has` is constant per archetype.
+@[inline]
+pub fn (mut _ Has[T]) advance() {}
+
+// reset records whether the archetype has `T`.
+@[inline]
+pub fn (mut h Has[T]) reset(c ColumnView) {
+	h.value = c.present
 }
 
 // term describes this field to `Query[D]`.

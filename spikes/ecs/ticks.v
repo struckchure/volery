@@ -49,6 +49,26 @@ pub fn (_ Ref[T]) term(mut w World, write bool) Term {
 	}
 }
 
+// reset points at row 0 of the column and its ticks.
+@[inline]
+pub fn (mut r Ref[T]) reset(c ColumnView) {
+	r.ptr = unsafe { &T(c.data) }
+	r.added = c.added
+	r.changed = c.changed
+	r.last_run = c.last_run
+	r.this_run = c.this_run
+}
+
+// advance moves the value and tick pointers to the next row.
+@[inline]
+pub fn (mut r Ref[T]) advance() {
+	unsafe {
+		r.ptr = r.ptr + 1
+		r.added = r.added + 1
+		r.changed = r.changed + 1
+	}
+}
+
 // get returns the component.
 pub fn (r Ref[T]) get() &T {
 	return r.ptr
@@ -86,6 +106,26 @@ pub fn (_ Mut[T]) term(mut w World, write bool) Term {
 		kind:  .mut_
 		id:    w.component_id[T]()
 		write: true
+	}
+}
+
+// reset points at row 0 of the column and its ticks.
+@[inline]
+pub fn (mut m Mut[T]) reset(c ColumnView) {
+	m.ptr = unsafe { &T(c.data) }
+	m.added = c.added
+	m.changed = c.changed
+	m.last_run = c.last_run
+	m.this_run = c.this_run
+}
+
+// advance moves the value and tick pointers to the next row.
+@[inline]
+pub fn (mut m Mut[T]) advance() {
+	unsafe {
+		m.ptr = m.ptr + 1
+		m.added = m.added + 1
+		m.changed = m.changed + 1
 	}
 }
 

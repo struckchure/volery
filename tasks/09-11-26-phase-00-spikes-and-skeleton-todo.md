@@ -193,12 +193,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Port Bevy's ECS benchmarks with the same data shapes and add a hand-written baseline, run by `tools/bench.vsh`.
 
 **Acceptance criteria:**
-- [ ] Ports of `iter_simple` (foreach, system, no_detection, contiguous), `iter_frag`, `spawn_many`, `add_remove` (table), `change_detection`
-- [ ] Hand-written loop baseline at 10k and 1M entities
-- [ ] `tools/bench.vsh ecs` builds with `-prod`, runs each benchmark several times, and prints median and spread
+- [x] Ports of `iter_simple` (foreach, system, no_detection, contiguous), `iter_frag`, `spawn_many`, `add_remove` (table), `change_detection`
+- [x] Hand-written loop baseline at 10k and 1M entities
+- [x] `tools/bench.vsh ecs` builds with `-prod`, runs each benchmark several times, and prints median and spread
 
 **Verification:**
-- [ ] `v -prod run tools/bench.vsh ecs` completes; numbers pasted into the README
+- [x] `v -prod run tools/bench.vsh ecs` completes; numbers pasted into the README
 
 **Dependencies:** T5, T6, T7
 **Files:** `spikes/ecs/bench/*.v`, `tools/bench.vsh`

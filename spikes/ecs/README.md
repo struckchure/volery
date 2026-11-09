@@ -126,6 +126,54 @@ for ch in q.chunks_mut() {                            // per-archetype arrays
 - **Chunks reject `Added` / `Changed` filters** (they select single rows); Bevy's contiguous iteration has the same restriction.
 - **`each` and closure captures:** captures are copies (T2), so `[mut count]` does not write back; the doc comment says to capture a reference, and `test_each_captures_are_copies_use_a_reference` shows both. The cursor has no such trap, so it stays the documented default.
 
+## T8a: benchmarks
+
+`v run tools/bench.vsh ecs` (`-prod`: clang `-O3 -flto`), Apple M4, 16 GB, 2026-11-09. Ports of Bevy's `benches/bevy_ecs` cases with the same data (Transform `Mat4`, Position, Rotation, Velocity; `pos += vel`). Median of 11 samples, each at least 20 ms.
+
+| Benchmark | Entities | Median | Fastest – slowest |
+|---|---|---|---|
+| iter_simple/hand_loop | 10000 | 2.65 µs | 2.52 µs – 3.06 µs |
+| iter_simple/cursor | 10000 | 20.79 µs | 20.53 µs – 21.87 µs |
+| iter_simple/foreach | 10000 | 20.78 µs | 20.54 µs – 25.36 µs |
+| iter_simple/no_detection | 10000 | 37.45 µs | 35.72 µs – 47.50 µs |
+| iter_simple/contiguous | 10000 | 3.42 µs | 3.14 µs – 5.14 µs |
+| iter_simple/system | 10000 | 21.41 µs | 21.01 µs – 22.88 µs |
+| iter_simple/hand_loop | 1000000 | 536.37 µs | 445.75 µs – 830.03 µs |
+| iter_simple/cursor | 1000000 | 2.72 ms | 2.11 ms – 3.16 ms |
+| iter_simple/foreach | 1000000 | 2.46 ms | 2.20 ms – 3.18 ms |
+| iter_simple/no_detection | 1000000 | 3.97 ms | 3.79 ms – 5.14 ms |
+| iter_simple/contiguous | 1000000 | 1.10 ms | 755.06 µs – 1.60 ms |
+| iter_simple/system | 1000000 | 2.20 ms | 2.12 ms – 2.45 ms |
+| iter_frag/cursor | 520 | 991 ns | 933 ns – 1.18 µs |
+| spawn_many/static | 2000 | 1.15 ms | 1.00 ms – 1.57 ms |
+| add_remove/table | 10000 | 2.10 ms | 1.80 ms – 3.09 ms |
+| all_added_detection | 5000 | 35.39 µs | 29.31 µs – 43.67 µs |
+| all_changed_detection | 5000 | 30.72 µs | 29.42 µs – 39.99 µs |
+| all_added_detection | 50000 | 282.83 µs | 275.90 µs – 432.71 µs |
+| all_changed_detection | 50000 | 296.31 µs | 282.41 µs – 478.13 µs |
+
+**Against the spec's targets (§6):**
+
+| Measure | Target | Trigger | Result |
+|---|---|---|---|
+| Chunk tier vs hand loop | ≤ 1.1× | > 1.5× | **1.3× at 10k; 2.0× at 1M** (noisy: the 1M samples overlap from 1.4× to 3×). Same loop code as the hand loop; the difference is memory placement |
+| Cursor / `each` vs hand loop | ≤ 1.5× | > 2× | **Missed: 7.8× at 10k, 4.6–5× at 1M.** Trigger hit |
+| Per-row change marking vs no marking | ≤ 1.3× | > 2× | **Met: 1.06×** (cursor with marking 22.0 µs, without 20.8 µs) |
+| Best tier vs Bevy, `spawn_many` vs Bevy | ≤ 1.5×, ≤ 2× | > 2×, > 4× | **Not measured yet**: no Rust toolchain on this machine (T8b) |
+
+**Why the cursor misses, and what was tried.** The hand loop is auto-vectorised (0.26 ns per row at 10k); any design that hands the user one row at a time cannot vectorise. Measured floors on this machine for 10k rows of `pos += vel`:
+
+| Loop | Time | vs hand |
+|---|---|---|
+| Hand loop over two arrays (vectorised) | 2.5–2.65 µs | 1× |
+| Bare V iterator: `for mut m in it` with `next() ?Item` over two arrays, nothing else | 4.7 µs | 1.8× |
+| Volery cursor, in a plain function | 14.9–16.5 µs | ~6× |
+| Volery cursor, as benchmarked (inside a closure) | 20.8 µs | ~8× |
+
+Steps taken: generic slot loop with `match` per row (100 µs) → unrolled comptime field stepping (61 µs) → small inlined hot path plus out-of-line slow path, no bounds-checked marks (25 µs) → item stored by value in the iterator, typed `enter` (20.8 µs). Yielding a pointer instead of a copy did not help and lets users alias items, so it was reverted. The remaining 3× over V's own iterator floor comes from the iterator living in memory: it is passed by pointer to the per-archetype `enter`, so the item cannot stay in registers. Inlining `enter` as well bought ~10%.
+
+**What this means:** iteration speed in V follows the tier. The chunk tier is the fast path (Bevy's contiguous iteration) and is near the hand loop; the cursor is the convenient path at about 2 ns per row; `each` costs the same as the cursor (one indirect call per row). See Checkpoint C for the decision this needs.
+
 ### How the query fills read-only fields
 
 V enforces field mutability for the engine too: `item.vel = ptr` does not compile when `vel` is read-only. At init, `Query[D]` records each field's byte offset (`&scratch.$(f.name)` minus the scratch address) and kind. Iteration writes pointers straight into those offsets in an item buffer and returns a copy of it. Wrapper types (`Opt`, `Ref`, `Mut`) keep their pointer at offset 0, so they are written the same way. Each row costs one add and one store per pointer field.
