@@ -98,6 +98,73 @@ fn check_layout() bool {
 	return true
 }
 
+// allowlist reads the C binding allowlist from docs/modules.md: import path →
+// top-level modules allowed to import it.
+fn allowlist() !map[string][]string {
+	doc := os.read_file(os.join_path(root, 'docs', 'modules.md'))!
+	table := doc.find_between('<!-- allowlist:start -->', '<!-- allowlist:end -->')
+	if table == '' {
+		return error('docs/modules.md has no allowlist markers')
+	}
+	mut rules := map[string][]string{}
+	for line in table.split_into_lines() {
+		cells := line.split('|').map(it.trim_space())
+		// cells: ['', '`path`', '`a`, `b`', '']
+		if cells.len < 4 || !cells[1].starts_with('`') {
+			continue
+		}
+		rules[cells[1].trim('`')] = cells[2].split(',').map(it.trim_space().trim('`'))
+	}
+	return rules
+}
+
+// owner returns the top-level module a file belongs to: `render/gpu/a.v` →
+// `render`, `sys/sokol_gfx/a.v` → `sys.sokol_gfx`, root files → `volery`.
+fn owner(path string) string {
+	parts := rel(path).split('/')
+	if parts.len == 1 {
+		return 'volery'
+	}
+	if parts[0] == 'sys' && parts.len > 2 {
+		return 'sys.' + parts[1]
+	}
+	return parts[0]
+}
+
+fn check_imports(files []string) bool {
+	rules := allowlist() or {
+		eprintln('FAIL imports: ${err}')
+		return false
+	}
+	mut ok := true
+	for f in files {
+		r := rel(f)
+		if r.starts_with('spikes/') {
+			continue
+		}
+		me := owner(f)
+		lines := os.read_lines(f) or { continue }
+		for i, line in lines {
+			t := line.trim_space()
+			if !t.starts_with('import ') {
+				continue
+			}
+			path := t.all_after('import ').all_before(' ').trim_space()
+			if path.starts_with('volery.sys.') && path !in rules {
+				eprintln('FAIL imports: ${r}:${i + 1}: `${path}` is not in the allowlist in docs/modules.md')
+				ok = false
+				continue
+			}
+			allowed := rules[path] or { continue }
+			if me !in allowed && 'sys.' + path.all_after('volery.sys.') != me {
+				eprintln('FAIL imports: ${r}:${i + 1}: `${me}` may not import `${path}` (allowed: ${allowed.join(', ')})')
+				ok = false
+			}
+		}
+	}
+	return ok
+}
+
 fn check_format(files []string) bool {
 	mut ok := true
 	for f in files {
@@ -153,6 +220,7 @@ fn main() {
 	steps := [
 		'version',
 		'layout',
+		'imports',
 		'format',
 		'vet',
 		'examples',
@@ -162,6 +230,7 @@ fn main() {
 		ok := match step {
 			'version' { check_version() }
 			'layout' { check_layout() }
+			'imports' { check_imports(files) }
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }
 			'examples' { check_examples(files) }

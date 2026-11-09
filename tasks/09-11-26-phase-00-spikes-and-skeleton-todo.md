@@ -30,13 +30,13 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Write the D4 module map and the `volery.sys.*` allowlist into `docs/modules.md`, enforce the allowlist in `check.vsh`, and map Bevy 0.20.1's Cargo features to `-d` flags in `docs/features.md`.
 
 **Acceptance criteria:**
-- [ ] `docs/modules.md` carries spec §3.3 and the allowlist
-- [ ] `check.vsh` fails when a module imports a `volery.sys.*` module it is not listed for (`spikes/` exempt)
-- [ ] `docs/features.md` maps every entry of `.ref/bevy/Cargo.toml` `[features]` to a flag, "always on", or "n/a" with a reason
+- [x] `docs/modules.md` carries spec §3.3 and the allowlist
+- [x] `check.vsh` fails when a module imports a `volery.sys.*` module it is not listed for (`spikes/` exempt)
+- [x] `docs/features.md` maps every entry of `.ref/bevy/Cargo.toml` `[features]` to a flag, "always on", or "n/a" with a reason
 
 **Verification:**
-- [ ] A temporary fixture that imports `volery.sys.sokol_gfx` from outside `render` makes `check.vsh` fail; removing it makes it pass
-- [ ] A script count of `[features]` entries equals the row count in `features.md`
+- [x] A temporary fixture that imports `volery.sys.sokol_gfx` from outside `render` makes `check.vsh` fail; removing it makes it pass
+- [x] A script count of `[features]` entries equals the row count in `features.md`
 
 **Dependencies:** T0
 **Files:** `docs/modules.md`, `docs/features.md`, `tools/check.vsh`
