@@ -159,7 +159,7 @@ for ch in q.chunks_mut() {                            // per-archetype arrays
 | Chunk tier vs hand loop | ≤ 1.1× | > 1.5× | **1.3× at 10k; 2.0× at 1M** (noisy: the 1M samples overlap from 1.4× to 3×). Same loop code as the hand loop; the difference is memory placement |
 | Cursor / `each` vs hand loop | ≤ 1.5× | > 2× | **Missed: 7.8× at 10k, 4.6–5× at 1M.** Trigger hit |
 | Per-row change marking vs no marking | ≤ 1.3× | > 2× | **Met: 1.06×** (cursor with marking 22.0 µs, without 20.8 µs) |
-| Best tier vs Bevy, `spawn_many` vs Bevy | ≤ 1.5×, ≤ 2× | > 2×, > 4× | **Not measured yet**: no Rust toolchain on this machine (T8b) |
+| Best tier vs Bevy, `spawn_many` vs Bevy | ≤ 1.5×, ≤ 2× | > 2×, > 4× | **Not measured: deferred.** At Checkpoint C (2026-11-09) Mohammed decided not to benchmark Bevy in Phase 0; the cursor decision rests on the V-only floors below |
 
 **Why the cursor misses, and what was tried.** The hand loop is auto-vectorised (0.26 ns per row at 10k); any design that hands the user one row at a time cannot vectorise. Measured floors on this machine for 10k rows of `pos += vel`:
 
@@ -174,7 +174,7 @@ Steps taken: generic slot loop with `match` per row (100 µs) → unrolled compt
 
 **What this means:** iteration speed in V follows the tier. The chunk tier is the fast path (Bevy's contiguous iteration) and is near the hand loop; the cursor is the convenient path at about 2 ns per row; `each` costs the same as the cursor (one indirect call per row). See Checkpoint C for the decision this needs.
 
-## T8b: compile cost (Bevy reference still to do)
+## T8b: compile cost
 
 `v run spikes/ecs/bench/compile_cost.vsh` writes a program with 100 systems, 200 query structs (two per system, one writing) and 20 components (2,970 lines) to `.cache/compile_cost/`, then times builds after changing the source, so V's build cache cannot serve them.
 
@@ -188,7 +188,7 @@ Steps taken: generic slot loop with `match` per row (100 µs) → unrolled compt
 - **What gets instantiated:** only methods a program uses, 10 per query type (`cursor`, `iter_mut`, `enter`, `next`, `next_slow`, `finish_row`, `advance_item`, `row_passes`, `init_param`, `fetch_param`), so 2,000 functions here, about 5 ms of V time each.
 - **Mitigation if needed:** Bevy's own answer: keep generic code to thin shims and move everything that does not depend on `D` (`row_passes`, the archetype walk in `enter`, filter resolution) into non-generic functions.
 
-**Bevy's numbers are not measured yet.** This machine has `rustup` but no toolchain; Bevy 0.20.1 needs Rust 1.97.1. Installing it is a large download, so it waits for approval (Checkpoint C).
+**Bevy's numbers are deferred.** At Checkpoint C it was decided not to benchmark Bevy in Phase 0. When it is done later, the command is `(cd .ref/bevy/benches && cargo bench --bench ecs -- iter_simple)` with Rust 1.97.1 (Bevy 0.20.1's MSRV).
 
 ### How the query fills read-only fields
 

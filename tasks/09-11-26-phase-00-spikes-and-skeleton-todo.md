@@ -209,12 +209,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Run Bevy's own benchmarks on this Mac for comparison, measure compile time and binary size of a 100-system program, and fill the spec's performance table.
 
 **Acceptance criteria:**
-- [ ] Bevy `iter_simple`, `spawn_many` and the other ported benches run from `.ref/bevy/benches` (exact cargo command recorded)
+- [x] ~~Bevy `iter_simple`, `spawn_many` and the other ported benches run from `.ref/bevy/benches`~~ Deferred at Checkpoint C (Mohammed: no Bevy benchmarks at this stage); cargo command recorded in the README
 - [x] A generated 100-system, 200-query program: debug and `-prod` compile times and binary sizes recorded (`compile_cost.vsh`)
-- [ ] `spikes/ecs/README.md` has the full table against the spec §6 targets and triggers, plus machine details
+- [x] `spikes/ecs/README.md` has the full table against the spec §6 targets and triggers, plus machine details (Bevy rows marked deferred)
 
 **Verification:**
-- [ ] Each target row says met / missed; each miss has an explanation and a plan
+- [x] Each target row says met / missed; each miss has an explanation and a plan
 
 **Dependencies:** T8a
 **Files:** `spikes/ecs/bench/compile_cost.v`, `spikes/ecs/README.md`
