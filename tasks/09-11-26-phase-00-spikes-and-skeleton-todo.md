@@ -281,11 +281,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `tools/shaders.vsh` runs the pinned sokol-shdc over `shaders/*.glsl` for all Phase 0 targets.
 
 **Acceptance criteria:**
-- [ ] Outputs for `metal_macos`, `hlsl5`, `glsl410`, `glsl430`; unchanged inputs are skipped
-- [ ] Generated headers are git-ignored and rebuilt on demand
+- [x] Outputs for `metal_macos`, `hlsl5`, `glsl410`, `glsl430`; unchanged inputs are skipped (two headers per shader: sokol-shdc emits one GL dialect per run)
+- [x] Generated headers are git-ignored and rebuilt on demand
 
 **Verification:**
-- [ ] Running twice compiles once; the triangle shader header is used by T13a
+- [ ] Running twice compiles once (done); the triangle shader header is used by T13a (pending T13a)
 
 **Dependencies:** T9
 **Files:** `tools/shaders.vsh`, `shaders/triangle.glsl`, `shaders/blit.glsl`
