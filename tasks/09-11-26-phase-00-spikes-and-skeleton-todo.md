@@ -47,10 +47,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Add the GitHub Actions workflow with one job: build V at `.v-version` on Ubuntu, then run `tools/check.vsh`. GPU jobs come later (T13c).
 
 **Acceptance criteria:**
-- [ ] `.github/workflows/ci.yml` builds V from source at the pinned commit (cached) and runs `check.vsh`
-- [ ] Runs on pushes to `main`, pull requests, and manual dispatch
+- [x] `.github/workflows/ci.yml` builds V from source at the pinned commit (cached) and runs `check.vsh`
+- [x] Runs on pushes to `main`, pull requests, and manual dispatch
 
 **Verification:**
+- [x] `actionlint` clean; the job's steps pass in a fresh `ubuntu:24.04` container (V built from source at the pin)
 - [ ] After a push (with your OK), the run is green on `struckchure/volery`
 
 **Dependencies:** T1

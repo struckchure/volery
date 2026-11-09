@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned V commit
+        id: pin
+        run: echo "sha=$(tr -d '[:space:]' < .v-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache V build
+        id: cache-v
+        uses: actions/cache@v4
+        with:
+          path: ~/v
+          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}
+
+      - name: Build V at the pinned commit
+        if: steps.cache-v.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/vlang/v ~/v
+          git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
+          make -C ~/v
+
+      - name: Add V to PATH
+        run: echo "$HOME/v" >> "$GITHUB_PATH"
+
+      - name: Run tools/check.vsh
+        run: |
+          v version
+          v run tools/check.vsh

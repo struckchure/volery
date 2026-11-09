@@ -5,6 +5,7 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 ## Layout rules
 
 - The repository root is the `volery` module root. There is **no `v.mod` at the root**: with one, every plain `import` inside the repo resolves against the repo first, so Volery's `math`, `time`, `log`, `image` and `clipboard` would hide vlib's modules of the same name (verified on V 0.5.2 `fe88363`). `tools/check.vsh` fails if a root `v.mod` appears.
+- Without a `v.mod`, V finds `volery.*` modules through the directory name, so **the repository must be checked out in a directory named `volery`** (GitHub Actions does this by default). User projects outside the repo reach it through `VMODULES` or `~/.vmodules/volery`.
 - Inside Volery and in user code, `import math` means vlib and `import volery.math` means Volery. A file that needs both aliases the vlib one: `import math as stdmath`.
 - V has no re-exports, so there is no prelude. Users import the modules they use. The root module `volery` (`volery.v`) holds only the plugin groups.
 

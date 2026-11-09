@@ -91,6 +91,11 @@ fn check_version() bool {
 fn check_layout() bool {
 	// A root v.mod makes in-repo imports resolve against the repo first, so
 	// volery's math, time, log, image and clipboard modules would hide vlib's.
+	// Without a v.mod, V finds `volery.*` modules through the directory name.
+	if os.file_name(root) != 'volery' {
+		eprintln('FAIL layout: the repository must be checked out in a directory named `volery` (it is `${os.file_name(root)}`)')
+		return false
+	}
 	if os.exists(os.join_path(root, 'v.mod')) {
 		eprintln('FAIL layout: remove the root v.mod (see docs/phases/phase-00-spikes-and-skeleton.md §3.2)')
 		return false
