@@ -210,7 +210,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] Bevy `iter_simple`, `spawn_many` and the other ported benches run from `.ref/bevy/benches` (exact cargo command recorded)
-- [ ] A hand-written 100-system, 200-query program: debug and `-prod` compile times and binary sizes recorded
+- [x] A generated 100-system, 200-query program: debug and `-prod` compile times and binary sizes recorded (`compile_cost.vsh`)
 - [ ] `spikes/ecs/README.md` has the full table against the spec §6 targets and triggers, plus machine details
 
 **Verification:**

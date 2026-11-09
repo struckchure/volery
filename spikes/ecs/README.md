@@ -174,6 +174,22 @@ Steps taken: generic slot loop with `match` per row (100 µs) → unrolled compt
 
 **What this means:** iteration speed in V follows the tier. The chunk tier is the fast path (Bevy's contiguous iteration) and is near the hand loop; the cursor is the convenient path at about 2 ns per row; `each` costs the same as the cursor (one indirect call per row). See Checkpoint C for the decision this needs.
 
+## T8b: compile cost (Bevy reference still to do)
+
+`v run spikes/ecs/bench/compile_cost.vsh` writes a program with 100 systems, 200 query structs (two per system, one writing) and 20 components (2,970 lines) to `.cache/compile_cost/`, then times builds after changing the source, so V's build cache cannot serve them.
+
+| Build | Time | Binary |
+|---|---|---|
+| debug (`v`) | 15.8 s | 2.9 MiB |
+| `-prod` | 22.2 s | 967 KiB |
+
+- **Target ≤ 10 s missed; trigger (> 30 s) not hit.**
+- **Where the time goes:** generating C takes 9.7 s; compiling the 3.5 MB of C takes 1.5 s (no optimisation) in debug. The cost is V instantiating generics.
+- **What gets instantiated:** only methods a program uses, 10 per query type (`cursor`, `iter_mut`, `enter`, `next`, `next_slow`, `finish_row`, `advance_item`, `row_passes`, `init_param`, `fetch_param`), so 2,000 functions here, about 5 ms of V time each.
+- **Mitigation if needed:** Bevy's own answer: keep generic code to thin shims and move everything that does not depend on `D` (`row_passes`, the archetype walk in `enter`, filter resolution) into non-generic functions.
+
+**Bevy's numbers are not measured yet.** This machine has `rustup` but no toolchain; Bevy 0.20.1 needs Rust 1.97.1. Installing it is a large download, so it waits for approval (Checkpoint C).
+
 ### How the query fills read-only fields
 
 V enforces field mutability for the engine too: `item.vel = ptr` does not compile when `vel` is read-only. At init, `Query[D]` records each field's byte offset (`&scratch.$(f.name)` minus the scratch address) and kind. Iteration writes pointers straight into those offsets in an item buffer and returns a copy of it. Wrapper types (`Opt`, `Ref`, `Mut`) keep their pointer at offset 0, so they are written the same way. Each row costs one add and one store per pointer field.
