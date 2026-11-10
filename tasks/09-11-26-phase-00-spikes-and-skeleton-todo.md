@@ -296,11 +296,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Install SDL3 (after your OK), try `vlang/sdl` branch `3.4.0` at a pinned commit, and adopt it if it passes; otherwise write `volery.sys.sdl3`.
 
 **Acceptance criteria:**
-- [ ] `vlang/sdl` checked under `-W` on the pinned V for: window properties, Metal view, GL context, events, gamepad, clipboard, audio streams, and no vlib name clash
-- [ ] Decision and evidence in `spikes/sdl3_sokol/README.md`; if adopted, `tools/deps.vsh` fetches it at the pinned commit
+- [x] `vlang/sdl` checked under `-W` on the pinned V for: window properties, Metal view, GL context, events, gamepad, clipboard, audio streams, and no vlib name clash — **failed** (does not compile on the pinned V: 64-bit `int` in C callbacks; `usize` under `-W`), so `volery.sys.sdl3` covers the same list
+- [x] Decision and evidence in `spikes/sdl3_sokol/README.md` (not adopted, so nothing to fetch)
 
 **Verification:**
-- [ ] A window opens and closes on macOS with the chosen binding
+- [x] A window opens and closes on macOS with the chosen binding (`sys/sdl3/window_test.v`)
 
 **Dependencies:** T0
 **Files:** `tools/deps.vsh` or `sys/sdl3/*.c.v`, `spikes/sdl3_sokol/README.md`

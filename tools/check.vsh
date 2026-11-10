@@ -180,13 +180,17 @@ fn check_format(files []string) bool {
 }
 
 fn check_vet(files []string) bool {
-	mut dirs := map[string]bool{}
+	// Vet the listed files, grouped by directory. Passing a directory would
+	// recurse into the skipped ones (.cache/, thirdparty/, testdata/).
+	mut dirs := map[string][]string{}
 	for f in files {
-		dirs[os.dir(f)] = true
+		dirs[os.dir(f)] << f
 	}
 	mut ok := true
-	for d, _ in dirs {
-		ok = run('vet ${rel(d)}', ['vet', '-W', d]) && ok
+	for d, fs in dirs {
+		mut args := ['vet', '-W']
+		args << fs
+		ok = run('vet ${rel(d)}', args) && ok
 	}
 	return ok
 }
@@ -212,11 +216,40 @@ fn check_tests(files []string) bool {
 			dirs[os.dir(f)] = true
 		}
 	}
+	have_sdl3 := sdl3_installed()
 	mut ok := true
 	for d, _ in dirs {
+		if !have_sdl3 && needs_sdl3(d) {
+			// Printed, not silent: CI without SDL3 still runs everything else.
+			println('skip test ${rel(d)} (SDL3 not found by pkg-config)')
+			continue
+		}
 		ok = run('test ${rel(d)}', ['-W', 'test', d]) && ok
 	}
 	return ok
+}
+
+// sdl3_installed reports whether pkg-config finds SDL3 (volery.sys.sdl3
+// links it through #pkgconfig).
+fn sdl3_installed() bool {
+	return os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0
+}
+
+// needs_sdl3 reports whether a test directory is the SDL3 binding or
+// imports it.
+fn needs_sdl3(dir string) bool {
+	if rel(dir) == 'sys/sdl3' {
+		return true
+	}
+	for f in os.ls(dir) or { []string{} } {
+		if f.ends_with('.v') {
+			text := os.read_file(os.join_path(dir, f)) or { '' }
+			if text.contains('import volery.sys.sdl3') {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 fn main() {
