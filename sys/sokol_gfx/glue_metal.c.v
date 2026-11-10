@@ -1,5 +1,5 @@
-// V side of glue_metal.m. Only Metal builds compile the glue, so these may
-// only be called inside `$if macos && !volery_gl ?`.
+// V side of glue_metal.m. Builds without the Metal backend link
+// glue_metal_stub.c instead, whose functions abort with a message.
 module sokol_gfx
 
 fn C.volery_mtl_setup(layer voidptr) voidptr

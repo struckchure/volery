@@ -66,3 +66,23 @@ v run spikes/sdl3_sokol -- --frames 80 --resize-test     # resizes at frames 20 
 - **Objective-C through V:** including `glue_metal.m` makes V compile the generated C as Objective-C, which sokol's Metal backend also needs; `#flag -fobjc-arc` as vlib's sokol does.
 - **ARC forbids object pointers in C structs**, so the glue keeps the device, layer, drawable and depth texture in file statics: one surface per process. Phase 5 keys them by window.
 - **Autorelease pools:** `objc_autoreleasePoolPush` / `Pop` (exported by libobjc, not in public headers) wrap each frame, because there is no `NSApplication` run loop draining them.
+
+## T13b: GL on macOS and in the Linux container
+
+```sh
+v -d volery_gl run spikes/sdl3_sokol -- --frames 120                          # GL 4.1 core, macOS
+v run tools/linux.vsh -- v -d volery_gl run spikes/sdl3_sokol -- --frames 120  # GL 4.3 core, llvmpipe
+```
+
+- **Backend choice:** `-d volery_gl` selects `SOKOL_GLCORE` anywhere, and GL is the default on Linux. The window side sets the GL attributes before creating the window (4.1 core on macOS, the newest it offers; 4.3 core elsewhere), creates the context and hands the render side `GlSurface{ swap }`, a closure over `SDL_GL_SwapWindow`. The render side renders to framebuffer 0 and calls `swap` after `commit`.
+- **Shaders:** macOS GL includes `shaders/gen/triangle.glsl410.h`; everything else includes `triangle.h` (Metal, HLSL 5, GLSL 4.30).
+- **Metal stubs:** the render side handles every surface kind in one `match`, so GL and dummy builds link `glue_metal_stub.c`, whose functions abort with a message if ever reached.
+
+**macOS GL result (2026-11-10):** `--frames 120` runs on `glcore` at 1280×960 and exits 0; `--resize-test` sees 1600×1000 and 800×600, exit 0.
+
+**Linux container:** `tools/docker/linux-gl/Dockerfile` (Ubuntu 24.04, arm64 on this Mac): SDL3 `release-3.4.20` built from source (X11 only), V built at `.v-version`, Mesa llvmpipe (`LIBGL_ALWAYS_SOFTWARE=1`) and Xvfb. `tools/linux.vsh` builds the image on first use (tagged by a hash of the Dockerfile and the V pin) and runs the command under `xvfb-run` with the repo mounted at `/src/volery`.
+
+**Linux container result (2026-11-10):** Mesa 25.2.8 llvmpipe (LLVM 20.1.2), GL up to 4.5 core. `--frames 120` runs on `glcore` with a 4.3 core context at 640×480 and exits 0; `--resize-test` sees 800×500 and 400×300, exit 0. `v run tools/linux.vsh -- v run tools/check.vsh` passes every step, including the SDL3 headless tests.
+
+- **`docker run --init` is required.** Without an init process as PID 1, `xvfb-run` never receives Xvfb's ready signal and hangs (it ran for 30 minutes before it was stopped).
+- **The first image build** takes several minutes (SDL3 and V from source); later runs reuse it.

@@ -326,12 +326,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Add the GL path (`-d volery_gl`) and a Docker image for running it on Linux with Mesa's software renderer.
 
 **Acceptance criteria:**
-- [ ] GL 4.1 core on macOS draws the same triangle
-- [ ] `tools/docker/linux-gl/Dockerfile` builds V at the pin and SDL3 from source, with Mesa llvmpipe and Xvfb
-- [ ] `tools/linux.vsh` runs any command in that container with the repo mounted; GL 4.3 core draws there
+- [x] GL 4.1 core on macOS draws the same triangle
+- [x] `tools/docker/linux-gl/Dockerfile` builds V at the pin and SDL3 from source, with Mesa llvmpipe and Xvfb
+- [x] `tools/linux.vsh` runs any command in that container with the repo mounted; GL 4.3 core draws there
 
 **Verification:**
-- [ ] `v -d volery_gl run spikes/sdl3_sokol -- --frames 120`, then the same through `v run tools/linux.vsh -- …`
+- [x] `v -d volery_gl run spikes/sdl3_sokol -- --frames 120`, then the same through `v run tools/linux.vsh -- …`
 
 **Dependencies:** T13a
 **Files:** `sys/sokol_gfx/glue_gl.c`, `spikes/sdl3_sokol/window_side.v`, `tools/docker/linux-gl/Dockerfile`, `tools/linux.vsh`
@@ -339,7 +339,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint D: Drawing works
 
-- [ ] Metal, macOS GL and Linux GL all draw, resize, and exit cleanly
+- [x] Metal, macOS GL and Linux GL all draw, resize, and exit cleanly (pixels checked by readback in T14a)
 - [ ] Review with you
 
 ---

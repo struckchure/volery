@@ -4,7 +4,13 @@ module main
 
 import volery.sys.sokol_gfx as sg
 
-#include "@DIR/../../shaders/gen/triangle.h"
+// macOS stops at GL 4.1, so GL there uses the GLSL 4.10 header; every other
+// target's shaders are in the main header (tools/shaders.vsh).
+$if macos && volery_gl ? {
+	#include "@DIR/../../shaders/gen/triangle.glsl410.h"
+} $else {
+	#include "@DIR/../../shaders/gen/triangle.h"
+}
 
 fn C.triangle_shader_desc(backend sg.Backend) &C.sg_shader_desc
 
@@ -20,7 +26,7 @@ mut:
 
 fn Renderer.new(surface SurfaceHandles, width int, height int) Renderer {
 	mut desc := sg.default_desc()
-	desc.environment.defaults.color_format = .bgra8
+	desc.environment.defaults.color_format = color_format(surface)
 	desc.environment.defaults.depth_format = .depth_stencil
 	desc.environment.defaults.sample_count = 1
 	match surface {
@@ -28,8 +34,12 @@ fn Renderer.new(surface SurfaceHandles, width int, height int) Renderer {
 			desc.environment.metal.device = sg.metal_setup(surface.layer)
 			sg.metal_resize(width, height)
 		}
-		D3d11Surface, GlSurface {
-			panic('render side: only Metal is wired up so far (T13b, T13c)')
+		GlSurface {
+			// Nothing to build: the window side made the context current, and
+			// sokol renders to framebuffer 0.
+		}
+		D3d11Surface {
+			panic('render side: D3D11 is wired up in T13c')
 		}
 	}
 	sg.setup(&desc)
@@ -85,6 +95,15 @@ fn Renderer.new(surface SurfaceHandles, width int, height int) Renderer {
 	}
 }
 
+// color_format is the swapchain's format: the CAMetalLayer is BGRA8; GL's
+// default framebuffer is RGBA8.
+fn color_format(surface SurfaceHandles) sg.PixelFormat {
+	return match surface {
+		MetalSurface { .bgra8 }
+		else { .rgba8 }
+	}
+}
+
 fn (mut r Renderer) resize(width int, height int) {
 	if width == r.width && height == r.height {
 		return
@@ -102,7 +121,7 @@ fn (mut r Renderer) frame() {
 		width:        r.width
 		height:       r.height
 		sample_count: 1
-		color_format: .bgra8
+		color_format: color_format(r.surface)
 		depth_format: .depth_stencil
 	}
 	mut pool := unsafe { nil }

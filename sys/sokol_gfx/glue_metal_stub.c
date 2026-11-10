@@ -1,0 +1,18 @@
+// Stand-ins for glue_metal.m in builds without the Metal backend, so code
+// that handles every surface kind still links. Reaching one is a bug: the
+// window side only hands out Metal surfaces in Metal builds.
+#include <stdio.h>
+#include <stdlib.h>
+
+static void volery_mtl_unavailable(const char* fn) {
+    fprintf(stderr, "volery.sys.sokol_gfx: %s called, but this build has no Metal backend\n", fn);
+    abort();
+}
+
+const void* volery_mtl_setup(void* layer) { (void)layer; volery_mtl_unavailable("metal_setup"); return 0; }
+void volery_mtl_resize(int w, int h) { (void)w; (void)h; volery_mtl_unavailable("metal_resize"); }
+const void* volery_mtl_next_drawable(void) { volery_mtl_unavailable("metal_next_drawable"); return 0; }
+const void* volery_mtl_depth_texture(void) { volery_mtl_unavailable("metal_depth_texture"); return 0; }
+void* volery_mtl_pool_push(void) { volery_mtl_unavailable("metal_pool_push"); return 0; }
+void volery_mtl_pool_pop(void* p) { (void)p; volery_mtl_unavailable("metal_pool_pop"); }
+void volery_mtl_shutdown(void) { volery_mtl_unavailable("metal_shutdown"); }
