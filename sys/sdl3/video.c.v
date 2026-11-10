@@ -23,6 +23,8 @@ fn C.SDL_GetCurrentVideoDriver() &char
 fn C.SDL_CreateWindow(title &char, w i32, h i32, flags u64) &C.SDL_Window
 fn C.SDL_DestroyWindow(window &C.SDL_Window)
 fn C.SDL_ShowWindow(window &C.SDL_Window) bool
+fn C.SDL_SetWindowSize(window &C.SDL_Window, w i32, h i32) bool
+fn C.SDL_SyncWindow(window &C.SDL_Window) bool
 fn C.SDL_GetWindowID(window &C.SDL_Window) u32
 fn C.SDL_GetWindowSizeInPixels(window &C.SDL_Window, w &i32, h &i32) bool
 fn C.SDL_GetWindowProperties(window &C.SDL_Window) u32
@@ -60,6 +62,16 @@ pub fn destroy_window(window &Window) {
 // show_window makes a hidden window visible.
 pub fn show_window(window &Window) bool {
 	return C.SDL_ShowWindow(window)
+}
+
+// set_window_size resizes a window (in window coordinates, not pixels).
+pub fn set_window_size(window &Window, w int, h int) bool {
+	return C.SDL_SetWindowSize(window, i32(w), i32(h))
+}
+
+// sync_window waits until pending window changes (size, position) are applied.
+pub fn sync_window(window &Window) bool {
+	return C.SDL_SyncWindow(window)
 }
 
 // get_window_id returns the id carried by the window's events.

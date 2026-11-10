@@ -285,7 +285,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [x] Generated headers are git-ignored and rebuilt on demand
 
 **Verification:**
-- [ ] Running twice compiles once (done); the triangle shader header is used by T13a (pending T13a)
+- [x] Running twice compiles once; the triangle shader header is used by T13a
 
 **Dependencies:** T9
 **Files:** `tools/shaders.vsh`, `shaders/triangle.glsl`, `shaders/blit.glsl`
@@ -311,11 +311,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Draw a triangle in an SDL3 window on Metal, with SDL3 code and sokol code separated by `SurfaceHandles` as in spec §3.8.
 
 **Acceptance criteria:**
-- [ ] The window side creates the window and the Metal view; the render side builds the device, swapchain and depth texture and draws
-- [ ] Resizing works; `--frames N` exits with code 0
+- [x] The window side creates the window and the Metal view; the render side builds the device, swapchain and depth texture and draws
+- [x] Resizing works (`--resize-test`); `--frames N` exits with code 0
 
 **Verification:**
-- [ ] `v run spikes/sdl3_sokol -- --frames 120`, plus a manual resize
+- [ ] `v run spikes/sdl3_sokol -- --frames 120` (done), plus a manual resize (for Mohammed: run without `--frames` and drag the window edge)
 
 **Dependencies:** T10, T11, T12
 **Files:** `spikes/sdl3_sokol/{main,window_side,render_side}.v`, `sys/sokol_gfx/glue_metal.m`

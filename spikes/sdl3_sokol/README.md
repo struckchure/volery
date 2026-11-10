@@ -45,3 +45,24 @@ Thin `C.` declarations plus one-line wrappers, every C `int` declared as `i32`. 
 - **tcc cannot parse the macOS SDK headers SDL3 pulls in** (`TargetConditionals.h`), so V falls back to `cc` for every SDL3 build. This costs a few seconds per build; Phase 5 can pass `-cc clang` for SDL builds.
 - **CI has no SDL3 yet.** `tools/check.vsh` skips test directories that use `volery.sys.sdl3` when `pkg-config` cannot find SDL3, and prints the skip. The Linux container and CI build SDL3 from source in T13b; Windows uses the release archive in T13c.
 - **Linking SDL2 and SDL3 into one program is not supported** (both export `SDL_Init` and friends).
+
+## T13a: Metal triangle through the window/render split
+
+```sh
+v run tools/shaders.vsh                                  # once
+v run spikes/sdl3_sokol -- --frames 120                  # draws 120 frames, exits 0
+v run spikes/sdl3_sokol -- --frames 80 --resize-test     # resizes at frames 20 and 40
+```
+
+| File | Talks to | Does |
+|---|---|---|
+| `main.v` | neither | `SurfaceHandles` (`MetalSurface`, `D3d11Surface`, `GlSurface`), options, frame loop |
+| `window_side.v` | SDL3 only (`volery.sys.sdl3`) | Window, Metal view, events, drawable size |
+| `render_side.v` | sokol only (`volery.sys.sokol_gfx`) | Device, swapchain, depth texture, triangle pipeline, frames |
+| `sys/sokol_gfx/glue_metal.m` | Metal, QuartzCore | `MTLDevice` on the layer, `nextDrawable` per frame, depth texture resized with the window, one autorelease pool per frame |
+
+**Result (2026-11-10, Apple M4):** `--frames 120` runs on `metal_macos` at 1280×960 drawable pixels (640×480 window, 2× display) and exits 0. `--resize-test` sees the pixel-size events and resizes the depth texture: 1600×1000 and 800×600, exit 0. sokol logs no validation errors. Pixel output is checked by readback in T14a.
+
+- **Objective-C through V:** including `glue_metal.m` makes V compile the generated C as Objective-C, which sokol's Metal backend also needs; `#flag -fobjc-arc` as vlib's sokol does.
+- **ARC forbids object pointers in C structs**, so the glue keeps the device, layer, drawable and depth texture in file statics: one surface per process. Phase 5 keys them by window.
+- **Autorelease pools:** `objc_autoreleasePoolPush` / `Pop` (exported by libobjc, not in public headers) wrap each frame, because there is no `NSApplication` run loop draining them.
