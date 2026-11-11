@@ -405,12 +405,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T10b: easing
 
 **Acceptance criteria:**
-- [ ] `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` ported (carried from T10a)
-- [ ] `EaseFunction` (39 variants), `EasingCurve`, `JumpAt`, easing for every type Bevy eases (shortest-path `Quat`, `Dir3` through rotation arcs)
-- [ ] Bevy's 12 tests in `easing.rs` ported, including `ease_functions_zero_to_one` and `ease_function_inout_deciles`
+- [x] `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` ported (carried from T10a)
+- [x] `EaseFunction` (39 variants), `EasingCurve`, `JumpAt`, easing for every type Bevy eases (shortest-path `Quat`, `Dir3` through rotation arcs)
+- [x] Bevy's 12 tests in `easing.rs` ported, including `ease_functions_zero_to_one` and `ease_function_inout_deciles`
 
 **Verification:**
-- [ ] `v -W test curve`
+- [x] `v -W test curve`
 
 **Dependencies:** T10a
 **Files:** `curve/easing.v`, `curve/easing_test.v`

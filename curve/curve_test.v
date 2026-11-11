@@ -2,10 +2,9 @@
 // (module main) so the adaptors read as they do for users:
 // `curve.map(c, f)`. Calls inside `==`, `if x := …` guards, or with a `…!`
 // argument give the type argument explicitly (`curve.sample[f32](…)`), for
-// the V bug in curve/README.md. Five of lib.rs's 17 tests wait for their types:
-// `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` need
-// `EasingCurve` (T10b); `resampling` and `uneven_resampling` need the
-// resampled sample curves (T11b).
+// the V bug in curve/README.md. Two of lib.rs's 17 tests wait for their
+// types: `resampling` and `uneven_resampling` need the resampled sample curves
+// (T11b).
 module main
 
 import volery.curve
@@ -59,6 +58,91 @@ fn test_function_curves() {
 	if _ := curve.sample[f32](l, -1.0) {
 		assert false
 	}
+}
+
+// lib.rs:1086
+fn test_linear_curve() {
+	start := math.vec2_zero
+	end := math.vec2(1.0, 2.0)
+	c := curve.easing_curve(start, end, curve.ease(.linear))
+	mid := (start + end).div_scalar(2.0)
+	for pair in [curve.Pair[f32, math.Vec2]{0.0, start}, curve.Pair[f32, math.Vec2]{0.5, mid},
+		curve.Pair[f32, math.Vec2]{1.0, end}] {
+		assert c.sample_unchecked(pair.first).abs_diff_eq(pair.second, math.f32_epsilon)
+	}
+}
+
+// lib.rs:1101
+fn test_easing_curves_step() {
+	start := math.vec2_zero
+	end := math.vec2(1.0, 2.0)
+	c := curve.easing_curve(start, end, curve.ease_steps(4, .end))
+	mut cases := []curve.Pair[f32, math.Vec2]{}
+	cases << curve.Pair[f32, math.Vec2]{0.0, start}
+	cases << curve.Pair[f32, math.Vec2]{0.249, start}
+	cases << curve.Pair[f32, math.Vec2]{0.250, math.vec2(0.25, 0.5)}
+	cases << curve.Pair[f32, math.Vec2]{0.499, math.vec2(0.25, 0.5)}
+	cases << curve.Pair[f32, math.Vec2]{0.500, math.vec2(0.5, 1.0)}
+	cases << curve.Pair[f32, math.Vec2]{0.749, math.vec2(0.5, 1.0)}
+	cases << curve.Pair[f32, math.Vec2]{0.750, math.vec2(0.75, 1.5)}
+	cases << curve.Pair[f32, math.Vec2]{1.0, end}
+	for pair in cases {
+		assert c.sample_unchecked(pair.first).abs_diff_eq(pair.second, math.f32_epsilon), 't = ${pair.first}'
+	}
+}
+
+// lib.rs:1123
+fn test_easing_curves_quadratic() {
+	start := math.vec2_zero
+	end := math.vec2(1.0, 2.0)
+	c := curve.easing_curve(start, end, curve.ease(.quadratic_in))
+	mut cases := []curve.Pair[f32, math.Vec2]{}
+	cases << curve.Pair[f32, math.Vec2]{0.0, start}
+	cases << curve.Pair[f32, math.Vec2]{0.25, math.vec2(0.0625, 0.125)}
+	cases << curve.Pair[f32, math.Vec2]{0.5, math.vec2(0.25, 0.5)}
+	cases << curve.Pair[f32, math.Vec2]{1.0, end}
+	for pair in cases {
+		assert c.sample_unchecked(pair.first).abs_diff_eq(pair.second, math.f32_epsilon), 't = ${pair.first}'
+	}
+}
+
+// easing.rs:256-326, the doc examples of `EasingCurve` and `EaseFunction`.
+fn test_easing_doc_examples() {
+	c := curve.easing_curve(f32(2.0), f32(4.0), curve.ease(.linear))
+	if _ := curve.sample[f32](c, -1.0) {
+		assert false
+	}
+	assert curve.sample[f32](c, 0.0)? == 2.0
+	assert curve.sample[f32](c, 0.5)? == 3.0
+	assert curve.sample[f32](c, 1.0)? == 4.0
+	if _ := curve.sample[f32](c, 2.0) {
+		assert false
+	}
+	for pair in [[f32(-1.0), 2.0]!, [f32(0.0), 2.0]!, [f32(0.5), 3.0]!, [f32(1.0), 4.0]!,
+		[f32(2.0), 4.0]!] {
+		assert curve.sample_clamped[f32](c, pair[0]) == pair[1]
+	}
+
+	v := curve.easing_curve(math.vec2(0.0, 4.0), math.vec2(2.0, 8.0), curve.ease(.linear))
+	assert curve.sample_clamped[math.Vec2](v, 0.5) == math.vec2(1.0, 6.0)
+
+	r := curve.easing_curve(math.rot2_degrees(10.0), math.rot2_degrees(20.0), curve.ease(.linear))
+	half := curve.sample_clamped(r, 0.5)
+	want := math.rot2_degrees(15.0)
+	assert approx(half.cos, want.cos, math.f32_epsilon) && approx(half.sin, want.sin, math.f32_epsilon)
+
+	f := curve.ease(.sine_in)
+	g := curve.easing_curve(f32(0.0), f32(1.0), curve.ease(.sine_in))
+	assert curve.sample[f32](f, 0.5)? == curve.sample[f32](g, 0.5)?
+
+	s := curve.ease(.smooth_step)
+	if _ := curve.sample[f32](s, -1.0) {
+		assert false
+	}
+	assert curve.sample[f32](s, 0.0)? == 0.0
+	assert curve.sample[f32](s, 0.5)? == 0.5
+	assert curve.sample[f32](s, 1.0)? == 1.0
+	assert curve.sample_clamped[f32](s, 2.0) == 1.0
 }
 
 // lib.rs:1145

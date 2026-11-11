@@ -1,6 +1,6 @@
 # volery.curve
 
-Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a); easing (T10b), splines (T11a) and sample curves (T11b) follow. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
+Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a) and easing (T10b); splines (T11a) and sample curves (T11b) follow. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
 
 ```sh
 v -W -cc cc test curve
@@ -11,6 +11,8 @@ v -W -cc cc test curve
 | `interval.v` | `Interval` and its errors (Bevy's `interval.rs`) |
 | `curve.v` | The `Curve[T]` interface, sampling, the adaptor functions (`map`, `reverse`, `chain`, …), `Pair` and the errors (Bevy's `lib.rs`: `Curve`, `CurveExt`) |
 | `adaptors.v` | `ConstantCurve`, `FunctionCurve` and the adaptor curve types (Bevy's `adaptors.rs`) |
+| `easing.v` | `EaseFunction`, `EaseKind`, `JumpAt`, `EasingCurve[T]`, `interpolating_curve_unbounded` and the easing formulas (Bevy's `easing.rs`) |
+| `easing_curves.v` | The single-function curves (`SmoothStepCurve`, …), generated from the `EaseKind` list |
 
 ## Design
 
@@ -55,7 +57,26 @@ y := curve.sample(doubled, 0.25) or { 0 } // Bevy: doubled.sample(0.25)
 - **Same arithmetic as Bevy:** the adaptors sample in Bevy's order (`chain_continue` takes its offset as Bevy does, sampling the second curve at the first curve's start), `repeat`/`forever` use `rem_euclid` with Bevy's seam rule, `intersect` orders ends by IEEE 754 total order as `f32::total_cmp`, and `clamp` keeps NaN like Rust's `f32::clamp`.
 - **Deferred:** `CurveResampleExt` (`resample`, `resample_auto`, `resample_uneven`, `resample_uneven_auto`) needs the sample curves and their cores, and comes with T11b. `flip` returns a `FlipCurve` where Bevy returns `impl Curve` (a `map`).
 - **Not provided:** reflection, serde, `Debug`, `TryFrom<RangeInclusive<f32>>` (use `interval(start, end)!`), `PartialOrd` on `Interval`.
-- **Tests:** all 8 of `interval.rs` (`interval_test.v`, internal so it can check `linear_map_to`) and 12 of `lib.rs`'s 17 (`curve_test.v`, external, so it reads `curve.map(…)` as users do), plus tests of our own for the adaptors and errors Bevy does not test (`chain`, `graph`, `zip`, `flip`, `reparametrize_linear`, `reparametrize_by_curve`, `samples`, the error kinds and messages, vector-valued curves). `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` need `EasingCurve` (T10b); `resampling` and `uneven_resampling` need the resampled curves (T11b).
+- **Tests:** all 8 of `interval.rs` (`interval_test.v`, internal so it can check `linear_map_to`) and 12 of `lib.rs`'s 17 (15 since T10b) (`curve_test.v`, external, so it reads `curve.map(…)` as users do), plus tests of our own for the adaptors and errors Bevy does not test (`chain`, `graph`, `zip`, `flip`, `reparametrize_linear`, `reparametrize_by_curve`, `samples`, the error kinds and messages, vector-valued curves). `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` came with `EasingCurve` in T10b; `resampling` and `uneven_resampling` need the resampled curves (T11b).
+
+## Parity notes and divergences (T10b: easing)
+
+`.ref/bevy/crates/bevy_curve/src/easing.rs`.
+
+```v
+c := curve.easing_curve(math.vec2(0, 0), math.vec2(1, 2), curve.ease(.smooth_step))
+p := c.sample_unchecked(0.25)              // Bevy: EasingCurve::new(a, b, EaseFunction::SmoothStep)
+s := curve.ease_steps(4, .start)           // Bevy: EaseFunction::Steps(4, JumpAt::Start)
+e := curve.ease_elastic(50.0)              // Bevy: EaseFunction::Elastic(50.0)
+```
+
+- **`EaseFunction` is an enum plus parameters** (spec §3.5): `EaseKind` names Bevy's 39 variants in snake case (`.smooth_step`, `.exponential_in_out`, `.steps`, `.elastic`), and the `EaseFunction` struct holds the kind with the parameters of the two that take them (`num_steps` and `jump_at` for `.steps`, `omega` for `.elastic`). Build one with `ease(kind)`, `ease_steps(n, jump_at)` or `ease_elastic(omega)`; it is a `Curve[f32]` over the unit interval, and two are equal when kind and parameters are.
+- **Same arithmetic as Bevy:** every formula keeps Bevy's f32 operation order (Bevy's constants such as `LOG2_1023` round to the same f32 from the decimal and through f64; Rust's `4.0 / 11.0` between f32 literals is an f32 division, `fdiv`). `ExponentialIn`/`Out`/`InOut` are Bevy's rescaled forms and hit exactly 0 and 1 (tested); Bevy's `Elastic*` kinds miss 0 and 1 by about 2^-10, and so do ours.
+- **`Ease` is a generic function, not a trait.** `interpolating_curve_unbounded(start, end)` returns an `InterpolatingCurve[T]` defined everywhere, for the types Bevy implements `Ease` for: f32, `Vec2`, `Vec3`, `Vec3A`, `Vec4` (`VectorSpace::lerp`, `a * (1 - t) + b * t`), `Rot2` and `Dir2` (`slerp`), `Quat` (shortest path: `end` is negated when the dot product is negative, then `start` turns about the difference's axis), `Dir3` and `Dir3A` (the rotation arc eased from the identity, applied to `start`), `Isometry2d` and `Isometry3d` (rotation and translation eased separately). Other types are a compile error naming the supported ones. `EasingCurve[T]` samples it at the eased time, as Bevy's does.
+- **Per-sample work:** Bevy's `Quat` easing computes the difference's axis and angle when the curve is built; ours computes them per sample (same operations, same results). Bevy's `EasingCurve` rebuilds the interpolating curve per sample anyway.
+- **`JumpAt`'s `None` is `.@none`** (`none` is a V keyword), and `.end` is declared first so that the zero value is Bevy's `Default`.
+- **Not provided:** `Ease` for tuples and for `Sum<V, W>`, the `EaseVectorSpace` marker trait (V checks the operations when it instantiates), reflection, serde, `Debug`.
+- **Tests:** all 12 of `easing.rs` (`easing_test.v`, internal, as Bevy's use the crate-private `eval`), `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` (carried from T10a, in `curve_test.v`) and the doc examples of `EasingCurve` and `EaseFunction`, plus tests of our own: exact 0 and 1 for the exponential kinds, every kind's ends, zero steps, the `JumpAt` default, the shortest `Quat` path, direction easing, unbounded vector easing.
 
 ### V bug: generic calls inferred from an interface argument
 
