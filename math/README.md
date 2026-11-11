@@ -38,7 +38,7 @@ v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 
 ## T1: generic families versus hand-written types
 
-Apple M4, 16 GB, V 0.5.2 `fe88363`, 2026-11-11. `math/bench/generic_spike.v` defines `Vec3T[T]` with the alias `Vec3T[f32]` and a hand-written f32 `CVec3` with identical method bodies (`@[inline]` on both), and runs the same kernels over 1M elements under `-prod`.
+Apple M4, 16 GB, V 0.5.2 `fe88363`, 2026-11-11. `math/bench/generic_spike.v` defines `Vec3T[T]` with the alias `Vec3T[f32]` and a hand-written f32 `CVec3` with identical method bodies (`@[inline]` on both), and runs the same kernels over 1M elements under `-prod`. A rebuild without `@[inline]` gives the same machine code shape (no calls to the methods; clang inlines them across V's single C file under `-flto`) and the same timings within noise, so Volery leaves `@[inline]` off unless a benchmark shows a win (spec §3.11).
 
 **Run time: identical by construction.** The C that V generates for the two is the same for every kernel (`add`, `dot`, `length`, `normalize`, `cross`) and every method, apart from one extra pair of braces around a `$if` branch and one explicit `(float)` cast on an integer literal that C converts anyway. Timings agree within noise: over three runs each operation's ratio ranged from 0.68 to 1.21, in both directions, which is the variance of this machine at these sizes rather than a difference between the two.
 

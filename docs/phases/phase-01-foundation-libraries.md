@@ -219,6 +219,7 @@ As in Phase 0 (`v fmt`, `v vet`, `-W`, doc comment on every pub item, `unsafe` a
 - glam's and Bevy's method names are kept (`length_squared`, `normalize_or_zero`, `from_rotation_arc`), so ports read like the Rust they came from.
 - Every ported test keeps the upstream test name and cites its source file and line.
 - Approximate comparisons use glam's tolerances (`abs_diff_eq` with glam's epsilons), through one helper per module.
+- **`@[inline]` only where a benchmark shows it helps.** glam marks everything `#[inline]` so that rustc removes the wrappers across crates. V compiles a program into one C file, and under `-prod` (clang `-O3 -flto`) the small methods are inlined without it: measured on 2026-11-11, the T1 kernels built with and without `@[inline]` contain no calls to vector methods (the methods do not even exist as symbols) and run at the same speed within noise. V emits `@[inline]` as C's `inline`, which is only a hint, and debug builds inline nothing either way. So it is left off by default and added only with a measured win, as assembly is (Principle 7).
 
 ## 4. Dependencies
 
