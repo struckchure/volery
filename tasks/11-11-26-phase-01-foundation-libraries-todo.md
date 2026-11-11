@@ -77,11 +77,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** As T2a for `DVec4`, `IVec4`, `UVec4`, `BVec4`, and the scalar f32 `Vec4T[f32]` that T4a's SIMD `Vec4` builds on.
 
 **Acceptance criteria:**
-- [ ] Full glam API, or listed exclusions
-- [ ] glam's `tests/vec4.rs` cases for f64, i32 and u32 ported (f32 runs against the SIMD `Vec4` in T4a)
+- [x] Full glam API, or listed exclusions
+- [x] glam's `tests/vec4.rs` cases for f64, i32 and u32 ported (f32 runs against the SIMD `Vec4` in T4a)
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T2b
 **Files:** `math/vec4.v`, `math/bvec.v`, `math/vec4_test.v`

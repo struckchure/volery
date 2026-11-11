@@ -77,7 +77,16 @@ glam 0.33.12 `src/f32/vec3.rs`, `src/f64/dvec3.rs`, `src/i32/ivec3.rs`, `src/u32
 - **API coverage:** every public glam method of the four types exists, checked by script against glam's sources. The vec3-only ones: `cross` (all four types; wraps for integers), `truncate`, `extend`, `with_z`, `to_homogeneous`, `vec3_from_homogeneous`, `angle_between`, `angle_to(rhs, axis)`, `rotate_x` / `rotate_y` / `rotate_z`, `rotate_axis`, `rotate_towards`, `any_orthogonal_vector`, `any_orthonormal_vector`, `any_orthonormal_pair`, `slerp`.
 - **Swizzles:** the ones Bevy uses that are valid on three components (spec §3.2): `xy`, `xz`, `yx`, `yz`, `zy`, `xyz`, `xzy`, `yzx`, `zxy`.
 - **Quaternion maths before `QuatT`:** `rotate_axis`, `rotate_towards` and `slerp` are `Quat::from_axis_angle(axis, angle) * v` in glam. Until T3c they use a private helper with the same operations in the same order as glam's scalar `Quat::mul_vec3`.
-- **4-component results:** `extend` and `to_homogeneous` return `Vec4T[T]` (`DVec4`, `IVec4`, `UVec4`), and `vec3_from_homogeneous` takes one. For f32 that is `Vec4T[f32]`, which T4a's SIMD-layout `Vec4` builds on.
+- **4-component results:** `extend` and `to_homogeneous` return `Vec4T[T]` (`DVec4`, `IVec4`, `UVec4`), and `vec3_from_homogeneous` takes one. For f32 that is `Vec4T[f32]` until T4a's SIMD-layout `Vec4` (see T2c below).
 - **Excluded:** `as_vec3a` and `to_vec3a` arrive with `Vec3A` in T4a; the `as_i8vec3`, …, `as_usizevec3` conversions for the integer widths Bevy does not enable; the `USES_*` constants.
 - **Tests not ported:** as for `Vec2`, plus the `Quat` comparisons in `test_rotate_axis` (T3c) and everything `Vec3A` / `BVec3A` (T4a). Added beyond glam: `any_orthonormal_pair` is right-handed, `rotate_axis` agrees with `rotate_x/y/z`, the swizzles.
 - **Test helpers are per file:** V compiles each `_test.v` on its own, so `vec3_test.v` repeats `vec2_test.v`'s helpers (`nan_of`, `approx1`, …).
+
+### `DVec4`, `IVec4`, `UVec4`, `BVec4`, and `Vec4T[f32]` (T2c)
+
+glam 0.33.12 `src/f64/dvec4.rs`, `src/i32/ivec4.rs`, `src/u32/uvec4.rs`, `src/bool/bvec4.rs`, and the scalar-math f32 `Vec4` (`src/f32/scalar/vec4.rs`) for `Vec4T[f32]`; tests from `tests/vec4.rs` (`vec4_test.v`, 52 test functions over f64, i32, u32 and `Vec4T[f32]`). Everything listed for `Vec2` above applies in the same way.
+
+- **API coverage:** every public glam method of the three types and of the scalar f32 `Vec4` exists, checked by script against glam's sources. The vec4-only ones: `truncate` (to `Vec3T`), `project` (perspective divide, `vec3_from_homogeneous`), `with_w`.
+- **Swizzles:** the ones Bevy uses (spec §3.2): `xy`, `xz`, `xw`, `yx`, `yz`, `zy`, `zw`, `xyz`, `xzy`, `yzx`, `zxy`.
+- **The f32 `Vec4`:** glam's f32 `Vec4` is one of the eight 16-byte SIMD-layout types, so `Vec4T[f32]` has no alias yet. T4a adds `Vec4`, `vec4(…)`, the `vec4_*` constants, `as_vec4` (on every vector and on `BVec4`) and `BVec4A`, and re-runs glam's f32 tests against it. Until then the f32 methods run on `Vec4T[f32]{…}` and its comparisons return `BVec4`.
+- **Excluded:** the `as_i8vec4`, …, `as_usizevec4` conversions for the integer widths Bevy does not enable; the `USES_*` constants.

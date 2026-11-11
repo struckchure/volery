@@ -52,6 +52,16 @@ fn s_max_value[T]() T {
 	}
 }
 
+// s_min2 is glam's scalar `min`: `a < b ? a : b` (a NaN in `a` yields `b`).
+fn s_min2[T](a T, b T) T {
+	return if a < b { a } else { b }
+}
+
+// s_max2 is glam's scalar `max`: `a > b ? a : b`.
+fn s_max2[T](a T, b T) T {
+	return if a > b { a } else { b }
+}
+
 // --- float helpers -----------------------------------------------------------
 
 fn s_sqrt[T](x T) T {
