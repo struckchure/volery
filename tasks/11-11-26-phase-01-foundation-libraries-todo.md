@@ -444,11 +444,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T12a: `color` RGB-family spaces, `Xyza` and the fixture
 
 **Acceptance criteria:**
-- [ ] `Srgba`, `LinearRgba`, `Hsla`, `Hsva`, `Hwba`, `Xyza` with Bevy's conversion routes, sRGB transfer passing values ≤ 0 through, u8 packing
-- [ ] `test_colors.rs` ported as a V fixture; Bevy's tests in `srgba.rs` (4), `linear_rgba.rs` (4), `hsla.rs` (5), `hsva.rs` (2), `hwba.rs` (2), `xyza.rs` (2) ported
+- [x] `Srgba`, `LinearRgba`, `Hsla`, `Hsva`, `Hwba`, `Xyza` with Bevy's conversion routes, sRGB transfer passing values ≤ 0 through, u8 packing
+- [x] `test_colors.rs` ported as a V fixture; Bevy's tests in `srgba.rs` (4), `linear_rgba.rs` (4), `hsla.rs` (5), `hsva.rs` (2), `hwba.rs` (2), `xyza.rs` (2) ported
 
 **Verification:**
-- [ ] `v -W test color`
+- [x] `v -W test color`
 
 **Dependencies:** T6b
 **Files:** `color/srgba.v`, `color/linear_rgba.v`, `color/hsx.v`, `color/xyza.v`, `color/test_colors.v` (+ tests)
