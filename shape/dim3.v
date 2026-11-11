@@ -776,8 +776,10 @@ pub fn (t Tetrahedron) volume() f32 {
 // --- Extrusion -------------------------------------------------------------------
 
 // Extrusion is a 2D shape extruded along Z into a prism (Bevy's
-// `Extrusion<T>`). `area` and `volume` need `T`'s `area` and `perimeter`
-// (Bevy's `Measured2d` bound) and fail to compile without them.
+// `Extrusion<T>`). `area` and `volume` need `T` to be `Measured2d` (Bevy's
+// bound). V instantiates every method of a generic struct it uses, so an
+// extrusion of a shape without measurements (a `Polyline2d`, say, which has
+// bounding volumes) still compiles; its `area` and `volume` panic.
 pub struct Extrusion[T] {
 pub mut:
 	base_shape T
@@ -791,10 +793,18 @@ pub fn extrusion[T](base_shape T, depth f32) Extrusion[T] {
 
 // area returns the surface area.
 pub fn (e Extrusion[T]) area() f32 {
-	return f32(2) * (e.base_shape.area() + e.half_depth * e.base_shape.perimeter())
+	$if T is Measured2d {
+		return f32(2) * (e.base_shape.area() + e.half_depth * e.base_shape.perimeter())
+	} $else {
+		panic('Extrusion.area: the base shape has no measurements (Measured2d)')
+	}
 }
 
 // volume returns the volume.
 pub fn (e Extrusion[T]) volume() f32 {
-	return f32(2) * e.base_shape.area() * e.half_depth
+	$if T is Measured2d {
+		return f32(2) * e.base_shape.area() * e.half_depth
+	} $else {
+		panic('Extrusion.volume: the base shape has no measurements (Measured2d)')
+	}
 }

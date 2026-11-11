@@ -124,6 +124,17 @@ fn test_generic_call_inferred_from_interface_not_instantiated() {
 	assert res.output.contains('geninfer__pick') || res.output.contains('geninfer__at'), res.output
 }
 
+fn test_option_of_fixed_array_of_generic_struct_or_block_fails() {
+	// Pinned 2026-11-11 (found adding shape's ViewFrustum.corners, Bevy's
+	// `Option<[Vec3; 8]>`). Unwrapping `?[N]V3T[f32]` with `or { … }`
+	// generates C that does not compile. When this starts passing,
+	// `ViewFrustum.corners` can return `?[8]math.Vec3` as Bevy's does
+	// (shape/README.md, T8b).
+	res := build('option_fixed_array_generic.v', ['-cc', 'cc'])
+	assert res.exit_code != 0
+	assert res.output.contains('V3T_f32'), res.output
+}
+
 fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
 	// Pinned 2026-11-11 (found adding math's 16-byte-aligned Vec3A, Vec4,
 	// BVec3A, BVec4A). For tcc, V emits a double dereference of a value

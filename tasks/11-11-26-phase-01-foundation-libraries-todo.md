@@ -366,11 +366,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T8b: 3D bounding volumes, casts, `ViewFrustum`, `HalfSpace`
 
 **Acceptance criteria:**
-- [ ] `Aabb3d` on `Vec3A`, `BoundingSphere`, bounds for every 3D primitive and extrusion, `RayCast3d` with NaN-ignoring min/max, sphere casts, `ViewFrustum`, `HalfSpace`
-- [ ] Bevy's tests in `bounded3d/mod.rs` (24), `bounded3d/primitive_impls.rs` (13), `bounded3d/extrusion.rs` (10), `raycast3d.rs` (8), `view_frustum.rs` (4), `half_space.rs` (1) ported, with and without assembly
+- [x] `Aabb3d` on `Vec3A`, `BoundingSphere`, bounds for every 3D primitive and extrusion, `RayCast3d` with NaN-ignoring min/max, sphere casts, `ViewFrustum`, `HalfSpace`
+- [x] Bevy's tests in `bounded3d/mod.rs` (24), `bounded3d/primitive_impls.rs` (13), `bounded3d/extrusion.rs` (10), `raycast3d.rs` (8), `view_frustum.rs` (4), `half_space.rs` (1) ported, with and without assembly
 
 **Verification:**
-- [ ] `v -W test shape`; `v -W -d volery_scalar_math test shape`
+- [x] `v -W test shape`; `v -W -d volery_scalar_math test shape`
 
 **Dependencies:** T8a
 **Files:** `shape/bounded3d.v`, `shape/bounded3d_impls.v`, `shape/raycast3d.v`, `shape/frustum.v`, tests
