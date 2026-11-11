@@ -140,3 +140,24 @@ fn test_native_queries_are_empty_on_the_dummy_backend() {
 	f := query_features()
 	assert !f.origin_top_left && !f.compute
 }
+
+fn test_read_image_reports_the_dummy_backend() {
+	desc := default_desc()
+	setup(&desc)
+	defer {
+		shutdown()
+	}
+	img := make_image(&ImageDesc{
+		width:        2
+		height:       2
+		pixel_format: .rgba8
+		usage:        C.sg_image_usage{
+			color_attachment: true
+		}
+	})
+	if _ := read_image(img, 2, 2) {
+		assert false, 'the dummy backend has no pixels to read'
+	} else {
+		assert err.msg().contains('dummy backend')
+	}
+}

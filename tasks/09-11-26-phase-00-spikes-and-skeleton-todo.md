@@ -351,12 +351,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Render a four-quadrant pattern offscreen, copy it to the CPU through native handles, blit it to the window, write a PNG, and check pixels.
 
 **Acceptance criteria:**
-- [ ] Metal through `sg_mtl_query_image_info` and a blit on `sg_mtl_command_queue()`; GL through `sg_gl_query_image_info` and `glReadPixels`, rows flipped to top-left
-- [ ] Quadrant-centre pixels match exactly; the PNG is written with vlib `stbi`
-- [ ] The Vulkan limitation is recorded in the README
+- [x] Metal through `sg_mtl_query_image_info` and a blit on `sg_mtl_command_queue()`; GL through `sg_gl_query_image_info` and `glReadPixels`, rows flipped to top-left
+- [x] Quadrant-centre pixels match exactly; the PNG is written with vlib `stbi`
+- [x] The Vulkan limitation is recorded in the README
 
 **Verification:**
-- [ ] `v run spikes/sdl3_sokol -- --frames 3 --readback out.png` exits 0 on Metal, macOS GL and Linux GL, and non-zero when the pattern is altered on purpose
+- [x] `v run spikes/sdl3_sokol -- --frames 3 --readback out.png` exits 0 on Metal, macOS GL and Linux GL, and non-zero when the pattern is altered on purpose
 
 **Dependencies:** Checkpoint D
 **Files:** `sys/sokol_gfx/readback.c.v`, `sys/sokol_gfx/readback_metal.m`, `sys/sokol_gfx/readback_gl.c`, `spikes/sdl3_sokol/main.v`

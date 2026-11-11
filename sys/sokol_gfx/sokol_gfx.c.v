@@ -25,6 +25,7 @@ $if test || volery_sokol_dummy ? {
 	#flag linux -lGL
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/readback_gl.c"
 } $else $if macos {
 	// Including a .m file makes V compile the C output as Objective-C,
 	// which sokol's Metal backend needs as well.
@@ -33,6 +34,7 @@ $if test || volery_sokol_dummy ? {
 	#flag -framework Metal -framework QuartzCore -framework Foundation
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal.m"
+	#include "@DIR/readback_metal.m"
 } $else {
 	$compile_error('volery.sys.sokol_gfx: D3D11 arrives in T13c; build with -d volery_gl for GL')
 }
