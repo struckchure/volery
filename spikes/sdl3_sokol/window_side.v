@@ -37,7 +37,9 @@ fn WindowSide.open(title string, w int, h int) !WindowSide {
 		sdl3.gl_set_attribute(.stencil_size, 8)
 		flags |= sdl3.window_opengl
 	} else {
-		flags |= sdl3.window_metal
+		$if macos {
+			flags |= sdl3.window_metal
+		}
 	}
 	win := sdl3.create_window(title, w, h, flags)
 	if win == unsafe { nil } {
@@ -54,9 +56,11 @@ fn WindowSide.open(title string, w int, h int) !WindowSide {
 		sdl3.gl_make_current(win, side.gl_context)
 		sdl3.gl_set_swap_interval(1)
 	} else {
-		side.metal_view = sdl3.metal_create_view(win)
-		if side.metal_view == unsafe { nil } {
-			return error(sdl3.get_error())
+		$if macos {
+			side.metal_view = sdl3.metal_create_view(win)
+			if side.metal_view == unsafe { nil } {
+				return error(sdl3.get_error())
+			}
 		}
 	}
 	return side
@@ -69,6 +73,12 @@ fn (w &WindowSide) surface() SurfaceHandles {
 			swap: fn [win] () {
 				sdl3.gl_swap_window(win)
 			}
+		}
+	}
+	$if windows {
+		props := sdl3.get_window_properties(w.win)
+		return D3d11Surface{
+			hwnd: sdl3.get_pointer_property(props, sdl3.prop_window_win32_hwnd_pointer)
 		}
 	}
 	return MetalSurface{

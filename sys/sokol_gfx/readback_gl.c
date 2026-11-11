@@ -5,6 +5,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+// On Windows sokol loads GL through its own loader, which declares neither
+// glReadPixels nor GL_PACK_ALIGNMENT. Both are GL 1.1, exported directly
+// by opengl32.dll.
+#if defined(_SOKOL_USE_WIN32_GL_LOADER)
+__declspec(dllimport) void __stdcall glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height,
+    GLenum format, GLenum type, void* pixels);
+#endif
+#ifndef GL_PACK_ALIGNMENT
+#define GL_PACK_ALIGNMENT 0x0D05
+#endif
+
 bool volery_gl_read_image(uint32_t texture, uint32_t target, int width, int height, unsigned char* out) {
     GLint prev_fb = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fb);

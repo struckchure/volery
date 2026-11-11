@@ -6,10 +6,22 @@
 // `i32`: V's `int` is 64-bit on the pinned compiler, and that mismatch is
 // what breaks vlang/sdl's callbacks.
 //
-// SDL3 comes from pkg-config (Homebrew on macOS, a source build on Linux).
+// SDL3 comes from pkg-config (Homebrew on macOS, a source build on Linux)
+// or, on Windows, from the release archive at $SDL3_DIR.
 module sdl3
 
-#pkgconfig --cflags --libs sdl3
+$if windows {
+	// An SDL3 release archive at $SDL3_DIR: the VC zip's SDL3-<version>/
+	// (lib/x64) or the mingw tarball's x86_64-w64-mingw32/ (lib). SDL3.dll
+	// must be on PATH or next to the program.
+	#flag windows -I $env('SDL3_DIR')/include
+	#flag windows -L $env('SDL3_DIR')/lib/x64
+	#flag windows -L $env('SDL3_DIR')/lib
+	#flag windows -lSDL3
+} $else {
+	#pkgconfig --cflags --libs sdl3
+}
+
 #include <SDL3/SDL.h>
 
 pub const init_audio = u32(C.SDL_INIT_AUDIO)

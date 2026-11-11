@@ -1,11 +1,12 @@
 // Readback (spec §3.9): copy an RGBA8 image to the CPU through the native
 // handles, as Bevy's screenshots do. Top-left origin on every backend.
-// Synchronous. D3D11 arrives in T14b; Vulkan has no route for offscreen
-// images upstream (spikes/sdl3_sokol/README.md).
+// Synchronous. Vulkan has no route for offscreen images upstream
+// (spikes/sdl3_sokol/README.md).
 module sokol_gfx
 
 fn C.volery_mtl_read_image(texture voidptr, width i32, height i32, out &u8) bool
 fn C.volery_gl_read_image(texture u32, target u32, width i32, height i32, out &u8) bool
+fn C.volery_d3d11_read_image(texture voidptr, width i32, height i32, out &u8) bool
 fn C.sg_reset_state_cache()
 
 // read_image returns the pixels of an RGBA8 image (`width` × `height`) as
@@ -28,8 +29,13 @@ pub fn read_image(img Image, width int, height int) ![]u8 {
 		if !C.volery_mtl_read_image(info.tex[info.active_slot], i32(width), i32(height), out.data) {
 			return error('read_image: Metal blit failed (image must be RGBA8)')
 		}
+	} $else $if windows {
+		info := C.sg_d3d11_query_image_info(img)
+		if !C.volery_d3d11_read_image(info.tex2d, i32(width), i32(height), out.data) {
+			return error('read_image: D3D11 staging copy failed (image must be RGBA8)')
+		}
 	} $else {
-		return error('read_image: not available on this backend yet')
+		return error('read_image: not available on this backend')
 	}
 	return out
 }

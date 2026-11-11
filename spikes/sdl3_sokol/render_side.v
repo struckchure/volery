@@ -72,7 +72,14 @@ fn Renderer.new(surface SurfaceHandles, width int, height int, quadrants [][]u8,
 			// sokol renders to framebuffer 0.
 		}
 		D3d11Surface {
-			panic('render side: D3D11 is wired up in T13c')
+			if !sg.d3d11_setup(surface.hwnd, width, height) {
+				panic('render side: D3D11 device or swapchain creation failed')
+			}
+			if sg.d3d11_used_warp() {
+				println('render side: no hardware D3D11 device, using WARP')
+			}
+			desc.environment.d3d11.device = sg.d3d11_glue_device()
+			desc.environment.d3d11.device_context = sg.d3d11_glue_device_context()
 		}
 	}
 	sg.setup(&desc)
@@ -197,12 +204,12 @@ fn (r &Renderer) read_back() ![]u8 {
 	return sg.read_image(off.image, off.size, off.size)
 }
 
-// color_format is the swapchain's format: the CAMetalLayer is BGRA8; GL's
-// default framebuffer is RGBA8.
+// color_format is the swapchain's format: the CAMetalLayer and the DXGI
+// swapchain are BGRA8; GL's default framebuffer is RGBA8.
 fn color_format(surface SurfaceHandles) sg.PixelFormat {
 	return match surface {
-		MetalSurface { .bgra8 }
-		else { .rgba8 }
+		MetalSurface, D3d11Surface { .bgra8 }
+		GlSurface { .rgba8 }
 	}
 }
 
@@ -214,7 +221,8 @@ fn (mut r Renderer) resize(width int, height int) {
 	r.height = height
 	match r.surface {
 		MetalSurface { sg.metal_resize(width, height) }
-		else {}
+		D3d11Surface { sg.d3d11_resize(width, height) }
+		GlSurface {}
 	}
 }
 
@@ -233,7 +241,11 @@ fn (mut r Renderer) frame() {
 			sc.metal.current_drawable = sg.metal_next_drawable()
 			sc.metal.depth_stencil_texture = sg.metal_depth_texture()
 		}
-		else {}
+		D3d11Surface {
+			sc.d3d11.render_view = sg.d3d11_render_view()
+			sc.d3d11.depth_stencil_view = sg.d3d11_depth_stencil_view()
+		}
+		GlSurface {}
 	}
 	if off := r.offscreen {
 		mut opass := sg.Pass{
@@ -275,8 +287,8 @@ fn (mut r Renderer) frame() {
 	sg.commit()
 	match r.surface {
 		MetalSurface { sg.metal_pool_pop(pool) }
+		D3d11Surface { sg.d3d11_present() }
 		GlSurface { r.surface.swap() }
-		else {}
 	}
 }
 
@@ -284,6 +296,7 @@ fn (mut r Renderer) shutdown() {
 	sg.shutdown()
 	match r.surface {
 		MetalSurface { sg.metal_shutdown() }
-		else {}
+		D3d11Surface { sg.d3d11_shutdown() }
+		GlSurface {}
 	}
 }

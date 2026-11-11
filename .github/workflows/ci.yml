@@ -43,3 +43,109 @@ jobs:
         run: |
           v version
           v run tools/check.vsh
+
+  # Graphics on Windows (T13c, T14b): the SDL3 + sokol spike on D3D11 and GL.
+  # GitHub's Windows runners have no GPU: D3D11 falls back to WARP inside
+  # the glue, and GL runs on Mesa's llvmpipe (opengl32.dll next to the
+  # program). Runs on main pushes and manual dispatch only.
+  windows-graphics:
+    name: Graphics (Windows, D3D11 + GL)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      V_MACOS_V3_NO_FALLBACK: "1"
+      SDL3_VERSION: 3.4.20
+      SDL3_SHA256: d2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe6669595dc29cd9ed
+      MESA_VERSION: 26.2.6
+      MESA_SHA256: da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned V commit
+        id: pin
+        run: echo "sha=$(tr -d '[:space:]' < .v-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache V build
+        id: cache-v
+        uses: actions/cache@v4
+        with:
+          path: ~/v
+          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}
+
+      - name: Clone V at the pinned commit
+        if: steps.cache-v.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/vlang/v ~/v
+          git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
+
+      - name: Build V
+        if: steps.cache-v.outputs.cache-hit != 'true'
+        shell: cmd
+        run: cd /d %USERPROFILE%\v && make.bat
+
+      - name: Add V to PATH
+        run: |
+          cygpath -w "$HOME/v" >> "$GITHUB_PATH"
+          "$HOME/v/v" version
+          gcc --version | head -1
+
+      - name: Fetch SDL3 (mingw release archive, sha256-checked)
+        run: |
+          f="SDL3-devel-${SDL3_VERSION}-mingw.tar.gz"
+          curl -fsSL -o "$f" "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/$f"
+          echo "${SDL3_SHA256}  $f" | sha256sum -c -
+          tar xzf "$f"
+          echo "SDL3_DIR=$(cygpath -w "$PWD/SDL3-${SDL3_VERSION}/x86_64-w64-mingw32")" >> "$GITHUB_ENV"
+
+      - name: Fetch Mesa for Windows (llvmpipe, sha256-checked)
+        run: |
+          f="mesa3d-${MESA_VERSION}-release-mingw.7z"
+          curl -fsSL -o "$f" "https://github.com/pal1000/mesa-dist-win/releases/download/${MESA_VERSION}/$f"
+          echo "${MESA_SHA256}  $f" | sha256sum -c -
+          7z x -y -omesa "$f" > /dev/null
+
+      - name: Compile shaders
+        run: |
+          v run tools/deps.vsh
+          v run tools/shaders.vsh
+
+      - name: Build the spike (D3D11 and GL)
+        run: |
+          mkdir -p build/d3d11 build/gl
+          v -cc gcc -subsystem console -o build/d3d11/spike.exe spikes/sdl3_sokol
+          v -cc gcc -subsystem console -d volery_gl -o build/gl/spike.exe spikes/sdl3_sokol
+          cp "$(cygpath -u "$SDL3_DIR")/bin/SDL3.dll" build/d3d11/
+          cp "$(cygpath -u "$SDL3_DIR")/bin/SDL3.dll" build/gl/
+          # The mingw build of mesa-dist-win carries the GL DLLs; the msvc build
+          # of 26.2.6 has none.
+          cp mesa/x64/opengl32.dll mesa/x64/libgallium_wgl.dll build/gl/
+
+      - name: D3D11 (WARP)
+        run: |
+          build/d3d11/spike.exe --frames 120
+          build/d3d11/spike.exe --frames 3 --readback readback-d3d11.png
+          if build/d3d11/spike.exe --frames 3 --readback broken-d3d11.png --break-pattern; then
+            echo "the broken pattern passed the readback check"; exit 1
+          fi
+
+      - name: GL 4.3 core (Mesa llvmpipe)
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          build/gl/spike.exe --frames 120
+          build/gl/spike.exe --frames 3 --readback readback-gl-windows.png
+          if build/gl/spike.exe --frames 3 --readback broken-gl.png --break-pattern; then
+            echo "the broken pattern passed the readback check"; exit 1
+          fi
+
+      - name: Upload readback images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readback-windows
+          path: readback-*.png
+          if-no-files-found: warn

@@ -367,9 +367,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Write the D3D11 swapchain glue following sokol_app's D3D11 code, with a WARP fallback, and add a Windows CI job that runs the triangle spike on D3D11 and GL.
 
 **Acceptance criteria:**
-- [ ] Device and flip-model swapchain on the window's HWND; render-target and depth views; resize; `Present`
-- [ ] The CI job installs the SDL3 release archive, builds the spike, and runs `--frames 120` on D3D11 (WARP) and GL
-- [ ] GPU jobs run on `main` pushes and manual dispatch only
+- [x] Device and flip-model swapchain on the window's HWND; render-target and depth views; resize; `Present` (written; cross-compiles with mingw-w64; runs in CI after your push)
+- [x] The CI job installs the SDL3 release archive, builds the spike, and runs `--frames 120` on D3D11 (WARP) and GL (`windows-graphics`; actionlint clean; not run yet)
+- [x] GPU jobs run on `main` pushes and manual dispatch only
 
 **Verification:**
 - [ ] A green Windows run on `struckchure/volery` (push with your OK)

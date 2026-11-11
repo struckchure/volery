@@ -108,3 +108,17 @@ All three PNGs have identical pixels (the Linux and macOS GL files are byte-iden
 
 - **Orientation:** the pattern is drawn in clip space (+y up on every backend). Metal stores the top row first; GL stores the bottom row first, so the GL glue flips rows. The blit shader gets `bottom_left` from `sg_features.origin_top_left` so the window shows the image the same way up everywhere. The window image is checked by eye only: the swapchain is not read back.
 - **Ordering:** Metal readback runs after `sg_commit` on sokol's own command queue, so the copy follows the frame's work without extra synchronisation.
+
+## T13c and T14b: D3D11 (written; runs in Windows CI)
+
+| File | Does |
+|---|---|
+| `sys/sokol_gfx/glue_d3d11.c` | Following sokol_app's D3D11 code: hardware device, **WARP when there is none** (CI); flip-model swapchain (`FLIP_DISCARD`, 2 buffers, BGRA8) on the window's HWND from SDL's properties; back-buffer render-target view; D24S8 depth texture; `ResizeBuffers` on resize; `Present(1, 0)` |
+| `sys/sokol_gfx/readback_d3d11.c` | `sg_d3d11_query_image_info` → texture; staging copy on `sg_d3d11_device_context()`; map; copy rows honouring `RowPitch` |
+| `glue_d3d11_stub.c`, `glue_metal_stub.c` | Every build links one backend's glue and aborting stubs for the others, so render code handles every surface kind in one `match` |
+
+**Verified so far (2026-11-11):** both Windows builds of the spike (D3D11 and `-d volery_gl`) cross-compile and link with mingw-w64 in the Linux container, against SDL3 3.4.20's mingw release archive. Cross-compiling found one real bug: sokol's Windows GL loader declares neither `glReadPixels` nor `GL_PACK_ALIGNMENT` (both GL 1.1), so `readback_gl.c` declares them on Windows. Running them needs Windows: the `windows-graphics` job in `.github/workflows/ci.yml` builds V at the pin, fetches SDL3's mingw archive and Mesa 26.2.6 for Windows (both sha256-pinned), builds with mingw-w64 gcc, and runs `--frames 120`, the readback check and the `--break-pattern` failure check on D3D11 (WARP) and on GL (Mesa llvmpipe). The readback PNGs are uploaded as an artifact. It runs on `main` pushes and manual dispatch only.
+
+- **Toolchain:** mingw-w64 gcc with SDL3's mingw archive, the combination verified by cross-compiling. `sys/sdl3` also accepts the VC archive layout (`lib/x64`) for MSVC users.
+- **Mesa for Windows:** only the mingw build of mesa-dist-win 26.2.6 ships `opengl32.dll` and `libgallium_wgl.dll`; the msvc build has no GL DLLs.
+- **Console subsystem:** the GL build links as a GUI program by default, which would hide its output in CI; the job passes `-subsystem console`.
