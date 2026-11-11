@@ -23,12 +23,12 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 |---|---|---|---|
 | `math` | glam types (§3.2), `Dir2/3/3A/4`, `Rot2`, `Isometry2d/3d`, `Rect/IRect/URect`, `FloatOrd`, `ops`, `CompassQuadrant/Octant`, `AspectRatio`, `FloatExt`, `smooth_nudge`, `Affine3` GPU packing, right-handed projections | `bevy_math` + glam | 82 (`bevy_math`) + glam's tests for the enabled types (glam has about 700 test cases; some cover integer widths Bevy does not enable) |
 | `shape` | 2D and 3D primitives, `Measured2d/3d`, bounding volumes, ray and volume casts, `ViewFrustum`, `HalfSpace`, polygon simplicity, shape sampling, `UniformMeshSampler` | `bevy_shape` | 152 |
-| `curve` | `Curve[T]` interface and adaptors, the 39 easing functions and `EasingCurve`, cubic and rational splines, `SampleCurve` / `UnevenSampleCurve` and their cores | `bevy_curve` | 61 |
+| `curve` | `Curve[T]` interface and adaptors, the 39 easing functions and `EasingCurve`, cubic and rational splines, `SampleCurve` / `UnevenSampleCurve` and their cores | `bevy_curve` | 50 (the other 11 test derivatives, deferred) |
 | `color` | The 13 colour spaces, `Color` sum type, conversions along Bevy's routes, mixing, hue, alpha, luminance, primaries, `css` / `tailwind` / `basic` palettes, hex | `bevy_color` | 54 + the `test_colors.rs` fixture |
 | `log` | Levels, targets, filter strings (`RUST_LOG` / `VOLERY_LOG` syntax), sinks, spans, `*_once`, `NO_COLOR` | `bevy_log` | none upstream; our own |
-| `time` | `Time[T]` with `Real`, `Virtual`, `Fixed` contexts, `Timer`, `TimerMode`, `Stopwatch`, `TimeUpdateStrategy` (types and update logic only) | `bevy_time` | 33 (the ones that do not need an App) |
-| `platform` | Monotonic `Instant`, `preferences_dir`, the hashing helpers later phases need (`Hashed[T]`, fixed-seed hash of bytes) | `bevy_platform` | the `dirs` and `hash` tests |
-| `utils` | `once` helpers, `AtomicId` counters | `bevy_utils` | 2 |
+| `time` | `Time[T]` with `Real`, `Virtual`, `Fixed` contexts, `Timer`, `TimerMode`, `Stopwatch`, `TimeUpdateStrategy` (types and update logic only) | `bevy_time` | 28 (`time`, `real`, `virt`, `fixed`, `timer`; the other 5 need an App) |
+| `platform` | Monotonic `Instant`, `preferences_dir`, the hashing helpers later phases need (`Hashed[T]`, fixed-seed hash of bytes) | `bevy_platform` | 1 (`dirs/linux.rs`) + our own |
+| `utils` | `once` helpers, `AtomicId` counters | `bevy_utils` | none in scope (its 2 test `TypeIdMap`, deferred); our own |
 
 ### Out of scope
 
@@ -251,7 +251,7 @@ Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and
 | Gate | Passes when | Blocks |
 |---|---|---|
 | A1 — math parity | glam's tests for every enabled type and `bevy_math`'s 82 tests pass in the NEON, SSE2 and scalar builds | Phase 2 (`transform`, `time` users) |
-| A2 — shape, curve, color parity | All in-scope Bevy tests pass (152, 61, 54 + fixture) | Phases 5–7 |
+| A2 — shape, curve, color parity | All in-scope Bevy tests pass (152, 50, 54 + fixture) | Phases 5–7 |
 | A3 — log, time, platform, utils | Ported and own tests pass; `Time` behaviour rows in §3.8 each have a test | Phase 2 |
 | A4 — performance | Every SIMD operation in the benchmark set is at least as fast as the scalar build; generic families within 5% of concrete code (T1) | — (a miss needs an explanation and a plan) |
 | A5 — checks | `tools/check.vsh` green, including the scalar-math step, locally, in the Linux container and in CI | Phase 2 |

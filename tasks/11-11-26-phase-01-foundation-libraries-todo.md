@@ -1,0 +1,530 @@
+# Phase 1 tasks
+
+Plan: [tasks/11-11-26-phase-01-foundation-libraries-plan.md](11-11-26-phase-01-foundation-libraries-plan.md) · Spec: [docs/phases/phase-01-foundation-libraries.md](../docs/phases/phase-01-foundation-libraries.md)
+
+Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files, M = 3–5 files. Upstream paths: glam = `~/.cargo/registry/src/*/glam-0.33.12`, Bevy = `.ref/bevy/crates`.
+
+---
+
+## Part A: `math` core types
+
+### T1: Generic family spike and `math` skeleton
+
+**Description:** Decide, with numbers, whether the scalar families are V generics with aliases (spec §3.2), and set up the `math` module: README, test helper, `ops`, constant and constructor conventions.
+
+**Acceptance criteria:**
+- [ ] `Vec3T[T]` (aliases `Vec3`, `DVec3`, `IVec3`, `UVec3`) and a hand-written concrete f32 `Vec3` compared under `-prod` over 1M elements: add, dot, length, normalize, cross; plus build time of a test file that uses about 50 methods on four aliases
+- [ ] Decision per family written in `math/README.md` (generics kept if within 5% run time and the build cost is proportionate)
+- [ ] `math/ops.v` (f32 and f64 transcendentals through one place), `abs_diff_eq` test helper with glam's tolerances, the `vec3(…)` / `vec3_x` convention
+
+**Verification:**
+- [ ] `v run tools/bench.vsh math` prints the comparison; numbers in the README
+- [ ] Review with you (Checkpoint A)
+
+**Dependencies:** None
+**Files:** `math/math.v`, `math/ops.v`, `math/testing.v`, `math/bench/generic_spike.v`, `math/README.md`, `tools/bench.vsh`
+**Size:** M
+
+### T2a: `Vec2T` and `BVec2`
+
+**Description:** The full glam 0.33 API of `Vec2`, `DVec2`, `IVec2`, `UVec2` and `BVec2` as one generic plus aliases: constructors, constants, operators, scalar methods, float-only and integer-only methods (rejected at compile time on the wrong type), the spec's swizzles, `with_*`, `extend`.
+
+**Acceptance criteria:**
+- [ ] Every public glam method of `Vec2`, `DVec2`, `IVec2`, `UVec2`, `BVec2` exists, or is listed in the README as excluded with the reason (feature Bevy disables)
+- [ ] glam's `tests/vec2.rs` cases for f32, f64, i32 and u32 ported (same names, same values)
+- [ ] Integer-only and float-only methods fail to compile on the other kind (one negative-compile test each)
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T1
+**Files:** `math/vec2.v`, `math/bvec.v`, `math/vec2_test.v`, `math/README.md`
+**Size:** M
+
+### T2b: `Vec3T` and `BVec3`
+
+**Description:** As T2a for `Vec3`, `DVec3`, `IVec3`, `UVec3`, `BVec3`, including `cross`, `any_orthogonal_vector`, `any_orthonormal_pair`, `truncate`.
+
+**Acceptance criteria:**
+- [ ] Full glam API, or listed exclusions
+- [ ] glam's `tests/vec3.rs` cases for the four element types ported
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T2a
+**Files:** `math/vec3.v`, `math/bvec.v`, `math/vec3_test.v`
+**Size:** M
+
+### T2c: `Vec4T` and `BVec4`
+
+**Description:** As T2a for `DVec4`, `IVec4`, `UVec4`, `BVec4`, and the scalar f32 `Vec4T[f32]` that T4a's SIMD `Vec4` builds on.
+
+**Acceptance criteria:**
+- [ ] Full glam API, or listed exclusions
+- [ ] glam's `tests/vec4.rs` cases for f64, i32 and u32 ported (f32 runs against the SIMD `Vec4` in T4a)
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T2b
+**Files:** `math/vec4.v`, `math/bvec.v`, `math/vec4_test.v`
+**Size:** M
+
+### T3a: `Mat2T` and `Mat3T`
+
+**Description:** Column-major `Mat2T[T]` (`DMat2`) and `Mat3T[T]` (`Mat3`, `DMat3`) with glam's API: construction from columns, angles, scale, quaternions; transpose, determinant, inverse, `mul_vec*`, `mul_mat*`, `transform_point2` / `transform_vector2`.
+
+**Acceptance criteria:**
+- [ ] Full glam API for `DMat2`, `Mat3`, `DMat3`, or listed exclusions
+- [ ] glam's `tests/mat2.rs` (f64) and `tests/mat3.rs` (f32, f64) cases ported
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T2c
+**Files:** `math/mat2.v`, `math/mat3.v`, `math/mat2_test.v`, `math/mat3_test.v`
+**Size:** M
+
+### T3b: `Mat4T` and projections
+
+**Description:** `Mat4T[T]` (`DMat4`, and the scalar base for `Mat4`) with glam's API, including `look_at_rh/lh`, `perspective_*`, `orthographic_*`, `to_scale_rotation_translation`, `project_point3`.
+
+**Acceptance criteria:**
+- [ ] Full glam API for `DMat4`, or listed exclusions
+- [ ] glam's `tests/mat4.rs` (f64) and `tests/camera.rs` cases ported
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T3a
+**Files:** `math/mat4.v`, `math/mat4_test.v`, `math/camera_test.v`
+**Size:** M
+
+### T3c: `QuatT` and `EulerRot`
+
+**Description:** `QuatT[T]` (`DQuat`, scalar base for `Quat`) and `EulerRot` with glam's API: axis-angle, rotation arcs, Euler conversions for all orders, `slerp`, `lerp`, `mul_vec3`, `angle_between`, `rotate_towards`.
+
+**Acceptance criteria:**
+- [ ] Full glam API for `DQuat` and `EulerRot`, or listed exclusions
+- [ ] glam's `tests/quat.rs` (f64) and `tests/euler.rs` cases ported
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T3b
+**Files:** `math/quat.v`, `math/euler.v`, `math/quat_test.v`, `math/euler_test.v`
+**Size:** M
+
+### T3d: `Affine2T` and `Affine3T`
+
+**Description:** `Affine2T[T]` (`DAffine2`) and `Affine3T[T]` (`Affine3`, `DAffine3`) with glam's API.
+
+**Acceptance criteria:**
+- [ ] Full glam API, or listed exclusions
+- [ ] glam's `tests/affine2.rs` and `tests/affine3.rs` cases for these types ported
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T3c
+**Files:** `math/affine2.v`, `math/affine3.v`, `math/affine2_test.v`, `math/affine3_test.v`
+**Size:** M
+
+## Checkpoint A: generic families
+
+- [ ] After T1: numbers and decision reviewed with you before T2a
+- [ ] After T3d: every scalar type passes glam's tests for the element types that apply
+
+---
+
+## Part B: SIMD types and Bevy's additions
+
+### T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (scalar path)
+
+**Description:** The SIMD vector types as concrete 16-byte-aligned structs with glam's layout and full API, implemented in plain f32 first (the code `-d volery_scalar_math` will use).
+
+**Acceptance criteria:**
+- [ ] `sizeof` and alignment match glam (16 bytes, 16-byte aligned) and are pinned by a test
+- [ ] Full glam API, or listed exclusions; conversions to and from `Vec3` / `Vec4T`
+- [ ] glam's `tests/vec3.rs` (`Vec3A`) and `tests/vec4.rs` (f32) cases pass
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T3d
+**Files:** `math/vec3a.v`, `math/vec4_f32.v`, `math/bvec_a.v`, `math/vec3a_test.v`
+**Size:** M
+
+### T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (scalar path)
+
+**Description:** The aligned f32 quaternion and matrix types, in plain f32.
+
+**Acceptance criteria:**
+- [ ] Layout pinned by tests; full glam API, or listed exclusions
+- [ ] glam's f32 cases of `quat.rs`, `mat2.rs`, `mat3.rs` (`Mat3A`), `mat4.rs`, `camera.rs` pass
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T4a
+**Files:** `math/quat_f32.v`, `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/simd_mat_test.v`
+**Size:** M
+
+### T4c: `Affine2`, `Affine3A` (scalar path)
+
+**Acceptance criteria:**
+- [ ] Layout pinned; full glam API, or listed exclusions
+- [ ] glam's f32 cases of `affine2.rs` and `affine3.rs` (`Affine3A`) pass
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T4b
+**Files:** `math/affine2_f32.v`, `math/affine3a.v`, `math/simd_affine_test.v`
+**Size:** S
+
+### T5a: NEON backend for the vector and quaternion types
+
+**Description:** `$if arm64 && !volery_scalar_math ?` paths for `Vec3A`, `Vec4`, `Quat` and the bool masks, following glam's `src/f32/neon/*.rs` operation by operation.
+
+**Acceptance criteria:**
+- [ ] Every operation glam implements with NEON has a NEON path here; the rest share the scalar code, as in glam
+- [ ] All T4a and T4b tests pass in the NEON and the scalar build
+
+**Verification:**
+- [ ] `v -W test math` and `v -W -d volery_scalar_math test math`; also `v run tools/linux.vsh -- v -W test math`
+
+**Dependencies:** T4c
+**Files:** `math/neon.c.v`, `math/vec3a.v`, `math/vec4_f32.v`, `math/quat_f32.v`
+**Size:** M
+
+### T5b: NEON backend for the matrix and affine types
+
+**Acceptance criteria:**
+- [ ] NEON paths for `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A` where glam has them
+- [ ] All `math` tests pass in the NEON and the scalar build
+
+**Verification:**
+- [ ] As T5a
+
+**Dependencies:** T5a
+**Files:** `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/affine2_f32.v`, `math/affine3a.v`
+**Size:** M
+
+### T5c: SSE2 backend, tested in an amd64 container
+
+**Description:** `$if amd64 && !volery_scalar_math ?` paths following glam's `src/f32/sse2/*.rs`; `tools/linux.vsh --amd64` runs the container under emulation so SSE2 is tested before a push.
+
+**Acceptance criteria:**
+- [ ] SSE2 paths for the eight SIMD types where glam has them
+- [ ] All `math` tests pass on amd64 (SSE2 and scalar)
+
+**Verification:**
+- [ ] `v run tools/linux.vsh --amd64 -- v -W test math`; the Linux CI job after your next push
+
+**Dependencies:** T5b
+**Files:** `math/sse2.c.v`, the eight SIMD type files, `tools/linux.vsh`
+**Size:** M
+
+### T5d: `math` benchmarks and the scalar-math check step
+
+**Acceptance criteria:**
+- [ ] The spec §6 benchmark set, SIMD build against scalar build, in `math/README.md` with machine details
+- [ ] `tools/check.vsh` runs `math` (and later `shape`) tests a second time with `-d volery_scalar_math`
+
+**Verification:**
+- [ ] `v run tools/bench.vsh math`; `v run tools/check.vsh` shows the scalar step
+
+**Dependencies:** T5c
+**Files:** `math/bench/*.v`, `tools/bench.vsh`, `tools/check.vsh`, `math/README.md`
+**Size:** M
+
+### T6a: `Dir*`, `Rot2`, `FloatOrd`, `FloatExt`, `ops`
+
+**Description:** Bevy's direction types with their error kinds, debug length checks and `fast_renormalize`; `Rot2`; `FloatOrd`; `FloatExt`; `StableInterpolate` methods.
+
+**Acceptance criteria:**
+- [ ] Bevy's tests in `direction.rs` (13), `rotation2d.rs` (13), `float_ord.rs` (4), `common_traits.rs` (3) ported
+- [ ] `dir3(v) !Dir3` reports `zero`, `infinite` or `nan` as Bevy classifies them
+
+**Verification:**
+- [ ] `v -W test math`
+
+**Dependencies:** T5d
+**Files:** `math/direction.v`, `math/rotation2d.v`, `math/float_ord.v`, `math/common.v`, tests
+**Size:** M
+
+### T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
+
+**Acceptance criteria:**
+- [ ] Bevy's tests in `isometry.rs` (12), `rects/rect.rs` (7), `rects/irect.rs` (5), `rects/urect.rs` (5), `compass.rs` (20) ported, plus `aspect_ratio` and `Affine3` packing tests of our own
+- [ ] All 82 `bevy_math` tests pass in every build
+
+**Verification:**
+- [ ] `v -W test math`; scalar build; `tools/linux.vsh` (arm64 and amd64)
+
+**Dependencies:** T6a
+**Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/proj.v`, tests
+**Size:** M
+
+## Checkpoint B: `math` done (gate A1)
+
+- [ ] glam's and `bevy_math`'s tests pass in the NEON, SSE2 and scalar builds
+- [ ] Benchmark table in `math/README.md`; every SIMD row at least as fast as scalar, or explained
+- [ ] Review with you
+
+---
+
+## Part C: `log`, `time`, `platform`, `utils`
+
+### T14: `log`
+
+**Description:** Spec §3.7: a global logger, targets, filter strings, sinks, spans, `*_once`, `NO_COLOR`, reset for tests.
+
+**Acceptance criteria:**
+- [ ] Filter parsing follows Bevy's rules: default level, then directives; `RUST_LOG` then `VOLERY_LOG` appended so the environment wins per target; a bad value is reported and ignored
+- [ ] Spans nest and the stderr sink prints the span path; `warn_once` fires once per call site; `-d volery_log_max_info` removes debug and trace calls
+- [ ] Installing twice reports an error, does not panic
+
+**Verification:**
+- [ ] `v -W test log` (tests capture output through a test sink)
+
+**Dependencies:** T1
+**Files:** `log/log.v`, `log/filter.v`, `log/sink.v`, `log/span.v`, `log/log_test.v`
+**Size:** M
+
+### T15: `time`
+
+**Description:** Spec §3.8: `Time[T]` with `Real`, `Virtual`, `Fixed`; `Timer`, `TimerMode`, `Stopwatch`; `TimeUpdateStrategy`.
+
+**Acceptance criteria:**
+- [ ] Bevy's tests in `time.rs` (6), `real.rs` (3), `virt.rs` (7), `fixed.rs` (3), `timer.rs` (9) ported
+- [ ] One test per behaviour row in spec §3.8 (first delta 0, `max_delta` clamp, pause and speed, 64 Hz fixed with overstep, hourly wrap, repeating timer overflow)
+- [ ] `Timer` and `Stopwatch` hold no references (`isreftype` false)
+
+**Verification:**
+- [ ] `v -W test time`
+
+**Dependencies:** T1
+**Files:** `time/time.v`, `time/real.v`, `time/virt.v`, `time/fixed.v`, `time/timer.v` (+ tests)
+**Size:** M
+
+### T16: `platform` and `utils`
+
+**Acceptance criteria:**
+- [ ] `Instant`, `preferences_dir()` with Bevy's per-OS rules (Linux test `empty_is_not_absolute` ported), `Hashed[T]`, `fixed_hash`
+- [ ] `utils.once` (first call per key true, thread-safe), `AtomicId` (unique, increasing)
+
+**Verification:**
+- [ ] `v -W test platform utils`
+
+**Dependencies:** T1
+**Files:** `platform/*.v`, `utils/*.v` (+ tests)
+**Size:** M
+
+## Checkpoint C: Phase 2 prerequisites (gates A1, A3)
+
+- [ ] Tests pass; every `Time` behaviour row in spec §3.8 has a test
+- [ ] Review with you; Phase 2's spec can start from here
+
+---
+
+## Part D: `shape`, `curve`, `color`
+
+### T7a: `shape` 2D primitives, measurements, polygon simplicity, inset
+
+**Acceptance criteria:**
+- [ ] The 2D primitives of `dim2.rs` with their methods, `Measured2d`, `Inset`, `is_polygon_simple` (Shamos–Hoey)
+- [ ] Bevy's tests in `dim2.rs` (22), `polygon.rs` (2) and `inset` ported
+
+**Verification:**
+- [ ] `v -W test shape`
+
+**Dependencies:** T6b
+**Files:** `shape/dim2.v`, `shape/polygon.v`, `shape/inset.v`, `shape/dim2_test.v`
+**Size:** M
+
+### T7b: `shape` 3D primitives and measurements
+
+**Acceptance criteria:**
+- [ ] The 3D primitives of `dim3.rs`, `Measured3d`, `Extrusion[T]`, `Ray2d` / `Ray3d`
+- [ ] Bevy's tests in `dim3.rs` (16) and `ray.rs` (2) ported
+
+**Verification:**
+- [ ] `v -W test shape`
+
+**Dependencies:** T7a
+**Files:** `shape/dim3.v`, `shape/ray.v`, `shape/dim3_test.v`
+**Size:** M
+
+### T8a: 2D bounding volumes and casts
+
+**Acceptance criteria:**
+- [ ] `Aabb2d`, `BoundingCircle`, `aabb_2d` / `bounding_circle` for every 2D primitive, `RayCast2d`, `AabbCast2d`, `BoundingCircleCast`
+- [ ] Bevy's tests in `bounded2d/mod.rs` (24), `bounded2d/primitive_impls.rs` (16), `raycast2d.rs` (8) ported
+
+**Verification:**
+- [ ] `v -W test shape`
+
+**Dependencies:** T7b
+**Files:** `shape/bounded2d.v`, `shape/bounded2d_impls.v`, `shape/raycast2d.v`, tests
+**Size:** M
+
+### T8b: 3D bounding volumes, casts, `ViewFrustum`, `HalfSpace`
+
+**Acceptance criteria:**
+- [ ] `Aabb3d` on `Vec3A`, `BoundingSphere`, bounds for every 3D primitive and extrusion, `RayCast3d` with NaN-ignoring min/max, sphere casts, `ViewFrustum`, `HalfSpace`
+- [ ] Bevy's tests in `bounded3d/mod.rs` (24), `bounded3d/primitive_impls.rs` (13), `bounded3d/extrusion.rs` (10), `raycast3d.rs` (8), `view_frustum.rs` (4), `half_space.rs` (1) ported, in the SIMD and scalar builds
+
+**Verification:**
+- [ ] `v -W test shape`; `v -W -d volery_scalar_math test shape`
+
+**Dependencies:** T8a
+**Files:** `shape/bounded3d.v`, `shape/bounded3d_impls.v`, `shape/raycast3d.v`, `shape/frustum.v`, tests
+**Size:** M
+
+### T9: `shape` sampling
+
+**Acceptance criteria:**
+- [ ] `sample_interior` / `sample_boundary` for each primitive Bevy samples, over vlib `rand.PRNG`; `UniformMeshSampler` with a Walker alias table
+- [ ] Bevy's tests in `sampling/shape_sampling.rs` (2) ported, plus distribution checks of our own
+
+**Verification:**
+- [ ] `v -W test shape`
+
+**Dependencies:** T8b
+**Files:** `shape/sampling.v`, `shape/mesh_sampling.v`, `shape/sampling_test.v`
+**Size:** S
+
+### T10a: `curve` intervals, the `Curve` interface and adaptors
+
+**Acceptance criteria:**
+- [ ] `Interval`, `Curve[T]`, `sample` / `sample_clamped`, and the adaptors of `adaptors.rs`
+- [ ] Bevy's tests in `interval.rs` (8) and `lib.rs` (17) ported
+
+**Verification:**
+- [ ] `v -W test curve`
+
+**Dependencies:** T6b
+**Files:** `curve/interval.v`, `curve/curve.v`, `curve/adaptors.v`, tests
+**Size:** M
+
+### T10b: easing
+
+**Acceptance criteria:**
+- [ ] `EaseFunction` (39 variants), `EasingCurve`, `JumpAt`, easing for every type Bevy eases (shortest-path `Quat`, `Dir3` through rotation arcs)
+- [ ] Bevy's 12 tests in `easing.rs` ported, including `ease_functions_zero_to_one` and `ease_function_inout_deciles`
+
+**Verification:**
+- [ ] `v -W test curve`
+
+**Dependencies:** T10a
+**Files:** `curve/easing.v`, `curve/easing_test.v`
+**Size:** S
+
+### T11a: cubic and rational splines
+
+**Acceptance criteria:**
+- [ ] Bezier, Hermite, cardinal (Catmull-Rom), B-spline, NURBS, linear; `CubicSegment[P]` with precomputed coefficients; `CubicCurve`, `RationalCurve`; Newton–Raphson `ease` with Bevy's limits
+- [ ] Bevy's 7 tests in `cubic_splines/mod.rs` ported
+
+**Verification:**
+- [ ] `v -W test curve`
+
+**Dependencies:** T10b
+**Files:** `curve/cubic.v`, `curve/rational.v`, `curve/cubic_test.v`
+**Size:** M
+
+### T11b: sample curves and cores
+
+**Acceptance criteria:**
+- [ ] `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, `SampleCurve`, `SampleAutoCurve`, `UnevenSampleCurve`, `UnevenSampleAutoCurve`, resampling
+- [ ] Bevy's tests in `cores.rs` (3) and `sample_curves.rs` (3) ported; all 50 in-scope `bevy_curve` tests pass
+
+**Verification:**
+- [ ] `v -W test curve`
+
+**Dependencies:** T11a
+**Files:** `curve/cores.v`, `curve/sample_curves.v`, tests
+**Size:** M
+
+### T12a: `color` RGB-family spaces, `Xyza` and the fixture
+
+**Acceptance criteria:**
+- [ ] `Srgba`, `LinearRgba`, `Hsla`, `Hsva`, `Hwba`, `Xyza` with Bevy's conversion routes, sRGB transfer passing values ≤ 0 through, u8 packing
+- [ ] `test_colors.rs` ported as a V fixture; Bevy's tests in `srgba.rs` (4), `linear_rgba.rs` (4), `hsla.rs` (5), `hsva.rs` (2), `hwba.rs` (2), `xyza.rs` (2) ported
+
+**Verification:**
+- [ ] `v -W test color`
+
+**Dependencies:** T6b
+**Files:** `color/srgba.v`, `color/linear_rgba.v`, `color/hsx.v`, `color/xyza.v`, `color/test_colors.v` (+ tests)
+**Size:** M
+
+### T12b: `color` Lab, LCH and Ok* spaces and the `Color` sum type
+
+**Acceptance criteria:**
+- [ ] `Laba`, `Lcha`, `Oklaba`, `Oklcha`, `Okhsla`, `Okhsva`, `Okhwba`; the `Color` sum type with conversions to every space along Bevy's routes
+- [ ] Bevy's tests in `laba.rs` (2), `lcha.rs` (3), `oklaba.rs` (3), `oklcha.rs` (3), `okhsla.rs` (4), `okhsva.rs` (4), `okhwba.rs` (5) ported; fixture round trips pass for every space
+
+**Verification:**
+- [ ] `v -W test color`
+
+**Dependencies:** T12a
+**Files:** `color/lab.v`, `color/oklab.v`, `color/okhsx.v`, `color/color.v` (+ tests)
+**Size:** M
+
+### T13a: `color` operations, ranges, gradients, primaries
+
+**Acceptance criteria:**
+- [ ] Mix (in `self`'s space), hue along the shortest arc, alpha, luminance (no clamping), gray, saturation, Euclidean distance, `ColorRange`, gradients, `primaries` (BT709, BT2020, Display P3, ACEScg)
+- [ ] Bevy's tests in `color_ops.rs` (3), `color_range.rs` (1), `color_gradient.rs` (1), `interpolate.rs` (1), `primaries.rs` (5) ported
+
+**Verification:**
+- [ ] `v -W test color`
+
+**Dependencies:** T12b
+**Files:** `color/ops.v`, `color/range.v`, `color/primaries.v` (+ tests)
+**Size:** M
+
+### T13b: `color` palettes and hex
+
+**Acceptance criteria:**
+- [ ] `css` (132), `tailwind` (242), `basic` (16) constants; `Srgba.hex` parse and format
+- [ ] All 54 `bevy_color` tests pass
+
+**Verification:**
+- [ ] `v -W test color`; a script count of palette constants against Bevy's sources
+
+**Dependencies:** T13a
+**Files:** `color/palettes/css.v`, `color/palettes/tailwind.v`, `color/palettes/basic.v`, `color/hex.v`
+**Size:** M
+
+## Checkpoint D: gate A2
+
+- [ ] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass
+- [ ] Review with you
+
+---
+
+## Part E: report
+
+### T17: Checks and report
+
+**Acceptance criteria:**
+- [ ] `check.vsh` runs `math` and `shape` tests in the scalar build too; green locally, in the Linux container (arm64, amd64) and in CI
+- [ ] Each module's README carries its parity notes, divergences and (for `math`) benchmark table
+- [ ] Spec §6 gates A1–A5 ticked with links; roadmap Phase 1 notes and `docs/modules.md` updated
+
+**Verification:**
+- [ ] Review with you
+
+**Dependencies:** all
+**Files:** `tools/check.vsh`, module READMEs, `docs/phases/phase-01-foundation-libraries.md`, `roadmap.md`, `docs/modules.md`
+**Size:** M
+
+## Phase 1 exit
+
+- [ ] Gates A1–A5 ticked in the spec with links to results
+- [ ] Roadmap and `docs/modules.md` updated; review with you
