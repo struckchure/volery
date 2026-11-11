@@ -1,20 +1,18 @@
 module color
 
-// Bevy's `palettes::basic` colours used below (the palettes come with T13b).
-const basic_red = srgba_rgb(1.0, 0.0, 0.0)
-const basic_blue = srgba_rgb(0.0, 0.0, 1.0)
+import volery.color.palettes.basic
 
 // Bevy color_range.rs:28 `test_color_range`.
 fn test_color_range() {
-	range := color_range(basic_red, basic_blue)
-	assert range.at(-0.5) == basic_red
-	assert range.at(0.0) == basic_red
+	range := color_range(basic.red, basic.blue)
+	assert range.at(-0.5) == basic.red
+	assert range.at(0.0) == basic.red
 	assert range.at(0.5) == srgba_new(0.5, 0.0, 0.5, 1.0)
-	assert range.at(1.0) == basic_blue
-	assert range.at(1.5) == basic_blue
+	assert range.at(1.0) == basic.blue
+	assert range.at(1.5) == basic.blue
 
-	lred := basic_red.to_linear_rgba()
-	lblue := basic_blue.to_linear_rgba()
+	lred := basic.red.to_linear_rgba()
+	lblue := basic.blue.to_linear_rgba()
 
 	lrange := color_range(lred, lblue)
 	assert lrange.at(-0.5) == lred

@@ -7,6 +7,8 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test color
 V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test color   # pure-V sqrt/powf, no assembly
 ```
 
+`v test color` includes the palette submodules (`color/palettes/*`). `tools/check.vsh` builds these tests with cc (`cc_test_dirs`), which links the palette tests the way programs link `volery.color`.
+
 | Path | What |
 |---|---|
 | `common.v` | Module doc; Rust's `f32::max` / `min` / `clamp` / `as u8` rules, `to_radians` / `to_degrees`, u8 packing, `lerp_hue` |
@@ -24,6 +26,9 @@ V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test color   # pure-V sqrt/p
 | `gradient.v` | `ColorCurve[T]`, a `curve.Curve[T]` through evenly spaced colours, and `EvenCoreError` |
 | `primaries.v` | `Chromaticity`, `RgbPrimaries` (BT.709, BT.2020, Display P3, ACEScg) and `matrix_to` |
 | `test_colors.v` | Bevy's `test_colors.rs` fixture (test builds only) and `assert_approx_eq` |
+| `palettes/basic/` | `volery.color.palettes.basic`: Bevy's 16 CSS1 colours (`basic.red`, …) |
+| `palettes/css/` | `volery.color.palettes.css`: Bevy's 132 CSS4 / X11 colours, plus the 15 `basic` colours css.rs re-exports |
+| `palettes/tailwind/` | `volery.color.palettes.tailwind`: Bevy's 242 Tailwind 3.4.1 colours (`tailwind.amber_50`, …) |
 
 ## Conventions
 
@@ -123,8 +128,19 @@ Bevy 0.20 `bevy_color/src/color_ops.rs`, `color_difference.rs`, `color_range.rs`
   | `color_gradient.rs` | 1 (`test_color_curve`) | `gradient_test.v` |
   | `primaries.rs` | 5 | `primaries_test.v` |
 
-  T12a and T12b had ported `test_gray` and `test_color_stable_interpolate` in parts, one per type file; they are now one test each in `ops_test.v`, as in Bevy. `basic::RED`, `BLUE`, `LIME` and `WHITE` (Bevy's `palettes::basic`, T13b) are written as `srgba_rgb(…)` in the tests. Our own: `Srgba`'s `Gray` and `Xyza`'s D65 white, `with_luminance` without clamping in every space with `Luminance`, `mix`'s shortest arc and space for hue types and `Color`, `ColorRange` of `Color` and of a hue space, `ColorCurve`'s errors, messages, clamping and exact samples, and the primaries' constants and identity matrices.
+  T12a and T12b had ported `test_gray` and `test_color_stable_interpolate` in parts, one per type file; they are now one test each in `ops_test.v`, as in Bevy. Since T13b the tests use `basic.red`, `basic.blue`, `basic.lime` and `basic.white`, as Bevy's do. Our own: `Srgba`'s `Gray` and `Xyza`'s D65 white, `with_luminance` without clamping in every space with `Luminance`, `mix`'s shortest arc and space for hue types and `Color`, `ColorRange` of `Color` and of a hue space, `ColorCurve`'s errors, messages, clamping and exact samples, and the primaries' constants and identity matrices.
 - **Divergences:** `Chromaticity{}` and `RgbPrimaries{}` are all zeros (Bevy's `Default` is D65 and BT.709; use the constants). `Alpha` for `f32` (Bevy implements it on the scalar) is not provided: V cannot add methods to `f32` outside vlib. `ColorCurve`'s reflection and serde are not provided.
+
+## T13b: palettes and hex
+
+Bevy 0.20 `bevy_color/src/palettes/basic.rs`, `css.rs`, `tailwind.rs`; hex is in `srgba.v` (T12a).
+
+- **Palettes are submodules, one per Bevy module:** `import volery.color.palettes.css` then `css.alice_blue`, as Bevy's `palettes::css::ALICE_BLUE`. Names are Bevy's in snake case (`AMBER_50` is `amber_50`); each is an `Srgba` with Bevy's literal values, and a comment gives its hex. The todo listed `color/palettes/css.v` and so on; V needs a directory per module, so they are `color/palettes/css/css.v`.
+- **Counts, checked by script against Bevy's sources:** `basic` 16, `css` 132 of its own plus the 15 `basic` colours css.rs re-exports with `pub use crate::palettes::basic::*` (V has no re-export, so css defines `black = basic.black` and so on; css's own `aqua` shadows basic's, with the same value, as in Bevy), `tailwind` 242.
+- **Exact values:** Rust parses each f32 literal directly, V through f64. The script checked every literal with exact decimal arithmetic: none rounds differently, so every constant has Bevy's bits. The generated tests (`palettes/*/*_test.v`) assert each constant's four components bit for bit, that `to_hex()` gives its documented hex, and for `basic` and `tailwind` (bytes / 255) that `srgba_hex` of that hex gives the constant back exactly. The generator is not committed; the tests carry its output.
+- **Hex:** `srgba_hex` and `to_hex` with `HexColorError` arrived in T12a with Bevy's `hex_color` test (`srgba.rs`), which is Bevy's whole hex API, so there is no separate `hex.v`.
+- **Link fix found by the palette tests:** they are the first tests that import `volery.color` as a module. Built with cc they failed to link: `primaries.v` called the generic `Mat3T[f64].as_mat3`, which `volery.math` never instantiates itself, so the instance was in neither cached object (the module-cache bug in `math/README.md`). `matrix_to` now converts with `dmat3_to_mat3`, glam's element-wise cast written out. The default tcc build did not show it, so `color` is now in `check.vsh`'s `cc_test_dirs`.
+- **Tests:** palettes have no Bevy tests; with them all 54 `bevy_color` tests pass (T12a 19, T12b 24, T13a 11), plus ours.
 
 ## Divergences
 

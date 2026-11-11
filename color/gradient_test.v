@@ -1,22 +1,21 @@
 module color
 
 import volery.curve
+import volery.color.palettes.basic
 
-// Bevy color_gradient.rs:82 `test_color_curve` (basic::LIME and WHITE are
-// Bevy's `palettes::basic`, which come with T13b).
+// Bevy color_gradient.rs:82 `test_color_curve`.
 fn test_color_curve() {
-	if _ := color_curve([srgba_rgb(1.0, 0.0, 0.0)]) {
+	if _ := color_curve([basic.red]) {
 		assert false, 'one colour must not make a curve'
 	}
 
-	gradient := [srgba_rgb(1.0, 0.0, 0.0), srgba_rgb(0.0, 1.0, 0.0), srgba_rgb(0.0, 0.0, 1.0)]
+	gradient := [basic.red, basic.lime, basic.blue]
 	c := color_curve(gradient)!
 
 	assert c.domain() == curve.interval(0.0, 2.0)!
 
-	white := srgba_rgb(1.0, 1.0, 1.0)
-	brighter := curve.map(c, fn [white] (s Srgba) Srgba {
-		return s.mix(white, 0.5)
+	brighter := curve.map(c, fn (s Srgba) Srgba {
+		return s.mix(basic.white, 0.5)
 	})
 
 	cases := [

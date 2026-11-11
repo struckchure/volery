@@ -78,7 +78,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T12a: `color` RGB-family spaces, `Xyza` and the fixture
 - [x] T12b: `color` Lab, LCH and Ok* spaces and the `Color` sum type
 - [x] T13a: `color` operations, ranges, gradients, primaries
-- [ ] T13b: `color` palettes and hex
+- [x] T13b: `color` palettes and hex
 
 ### Checkpoint D: gate A2
 - [ ] All in-scope `bevy_shape`, `bevy_curve` and `bevy_color` tests pass

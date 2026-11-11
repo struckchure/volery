@@ -95,7 +95,18 @@ pub const rgb_primaries_aces_cg = RgbPrimaries{
 // different whites (ACEScg and a D65 set) leaves a small shift in white. The
 // matrix is computed in f64 and rounded to f32, as Bevy's is.
 pub fn (p RgbPrimaries) matrix_to(dst RgbPrimaries) math.Mat3 {
-	return (dst.rgb_to_xyz_dmat3().inverse() * p.rgb_to_xyz_dmat3()).as_mat3()
+	return dmat3_to_mat3(dst.rgb_to_xyz_dmat3().inverse() * p.rgb_to_xyz_dmat3())
+}
+
+// dmat3_to_mat3 is glam's `DMat3::as_mat3` (each element cast to f32). It is
+// written out because `volery.math` never instantiates the generic
+// `Mat3T[f64].as_mat3` itself: called from this module, V leaves the
+// instance out of both cached objects and programs importing `volery.color`
+// fail to link under `-cc cc` (math/README.md, V module-cache bug).
+fn dmat3_to_mat3(d math.DMat3) math.Mat3 {
+	return math.mat3(math.vec3(f32(d.x_axis.x), f32(d.x_axis.y), f32(d.x_axis.z)), math.vec3(f32(d.y_axis.x),
+		f32(d.y_axis.y), f32(d.y_axis.z)), math.vec3(f32(d.z_axis.x), f32(d.z_axis.y),
+		f32(d.z_axis.z)))
 }
 
 // rgb_to_xyz_dmat3 derives the RGB to XYZ matrix in f64 (Lindbloom's

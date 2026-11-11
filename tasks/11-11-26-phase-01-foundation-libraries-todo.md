@@ -485,14 +485,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T13b: `color` palettes and hex
 
 **Acceptance criteria:**
-- [ ] `css` (132), `tailwind` (242), `basic` (16) constants; `Srgba.hex` parse and format
-- [ ] All 54 `bevy_color` tests pass
+- [x] `css` (132), `tailwind` (242), `basic` (16) constants; `Srgba.hex` parse and format
+- [x] All 54 `bevy_color` tests pass
 
 **Verification:**
-- [ ] `v -W test color`; a script count of palette constants against Bevy's sources
+- [x] `v -W test color`; a script count of palette constants against Bevy's sources
 
 **Dependencies:** T13a
-**Files:** `color/palettes/css.v`, `color/palettes/tailwind.v`, `color/palettes/basic.v`, `color/hex.v`
+**Files:** `color/palettes/css/css.v`, `color/palettes/tailwind/tailwind.v`, `color/palettes/basic/basic.v` (one directory per V module; hex was complete in T12a's `srgba.v`)
 **Size:** M
 
 ## Checkpoint D: gate A2
