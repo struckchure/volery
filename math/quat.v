@@ -2,8 +2,8 @@
 // `QuatT[T]`, whose f32 instance has the API of glam's scalar-math `Quat`
 // (src/f32/scalar/quat.rs). The two differ only in `is_near_identity`'s
 // threshold and in `Vec3A` / `Mat3A` / `Affine3A` interop. glam's f32 `Quat`
-// itself is a SIMD-layout type (T4b), built on `QuatT[f32]`; `from_affine3`
-// arrives with `Affine3T` in T3d. Euler-angle conversions are in euler.v.
+// itself is a SIMD-layout type (T4b), built on `QuatT[f32]`.
+// `quatt_from_affine3` is in affine3.v, Euler-angle conversions in euler.v.
 // Conventions: math/README.md.
 module math
 

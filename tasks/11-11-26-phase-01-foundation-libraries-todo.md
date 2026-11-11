@@ -19,7 +19,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Verification:**
 - [x] `v run tools/bench.vsh math-spike` and `v run math/bench/compile_cost.vsh` print the comparison; numbers in the README
-- [ ] Review with you (Checkpoint A)
+- [x] Review with you (Checkpoint A)
 
 **Dependencies:** None
 **Files:** `math/math.v`, `math/ops.v`, `math/testing.v`, `math/bench/generic_spike.v`, `math/README.md`, `tools/bench.vsh`
@@ -137,11 +137,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `Affine2T[T]` (`DAffine2`) and `Affine3T[T]` (`Affine3`, `DAffine3`) with glam's API.
 
 **Acceptance criteria:**
-- [ ] Full glam API, or listed exclusions
-- [ ] glam's `tests/affine2.rs` and `tests/affine3.rs` cases for these types ported
+- [x] Full glam API, or listed exclusions
+- [x] glam's `tests/affine2.rs` and `tests/affine3.rs` cases for these types ported
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T3c
 **Files:** `math/affine2.v`, `math/affine3.v`, `math/affine2_test.v`, `math/affine3_test.v`
@@ -149,8 +149,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint A: generic families
 
-- [ ] After T1: numbers and decision reviewed with you before T2a
-- [ ] After T3d: every scalar type passes glam's tests for the element types that apply
+- [x] After T1: numbers and decision reviewed with you before T2a
+- [x] After T3d: every scalar type passes glam's tests for the element types that apply (table in `math/README.md`)
 
 ---
 

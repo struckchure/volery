@@ -2,9 +2,10 @@
 // f32 `Mat4` (src/f32/scalar/mat4.rs; the two have the same operation order)
 // as the generic `Mat4T[T]`. Column-major; conventions: math/README.md. glam's
 // f32 `Mat4` is a SIMD-layout type (T4b) built on `Mat4T[f32]`, so there is
-// no `Mat4` alias yet. Euler-angle conversions are in euler.v; `DAffine3`
-// conversions arrive in T3d, and `Vec3A` / `Mat3A` interop in T4b. glam's non-deprecated view and projection constructors are the
-// `volery.math.camera` module.
+// no `Mat4` alias yet. Euler-angle conversions are in euler.v; `Affine3T`
+// conversions (`mat4t_from_affine3`, `mul_affine3`) in affine3.v; `Vec3A` /
+// `Mat3A` interop arrives in T4b. glam's non-deprecated view and projection
+// constructors are the `volery.math.camera` module.
 module math
 
 // Mat4T is glam's column-major 4×4 matrix over f32 or f64; use the alias

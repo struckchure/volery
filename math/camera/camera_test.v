@@ -7,10 +7,8 @@
 //
 // Not ported: `should_glam_assert!` cases (V tests cannot catch a panic;
 // `test_deprecated_projection_glam_assert` is only those). Arriving with
-// later tasks: `test_look_at_affine3`,
-// `test_look_to_affine3` and `deprecated::test_affine3_look_at`
-// (`Affine3T`: T3d); `mod affine3a` and `mod mat3a` (the SIMD-layout types:
-// T4b, T4c).
+// later tasks: `mod affine3a` and `mod mat3a` (the SIMD-layout types: T4b,
+// T4c).
 module camera
 
 import volery.math
@@ -122,6 +120,18 @@ fn pipeline_cases[T]() []Case[T] {
 }
 
 // --- `view` and `proj` of one handedness (glam's `use glam::$camera::rh::view`) ---
+
+fn view_look_at_affine3[T](rh bool, eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.Affine3T[T] {
+	return if rh {
+		rh_look_at_affine3(eye, center, up)
+	} else {
+		lh_look_at_affine3(eye, center, up)
+	}
+}
+
+fn view_look_to_affine3[T](rh bool, eye math.Vec3T[T], dir math.Vec3T[T], up math.Vec3T[T]) math.Affine3T[T] {
+	return if rh { rh_look_to_affine3(eye, dir, up) } else { lh_look_to_affine3(eye, dir, up) }
+}
 
 fn view_look_at_mat4[T](rh bool, eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.Mat4T[T] {
 	return if rh { rh_look_at_mat4(eye, center, up) } else { lh_look_at_mat4(eye, center, up) }
@@ -320,6 +330,33 @@ fn check_look_to_mat4[T]() {
 fn test_look_to_mat4() {
 	check_look_to_mat4[f32]()
 	check_look_to_mat4[f64]()
+}
+
+// tests/camera.rs:1078
+fn check_look_at_affine3[T]() {
+	for c in view_cases[T]() {
+		a := view_look_at_affine3(c.rh, math.Vec3T[T]{}, c.world.forward.mul_scalar(T(5)),
+			c.world.up)
+		check_view(c.world, math.mat4t_from_affine3[T](a))
+	}
+}
+
+fn test_look_at_affine3() {
+	check_look_at_affine3[f32]()
+	check_look_at_affine3[f64]()
+}
+
+// tests/camera.rs:1084
+fn check_look_to_affine3[T]() {
+	for c in view_cases[T]() {
+		a := view_look_to_affine3(c.rh, math.Vec3T[T]{}, c.world.forward, c.world.up)
+		check_view(c.world, math.mat4t_from_affine3[T](a))
+	}
+}
+
+fn test_look_to_affine3() {
+	check_look_to_affine3[f32]()
+	check_look_to_affine3[f64]()
 }
 
 // tests/camera.rs:1090
@@ -706,6 +743,35 @@ fn check_quat_look_at[T]() {
 fn test_quat_look_at() {
 	check_quat_look_at[f32]()
 	check_quat_look_at[f64]()
+}
+
+// tests/camera.rs:496
+fn check_affine3_look_at[T]() {
+	eps := glam_eps[T]()
+	eye := v3(T(0), T(0), T(-5))
+	center := math.Vec3T[T]{}
+	up := v3(T(1), T(0), T(0))
+	point := v3(T(1), T(0), T(0))
+
+	mut lh := lh_look_at_affine3(eye, center, up)
+	mut rh := rh_look_at_affine3(eye, center, up)
+	assert math.affine3t_look_at_lh[T](eye, center, up).abs_diff_eq(lh, eps)
+	assert math.affine3t_look_at_rh[T](eye, center, up).abs_diff_eq(rh, eps)
+	assert lh.transform_point3(point).abs_diff_eq(v3(T(0), T(1), T(5)), eps)
+	assert rh.transform_point3(point).abs_diff_eq(v3(T(0), T(1), T(-5)), eps)
+
+	dir := (center - eye).normalize()
+	lh = lh_look_to_affine3(eye, dir, up)
+	rh = rh_look_to_affine3(eye, dir, up)
+	assert math.affine3t_look_to_lh[T](eye, dir, up).abs_diff_eq(lh, eps)
+	assert math.affine3t_look_to_rh[T](eye, dir, up).abs_diff_eq(rh, eps)
+	assert lh.transform_point3(point).abs_diff_eq(v3(T(0), T(1), T(5)), eps)
+	assert rh.transform_point3(point).abs_diff_eq(v3(T(0), T(1), T(-5)), eps)
+}
+
+fn test_affine3_look_at() {
+	check_affine3_look_at[f32]()
+	check_affine3_look_at[f64]()
 }
 
 // tests/camera.rs:436

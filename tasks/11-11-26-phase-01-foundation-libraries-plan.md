@@ -36,11 +36,11 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T3a: `Mat2T` and `Mat3T`
 - [x] T3b: `Mat4T` and projections
 - [x] T3c: `QuatT` and `EulerRot`
-- [ ] T3d: `Affine2T` and `Affine3T`
+- [x] T3d: `Affine2T` and `Affine3T`
 
 ### Checkpoint A: generic families (after T1, again after T3d)
-- [ ] After T1: the generic-versus-concrete numbers and the decision, reviewed with you before T2a
-- [ ] After T3d: every scalar type passes glam's tests for f32, f64, i32 and u32 where they apply
+- [x] After T1: the generic-versus-concrete numbers and the decision, reviewed with you before T2a
+- [x] After T3d: every scalar type passes glam's tests for f32, f64, i32 and u32 where they apply
 
 ### Part B: SIMD types and Bevy's additions
 - [ ] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)

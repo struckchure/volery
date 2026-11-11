@@ -234,7 +234,7 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
   - Acceptance: `Vec3T[T]` with aliases and a hand-written concrete `Vec3` compared under `-prod` (dot, length, normalize, cross, add over 1M elements) and on compile time; decision recorded in `math/README.md`; module skeleton, test helpers (`abs_diff_eq`), constants convention.
   - Verify: `v run tools/bench.vsh math`; numbers in the README.
 - [x] **T2 — Scalar vectors**: `Vec2T`, `Vec3T`, `Vec4T` with all four aliases each, `BVec2–4`, constructors, constants, swizzles; glam's `vec2.rs`, `vec3.rs`, `vec4.rs` tests for f32, f64, i32 and u32.
-- [ ] **T3 — Scalar matrices, quaternions, affines**: `Mat2T`, `Mat3T`, `Mat4T`, `QuatT`, `Affine2T`, `Affine3T` for f32 scalar and f64 types, `EulerRot`; glam's `mat*.rs`, `quat.rs`, `affine*.rs`, `euler.rs`, `camera.rs` tests.
+- [x] **T3 — Scalar matrices, quaternions, affines**: `Mat2T`, `Mat3T`, `Mat4T`, `QuatT`, `Affine2T`, `Affine3T` for f32 scalar and f64 types, `EulerRot`; glam's `mat*.rs`, `quat.rs`, `affine*.rs`, `euler.rs`, `camera.rs` tests.
 - [x] **T1b — Pure-V libm**: port of the musl functions glam and Bevy use (f32 and f64) from Rust's `libm` crate, with its tests; `ops` and the generic helpers switched from `math.h` to it.
 - [ ] **T4 — SIMD-layout types**: `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A`, `BVec3A`, `BVec4A` with glam's layout and full API in pure V; same tests; `sizeof` and alignment pinned.
 - [ ] **T5 — Assembly where measured**: hardware square root and arm64 fused multiply-add in `raw` assembly with pure-V fallbacks; the benchmark set; assembly kernels only where they beat plain V; tests pass with and without assembly on arm64 and amd64.

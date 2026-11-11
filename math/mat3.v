@@ -1,7 +1,8 @@
 // 3×3 matrices: glam 0.33's `Mat3` and `DMat3` (src/f32/mat3.rs,
 // src/f64/dmat3.rs; the two differ only in `Vec3A` / `Mat3A`) as the generic
 // `Mat3T[T]`. Column-major; conventions: math/README.md. Euler-angle
-// conversions are in euler.v; `Vec3A` / `Mat3A` interop arrives in T4b.
+// conversions are in euler.v, `Affine2T` ones (`mat3t_from_affine2`,
+// `mul_affine2`) in affine2.v; `Vec3A` / `Mat3A` interop arrives in T4b.
 module math
 
 // Mat3T is glam's column-major 3×3 matrix over f32 or f64; use the aliases
