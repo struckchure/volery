@@ -1,6 +1,6 @@
 # volery.curve
 
-Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a) and easing (T10b); splines (T11a) and sample curves (T11b) follow. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
+Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a), easing (T10b) and cubic and rational splines (T11a); sample curves (T11b) follow. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
 
 ```sh
 v -W -cc cc test curve
@@ -13,6 +13,8 @@ v -W -cc cc test curve
 | `adaptors.v` | `ConstantCurve`, `FunctionCurve` and the adaptor curve types (Bevy's `adaptors.rs`) |
 | `easing.v` | `EaseFunction`, `EaseKind`, `JumpAt`, `EasingCurve[T]`, `interpolating_curve_unbounded` and the easing formulas (Bevy's `easing.rs`) |
 | `easing_curves.v` | The single-function curves (`SmoothStepCurve`, …), generated from the `EaseKind` list |
+| `cubic.v` | The cubic spline generators (Bézier, Hermite, cardinal and Catmull-Rom, B-spline, linear), `CubicSegment`, `CubicCurve` and their errors (Bevy's `cubic_splines/mod.rs` and `curve_impls.rs`) |
+| `rational.v` | `CubicNurbs`, `RationalSegment`, `RationalCurve` and `CubicNurbsError` (the same files) |
 
 ## Design
 
@@ -81,3 +83,32 @@ e := curve.ease_elastic(50.0)              // Bevy: EaseFunction::Elastic(50.0)
 ### V bug: generic calls inferred from an interface argument
 
 Pinned in `spikes/v_capabilities/compile_test.v` (`test_generic_call_inferred_from_interface_not_instantiated`, 2026-11-11). Called from another module, a function such as `curve.sample[T](c Curve[T], t f32)` whose T V infers from the interface argument is emitted uninstantiated, and the C compiler rejects the program, when the call is a bare operand of `==` (`curve.sample(c, t) == none`), an `if x := …` guard, or has an argument with `!` propagation (`curve.reparametrize(c, curve.interval(0, 1)!, f)`). Plain assignments and calls ending in `?` / `!` are fine. In those positions give the type argument (`curve.sample[f32](c, t) == none`) or assign the argument or result first; `curve_test.v` does so.
+
+## Parity notes and divergences (T11a: cubic and rational splines)
+
+`.ref/bevy/crates/bevy_curve/src/cubic_splines/mod.rs` and `curve_impls.rs` (Bevy 0.20 moved the splines from `bevy_math` to `bevy_curve`).
+
+```v
+p := [math.vec2(0, 0), math.vec2(1, 2), math.vec2(3, 1), math.vec2(4, 3)]
+c := curve.cubic_catmull_rom(p).to_curve()! // Bevy: CubicCardinalSpline::new_catmull_rom(p).to_curve()?
+pos := c.position(1.5)
+e := curve.cubic_segment_new_bezier_easing(math.vec2(0.25, 0.1), math.vec2(0.25, 1))
+y := e.ease(0.5)                          // CSS cubic-bezier(.25, .1, .25, 1)
+nurbs := curve.cubic_nurbs(p, weights: [f32(1), 2, 2, 1])!
+n := nurbs.to_curve()!
+```
+
+- **Generic over the point type.** Every spline is generic over P, which must support `+`, `-` and scaling by an f32: f32 itself or a vector with `mul_scalar` and `div_scalar` (math's `Vec2`, `Vec3`, `Vec3A`, `Vec4`; as in Bevy, whose bound is `VectorSpace<Scalar = f32>`, the f64 types do not apply). Private helpers (`vs_scale`, `vs_div`, `vs_zero`) dispatch with `$if P is f32`; V checks the operations when it instantiates. Tested with f32, `Vec2`, `Vec3`, `Vec3A` and `Vec4`.
+- **Same arithmetic as Bevy:** the characteristic matrices (Bézier, Hermite, cardinal, B-spline divided by 6 at run time, NURBS from Qin's formulas), the coefficient products, Horner evaluation of position, velocity and acceleration, the rational quotient-rule derivatives, the knot rescaling and the segment lookup (`floor(t)` saturated as Rust's `as usize`, rational spans walked in order) keep Bevy's f32 operation order. `CubicSegment.ease` is Bevy's Newton–Raphson: clamp to [0, 1] (NaN stays NaN), error 1e-5, at most 8 iterations.
+- **API coverage:** every public item of `cubic_splines`: `CubicBezier`, `CubicHermite`, `CubicCardinalSpline` (`cubic_catmull_rom` is `new_catmull_rom`), `CubicBSpline`, `CubicNurbs` (`cubic_nurbs_uniform_knots`, `cubic_nurbs_open_uniform_knots`), `LinearSpline`, `CubicSegment` (`cubic_segment_new_bezier`, `cubic_segment_new_bezier_easing`, `ease`, `position`, `velocity`, `acceleration`, `iter_*`), `CubicCurve` and `RationalCurve` (`*_from_segments`, `position`, `velocity`, `acceleration`, `iter_*`, `push_segment`, `extend`, `length` for rational), `RationalSegment`, the errors (`CubicBezierError`, `InsufficientDataError`, `CubicNurbsError` with a kind), the `From` conversions (`to_rational_segment`, `to_rational_curve`) and the `Curve` impls of the four curve types (`domain`, `sample_unchecked`).
+- **Generator traits are methods.** Bevy's `CubicGenerator`, `CyclicCubicGenerator` and `RationalGenerator` are the methods `to_curve()` and `to_curve_cyclic()` on each spline, returning `!CubicCurve[P]` / `!RationalCurve[P]`. They are not V interfaces: a generic interface whose method returns a generic struct, instantiated with an alias such as `math.Vec2`, does not compile (V bug, pinned).
+- **Curves store coefficients, not segments.** Bevy's `CubicCurve` holds `Vec<CubicSegment<P>>`; ours holds each segment's `[4]P` coefficients (and `RationalCurve` the weights and knot spans), and `segment(i)` / `segment_count()` replace Bevy's `segments()` slice. A generic struct of P nested in another generic type gets two C names when P is an alias (the same V bug), and V's generated `==` for a `[][4]P` field does not compile, so compare curves segment by segment. `CubicHermite` keeps its points and tangents in two parallel arrays where Bevy stores `(point, tangent)` pairs.
+- **Optional NURBS arguments** are named: `cubic_nurbs(points, weights: [...], knots: [...])` (`@[params]` struct `CubicNurbsParams`), because V cannot pass `none` to an option parameter of a generic function.
+- **Iterators are arrays** (`iter_positions(n)` returns `n + 1` points); `iter_samples` takes a `fn (segment_or_curve, f32) P`.
+- **Bevy quirks kept:** an empty cyclic B-spline reports `expected: 2` (its acyclic form says 4); the cyclic cardinal spline's first segment joins the first two points while the cyclic B-spline's extra segments come last; a curve's zero value (`CubicCurve[P]{}`) is empty and its `domain()` panics, as Bevy's `expect` would on an invalid curve.
+- **Not provided:** `SampleDerivative` / `SampleTwoDerivatives` and `WithDerivative` (derivative traits are out of Phase 1; `velocity` and `acceleration` give the same values), reflection, serde, `Debug`.
+- **Tests:** all 7 of `mod.rs` (`cubic_test.v`: `cubic`, `easing_simple`, `easing_overshoot`, `easing_undershoot`, `cardinal_control_pts`, `cubic_to_rational`, `nurbs_circular_arc`, with Bevy's tolerances), plus 10 of our own: every generator's error and message, NURBS validation, default weights and knots and both knot helpers, Hermite and Catmull-Rom interpolation, closed cyclic curves, linear splines with extrapolation, derivatives against finite differences, the `Curve` interface and segment access, rational segment lookup across uneven spans, f32 / `Vec3` / `Vec3A` / `Vec4` points, and `ease` clamping and NaN.
+
+### V bug: generic structs over an alias get two C names
+
+Pinned in `spikes/v_capabilities/compile_test.v` (`test_generic_interface_with_alias_type_argument_fails`, `test_generic_call_on_generic_result_with_alias_fails`, 2026-11-11). When the type argument is an alias of a generic instance (`math.Vec2` is `Vec2T[f32]`), V sometimes names the instance after the alias (`CubicCurve_Vec2`) and sometimes after the base type (`CubicCurve_Vec2T_f32`), and the C compiler rejects the mix. It happens with a generic interface returning a generic struct, with a generic struct nested in another generic type, with a non-generic signature spelling the instance with the alias (`fn f() CubicSegment[math.Vec2]`; `cubic_segment_new_bezier_easing` is therefore declared with `math.Vec2T[f32]`, the same type), when a generic call's argument is another generic call's result (`curve.cubic_segment_new_bezier(quad(a, b, c, d))`), and when a method is called on a propagated generic result (`curve.cubic_nurbs(p)!.to_curve()!`). In user code: bind intermediate results to variables (the points before building a spline, the spline before `to_curve()` when it came through `!`) (`p := quad(…)`, then `curve.cubic_segment_new_bezier(p)`), and write helpers that take or return spline types as generic functions or with the base type. Values built directly from `math.vec2(…)` lists, as in the example above, are fine.

@@ -419,11 +419,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T11a: cubic and rational splines
 
 **Acceptance criteria:**
-- [ ] Bezier, Hermite, cardinal (Catmull-Rom), B-spline, NURBS, linear; `CubicSegment[P]` with precomputed coefficients; `CubicCurve`, `RationalCurve`; Newton–Raphson `ease` with Bevy's limits
-- [ ] Bevy's 7 tests in `cubic_splines/mod.rs` ported
+- [x] Bezier, Hermite, cardinal (Catmull-Rom), B-spline, NURBS, linear; `CubicSegment[P]` with precomputed coefficients; `CubicCurve`, `RationalCurve`; Newton–Raphson `ease` with Bevy's limits
+- [x] Bevy's 7 tests in `cubic_splines/mod.rs` ported
 
 **Verification:**
-- [ ] `v -W test curve`
+- [x] `v -W test curve`
 
 **Dependencies:** T10b
 **Files:** `curve/cubic.v`, `curve/rational.v`, `curve/cubic_test.v`

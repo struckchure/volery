@@ -135,6 +135,29 @@ fn test_option_of_fixed_array_of_generic_struct_or_block_fails() {
 	assert res.output.contains('V3T_f32'), res.output
 }
 
+fn test_generic_interface_with_alias_type_argument_fails() {
+	// Pinned 2026-11-11 (found adding volery.curve's splines, whose Bevy
+	// generator traits return `CubicCurve<P>`). A generic interface whose
+	// method returns a generic struct, instantiated with an alias such as
+	// `math.Vec2`, gets that struct emitted under two C names. When this
+	// starts passing, curve's splines can gain Bevy's `CubicGenerator` /
+	// `RationalGenerator` interfaces (curve/README.md, T11a).
+	res := build('generic_iface_alias.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('Seg_V2'), res.output
+}
+
+fn test_generic_call_on_generic_result_with_alias_fails() {
+	// Pinned 2026-11-11 (found adding volery.curve's splines). With an alias
+	// such as `math.Vec2` as the type argument, `seg(quad(p))` gives the
+	// variable the base type's C name and the method the alias's. When this
+	// starts passing, the notes in curve/README.md (T11a) and the non-generic
+	// point helpers in curve/cubic_test.v can go.
+	res := build('generic_alias_nested_call.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('Seg_V2'), res.output
+}
+
 fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
 	// Pinned 2026-11-11 (found adding math's 16-byte-aligned Vec3A, Vec4,
 	// BVec3A, BVec4A). For tcc, V emits a double dereference of a value
