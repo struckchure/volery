@@ -52,7 +52,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Verification:**
 - [x] `actionlint` clean; the job's steps pass in a fresh `ubuntu:24.04` container (V built from source at the pin)
-- [ ] After a push, the run is green on `struckchure/volery` — **deferred: you handle the push and the CI check**
+- [x] After a push, the run is green on `struckchure/volery` (Checks (Linux), confirmed by Mohammed 2026-11-11)
 
 **Dependencies:** T1
 **Files:** `.github/workflows/ci.yml`
@@ -76,7 +76,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint A: Skeleton (G7)
 
-- [ ] `check.vsh` green locally and in CI
+- [x] `check.vsh` green locally and in CI
 - [ ] Capability suite results reviewed with you; any failure that touches D1, D9, D10 or D13 is discussed before Part B
 
 ---

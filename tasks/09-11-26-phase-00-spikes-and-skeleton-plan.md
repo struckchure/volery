@@ -30,11 +30,11 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 ### Part A: Skeleton
 - [x] T0: Pin V and create the skeleton
 - [x] T1: Module map, import allowlist, feature table
-- [ ] T15a: CI with the checks job (written; first green run pending)
+- [x] T15a: CI with the checks job
 - [x] T2: V capability suite
 
 ### Checkpoint A: Skeleton (gate G7)
-- [ ] `tools/check.vsh` green locally and in CI (first push, with your OK)
+- [x] `tools/check.vsh` green locally and in CI
 - [x] Capability suite passes, or each failure has a recorded workaround
 - [ ] Review with you. Phase 1 may start in parallel from here
 
