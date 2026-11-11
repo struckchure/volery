@@ -179,10 +179,10 @@ Thirteen structs (`Srgba`, `LinearRgba`, `Hsla`, `Hsva`, `Hwba`, `Laba`, `Lcha`,
 
 A process-global logger with a compiled filter (`[](target prefix, level)`) and a list of sinks (`interface LogSink { write(rec &LogRecord) }`). Default level INFO; `RUST_LOG`, then `VOLERY_LOG`, extend the filter with Bevy's directive syntax (`"info,volery.render=warn"`); a bad value is reported on stderr and ignored. The default sink writes to stderr and honours `NO_COLOR`.
 
-**Targets are explicit.** V evaluates default arguments such as `@MOD` where the function is defined, not where it is called (verified 2026-11-11), so a call cannot discover its module the way Rust's macros do. Each module declares its target once:
+**Targets are explicit.** V evaluates default arguments such as `@MOD` where the function is defined, not where it is called (verified 2026-11-11), so a call cannot discover its module the way Rust's macros do; and `@MOD` is only the last part of the module path (`render` for `volery.render`, checked 2026-11-11), so targets are written out in full. Each module declares its target once:
 
 ```v
-const log = vlog.target(@MOD) // `vlog` aliases volery.log
+const log = vlog.target('volery.render') // `vlog` aliases volery.log
 
 fn load() {
 	log.info('loading ${path}')
@@ -248,7 +248,7 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
 - [ ] **T11 — `curve` splines and sample curves**: cubic Bezier, Hermite, cardinal, B-spline, NURBS, linear, rational; `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, sample curves; their tests.
 - [ ] **T12 — `color` spaces and conversions**: 13 spaces, `Color`, conversion routes, `test_colors.rs` fixture, round-trip tests.
 - [ ] **T13 — `color` operations and palettes**: mix, hue, alpha, luminance, distance, ranges, gradients, primaries, hex, `css` / `tailwind` / `basic`; the remaining tests.
-- [ ] **T14 — `log`**: logger, filter parsing, sinks, spans, `*_once`, `NO_COLOR`, reset for tests; our own tests for the filter and sink rules.
+- [x] **T14 — `log`**: logger, filter parsing, sinks, spans, `*_once`, `NO_COLOR`, reset for tests; our own tests for the filter and sink rules.
 - [ ] **T15 — `time`**: `Time[T]`, contexts, `Timer`, `Stopwatch`, `TimeUpdateStrategy` logic; `bevy_time`'s tests that need no App.
 - [ ] **T16 — `platform` and `utils`**: `Instant`, `preferences_dir`, `Hashed`, `fixed_hash`, `once`, `AtomicId`; their tests.
 - [ ] **T17 — Checks and report**: scalar-math step in `check.vsh`; module READMEs with parity notes and divergences; benchmark tables; roadmap and `docs/modules.md` updated.

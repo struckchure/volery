@@ -275,12 +275,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Spec §3.7: a global logger, targets, filter strings, sinks, spans, `*_once`, `NO_COLOR`, reset for tests.
 
 **Acceptance criteria:**
-- [ ] Filter parsing follows Bevy's rules: default level, then directives; `RUST_LOG` then `VOLERY_LOG` appended so the environment wins per target; a bad value is reported and ignored
-- [ ] Spans nest and the stderr sink prints the span path; `warn_once` fires once per call site; `-d volery_log_max_info` removes debug and trace calls
-- [ ] Installing twice reports an error, does not panic
+- [x] Filter parsing follows Bevy's rules: default level, then directives; `RUST_LOG` then `VOLERY_LOG` appended so the environment wins per target; a bad value is reported and ignored
+- [x] Spans nest and the stderr sink prints the span path; `warn_once` fires once per call site; `-d volery_log_max_info` removes debug and trace calls
+- [x] Installing twice reports an error, does not panic
 
 **Verification:**
-- [ ] `v -W test log` (tests capture output through a test sink)
+- [x] `v -W test log` (tests capture output through a test sink)
 
 **Dependencies:** T1
 **Files:** `log/log.v`, `log/filter.v`, `log/sink.v`, `log/span.v`, `log/log_test.v`
