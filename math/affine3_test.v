@@ -7,10 +7,10 @@
 // Not ported: Rust reference forms (`&a * b`, `m *= &a`), `should_panic!` /
 // `should_glam_assert!` cases (V tests cannot catch a panic), and
 // `assert_eq!(IDENTITY, default())` (a V zero value is the zero transform;
-// `affine3t_identity` is glam's `Default`). Arriving with later tasks: `mod
-// affine3a` (`test_from_affine3a`, `test_affine3_mul_vec3a`, its `test_as`
-// and its run of `impl_affine3_tests`) and `DAffine3::as_affine3a` (the
-// SIMD-layout `Affine3A`: T4c).
+// `affine3t_identity` is glam's `Default`). `mod affine3a`
+// (`test_from_affine3a`, `test_affine3_mul_vec3a`, its `test_as` and its run
+// of `impl_affine3_tests`) and `DAffine3::as_affine3a` run against the
+// SIMD-layout `Affine3A` in affine3a_test.v (T4c).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files are repeated here.
@@ -470,7 +470,7 @@ fn test_align() {
 	assert sizeof(DAffine3) == 96
 }
 
-// tests/affine3.rs:447 (the `as_affine3a` half arrives in T4c)
+// tests/affine3.rs:447 (the `as_affine3a` half is in affine3a_test.v)
 fn test_as() {
 	assert affine3_from_cols_array(a12[f32](affine3_matrix1d)) == daffine3_from_cols_array(affine3_matrix1d).as_affine3()
 	assert daffine3_from_cols_array(affine3_matrix1d) == affine3_from_cols_array(a12[f32](affine3_matrix1d)).as_daffine3()

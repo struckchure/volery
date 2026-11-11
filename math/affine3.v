@@ -1,7 +1,7 @@
 // 3D affine transforms: glam 0.33's `Affine3` and `DAffine3`
 // (src/f32/affine3.rs, src/f64/daffine3.rs; the same arithmetic) as the
-// generic `Affine3T[T]`. glam's `Affine3A` is a SIMD-layout type and arrives
-// in T4c with `as_affine3a`; the f32 wrappers that take or return the
+// generic `Affine3T[T]`. glam's `Affine3A` is the SIMD-layout type in
+// affine3a.v (T4c), with `as_affine3a` and `to_affine3a`; the f32 wrappers that take or return the
 // SIMD-layout `Quat` or `Mat4` (`affine3_from_quat`, `affine3_from_mat4`,
 // `mat4_from_affine3`, …) are in quat_f32.v and mat4_f32.v (T4b).
 // Conventions: math/README.md.

@@ -6,8 +6,8 @@
 // `f32::EPSILON` for both types (`glam_eps`).
 //
 // Not ported: `should_glam_assert!` cases (V tests cannot catch a panic;
-// `test_deprecated_projection_glam_assert` is only those). `mod mat3a` is at
-// the end of this file (T4b); `mod affine3a` arrives with `Affine3A` (T4c).
+// `test_deprecated_projection_glam_assert` is only those). `mod affine3a`
+// (T4c) and `mod mat3a` (T4b) are at the end of this file.
 module camera
 
 import volery.math
@@ -1074,6 +1074,52 @@ fn test_element_type_follows_arguments() {
 	assert typeof(p32).name == 'volery.math.Mat4T[f32]'
 	assert typeof(p64).name == 'volery.math.Mat4T[f64]'
 	assert p32.as_dmat4().abs_diff_eq(p64, 1e-6)
+}
+
+// --- mod affine3a (tests/camera.rs:1293): the SIMD-layout Affine3A views ---------
+
+fn approx3(a math.Vec3, b math.Vec3) bool {
+	return a.abs_diff_eq(b, f32(1.1920929e-07))
+}
+
+// tests/camera.rs:1298
+fn test_rh_look_at_affine3a() {
+	a := rh_look_at_affine3a(math.vec3(0, 0, -5), math.vec3_zero, math.vec3(1, 0, 0))
+	assert approx3(a.transform_point3(math.vec3(1, 0, 0)), math.vec3(0, 1, -5))
+}
+
+// tests/camera.rs:1308
+fn test_rh_look_to_affine3a() {
+	a := rh_look_to_affine3a(math.vec3(0, 0, -5), math.vec3(0, 0, 1), math.vec3(1, 0, 0))
+	assert approx3(a.transform_point3(math.vec3(1, 0, 0)), math.vec3(0, 1, -5))
+}
+
+// tests/camera.rs:1318
+fn test_lh_look_at_affine3a() {
+	a := lh_look_at_affine3a(math.vec3(0, 0, -5), math.vec3_zero, math.vec3(1, 0, 0))
+	assert approx3(a.transform_point3(math.vec3(1, 0, 0)), math.vec3(0, 1, 5))
+}
+
+// tests/camera.rs:1328
+fn test_lh_look_to_affine3a() {
+	a := lh_look_to_affine3a(math.vec3(0, 0, -5), math.vec3(0, 0, 1), math.vec3(1, 0, 0))
+	assert approx3(a.transform_point3(math.vec3(1, 0, 0)), math.vec3(0, 1, 5))
+}
+
+// Added beyond glam: the Affine3A views are the Affine3 ones in the SIMD layout.
+fn test_look_affine3a_matches_affine3() {
+	eye := math.vec3(1, 2, -5)
+	center := math.vec3(0, 0.5, 0)
+	up := math.vec3(0, 1, 0)
+	dir := (center - eye).normalize()
+	assert rh_look_at_affine3a(eye, center, up).to_affine3() == rh_look_at_affine3[f32](eye,
+		center, up)
+	assert lh_look_at_affine3a(eye, center, up).to_affine3() == lh_look_at_affine3[f32](eye,
+		center, up)
+	assert rh_look_to_affine3a(eye, dir, up).to_affine3() == rh_look_to_affine3[f32](eye, dir,
+		up)
+	assert lh_look_to_affine3a(eye, dir, up).to_affine3() == lh_look_to_affine3[f32](eye, dir,
+		up)
 }
 
 // --- mod mat3a (tests/camera.rs:1339): the SIMD-layout Mat3A view rotations ------

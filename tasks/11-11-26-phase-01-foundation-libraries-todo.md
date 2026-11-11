@@ -190,14 +190,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T4c: `Affine2`, `Affine3A` (pure V, glam layout)
 
 **Acceptance criteria:**
-- [ ] Layout pinned; full glam API, or listed exclusions
-- [ ] glam's f32 cases of `affine2.rs` and `affine3.rs` (`Affine3A`) pass
+- [x] Layout pinned; full glam API, or listed exclusions
+- [x] glam's f32 cases of `affine2.rs` and `affine3.rs` (`Affine3A`) pass
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T4b
-**Files:** `math/affine2_f32.v`, `math/affine3a.v`, `math/simd_affine_test.v`
+**Files:** `math/affine2_f32.v`, `math/affine3a.v`, `math/affine2_f32_test.v`, `math/affine3a_test.v`
 **Size:** S
 
 ### T5a: Register-instruction assembly with fallbacks; amd64 container

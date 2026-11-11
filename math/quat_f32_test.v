@@ -1,11 +1,12 @@
 // Ports of glam 0.33.12's tests/quat.rs for the SIMD-layout f32 Quat: `mod
 // quat` (:798: test_align, test_mul_vec3a, test_quat_deref_mut,
 // test_from_mat3a, test_as, test_is_near_identity_threshold and
-// `impl_quat_tests!(f32, quat, Mat3, Mat4, Quat, Vec2, Vec3, Vec4)`). The
+// `impl_quat_tests!(f32, quat, Mat3, Mat4, Quat, Vec2, Vec3, Vec4)`), and
+// test_from_affine3a (T4c). The
 // macro's helpers are quat_test.v's generic `check_*[T]` rewritten for Quat by
 // script (QuatT[T] -> Quat, Mat4T[T] -> Mat4, Vec4T[T] -> Vec4, T -> f32;
 // README, T4b), with the same values and line citations. Not ported: as for
-// quat_test.v; `test_from_affine3a` arrives with `Affine3A` in T4c.
+// quat_test.v, and test_from_affine3a's `should_glam_assert!` half.
 //
 // V compiles each `_test.v` file on its own, so the helpers are repeated.
 module math
@@ -860,6 +861,13 @@ fn test_mul_vec3a() {
 	qrzx := qrx * qrz
 	assert approx3a(vec3a_z, qrzx.mul_vec3a(vec3a_x))
 	assert approx3a(vec3a_x.neg(), qrzx.mul_vec3a(vec3a_y))
+}
+
+// tests/quat.rs:877
+fn test_from_affine3a() {
+	q := quat_from_rotation_y(deg(f32(30)))
+	a := affine3a_from_quat(q)
+	assert q.abs_diff_eq(quat_from_affine3a(a), glam_eps())
 }
 
 // tests/quat.rs:892

@@ -21,8 +21,8 @@
 // | `directx` | [0, 1] | up |
 // | `vulkan` | [0, 1] | down |
 //
-// The `*_mat3a` functions return the SIMD-layout `Mat3A` (f32 only, T4b);
-// the `*_affine3a` ones arrive with `Affine3A` in T4c. The generic functions
+// The `*_mat3a` and `*_affine3a` functions return the SIMD-layout `Mat3A` and
+// `Affine3A` (f32 only, T4b and T4c). The generic functions
 // return `Mat4T[f32]` / `QuatT[f32]` for f32: `.as_mat4()` / `.as_quat()`
 // give the SIMD-layout types (README, T4 convention).
 module camera
@@ -282,6 +282,19 @@ pub fn rh_look_to_affine3[T](eye math.Vec3T[T], dir math.Vec3T[T], up math.Vec3T
 	return look_to_affine3[T](true, eye, dir, up)
 }
 
+// rh_look_at_affine3a returns a right-handed view transform at `eye`
+// looking at `center` with the unit `up`, as an Affine3A (glam's
+// `rh::view::look_at_affine3a`; f32 only).
+pub fn rh_look_at_affine3a(eye math.Vec3, center math.Vec3, up math.Vec3) math.Affine3A {
+	return rh_look_to_affine3a(eye, (center - eye).normalize(), up)
+}
+
+// rh_look_to_affine3a returns a right-handed view transform at `eye`
+// looking in the unit direction `dir` with the unit `up`, as an Affine3A.
+pub fn rh_look_to_affine3a(eye math.Vec3, dir math.Vec3, up math.Vec3) math.Affine3A {
+	return look_to_affine3[f32](true, eye, dir, up).to_affine3a()
+}
+
 // rh_opengl_perspective is an OpenGL perspective projection (NDC z in
 // [-1, 1], y up) for right-handed view space (`gluPerspective`).
 pub fn rh_opengl_perspective[T](vertical_fov T, aspect_ratio T, near T, far T) math.Mat4T[T] {
@@ -419,6 +432,19 @@ pub fn lh_look_at_affine3[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Ve
 // looking in the unit direction `dir` with the unit `up`.
 pub fn lh_look_to_affine3[T](eye math.Vec3T[T], dir math.Vec3T[T], up math.Vec3T[T]) math.Affine3T[T] {
 	return look_to_affine3[T](false, eye, dir, up)
+}
+
+// lh_look_at_affine3a returns a left-handed view transform at `eye`
+// looking at `center` with the unit `up`, as an Affine3A (glam's
+// `lh::view::look_at_affine3a`; f32 only).
+pub fn lh_look_at_affine3a(eye math.Vec3, center math.Vec3, up math.Vec3) math.Affine3A {
+	return lh_look_to_affine3a(eye, (center - eye).normalize(), up)
+}
+
+// lh_look_to_affine3a returns a left-handed view transform at `eye`
+// looking in the unit direction `dir` with the unit `up`, as an Affine3A.
+pub fn lh_look_to_affine3a(eye math.Vec3, dir math.Vec3, up math.Vec3) math.Affine3A {
+	return look_to_affine3[f32](false, eye, dir, up).to_affine3a()
 }
 
 // lh_opengl_perspective is an OpenGL perspective projection (NDC z in

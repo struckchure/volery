@@ -6,8 +6,8 @@
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref`. `test_mul_vec3a`,
 // `test_from_mat3a`, the `as_quat` half of `test_as` and the f32 `Quat`
-// layout run in quat_f32_test.v (T4b); `test_from_affine3a` arrives with
-// `Affine3A` (T4c).
+// layout run in quat_f32_test.v (T4b), and `test_from_affine3a` there too
+// (T4c).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`glam_eps`, `deg`, …) are repeated here.

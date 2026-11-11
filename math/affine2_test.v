@@ -7,10 +7,10 @@
 // Not ported: Rust reference forms (`&a * b`, `m *= &a`), `should_panic!` /
 // `should_glam_assert!` cases (V tests cannot catch a panic), the `{:?}`
 // Debug form, and `assert_eq!(IDENTITY, default())` (a V zero value is the
-// zero transform; `affine2t_identity` is glam's `Default`). Arriving with
-// later tasks: `test_affine2_from_mat3a`, `test_affine2_mul_mat3a`, the f32
-// `Affine2` layout check, and `DAffine2::as_affine2` (the SIMD-layout
-// `Affine2` and `Mat3A`: T4c).
+// zero transform; `affine2t_identity` is glam's `Default`).
+// `test_affine2_from_mat3a`, `test_affine2_mul_mat3a`, the f32 `Affine2`
+// layout check and `DAffine2::as_affine2` run against the SIMD-layout
+// `Affine2` in affine2_f32_test.v (T4c).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files are repeated here.

@@ -878,7 +878,7 @@ fn test_try_from() {
 }
 
 // tests/vec4.rs:2251 test_as (impl_as_from_dvec / ivec / uvec, enabled types;
-// `as_vec4` arrives with the SIMD-layout `Vec4` in T4a)
+// `as_vec4`, to the SIMD-layout `Vec4`, is tested in vec4_f32_test.v)
 fn test_as() {
 	assert Vec4T[f32]{-1, -2, -3, -4}.as_dvec4() == dvec4(-1, -2, -3, -4)
 	assert Vec4T[f32]{-1, -2, -3, -4}.as_ivec4() == ivec4(-1, -2, -3, -4)

@@ -1,8 +1,8 @@
 // 2D affine transforms: glam 0.33's `DAffine2` (src/f64/daffine2.rs) as the
 // generic `Affine2T[T]`; `Affine2T[f32]` has the API of glam's f32 `Affine2`
-// (src/f32/affine2.rs, the same arithmetic). glam's f32 `Affine2` itself is a
-// 16-byte SIMD-layout type and arrives in T4c with `affine2_*`, `as_affine2`
-// and the `Mat3A` interop. Conventions: math/README.md.
+// (src/f32/affine2.rs, the same arithmetic). glam's f32 `Affine2` itself is
+// the 16-byte SIMD-layout type in affine2_f32.v (T4c), with `affine2_*`,
+// `as_affine2` and the `Mat3A` interop. Conventions: math/README.md.
 module math
 
 // Affine2T is glam's 2D affine transform (a 2×2 linear part and a

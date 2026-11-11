@@ -394,7 +394,7 @@ fn test_mat4_mul_diagonal() {
 	check_mat4_mul_diagonal[f64]()
 }
 
-// tests/mat4.rs:294 (the `from_scale_rotation_translation` half arrives with
+// tests/mat4.rs:294 (the `from_scale_rotation_translation` half came with
 // `QuatT` in T3c)
 fn check_mat4_transform3d[T]() {
 	eps := glam_eps[T]()
