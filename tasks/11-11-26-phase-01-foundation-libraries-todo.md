@@ -221,11 +221,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
 
 **Acceptance criteria:**
-- [ ] The spec §6 benchmark set in `math/README.md`: each SIMD-layout operation in plain V, with the generated code checked for vector instructions; any assembly kernel only with a measured win over plain V
-- [ ] `tools/check.vsh` runs `math` (and later `shape`) tests a second time with `-d volery_scalar_math`
+- [x] The spec §6 benchmark set in `math/README.md`: each SIMD-layout operation in plain V, with the generated code checked for vector instructions; any assembly kernel only with a measured win over plain V (`Aabb3d` slab test pending `shape`, T8b; no kernel needed)
+- [x] `tools/check.vsh` runs `math` (and later `shape`) tests a second time with `-d volery_scalar_math`
 
 **Verification:**
-- [ ] `v run tools/bench.vsh math`; `v run tools/check.vsh` shows the no-assembly step
+- [x] `v run tools/bench.vsh math`; `v run tools/check.vsh` shows the no-assembly step
 
 **Dependencies:** T5a
 **Files:** `math/bench/*.v`, `tools/bench.vsh`, `tools/check.vsh`, `math/README.md`

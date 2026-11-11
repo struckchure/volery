@@ -8,6 +8,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test math   # without assemb
 v run tools/linux.vsh --amd64 -- v -W test math                 # amd64, emulated
 v run tools/bench.vsh math-spike           # T1: generic vs concrete run time
 v run tools/bench.vsh math-asm             # T5a: hardware sqrt/fma vs pure V
+v run tools/bench.vsh math                 # T5b: spec §6 set, SIMD-layout vs generic
 v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 ```
 
@@ -44,7 +45,7 @@ v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
   - **Constructors:** each one has a public generic form named after the family (`mat3t_from_cols[T](…)`, `quatt_from_axis_angle[T](…)`), and per-alias wrappers named after glam's types (`mat3_from_cols`, `dmat3_from_cols`, `dquat_from_axis_angle`). Constants are per alias (`mat3_identity`, `dmat4_zero`, `dquat_identity`).
   - **Operators:** `*` is the matrix product, the quaternion product and affine composition, as in glam. `+` and `-` are component-wise where glam defines them. Everything else is a method with glam's name (`mul_vec3`, `mul_scalar`, `div_scalar`, `neg`, `transform_point3`, …).
   - **Euler angles:** `EulerRot` is a V enum with glam's orders in snake case (`.xyz`, `.zyx_ex`, …).
-- **The eight SIMD-layout types (T4)** are concrete `@[aligned: 16]` f32 structs with glam's layout (`Vec3A` and `BVec3A` keep glam's 4 bytes of padding). Their methods forward to the f32 instance of the generic through by-value conversions (`Vec3A` → `Vec3T[f32]` → `Vec3A`), so each formula has one source and the two cannot drift; only methods whose types differ (masks, `extend`, `truncate`, constructors) are written directly. The forwarding methods are generated from the generic file's signatures, filtered to glam's API for the type, and committed as ordinary V. Masks from their comparisons are `BVec3A` / `BVec4A`: one u32 per lane (all ones or zero), 16-byte aligned, as glam defines them without SIMD.
+- **The eight SIMD-layout types (T4)** are concrete `@[aligned: 16]` f32 structs with glam's layout (`Vec3A` and `BVec3A` keep glam's 4 bytes of padding; in `Vec3A` it is a private field, `pad`, so clang vectorises loops over it, T5b). Their methods forward to the f32 instance of the generic through by-value conversions (`Vec3A` → `Vec3T[f32]` → `Vec3A`), so each formula has one source and the two cannot drift; only methods whose types differ (masks, `extend`, `truncate`, constructors) are written directly. The forwarding methods are generated from the generic file's signatures, filtered to glam's API for the type, and committed as ordinary V. Masks from their comparisons are `BVec3A` / `BVec4A`: one u32 per lane (all ones or zero), 16-byte aligned, as glam defines them without SIMD.
   - **Bridging:** the generics' own methods keep returning generic types (`vec3(…).extend(w)` is a `Vec4T[f32]`), because V binds a method on an alias only where the static type is the alias: `v.normalize()` on a `Vec3` already has the type `Vec3T[f32]`, so alias methods returning `Vec4` would apply to the first call in a chain and not the next. Convert explicitly: `as_vec4()` (any 4-vector to `Vec4`), `to_vec4t()` (`Vec4` to `Vec4T[f32]`), `to_vec3a()` / `as_vec3a()`, `to_vec3()`. Functions that take the SIMD types use glam's names (`vec3_from_homogeneous(Vec4)`); their generic forms carry a `t` (`vec3t_from_homogeneous[T](Vec4T[T])`, `vec4t_select`, `vec4t_sum`).
 - **Integer arithmetic wraps** in every build, as glam does in Rust release builds; glam's `wrapping_*`, `saturating_*` and `checked_*` methods give explicit control.
 - **Tests** port glam's (`tests/*.rs`) and Bevy's cases with the same names and values and cite their source.
@@ -164,14 +165,14 @@ glam 0.33.12 `src/f64/daffine2.rs` and `src/f32/affine2.rs` for `Affine2T`, `src
 
 glam 0.33.12 `src/f32/scalar/vec3a.rs`, `src/f32/scalar/vec4.rs`, `src/bool/scalar/bvec3a.rs`, `src/bool/scalar/bvec4a.rs` (the definitions glam uses without SIMD; Volery behaves like glam's `scalar-math` build); tests from `tests/vec3.rs` `mod bvec3a` / `mod vec3a` (`vec3a_test.v`, 48 test functions) and `tests/vec4.rs` `mod bvec4a` / `mod vec4` (`vec4_f32_test.v`, 40).
 
-- **Layout, pinned by the tests:** `Vec3A`, `Vec4`, `BVec3A` and `BVec4A` are 16 bytes and 16-byte aligned (`@[aligned: 16]`; a probe struct puts a `u8` before each and checks the field lands at offset 16). `Vec3A`'s z is at offset 8 and the last 4 bytes are padding, as in glam. glam's scalar-math `Vec4` drops to 4-byte alignment; Volery keeps 16 everywhere (spec §3.2), as glam's SIMD builds do.
+- **Layout, pinned by the tests:** `Vec3A`, `Vec4`, `BVec3A` and `BVec4A` are 16 bytes and 16-byte aligned (`@[aligned: 16]`; a probe struct puts a `u8` before each and checks the field lands at offset 16). `Vec3A`'s z is at offset 8 and the last 4 bytes are padding, as in glam; since T5b the padding is a private field `pad`, always 0, which keeps the layout and lets clang vectorise (`Vec3A{x, y, z}` positional literals work only inside the module; outside, use `vec3a(…)` or named fields). glam's scalar-math `Vec4` drops to 4-byte alignment; Volery keeps 16 everywhere (spec §3.2), as glam's SIMD builds do.
 - **Forwarding:** every method of glam's `Vec3A` and `Vec4` forwards to `Vec3T[f32]` / `Vec4T[f32]` (T4 convention), so results are bit-identical to `Vec3` / `Vec4T[f32]`. The forwarding methods (`vec3a.v`, `vec4_f32.v`, below the "generated" marker) were generated from `vec3.v` / `vec4.v`'s signatures, filtered to glam's API for the type plus the trait-provided ones (operators, scalar operators, `neg`, `get`, swizzles, `str_prec`); a new generic method needs a forwarder added by hand (the coverage script lists it). `Vec3A`'s swizzles return `Vec2` / `Vec3A`; `Vec4`'s return `Vec2` / `Vec3`, as glam's `Vec3Swizzles` / `Vec4Swizzles` types say.
 - **API coverage:** every public glam method of the four types exists, checked by script against glam's sources: constructors `vec3a(…)`, `vec3a_splat`, `vec3a_from_array`, `vec3a_from_slice`, `vec3a_from_vec4`, `vec3a_from_homogeneous`, `vec3a_select(BVec3A, …)`, `vec3a_sum` / `vec3a_product`, the `vec3a_*` constants, and the same for `vec4` (`vec4_select` takes a `BVec4A`); `bvec3a(…)`, `bvec3a_splat`, `bvec3a_from_array`, `bvec3a_false` / `bvec3a_true` and the `bvec4a` set. `extend` (to `Vec4`), `truncate`, `to_homogeneous`, `to_vec3` on `Vec3A`; `truncate` and `project` (to `Vec3`) on `Vec4`. Conversions added elsewhere: `as_vec4` on every 4-vector and on `BVec4` / `BVec4A`, `as_vec3a` on every 3-vector and on `BVec3` / `BVec3A`, `to_vec3a` on `Vec3`, `to_vec4t` on `Vec4`.
 - **Signature changes:** the generic `vec3_from_homogeneous[T]` became `vec3t_from_homogeneous[T]` (with `vec3_from_homogeneous(Vec4)` and `dvec3_from_homogeneous(DVec4)` as glam's), and `vec4_select` / `vec4_sum` / `vec4_product` on `Vec4T` became `vec4t_select` / `vec4t_sum` / `vec4t_product`.
 - **Excluded:** the `as_i8vec3`, …, `as_usizevec4` conversions for the integer widths Bevy does not enable; tuple conversions (`Vec4::from((1.0, Vec3A))` and friends; `(Vec3A, f32)` is `extend`); glam's SSE2 `__m128` interop (`test_m128`).
 - **Tests:** glam's float macro for `Vec3A` and `Vec4` runs as `vec3_test.v` / `vec4_test.v`'s `check_*[T]` helpers rewritten for the concrete type by script (`Vec3T[T]` → `Vec3A`, `BVec3` → `BVec3A`, `T` → `f32`), with the same values and line citations, plus glam's type-specific tests (`test_align`, `test_mask_align16`, `test_min_max_from_vec4`, `test_to_vec3`, `test_as`, `test_vec3a`) and the `BVec3A` / `BVec4A` mask macros. Not ported: as for `Vec3` and `Vec4`.
 - **V bug (tcc):** for tcc, V 0.5.2 miscompiles a value-receiver method call on a variable of an `@[aligned]` struct (it emits `T__m(*(*a))`), so tcc rejects programs that use these types and V falls back to cc, with a warning: they build and run correctly, only without tcc's fast compile. Pinned in `spikes/v_capabilities/compile_test.v` (`test_aligned_struct_method_call_for_tcc_is_miscompiled`).
-- **`-prod` code (informational, for T5b):** with clang `-O3 -flto`, a forwarding method such as `Vec4.+` compiles to a jump to `Vec4T[f32].+` (clang merges the identical bodies) and is called, not inlined, from a loop, while the same loop over `Vec4T[f32]` inlines it to `fadd.4s`. Over 1M elements (Apple M4) `Vec4` add ran 6.5–8.8 ms against 5.8–9.9 ms for `Vec4T[f32]`, and `Vec3A.normalize` 10.8–12.5 ms against 9.6–10.9 ms for `Vec3`. T5b measures this properly and decides whether the hot forwarders need writing out or `@[inline]`.
+- **`-prod` code (informational, for T5b):** with clang `-O3 -flto`, a forwarding method such as `Vec4.+` compiles to a jump to `Vec4T[f32].+` (clang merges the identical bodies) and is called, not inlined, from a loop, while the same loop over `Vec4T[f32]` inlines it to `fadd.4s`. Over 1M elements (Apple M4) `Vec4` add ran 6.5–8.8 ms against 5.8–9.9 ms for `Vec4T[f32]`, and `Vec3A.normalize` 10.8–12.5 ms against 9.6–10.9 ms for `Vec3`. T5b found the cause: V's module cache, not the forwarding (see T5b below).
 
 ### `Quat`, `Mat2`, `Mat3A`, `Mat4` (T4b)
 
@@ -248,5 +249,45 @@ Passing on macOS (arm64) and in the Linux container (arm64), 2026-11-11. amd64 i
 
 - **arm64:** Apple M4, macOS, Apple clang.
 - **amd64:** the same machine running an x86-64 build under Rosetta 2, which translates `sqrtss`/`sqrtsd` to native instructions; it shows the direction, not native x86 timings. The CI Linux job runs on real amd64.
-- **Every path stays:** each instruction is faster than its fallback. `Vec3A.normalize` under Rosetta is dominated by the forwarding call T4a measured (T5b), not by the square root.
+- **Every path stays:** each instruction is faster than its fallback. `Vec3A.normalize` under Rosetta was dominated by a call across V's module cache (T5b), not by the square root.
+- **Re-measured with `-prod -nocache` (T5b, arm64, same day):** the calls into libm inline, and the scalar rows widen to `sqrtf` 4.2×, `sqrt` 9.1×, `fmaf` 3.2×, `fma` 24× (0.51 / 0.51 / 0.86 / 0.85 ms hardware against 2.15 / 4.65 / 2.79 / 20.5 ms pure V); `DVec3.length` 1.21 against 6.94 ms. The table above is the default (cached) build.
 - **Vectorisation:** an `asm` block is opaque to clang, so a loop around one is not auto-vectorised; the pure-V square root (integer Goldschmidt iterations with a table lookup) is not vectorised either, so nothing is lost. T5b measures the SIMD-layout kernels.
+
+## T5b: benchmarks, forwarding and the module cache
+
+`v run tools/bench.vsh math` (`bench/math.v`): the spec §6 set, each operation on a SIMD-layout type against the same operation on the generic f32 type it forwards to. Apple M4, macOS, Apple clang, 2026-11-11; `-prod`, best of 9 inside each binary and best of 3 binary runs, milliseconds. Kernels are `@[noinline]` functions with `@[direct_array_access]`, so the loops have no bounds checks and measure the maths.
+
+| Operation | Default `-prod`: SIMD | generic | ratio | `-prod -nocache`: SIMD | generic | ratio | Vectorised (`-nocache`) |
+|---|---|---|---|---|---|---|---|
+| `Vec3A + Vec3A` (1M) | 1.62 | 0.59 | 2.75 | 0.50 | 0.54 | 0.93 | yes, `fadd.4s` |
+| `Vec3A.dot` (1M) | 1.02 | 0.30 | 3.40 | 0.54 | 0.29 | 1.86 | yes, `ld4` + `fmul.4s` (reads 32 bytes per pair against `Vec3`'s 24) |
+| `Vec3A.normalize` (1M) | 2.20 | 0.86 | 2.57 | 0.83 | 0.92 | 0.91 | no, as for `Vec3`: one vector per iteration, 2-lane `fmul.2s`, scalar `fsqrt` and divide |
+| `Vec4.lerp` (1M) | 1.66 | 0.78 | 2.13 | 0.73 | 0.84 | 0.88 | yes; same machine code as `Vec4T[f32]` |
+| `Quat * Quat` (1M) | 1.48 | 0.84 | 1.76 | 0.85 | 0.97 | 0.87 | yes; same machine code as `QuatT[f32]` |
+| `Quat.mul_vec3` (1M) | 2.42 | 0.85 | 2.87 | 0.82 | 0.84 | 0.97 | yes; same machine code as `QuatT[f32]` |
+| `Mat4 * Mat4` (200k) | 1.55 | 0.37 | 4.14 | 0.41 | 0.43 | 0.97 | yes, `fmul.4s` by lane, glam's column form |
+| `Mat4.mul_vec4` (200k) | 0.60 | 0.31 | 1.92 | 0.31 | 0.30 | 1.03 | yes; same machine code as `Mat4T[f32]` |
+| `Mat4.inverse` (200k) | 2.26 | 2.07 | 1.09 | 2.05 | 2.04 | 1.00 | partly: both call the same out-of-line `inverse_raw`, which uses 2- and 4-lane operations |
+| `Affine3A.transform_point3` (200k) | 0.68 | 0.22 | 3.12 | 0.25 | 0.22 | 1.12 | yes |
+| `Aabb3d` ray slab test | — | — | — | — | — | — | pending: `shape` (T8b) |
+
+"Same machine code" means the linker folded the SIMD-type kernel and the generic kernel into one symbol. Run-to-run noise on this machine is up to ±50% for a single binary run (one folded function timed 0.77 and 1.67 ms in the same session), so ratios between 0.85 and 1.15 are equal.
+
+- **The cost was V's module cache, not forwarding.** By default V compiles each imported module once into a cached object and links it. Non-generic functions, which are every method of the eight SIMD-layout types and everything in `libm`, then live in another object file, and clang cannot inline across it (the cached objects are machine code, not LLVM bitcode, so `-flto` does not help). Generic instances (`Vec3T[f32]`, …) are emitted into the program's own C file, so they inline. That is the whole of T4a's "forwarding cost": a direct body for `Vec3A.+` compiled to the same call.
+- **`@[inline]` does not help:** with it on every function of the eight files, the default build still calls across the cache, and under `-nocache` the kernels are instruction for instruction the same with and without it. Following §3.11 it stays off.
+- **Release builds use `-prod -nocache`.** `tools/bench.vsh` builds every suite that way, and docs/features.md says so for programs.
+- **`Vec3A` padding:** with implicit padding clang passed `Vec3A` through general registers and did not vectorise loops over it, even with a direct body (`+` and `dot` 1.5–2× slower in a standalone spike). Declaring the padding as a private field `pad f32` (always 0; same size and offsets) fixes it.
+- **No assembly kernels:** every operation in the set vectorises in plain V under `-nocache` and matches the generic code, so none is added (Principle 7: assembly only with a measured win). `Mat4 * Mat4` compiles to glam's NEON shape (`fmul.4s` by lane, four columns).
+
+### Compile time
+
+Tests of the SIMD-layout types build with cc. V 0.5.2 emits C that tcc rejects for method calls on `@[aligned]` structs (pinned in `spikes/v_capabilities`), and when that happens it regenerates the program for cc, so each such file is generated twice. `tools/check.vsh` therefore builds `math`'s tests with `-cc cc` directly (`cc_test_dirs`). That also runs the libm assembly, which tcc cannot build, and then runs them again with `-d volery_scalar_math` (`no_asm_test_dirs`). Apple M4, VJOBS=10:
+
+| `math` tests (29 files) | Wall time |
+|---|---|
+| `v -W test math` (tcc, falling back to cc for 10 files) | 120 s |
+| `v -W -cc cc test math` | 72 s |
+| `v -W -d volery_scalar_math test math` | 102 s |
+| `v -W -cc cc -d volery_scalar_math test math` | 72 s |
+
+A single test file of a SIMD-layout type takes about 14 s to build and run with cc (`vec3a_test.v`, `mat4_f32_test.v`), against about 6 s for the generic `mat4_test.v`; `vec2_test.v` takes 18 s because it builds its compile-error fixtures.

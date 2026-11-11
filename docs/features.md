@@ -17,6 +17,10 @@ Bevy turns parts of the engine on and off with Cargo features. Volery does the s
 | `-d volery_scalar_math` | No inline assembly in `volery.math`: pure V everywhere (D20, Principle 7). Today that switches `libm`'s `sqrtf`, `sqrt` (arm64 `fsqrt`, amd64 `sqrtss`/`sqrtsd`) and `fmaf`, `fma` (arm64 `fmadd`) to their pure-V versions, which give the same bits apart from NaN payloads (`math/libm/README.md`). tcc and msvc builds always use pure V | glam's `scalar-math` |
 | `-d volery_track_location` | Source locations for spawns and change detection | `track_location` |
 
+## Release builds
+
+Build release binaries with `v -prod -nocache`. By default V compiles each imported module once into a cached object file and links it. Calls into another module's non-generic functions then cross object files, and clang cannot inline them. Those functions include every method of `volery.math`'s SIMD-layout types (`Vec3A`, `Vec4`, `Quat`, `Mat4`, …) and the `libm` functions with assembly. Measured in T5b (math/README.md), the SIMD-layout operations ran 1.1–4.1× slower that way, and at parity with the generic code under `-nocache`. `tools/bench.vsh` builds every benchmark this way. Debug builds keep the cache, for faster rebuilds.
+
 ## How a flag removes a module
 
 V accepts imports inside `$if` blocks, and a module imported only under a false condition is not compiled into the binary (verified on V 0.5.2 `fe88363`, including the negated form `$if !x ? {}`). The root module `volery` uses this for its plugin groups:

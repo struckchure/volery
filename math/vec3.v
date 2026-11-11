@@ -1067,14 +1067,14 @@ pub fn (a Vec3T[T]) as_uvec3() UVec3 {
 // as_vec3a converts to the SIMD-layout Vec3A (glam's `as_vec3a` on `DVec3`,
 // `IVec3`, `UVec3`; `Vec3` has `to_vec3a`).
 pub fn (a Vec3T[T]) as_vec3a() Vec3A {
-	return Vec3A{s_as[T, f32](a.x), s_as[T, f32](a.y), s_as[T, f32](a.z)}
+	return Vec3A{s_as[T, f32](a.x), s_as[T, f32](a.y), s_as[T, f32](a.z), 0}
 }
 
 // to_vec3a converts a Vec3 to the SIMD-layout Vec3A (glam's
 // `Vec3::to_vec3a`, `Vec3A::from(Vec3)`); f32 only, like glam's.
 pub fn (a Vec3T[T]) to_vec3a() Vec3A {
 	$if T is f32 {
-		return Vec3A{a.x, a.y, a.z}
+		return Vec3A{a.x, a.y, a.z, 0}
 	} $else {
 		$compile_error('to_vec3a is defined for Vec3 only (use as_vec3a)')
 	}

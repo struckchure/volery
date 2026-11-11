@@ -261,7 +261,7 @@ fn check3a_new() {
 	assert v.z == f32(3)
 	a := [f32(1), f32(2), f32(3)]!
 	assert v.to_array() == a
-	assert vec3a(f32(1), f32(0), f32(0)) == Vec3A{f32(1), f32(0), f32(0)}
+	assert vec3a(f32(1), f32(0), f32(0)) == Vec3A{f32(1), f32(0), f32(0), 0}
 }
 
 // tests/vec3.rs:563 test_zero, :569 test_splat, :574 test_map, :580 test_with
@@ -460,7 +460,7 @@ fn check3a_select_extend_slice_sum() {
 	b4 := a.extend(f32(4))
 	assert b4 == Vec4{f32(1), f32(2), f32(3), f32(4)}
 	assert b4.x == f32(1) && b4.w == f32(4)
-	assert Vec3A{b4.x, b4.y, b4.z}.truncate() == Vec2{f32(1), f32(2)}
+	assert Vec3A{b4.x, b4.y, b4.z, 0}.truncate() == Vec2{f32(1), f32(2)}
 	assert a.truncate().extend(f32(3)).to_vec3a() == a
 	b := vec3a(f32(4), f32(5), f32(6))
 	assert vec3a_select(bvec3a(true, true, true), a, b) == vec3a(f32(1), f32(2), f32(3))
@@ -555,9 +555,9 @@ fn check3a_normalize() {
 	max := s_max_value[f32]()
 	min_positive := min_positive_of[f32]()
 	fx := fn (x f32) Vec3A {
-		return Vec3A{x, f32(0), f32(0)}
+		return Vec3A{x, f32(0), f32(0), 0}
 	}
-	y := Vec3A{f32(0), f32(1), f32(0)}
+	y := Vec3A{f32(0), f32(1), f32(0), 0}
 	assert fx(f32(-42)).normalize() == fx(f32(-1))
 	assert fx(s_sqrt(max)).normalize() == fx(f32(1))
 	// test_normalize_no_glam_assert
@@ -577,7 +577,7 @@ fn check3a_normalize() {
 	bads << fx(inf)
 	bads << fx(nan)
 	bads << fx(max)
-	bads << Vec3A{max, max, f32(0)}
+	bads << Vec3A{max, max, f32(0), 0}
 	for bad in bads {
 		assert bad.try_normalize() == none
 		// test_normalize_or, test_normalize_or_zero
@@ -585,7 +585,7 @@ fn check3a_normalize() {
 		assert bad.normalize_or_zero() == Vec3A{}
 		// test_normalize_and_length
 		n, l := bad.normalize_and_length()
-		assert n == Vec3A{f32(1), f32(0), f32(0)} && l == f32(0)
+		assert n == Vec3A{f32(1), f32(0), f32(0), 0} && l == f32(0)
 	}
 	assert fx(f32(-42)).normalize_or(y) == fx(f32(-1))
 	assert fx(f32(-42)).normalize_or_zero() == fx(f32(-1))

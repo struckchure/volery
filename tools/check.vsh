@@ -5,8 +5,11 @@
 //   v run tools/check.vsh
 //
 // Steps: V version pin, layout rules, formatting, vet, compile examples,
-// and `v -W test` on every directory that has tests. It exits non-zero on the
-// first failing step and prints what failed.
+// `v -W test` on every directory that has tests, and a second test run with
+// `-d volery_scalar_math` (no assembly) for the directories listed in
+// `no_asm_test_dirs`. It exits non-zero on the first failing step and prints
+// what failed.
+import arrays
 import os
 import runtime
 
@@ -225,9 +228,57 @@ fn check_tests(files []string) bool {
 			println('skip test ${rel(d)} (SDL3 not found by pkg-config)')
 			continue
 		}
-		ok = run('test ${rel(d)}', ['-W', 'test', d]) && ok
+		mut args := ['-W']
+		if under(d, cc_test_dirs) {
+			args << ['-cc', 'cc']
+		}
+		ok = run('test ${rel(d)}', arrays.concat(args, 'test', d)) && ok
 	}
 	return ok
+}
+
+// cc_test_dirs build their tests with cc rather than V's default tcc. Two
+// reasons: the assembly in volery.math.libm only builds with cc (under tcc
+// libm falls back to pure V), and V 0.5.2 emits C that tcc rejects for
+// method calls on `@[aligned]` structs, after which it regenerates the file
+// for cc anyway. Measured on the M4 with VJOBS=10 (T5b): `v -W test math`
+// 120 s by default, 72 s with `-cc cc`. A directory's subdirectories count.
+const cc_test_dirs = ['math']
+
+// no_asm_test_dirs run their tests a second time with
+// `-d volery_scalar_math`, so the pure-V fallbacks of every assembly path
+// are tested too (roadmap Principle 7, docs/features.md). Add `shape` when it
+// lands (T8b).
+const no_asm_test_dirs = ['math']
+
+fn check_no_asm_tests(files []string) bool {
+	mut dirs := map[string]bool{}
+	for f in files {
+		if f.ends_with('_test.v') && under(os.dir(f), no_asm_test_dirs) {
+			dirs[os.dir(f)] = true
+		}
+	}
+	mut ok := true
+	for d, _ in dirs {
+		mut args := ['-W', '-d', 'volery_scalar_math']
+		if under(d, cc_test_dirs) {
+			args << ['-cc', 'cc']
+		}
+		ok = run('test (no assembly) ${rel(d)}', arrays.concat(args, 'test', d)) && ok
+	}
+	return ok
+}
+
+// under reports whether `dir` is one of `roots` (relative to the repository)
+// or inside one.
+fn under(dir string, roots []string) bool {
+	r := rel(dir)
+	for root_dir in roots {
+		if r == root_dir || r.starts_with(root_dir + '/') {
+			return true
+		}
+	}
+	return false
 }
 
 // sdl3_installed reports whether pkg-config finds SDL3 (volery.sys.sdl3
@@ -273,6 +324,7 @@ fn main() {
 		'vet',
 		'examples',
 		'tests',
+		'tests-no-asm',
 	]
 	for step in steps {
 		ok := match step {
@@ -283,6 +335,7 @@ fn main() {
 			'vet' { check_vet(files) }
 			'examples' { check_examples(files) }
 			'tests' { check_tests(files) }
+			'tests-no-asm' { check_no_asm_tests(files) }
 			else { false }
 		}
 		if !ok {

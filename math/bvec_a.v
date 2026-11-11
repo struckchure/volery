@@ -110,7 +110,7 @@ pub fn (a BVec3A) not() BVec3A {
 // as_vec3a converts true to 1.0 and false to 0.0 (glam's `From<BVec3A> for Vec3A`).
 pub fn (m BVec3A) as_vec3a() Vec3A {
 	a := m.to_array()
-	return Vec3A{f32(int(a[0])), f32(int(a[1])), f32(int(a[2]))}
+	return Vec3A{f32(int(a[0])), f32(int(a[1])), f32(int(a[2])), 0}
 }
 
 // str formats like glam's `Display`: `[true, false, true]`.

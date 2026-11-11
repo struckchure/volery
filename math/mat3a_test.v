@@ -45,7 +45,7 @@ fn v2(x f32, y f32) Vec2 {
 }
 
 fn v3(x f32, y f32, z f32) Vec3A {
-	return Vec3A{x, y, z}
+	return Vec3A{x, y, z, 0}
 }
 
 fn a9(a [9]f64) [9]f32 {

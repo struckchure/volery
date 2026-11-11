@@ -1,8 +1,9 @@
 // glam 0.33's `Vec3A` (src/f32/scalar/vec3a.rs): a 3-component f32 vector
 // with glam's SIMD layout, 16 bytes and 16-byte aligned (4 bytes of padding
-// after z). It has `Vec3`'s API; comparisons return `BVec3A`. The methods
-// forward to `Vec3T[f32]` through by-value conversions, so the maths has one
-// source; under `-prod` the conversions compile away. The forwarding methods
+// after z, an explicit private field here). It has `Vec3`'s API; comparisons
+// return `BVec3A`. The methods forward to `Vec3T[f32]` through by-value
+// conversions, so the maths has one source; under `-prod -nocache` the
+// conversions compile away (T5b, math/README.md). The forwarding methods
 // below the marker are generated from vec3.v's signatures, filtered to glam's
 // `Vec3A` API (README, T4a).
 module math
@@ -14,6 +15,14 @@ pub mut:
 	x f32
 	y f32
 	z f32
+mut:
+	// pad is glam's padding lane, always 0. Declaring it lets clang treat
+	// the struct as four floats and vectorise loops over []Vec3A: with
+	// implicit padding it moves each value through general registers, and
+	// `+` and `dot` over 1M elements ran 1.5–2x slower (T5b, math/README.md).
+	// It is private, so outside the module Vec3A is built with `vec3a(…)`
+	// or named fields; `==` compares it, which is why it is never set.
+	pad f32
 }
 
 fn (a Vec3A) t() Vec3 {
@@ -21,24 +30,24 @@ fn (a Vec3A) t() Vec3 {
 }
 
 fn vec3a_from_t(v Vec3) Vec3A {
-	return Vec3A{v.x, v.y, v.z}
+	return Vec3A{v.x, v.y, v.z, 0}
 }
 
 // --- constructors (module-level, as for every type) ------------------------
 
 // vec3a creates a Vec3A.
 pub fn vec3a(x f32, y f32, z f32) Vec3A {
-	return Vec3A{x, y, z}
+	return Vec3A{x, y, z, 0}
 }
 
 // vec3a_splat creates a Vec3A with all components `v`.
 pub fn vec3a_splat(v f32) Vec3A {
-	return Vec3A{v, v, v}
+	return Vec3A{v, v, v, 0}
 }
 
 // vec3a_from_array creates a Vec3A from `[x, y, z]`.
 pub fn vec3a_from_array(a [3]f32) Vec3A {
-	return Vec3A{a[0], a[1], a[2]}
+	return Vec3A{a[0], a[1], a[2], 0}
 }
 
 // vec3a_from_slice creates a Vec3A from the first three elements; panics if
@@ -49,7 +58,7 @@ pub fn vec3a_from_slice(s []f32) Vec3A {
 
 // vec3a_from_vec4 drops w (glam's `Vec3A::from_vec4`).
 pub fn vec3a_from_vec4(v Vec4) Vec3A {
-	return Vec3A{v.x, v.y, v.z}
+	return Vec3A{v.x, v.y, v.z, 0}
 }
 
 // vec3a_from_homogeneous divides x, y and z by w (non-zero; `-d
@@ -65,7 +74,7 @@ pub fn vec3a_select(mask BVec3A, if_true Vec3A, if_false Vec3A) Vec3A {
 		if_true.y
 	} else {
 		if_false.y
-	}, if mask.test(2) { if_true.z } else { if_false.z }}
+	}, if mask.test(2) { if_true.z } else { if_false.z }, 0}
 }
 
 // vec3a_sum adds all vectors in `vs` (glam's `Sum`).
@@ -88,20 +97,20 @@ pub fn vec3a_product(vs []Vec3A) Vec3A {
 
 // --- constants -----------------------------------------------------------------
 
-pub const vec3a_zero = Vec3A{0, 0, 0}
-pub const vec3a_one = Vec3A{1, 1, 1}
-pub const vec3a_neg_one = Vec3A{-1, -1, -1}
-pub const vec3a_min = Vec3A{f32_min, f32_min, f32_min}
-pub const vec3a_max = Vec3A{f32_max, f32_max, f32_max}
-pub const vec3a_nan = Vec3A{f32_nan, f32_nan, f32_nan}
-pub const vec3a_infinity = Vec3A{f32_infinity, f32_infinity, f32_infinity}
-pub const vec3a_neg_infinity = Vec3A{f32_neg_infinity, f32_neg_infinity, f32_neg_infinity}
-pub const vec3a_x = Vec3A{1, 0, 0}
-pub const vec3a_y = Vec3A{0, 1, 0}
-pub const vec3a_z = Vec3A{0, 0, 1}
-pub const vec3a_neg_x = Vec3A{-1, 0, 0}
-pub const vec3a_neg_y = Vec3A{0, -1, 0}
-pub const vec3a_neg_z = Vec3A{0, 0, -1}
+pub const vec3a_zero = Vec3A{0, 0, 0, 0}
+pub const vec3a_one = Vec3A{1, 1, 1, 0}
+pub const vec3a_neg_one = Vec3A{-1, -1, -1, 0}
+pub const vec3a_min = Vec3A{f32_min, f32_min, f32_min, 0}
+pub const vec3a_max = Vec3A{f32_max, f32_max, f32_max, 0}
+pub const vec3a_nan = Vec3A{f32_nan, f32_nan, f32_nan, 0}
+pub const vec3a_infinity = Vec3A{f32_infinity, f32_infinity, f32_infinity, 0}
+pub const vec3a_neg_infinity = Vec3A{f32_neg_infinity, f32_neg_infinity, f32_neg_infinity, 0}
+pub const vec3a_x = Vec3A{1, 0, 0, 0}
+pub const vec3a_y = Vec3A{0, 1, 0, 0}
+pub const vec3a_z = Vec3A{0, 0, 1, 0}
+pub const vec3a_neg_x = Vec3A{-1, 0, 0, 0}
+pub const vec3a_neg_y = Vec3A{0, -1, 0, 0}
+pub const vec3a_neg_z = Vec3A{0, 0, -1, 0}
 pub const vec3a_axes = [vec3a_x, vec3a_y, vec3a_z]!
 
 // --- methods whose types differ from Vec3's ------------------------------------

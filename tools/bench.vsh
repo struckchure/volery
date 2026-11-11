@@ -5,9 +5,12 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (spikes/ecs/bench), math-spike (math/bench, T1), math-asm
+// Suites: ecs (spikes/ecs/bench), math (math/bench/math.v, T5b: the spec §6
+// set, SIMD-layout types against the generic f32 types), math-spike
+// (math/bench, T1), math-asm
 // (math/bench/asm.v, T5a: built twice, with assembly and with
-// `-d volery_scalar_math`). The binaries go to .cache/bench/.
+// `-d volery_scalar_math`). Every suite builds with `-prod -nocache`. The
+// binaries go to .cache/bench/.
 import os
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
@@ -16,6 +19,7 @@ const suites = {
 	'ecs':        'spikes/ecs/bench/main.v'
 	'math-spike': 'math/bench/generic_spike.v'
 	'math-asm':   'math/bench/asm.v'
+	'math':       'math/bench/math.v'
 }
 
 // Suites built and run once per flag set.
@@ -36,7 +40,10 @@ fn main() {
 	flag_sets := variants[suite] or { [[]string{}] }
 	for i, flags in flag_sets {
 		bin := os.join_path(out_dir, if i == 0 { suite } else { '${suite}-${i}' })
-		mut cmd := [@VEXE, '-prod']
+		// -nocache: V's module cache compiles imported modules to separate
+		// objects, so nothing from `volery.math` (except generic instances)
+		// or `libm` can be inlined into the benchmark; see math/README.md.
+		mut cmd := [@VEXE, '-prod', '-nocache']
 		cmd << flags
 		cmd << ['-o', bin, src]
 		build := os.exec(cmd)

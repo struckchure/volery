@@ -47,7 +47,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (pure V, glam layout)
 - [x] T4c: `Affine2`, `Affine3A` (pure V, glam layout)
 - [ ] T5a: Register-instruction assembly (sqrt, arm64 fma) with fallbacks; amd64 container (done except the amd64 container run: OrbStack DNS, see the todo)
-- [ ] T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
+- [x] T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
 - [ ] T6a: `Dir*`, `Rot2`, `FloatOrd`, `FloatExt`, `ops`
 - [ ] T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
 

@@ -218,7 +218,7 @@ pub fn (m BVec3) as_vec3() Vec3 {
 
 // as_vec3a converts true to 1.0 and false to 0.0 (glam's `From<BVec3> for Vec3A`).
 pub fn (m BVec3) as_vec3a() Vec3A {
-	return Vec3A{f32(int(m.x)), f32(int(m.y)), f32(int(m.z))}
+	return Vec3A{f32(int(m.x)), f32(int(m.y)), f32(int(m.z)), 0}
 }
 
 // as_dvec3 converts true to 1.0 and false to 0.0.

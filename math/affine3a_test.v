@@ -72,7 +72,7 @@ fn arr3(a [3]f32) Vec3 {
 }
 
 fn arr3a(a [3]f32) Vec3A {
-	return Vec3A{a[0], a[1], a[2]}
+	return Vec3A{a[0], a[1], a[2], 0}
 }
 
 fn af3_identity() Affine3A {
