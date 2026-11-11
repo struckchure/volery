@@ -106,6 +106,13 @@ fn test_generic_struct_array_literal_in_generic_fn_fails() {
 	assert build('generic_array_literal.v', []).exit_code != 0
 }
 
+fn test_embedded_generic_method_shadowing_in_generic_fn_fails() {
+	// Pinned 2026-11-11 (found adding math's `Dir2`/`Dir3`, which embed
+	// `Vec2`/`Vec3` as Bevy's `Deref`). When this starts passing, drop the
+	// `dir*_interpolate_stable` dispatch helpers in math/common.v.
+	assert build('embedded_generic_method_dispatch.v', []).exit_code != 0
+}
+
 fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
 	// Pinned 2026-11-11 (found adding math's 16-byte-aligned Vec3A, Vec4,
 	// BVec3A, BVec4A). For tcc, V emits a double dereference of a value

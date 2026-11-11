@@ -236,11 +236,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Bevy's direction types with their error kinds, debug length checks and `fast_renormalize`; `Rot2`; `FloatOrd`; `FloatExt`; `StableInterpolate` methods.
 
 **Acceptance criteria:**
-- [ ] Bevy's tests in `direction.rs` (13), `rotation2d.rs` (13), `float_ord.rs` (4), `common_traits.rs` (3) ported
-- [ ] `dir3(v) !Dir3` reports `zero`, `infinite` or `nan` as Bevy classifies them
+- [x] Bevy's tests in `direction.rs` (13), `rotation2d.rs` (13), `float_ord.rs` (4), `common_traits.rs` (3) ported
+- [x] `dir3(v) !Dir3` reports `zero`, `infinite` or `nan` as Bevy classifies them
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T5b
 **Files:** `math/direction.v`, `math/rotation2d.v`, `math/float_ord.v`, `math/common.v`, tests
