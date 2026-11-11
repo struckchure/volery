@@ -459,14 +459,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T12b: `color` Lab, LCH and Ok* spaces and the `Color` sum type
 
 **Acceptance criteria:**
-- [ ] `Laba`, `Lcha`, `Oklaba`, `Oklcha`, `Okhsla`, `Okhsva`, `Okhwba`; the `Color` sum type with conversions to every space along Bevy's routes
-- [ ] Bevy's tests in `laba.rs` (2), `lcha.rs` (3), `oklaba.rs` (3), `oklcha.rs` (3), `okhsla.rs` (4), `okhsva.rs` (4), `okhwba.rs` (5) ported; fixture round trips pass for every space
+- [x] `Laba`, `Lcha`, `Oklaba`, `Oklcha`, `Okhsla`, `Okhsva`, `Okhwba`; the `Color` sum type with conversions to every space along Bevy's routes
+- [x] Bevy's tests in `laba.rs` (2), `lcha.rs` (3), `oklaba.rs` (3), `oklcha.rs` (3), `okhsla.rs` (4), `okhsva.rs` (4), `okhwba.rs` (5) ported; fixture round trips pass for every space
 
 **Verification:**
-- [ ] `v -W test color`
+- [x] `v -W test color`
 
 **Dependencies:** T12a
-**Files:** `color/lab.v`, `color/oklab.v`, `color/okhsx.v`, `color/color.v` (+ tests)
+**Files:** `color/lab.v`, `color/oklab.v`, `color/okhsx.v`, `color/okcolor_convert.v`, `color/routes.v` (generated from Bevy's conversion routes), `color/color.v` (+ tests)
 **Size:** M
 
 ### T13a: `color` operations, ranges, gradients, primaries

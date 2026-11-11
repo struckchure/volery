@@ -60,6 +60,23 @@ fn unpack_u8(u u8) f32 {
 	return f32(u) / 255.0
 }
 
+// rads_per_deg is Rust's `f32::to_radians` factor, `consts::PI / 180.0`
+// evaluated in f32 (0x3c8efa35).
+const rads_per_deg = f32(3.14159265358979323846264338327950288) / f32(180.0)
+
+// pis_in_180 is Rust's `f32::to_degrees` factor (0x42652ee1).
+const pis_in_180 = f32(57.2957795130823208767981548141051703)
+
+// to_radians is Rust's `f32::to_radians`: `x * (PI / 180)`.
+fn to_radians(x f32) f32 {
+	return x * rads_per_deg
+}
+
+// to_degrees is Rust's `f32::to_degrees`: `x * 57.29578`.
+fn to_degrees(x f32) f32 {
+	return x * pis_in_180
+}
+
 // lerp_hue interpolates hue values along the shortest path around the
 // colour wheel; the result is in [0, 360) (Bevy's `color_ops::lerp_hue`).
 fn lerp_hue(a f32, b f32, t f32) f32 {
