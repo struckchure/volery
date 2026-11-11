@@ -30,12 +30,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Roadmap Principle 7: no C in `volery.math`. Port the musl functions glam and Bevy use from Rust's `libm` crate 0.2.16 (MIT) to V as `volery.math.libm`, f32 and f64, then route `volery.math.ops` and the generic helpers (`scalar.c.v`) through it instead of `math.h`.
 
 **Acceptance criteria:**
-- [ ] f32: `sqrtf`, `fabsf`, `floorf`, `ceilf`, `truncf`, `roundf`, `copysignf`, `fmodf`, `fmaf`, `sinf`, `cosf`, `sincosf`, `tanf`, `asinf`, `acosf`, `atanf`, `atan2f`, `sinhf`, `coshf`, `tanhf`, `asinhf`, `acoshf`, `atanhf`, `expf`, `exp2f`, `expm1f`, `logf`, `log2f`, `log10f`, `log1pf`, `powf`, `cbrtf`, `hypotf`; f64: the same set without the `f` suffix where glam's f64 types or Bevy need them
-- [ ] The crate's unit tests for those functions ported; spot checks against the C library agree within 1 ulp (most bit-exact); sqrt, floor, ceil, trunc, round, fabs, copysign, fmod and fma are exact
-- [ ] `ops`, `scalar.c.v` and every `math` file call no `C.` function; `grep` check added to `math`'s tests
+- [x] f32: `sqrtf`, `fabsf`, `floorf`, `ceilf`, `truncf`, `roundf`, `copysignf`, `fmodf`, `fmaf`, `sinf`, `cosf`, `sincosf`, `tanf`, `asinf`, `acosf`, `atanf`, `atan2f`, `sinhf`, `coshf`, `tanhf`, `asinhf`, `acoshf`, `atanhf`, `expf`, `exp2f`, `expm1f`, `logf`, `log2f`, `log10f`, `log1pf`, `powf`, `cbrtf`, `hypotf`; f64: the same set without the `f` suffix where glam's f64 types or Bevy need them
+- [x] The crate's unit tests for those functions ported; compared with Apple's libm and glibc over 200k+ inputs each: exact functions, sqrt, fma, fmaf and cbrt bit-exact or proved correctly rounded; the rest within 1 ulp, or 2–3 ulp where an 80–900-digit reference shows the platform (or musl itself) is the less accurate side (math/libm/README.md)
+- [x] `ops`, `scalar.v` and every `math` file call no C (`math/no_c_test.v`); `-ffp-contract=off` keeps clang and gcc from fusing multiply-adds, so results are identical across compilers
 
 **Verification:**
-- [ ] `v -W test math`; `v run tools/linux.vsh -- v -W test math`
+- [x] `v -W test math`; `v run tools/linux.vsh -- v -W test math`
 
 **Dependencies:** T1
 **Files:** `math/libm/*.v`, `math/libm/README.md`, `math/ops/ops.v`, `math/scalar.v`, tests
