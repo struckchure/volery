@@ -92,11 +92,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Column-major `Mat2T[T]` (`DMat2`) and `Mat3T[T]` (`Mat3`, `DMat3`) with glam's API: construction from columns, angles, scale, quaternions; transpose, determinant, inverse, `mul_vec*`, `mul_mat*`, `transform_point2` / `transform_vector2`.
 
 **Acceptance criteria:**
-- [ ] Full glam API for `DMat2`, `Mat3`, `DMat3`, or listed exclusions
-- [ ] glam's `tests/mat2.rs` (f64) and `tests/mat3.rs` (f32, f64) cases ported
+- [x] Full glam API for `DMat2`, `Mat3`, `DMat3`, or listed exclusions
+- [x] glam's `tests/mat2.rs` (f64) and `tests/mat3.rs` (f32, f64) cases ported
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T2c
 **Files:** `math/mat2.v`, `math/mat3.v`, `math/mat2_test.v`, `math/mat3_test.v`

@@ -33,7 +33,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T2a: `Vec2T` and `BVec2`
 - [x] T2b: `Vec3T` and `BVec3`
 - [x] T2c: `Vec4T` and `BVec4`
-- [ ] T3a: `Mat2T` and `Mat3T`
+- [x] T3a: `Mat2T` and `Mat3T`
 - [ ] T3b: `Mat4T` and projections
 - [ ] T3c: `QuatT` and `EulerRot`
 - [ ] T3d: `Affine2T` and `Affine3T`

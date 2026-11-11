@@ -34,6 +34,12 @@ v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 - **Operators** `+ - * / %` work between two values of the same type, component-wise, as in glam (`Mat4 * Mat4` is the matrix product). No operator returns another type.
 - **Scalar operations are methods:** `mul_scalar`, `div_scalar`, `add_scalar`, `sub_scalar`, `rem_scalar` (glam: `v * 2.0`, `2.0 * v`, …). Negation is `neg()`; indexing is `get(i)` / `set(i, s)`; component-wise comparisons keep glam's names (`cmplt`, …) and return a `BVec`.
 - **Pure V, no C (roadmap Principle 7).** Transcendentals come from `volery.math.libm`, a pure-V port of musl's libm (T1b; accuracy in `libm/README.md`), and f32 maths goes through `volery.math.ops` as Bevy's does through `bevy_math::ops`; `rem_euclid` and `fract` follow Rust's definitions. `no_c_test.v` fails if any engine file in `math/` calls C.
+- **Matrices, quaternions and affines (T3)** are generics too, over f32 and f64 only:
+  - **Layout:** matrices are column-major, with glam's column fields `x_axis`, `y_axis`, `z_axis`, `w_axis` as `Vec2T` / `Vec3T` / `Vec4T`. `QuatT` has `x y z w`. Affines have `matrix2` / `matrix3` and `translation`.
+  - **Aliases:** `DMat2`, `Mat3`, `DMat3`, `DMat4`, `DQuat`, `DAffine2`, `Affine3`, `DAffine3`. glam's f32 `Mat2`, `Mat4`, `Quat`, `Affine2`, `Mat3A` and `Affine3A` are SIMD-layout types (T4b, T4c) built on the f32 instance of the generic (`Mat4T[f32]`, …), which carries the full API and runs glam's f32 tests before then.
+  - **Constructors:** each one has a public generic form named after the family (`mat3t_from_cols[T](…)`, `quatt_from_axis_angle[T](…)`), and per-alias wrappers named after glam's types (`mat3_from_cols`, `dmat3_from_cols`, `dquat_from_axis_angle`). Constants are per alias (`mat3_identity`, `dmat4_zero`, `dquat_identity`).
+  - **Operators:** `*` is the matrix product, the quaternion product and affine composition, as in glam. `+` and `-` are component-wise where glam defines them. Everything else is a method with glam's name (`mul_vec3`, `mul_scalar`, `div_scalar`, `neg`, `transform_point3`, …).
+  - **Euler angles:** `EulerRot` is a V enum with glam's orders in snake case (`.xyz`, `.zyx_ex`, …).
 - **Integer arithmetic wraps** in every build, as glam does in Rust release builds; glam's `wrapping_*`, `saturating_*` and `checked_*` methods give explicit control.
 - **Tests** port glam's (`tests/*.rs`) and Bevy's cases with the same names and values and cite their source.
 
@@ -90,3 +96,19 @@ glam 0.33.12 `src/f64/dvec4.rs`, `src/i32/ivec4.rs`, `src/u32/uvec4.rs`, `src/bo
 - **Swizzles:** the ones Bevy uses (spec §3.2): `xy`, `xz`, `xw`, `yx`, `yz`, `zy`, `zw`, `xyz`, `xzy`, `yzx`, `zxy`.
 - **The f32 `Vec4`:** glam's f32 `Vec4` is one of the eight 16-byte SIMD-layout types, so `Vec4T[f32]` has no alias yet. T4a adds `Vec4`, `vec4(…)`, the `vec4_*` constants, `as_vec4` (on every vector and on `BVec4`) and `BVec4A`, and re-runs glam's f32 tests against it. Until then the f32 methods run on `Vec4T[f32]{…}` and its comparisons return `BVec4`.
 - **Excluded:** the `as_i8vec4`, …, `as_usizevec4` conversions for the integer widths Bevy does not enable; the `USES_*` constants.
+
+### `DMat2`, `Mat3`, `DMat3`, and `Mat2T[f32]` (T3a)
+
+glam 0.33.12 `src/f64/dmat2.rs`, the scalar-math f32 `Mat2` (`src/f32/scalar/mat2.rs`) for `Mat2T[f32]`, `src/f32/mat3.rs`, `src/f64/dmat3.rs`; tests from `tests/mat2.rs` (`mat2_test.v`, 29 test functions over f32 and f64) and `tests/mat3.rs` (`mat3_test.v`, 31 test functions over `Mat3` and `DMat3`). The f32 and f64 sources differ only in `Mat3A` / `Vec3A` interop, so one generic body per method matches both.
+
+- **API coverage:** every public glam method of the four types exists, checked by script against glam's sources, except the deferrals below. Constructors follow the T3 convention: `mat2t_from_angle[T](…)` / `dmat2_from_angle(…)`, `mat3t_from_axis_angle[T](…)` / `mat3_from_axis_angle(…)` / `dmat3_from_axis_angle(…)`, plus glam's `dmat2(…)`, `mat3(…)`, `dmat3(…)` free functions. Constants: `dmat2_zero`, `dmat2_identity`, `dmat2_nan`, `mat3_*` and `dmat3_*` likewise.
+- **Operator traits:** `+`, `-` (element-wise) and `*` (matrix product) are operators, so `+=`, `-=` and `*=` work too. The rest are methods: `m * v` is `mul_vec2` / `mul_vec3`, `m * s` and `s * m` are `mul_scalar`, `m / s` is `div_scalar`, glam's `s / m` is `rdiv_scalar(s)`, unary `-` is `neg`. `Sum` and `Product` are `mat2t_sum` / `mat2t_product` and `mat3t_sum` / `mat3t_product`.
+- **`col_mut`** returns a reference to the column (`&Vec3T[T]`); writing through it needs `unsafe { *p = v }` in V.
+- **Default:** glam's `Default` is the identity; a V zero value (`Mat3{}`) is the zero matrix. Use `mat3_identity`.
+- **`look_to_*` / `look_at_*`** on `Mat3` are included although glam 0.33 deprecates them in favour of its `camera` module (T3b).
+- **Deferred:**
+  - With `QuatT` and `EulerRot` in T3c: `from_quat`, `from_euler`, `to_euler`. T3c also ports the matching tests (the `from_quat` half of `test_from_rotation`, `test_from_ypr`).
+  - With `Mat4T` in T3b: `from_mat4`, `from_mat4_minor` and their tests.
+  - With the SIMD-layout types in T4b: the f32 `Mat2` itself (`mat2(…)`, `mat2_*` constructors and constants, `as_mat2`, `mat3_from_mat2` for it; `mat3t_from_mat2[f32]` works now), `Mat2::from_mat3a`, `from_mat3a_minor`, `Mat3::mul_vec3a`, `Mat3 * Vec3A`, `From<Mat3A>`, and `mod mat3a` / `test_mul_vec3a`.
+- **Not provided:** `AsRef` / `AsMut` to a flat array (use `to_cols_array` / `from_cols_array`), `Debug`, `Hash`.
+- **Tests not ported:** Rust's reference operator forms, `should_panic!` / `should_glam_assert!` cases, `impl_as_ref_tests`, `Debug` output, and the f32 `Mat2`'s `test_align` (T4b pins the SIMD layout; `sizeof(Mat2T[f32]) == 16` is checked). Added beyond glam: `look_to_*` / `look_at_*` are orthonormal and map the view direction to -z or +z, and the per-alias wrappers forward to the generic constructors.
