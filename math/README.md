@@ -69,3 +69,15 @@ glam 0.33.12 `src/f32/vec2.rs`, `src/f64/dvec2.rs`, `src/i32/ivec2.rs`, `src/u32
 - **Formatting:** `str()` follows glam's `Display` (`[1, 2]`, `[1.5, -0.25]`; `str_prec(n)` for `{:.n}`). Very large floats keep V's exponent notation where Rust prints every digit. Each alias defines `str()` because V otherwise generates `math.Vec2([1, 2])` for aliases. glam's `Debug` form and `Hash` are not provided.
 - **Tests not ported:** Rust's reference operator forms (`&a + b`, identical in V), `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a panic; the panics and `-d volery_math_assert` checks exist), `Hash`, `Debug`, and the disabled integer widths.
 - **V bug worked around in the tests:** an array literal built from a local closure returning a generic struct loses its element type inside a generic function; pinned in `spikes/v_capabilities/compile_test.v`.
+
+### `Vec3`, `DVec3`, `IVec3`, `UVec3`, `BVec3` (T2b)
+
+glam 0.33.12 `src/f32/vec3.rs`, `src/f64/dvec3.rs`, `src/i32/ivec3.rs`, `src/u32/uvec3.rs`, `src/bool/bvec3.rs`; tests from `tests/vec3.rs` (`vec3_test.v`, 59 test functions over all four element types). Everything listed for `Vec2` above applies in the same way (module-level constructors and constants, operators as methods, `as_*` conversions, `try_into_ivec3` / `try_into_uvec3`, `shl_ivec3` and friends, formatting, compile-time type restrictions).
+
+- **API coverage:** every public glam method of the four types exists, checked by script against glam's sources. The vec3-only ones: `cross` (all four types; wraps for integers), `truncate`, `extend`, `with_z`, `to_homogeneous`, `vec3_from_homogeneous`, `angle_between`, `angle_to(rhs, axis)`, `rotate_x` / `rotate_y` / `rotate_z`, `rotate_axis`, `rotate_towards`, `any_orthogonal_vector`, `any_orthonormal_vector`, `any_orthonormal_pair`, `slerp`.
+- **Swizzles:** the ones Bevy uses that are valid on three components (spec §3.2): `xy`, `xz`, `yx`, `yz`, `zy`, `xyz`, `xzy`, `yzx`, `zxy`.
+- **Quaternion maths before `QuatT`:** `rotate_axis`, `rotate_towards` and `slerp` are `Quat::from_axis_angle(axis, angle) * v` in glam. Until T3c they use a private helper with the same operations in the same order as glam's scalar `Quat::mul_vec3`.
+- **4-component results:** `extend` and `to_homogeneous` return `Vec4T[T]` (`DVec4`, `IVec4`, `UVec4`), and `vec3_from_homogeneous` takes one. For f32 that is `Vec4T[f32]`, which T4a's SIMD-layout `Vec4` builds on.
+- **Excluded:** `as_vec3a` and `to_vec3a` arrive with `Vec3A` in T4a; the `as_i8vec3`, …, `as_usizevec3` conversions for the integer widths Bevy does not enable; the `USES_*` constants.
+- **Tests not ported:** as for `Vec2`, plus the `Quat` comparisons in `test_rotate_axis` (T3c) and everything `Vec3A` / `BVec3A` (T4a). Added beyond glam: `any_orthonormal_pair` is right-handed, `rotate_axis` agrees with `rotate_x/y/z`, the swizzles.
+- **Test helpers are per file:** V compiles each `_test.v` on its own, so `vec3_test.v` repeats `vec2_test.v`'s helpers (`nan_of`, `approx1`, …).

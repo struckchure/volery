@@ -62,11 +62,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** As T2a for `Vec3`, `DVec3`, `IVec3`, `UVec3`, `BVec3`, including `cross`, `any_orthogonal_vector`, `any_orthonormal_pair`, `truncate`.
 
 **Acceptance criteria:**
-- [ ] Full glam API, or listed exclusions
-- [ ] glam's `tests/vec3.rs` cases for the four element types ported
+- [x] Full glam API, or listed exclusions
+- [x] glam's `tests/vec3.rs` cases for the four element types ported
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T2a
 **Files:** `math/vec3.v`, `math/bvec.v`, `math/vec3_test.v`
