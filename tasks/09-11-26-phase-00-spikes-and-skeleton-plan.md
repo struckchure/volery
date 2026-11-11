@@ -28,63 +28,63 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 ## Task list
 
 ### Part A: Skeleton
-- [ ] T0: Pin V and create the skeleton
-- [ ] T1: Module map, import allowlist, feature table
-- [ ] T15a: CI with the checks job
-- [ ] T2: V capability suite
+- [x] T0: Pin V and create the skeleton
+- [x] T1: Module map, import allowlist, feature table
+- [ ] T15a: CI with the checks job (written; first green run pending)
+- [x] T2: V capability suite
 
 ### Checkpoint A: Skeleton (gate G7)
 - [ ] `tools/check.vsh` green locally and in CI (first push, with your OK)
-- [ ] Capability suite passes, or each failure has a recorded workaround
+- [x] Capability suite passes, or each failure has a recorded workaround
 - [ ] Review with you. Phase 1 may start in parallel from here
 
 ### Part B: ECS core
-- [ ] T3a: World, table storage and registration
-- [ ] T3b: `Query[D]` encoding
-- [ ] T4: Systems as structs
+- [x] T3a: World, table storage and registration
+- [x] T3b: `Query[D]` encoding
+- [x] T4: Systems as structs
 
 ### Checkpoint B: Queries and systems (gates G1, G4)
-- [ ] The `Movement` example from spec §3.6 compiles unchanged and runs
-- [ ] Writing a read-only field fails to compile; conflicting queries are rejected at init
-- [ ] Review with you. **If G1 or G4 fails, stop and redesign (exit rule)**
+- [x] The `Movement` example from spec §3.6 compiles unchanged and runs
+- [x] Writing a read-only field fails to compile; conflicting queries are rejected at init
+- [x] Review with you. **If G1 or G4 fails, stop and redesign (exit rule)** (2026-11-09: passed with API changes)
 
 ### Part C: ECS semantics and speed
-- [ ] T5: Change detection
-- [ ] T6: Bundles and commands
-- [ ] T7: Iteration tiers
-- [ ] T8a: Benchmark ports and hand-loop baseline
-- [ ] T8b: Bevy reference numbers and compile cost
+- [x] T5: Change detection
+- [x] T6: Bundles and commands
+- [x] T7: Iteration tiers
+- [x] T8a: Benchmark ports and hand-loop baseline
+- [x] T8b: Bevy reference numbers and compile cost (compile cost done; Bevy numbers deferred at Checkpoint C)
 
 ### Checkpoint C: ECS gates (G1–G4, G6)
-- [ ] All ECS tests pass; `change_detection` port reports only changed rows
-- [ ] Performance table filled; any redesign trigger explained
-- [ ] Review with you
-- [ ] T16a: ADRs for D1, D4, D9, D10, D13
+- [x] All ECS tests pass; `change_detection` port reports only changed rows
+- [x] Performance table filled; any redesign trigger explained
+- [x] Review with you (2026-11-09/10: cursor accepted as tiers, back to `?&T`, Bevy benchmarks deferred)
+- [x] T16a: ADRs for D1, D4, D9, D10, D13
 
 ### Part D: Graphics on macOS
-- [ ] T9: Vendor sokol and pin sokol-shdc
-- [ ] T10: sokol_gfx bindings
-- [ ] T11: Shader build step
-- [ ] T12: SDL3 binding choice
-- [ ] T13a: Metal triangle through the window/render split
-- [ ] T13b: GL on macOS and in the Linux container
+- [x] T9: Vendor sokol and pin sokol-shdc
+- [x] T10: sokol_gfx bindings
+- [x] T11: Shader build step
+- [x] T12: SDL3 binding choice
+- [x] T13a: Metal triangle through the window/render split
+- [x] T13b: GL on macOS and in the Linux container
 
 ### Checkpoint D: Drawing works (part of G5)
-- [ ] Triangle on Metal, macOS GL and Linux GL; resize survives; `--frames N` exits cleanly
+- [x] Triangle on Metal, macOS GL and Linux GL; resize survives; `--frames N` exits cleanly
 - [ ] Review with you
 
 ### Part E: Readback and Windows
-- [ ] T14a: Readback on Metal and GL
-- [ ] T13c: D3D11 glue and Windows CI GPU job
-- [ ] T14b: D3D11 readback in Windows CI
+- [x] T14a: Readback on Metal and GL
+- [ ] T13c: D3D11 glue and Windows CI GPU job (written and cross-compiled; first Windows run pending)
+- [ ] T14b: D3D11 readback in Windows CI (written; first Windows run pending)
 
 ### Checkpoint E: Graphics gates (G5, G5b)
 - [ ] Four-quadrant readback test passes on Metal, macOS GL, Linux GL and Windows D3D11
 - [ ] Review with you
-- [ ] T16b: ADRs for D2 and D3, roadmap update, gate table ticked
+- [x] T16b: ADRs for D2 and D3, roadmap update, gate table ticked (G5b row pending)
 
 ### Phase 0 exit
-- [ ] G1–G7 ticked in the spec with links to results
+- [x] G1–G7 ticked in the spec with links to results (G5b pending the Windows run)
 - [ ] Phase 1 and Phase 2 specs can start
 
 ## Dependency graph

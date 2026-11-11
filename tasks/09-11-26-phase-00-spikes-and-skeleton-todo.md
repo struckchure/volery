@@ -104,12 +104,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Q1 from the spec: classify each field of the data struct at init, build the access set, match archetypes, and iterate with the cursor.
 
 **Acceptance criteria:**
-- [ ] Every field kind in spec §3.7 is handled: `&T`, `mut: &T`, `?&T`, `Entity`, `Has[T]`, `Ref[T]`, `Mut[T]`, `With`, `Without`, `Added`, `Changed`, `Or[S]`
-- [ ] `iter`, `iter_mut`, `get`, `single`; `?&T` resolved per archetype
-- [ ] Archetypes created after the query are matched on the next use; `FilteredAccess` built at init
+- [x] Every field kind in spec §3.7 is handled: `&T`, `mut: &T`, `?&T`, `Entity`, `Has[T]`, `Ref[T]`, `Mut[T]`, `With`, `Without`, `Added`, `Changed`, `Or[S]`
+- [x] `iter`, `iter_mut`, `get`, `single`; `?&T` resolved per archetype
+- [x] Archetypes created after the query are matched on the next use; `FilteredAccess` built at init
 
 **Verification:**
-- [ ] One unit test per field kind, plus a test that spawns a new archetype between two iterations
+- [x] One unit test per field kind (`query_test.v`, `change_test.v`), plus `test_archetypes_created_after_the_query_are_matched`
 
 **Dependencies:** T3a
 **Files:** `spikes/ecs/{query,filters}.v`, `spikes/ecs/query_test.v`
@@ -133,8 +133,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint B: Queries and systems (G1, G4)
 
-- [ ] T3a–T4 tests pass
-- [ ] Review with you. **If G1 or G4 fails, stop and redesign before continuing**
+- [x] T3a–T4 tests pass
+- [x] Review with you (2026-11-09: G1 and G4 pass with API changes; `Opt[T]` chosen, later reverted to `?&T` at Checkpoint C)
 
 ---
 

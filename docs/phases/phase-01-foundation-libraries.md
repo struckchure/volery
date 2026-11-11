@@ -1,6 +1,6 @@
 # Phase 1 — Foundation libraries
 
-> **Status:** draft for review · 2026-11-11 · Mohammed
+> **Status:** approved · 2026-11-11 · Mohammed
 > **Roadmap:** [Phase 1](../../roadmap.md#phase-1--foundation-libraries) · **Decisions exercised:** D4 (module layout), D7 (memory), D8 (errors), D20 (maths types and SIMD)
 > **Bevy reference:** `docs/bevy/08` §1–4 (math, shape, curve, color), `docs/bevy/03` §4 (time), §9 (log), §11 (platform, utils)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy`; glam 0.33.12 at `~/.cargo/registry/src/*/glam-0.33.12` (Bevy requires `^0.33.2`)
@@ -129,7 +129,7 @@ m := math.mat4_identity          // glam: Mat4::IDENTITY
 
 By convention no operator returns a different type than its operands, although V allows it.
 
-**API size.** Each type gets glam 0.33's full public API for that type, minus the excluded integrations (§2). glam's tests for that type are ported with it. Measured on 2026-11-11, Bevy itself calls about 60% of glam's vector method names and 30–40% of its matrix method names, so this is about 1.6× the strict minimum; full parity keeps later ports from stalling on a missing method (Open question 1).
+**API size.** Each type gets glam 0.33's full public API for that type, minus the excluded integrations (§2). glam's tests for that type are ported with it. Measured on 2026-11-11, Bevy itself calls about 60% of glam's vector method names and 30–40% of its matrix method names, so this is about 1.6× the strict minimum; full parity keeps later ports from stalling on a missing method (decided 2026-11-11).
 
 **Swizzles.** Bevy and its examples use 11 swizzles: `xy` (38 uses), `xyz` (25), `xz` (11), `zw` (10), `yx`, `zxy`, `yz`, `yzx`, `xzy`, `zy`, `xw`. Volery provides those on every vector type where they are valid, plus glam's `with_x/y/z/w`, `truncate` and `extend`. Others are added when a port needs them; glam's generated full set (hundreds per type) is not reproduced.
 
@@ -279,7 +279,7 @@ Benchmark set (`-prod`, 1M elements unless noted): `Vec3A` add / dot / normalize
 - **Compile time.** Phase 0 measured about 5 ms of V time per instantiated generic function. Only methods a program uses are instantiated, so a typical program pays for a few hundred, but test files that touch the whole API will be slow to build. T1 measures it.
 - **Bit-exact SIMD.** Matching glam across backends requires following its operation order (fused multiply-add on NEON, reciprocal estimates). Where glam's backends themselves differ, our tests use glam's tolerances.
 
-**Open questions**
-1. **API size:** full glam 0.33 API per enabled type (recommended; about 1.6× what Bevy calls), or only what Bevy 0.20.1 calls, adding the rest on demand?
-2. **`curve` timing:** all of §3.5 in Phase 1 (recommended; gizmos need curves in Phase 6), or only easing now and splines with animation in Phase 10?
-3. **Scalar-operation names:** `mul_scalar` / `div_scalar` (recommended; glam has no names for these), or a shorter pair such as `scale` / `div_s`? `scale` reads oddly next to `Transform.scale`.
+**Resolved questions** (2026-11-11)
+1. **API size:** the full glam 0.33 API for each enabled type, with glam's tests.
+2. **`curve` timing:** all of §3.5 in Phase 1.
+3. **Scalar-operation names:** `mul_scalar` / `div_scalar` (with `add_scalar`, `sub_scalar`, `rem_scalar`).
