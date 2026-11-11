@@ -21,9 +21,8 @@
 // | `directx` | [0, 1] | up |
 // | `vulkan` | [0, 1] | down |
 //
-// The `*_quat` view functions arrive with `QuatT` in T3c, `*_affine3` with
-// `Affine3T` in T3d, and `*_mat3a` / `*_affine3a` with the SIMD-layout types
-// in T4b and T4c.
+// The `*_affine3` view functions arrive with `Affine3T` in T3d, and
+// `*_mat3a` / `*_affine3a` with the SIMD-layout types in T4b and T4c.
 module camera
 
 import volery.math
@@ -68,6 +67,12 @@ fn look_to_mat4[T](rh bool, eye math.Vec3T[T], dir math.Vec3T[T], up math.Vec3T[
 fn look_to_mat3[T](rh bool, dir math.Vec3T[T], up math.Vec3T[T]) math.Mat3T[T] {
 	axes := look_to_axes3[T](rh, dir, up)
 	return math.Mat3T[T]{axes[0], axes[1], axes[2]}
+}
+
+// look_to_quat is glam's `look_to_quat::<RH>`.
+fn look_to_quat[T](rh bool, dir math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	axes := look_to_axes3[T](rh, dir, up)
+	return math.quatt_from_rotation_axes[T](axes[0], axes[1], axes[2])
 }
 
 fn v4[T](x T, y T, z T, w T) math.Vec4T[T] {
@@ -232,6 +237,18 @@ pub fn rh_look_to_mat3[T](dir math.Vec3T[T], up math.Vec3T[T]) math.Mat3T[T] {
 	return look_to_mat3[T](true, dir, up)
 }
 
+// rh_look_at_quat returns the right-handed view rotation from `eye` toward
+// `center` with the unit `up`, as a quaternion (glam's `rh::view::look_at_quat`).
+pub fn rh_look_at_quat[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return rh_look_to_quat[T]((center - eye).normalize(), up)
+}
+
+// rh_look_to_quat returns the right-handed view rotation looking in the unit
+// direction `dir` with the unit `up`, as a quaternion.
+pub fn rh_look_to_quat[T](dir math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return look_to_quat[T](true, dir, up)
+}
+
 // rh_opengl_perspective is an OpenGL perspective projection (NDC z in
 // [-1, 1], y up) for right-handed view space (`gluPerspective`).
 pub fn rh_opengl_perspective[T](vertical_fov T, aspect_ratio T, near T, far T) math.Mat4T[T] {
@@ -332,6 +349,18 @@ pub fn lh_look_at_mat3[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T
 // direction `dir` with the unit `up`.
 pub fn lh_look_to_mat3[T](dir math.Vec3T[T], up math.Vec3T[T]) math.Mat3T[T] {
 	return look_to_mat3[T](false, dir, up)
+}
+
+// lh_look_at_quat returns the left-handed view rotation from `eye` toward
+// `center` with the unit `up`, as a quaternion (glam's `lh::view::look_at_quat`).
+pub fn lh_look_at_quat[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return lh_look_to_quat[T]((center - eye).normalize(), up)
+}
+
+// lh_look_to_quat returns the left-handed view rotation looking in the unit
+// direction `dir` with the unit `up`, as a quaternion.
+pub fn lh_look_to_quat[T](dir math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return look_to_quat[T](false, dir, up)
 }
 
 // lh_opengl_perspective is an OpenGL perspective projection (NDC z in

@@ -1,8 +1,7 @@
 // 3×3 matrices: glam 0.33's `Mat3` and `DMat3` (src/f32/mat3.rs,
 // src/f64/dmat3.rs; the two differ only in `Vec3A` / `Mat3A`) as the generic
-// `Mat3T[T]`. Column-major; conventions: math/README.md. Quaternion and
-// Euler-angle constructors arrive with `QuatT` in T3c, and `Vec3A` / `Mat3A`
-// interop in T4b.
+// `Mat3T[T]`. Column-major; conventions: math/README.md. Euler-angle
+// conversions are in euler.v; `Vec3A` / `Mat3A` interop arrives in T4b.
 module math
 
 // Mat3T is glam's column-major 3×3 matrix over f32 or f64; use the aliases
@@ -121,6 +120,27 @@ pub fn mat3t_from_scale[T](scale Vec2T[T]) Mat3T[T] {
 		assert scale.cmpne(Vec2T[T]{}).any(), 'from_scale: scale is zero'
 	}
 	return Mat3T[T]{Vec3T[T]{scale.x, T(0), T(0)}, Vec3T[T]{T(0), scale.y, T(0)}, Vec3T[T]{T(0), T(0), T(1)}}
+}
+
+// mat3t_from_quat creates a rotation matrix from the unit quaternion
+// `rotation`.
+pub fn mat3t_from_quat[T](rotation QuatT[T]) Mat3T[T] {
+	$if volery_math_assert ? {
+		assert rotation.is_normalized(), 'from_quat: rotation is not normalized'
+	}
+	x2 := rotation.x + rotation.x
+	y2 := rotation.y + rotation.y
+	z2 := rotation.z + rotation.z
+	xx := rotation.x * x2
+	xy := rotation.x * y2
+	xz := rotation.x * z2
+	yy := rotation.y * y2
+	yz := rotation.y * z2
+	zz := rotation.z * z2
+	wx := rotation.w * x2
+	wy := rotation.w * y2
+	wz := rotation.w * z2
+	return Mat3T[T]{Vec3T[T]{T(1) - (yy + zz), xy + wz, xz - wy}, Vec3T[T]{xy - wz, T(1) - (xx + zz), yz + wx}, Vec3T[T]{xz + wy, yz - wx, T(1) - (xx + yy)}}
 }
 
 // mat3t_from_mat2 embeds `m` in the upper-left 2×2, with 1 at (2, 2).
@@ -377,6 +397,11 @@ pub fn mat3_from_scale(scale Vec2) Mat3 {
 // dmat3_from_scale creates a DMat3 2D affine scale.
 pub fn dmat3_from_scale(scale DVec2) DMat3 {
 	return mat3t_from_scale[f64](scale)
+}
+
+// dmat3_from_quat creates a DMat3 rotation from a unit DQuat.
+pub fn dmat3_from_quat(rotation DQuat) DMat3 {
+	return mat3t_from_quat[f64](rotation)
 }
 
 // dmat3_from_mat2 embeds a DMat2 in a DMat3. (`mat3_from_mat2` takes the

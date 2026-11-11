@@ -6,17 +6,16 @@
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
 // no V equivalent; `to_cols_array` covers reading), `test_mat4_decompose_singular`
-// (glam-assert only). Arriving with later tasks: the `from_quat` half of
-// `test_from_rotation`, the `from_scale_rotation_translation` half of
-// `test_mat4_transform3d`, `test_from_ypr`, `test_mat4_decompose`,
-// `test_mat4_decompose_reflections`, `test_mat4_decompose_small_determinant`
-// (`QuatT`, `EulerRot`: T3c); `test_from_mat3a`, `test_transform_vec3a`, the
+// (glam-assert only). Arriving with later tasks: `test_from_mat3a`,
+// `test_transform_vec3a`, the
 // `as_mat4` half of `test_as` and the f32 `Mat4` layout (`Mat3A`, `Vec3A`, the
 // SIMD-layout `Mat4`: T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.
 module math
+
+import volery.math.libm
 
 const mat4_identity_4x4 = [[1.0, 0.0, 0.0, 0.0]!, [0.0, 1.0, 0.0, 0.0]!, [0.0, 0.0, 1.0, 0.0]!,
 	[0.0, 0.0, 0.0, 1.0]!]!
@@ -307,7 +306,7 @@ fn test_mat4_translation() {
 	check_mat4_translation[f64]()
 }
 
-// tests/mat4.rs:226 (the `from_quat` comparison arrives with `QuatT` in T3c)
+// tests/mat4.rs:226
 fn check_from_rotation[T]() {
 	eps := glam_eps[T]()
 	rot_x1 := mat4t_from_rotation_x[T](deg(T(180)))
@@ -319,6 +318,8 @@ fn check_from_rotation[T]() {
 	rot_z1 := mat4t_from_rotation_z[T](deg(T(180)))
 	rot_z2 := mat4t_from_axis_angle[T](v3(T(0), T(0), T(1)), deg(T(180)))
 	assert rot_z1.abs_diff_eq(rot_z2, eps)
+
+	assert m4_identity[T]().abs_diff_eq(mat4t_from_quat[T](quatt_identity[T]()), eps)
 }
 
 fn test_from_rotation() {
@@ -408,6 +409,15 @@ fn check_mat4_transform3d[T]() {
 	assert v4(T(-1), T(0), T(0), T(0)).abs_diff_eq(result4, eps)
 	assert result4.abs_diff_eq(m.mul_vec4(y4), eps)
 
+	m2 := mat4t_from_scale_rotation_translation[T](v3(T(0.5), T(1.5), T(2)), quatt_from_rotation_x[T](deg(T(90))),
+		v3(T(1), T(2), T(3)))
+	mut r3 := m2.transform_vector3(y3)
+	assert v3(T(0), T(0), T(1.5)).abs_diff_eq(r3, T(1.0e-6))
+	assert r3.abs_diff_eq(m2.mul_vec4(y3.extend(T(0))).truncate(), eps)
+	r3 = m2.transform_point3(y3)
+	assert v3(T(1), T(2), T(4.5)).abs_diff_eq(r3, T(1.0e-6))
+	assert r3.abs_diff_eq(m2.mul_vec4(y3.extend(T(1))).truncate(), eps)
+
 	p := mat4t_from_cols[T](v4(T(8), T(0), T(0), T(0)), v4(T(0), T(4), T(0), T(0)), v4(T(0),
 		T(0), T(2), T(2)), v4(T(0), T(0), T(0), T(0)))
 	assert v3(T(4), T(2), T(1)).abs_diff_eq(p.project_point3(v3(T(2), T(2), T(2))), eps)
@@ -416,6 +426,39 @@ fn check_mat4_transform3d[T]() {
 fn test_mat4_transform3d() {
 	check_mat4_transform3d[f32]()
 	check_mat4_transform3d[f64]()
+}
+
+// tests/mat4.rs:331
+fn check_from_ypr[T]() {
+	eps := glam_eps[T]()
+	zero := deg(T(0))
+	yaw := deg(T(30))
+	pitch := deg(T(60))
+	roll := deg(T(90))
+	y0 := mat4t_from_rotation_y[T](yaw)
+	y1 := mat4t_from_euler[T](.yxz, yaw, zero, zero)
+	assert y0.abs_diff_eq(y1, eps)
+
+	x0 := mat4t_from_rotation_x[T](pitch)
+	x1 := mat4t_from_euler[T](.yxz, zero, pitch, zero)
+	assert x0.abs_diff_eq(x1, eps)
+
+	z0 := mat4t_from_rotation_z[T](roll)
+	z1 := mat4t_from_euler[T](.yxz, zero, zero, roll)
+	assert z0.abs_diff_eq(z1, eps)
+
+	yx0 := y0 * x0
+	yx1 := mat4t_from_euler[T](.yxz, yaw, pitch, zero)
+	assert yx0.abs_diff_eq(yx1, T(1e-6))
+
+	yxz0 := y0 * x0 * z0
+	yxz1 := mat4t_from_euler[T](.yxz, yaw, pitch, roll)
+	assert yxz0.abs_diff_eq(yxz1, T(1e-6))
+}
+
+fn test_from_ypr() {
+	check_from_ypr[f32]()
+	check_from_ypr[f64]()
 }
 
 // tests/mat4.rs:358
@@ -513,6 +556,138 @@ fn check_mat4_inverse[T]() {
 fn test_mat4_inverse() {
 	check_mat4_inverse[f32]()
 	check_mat4_inverse[f64]()
+}
+
+// same_bits reports whether two floats have the same bit pattern
+// (`to_bits` equality: -0.0 and 0.0 differ).
+fn same_bits[T](a T, b T) bool {
+	$if T is f32 {
+		return libm.f32_to_bits(a) == libm.f32_to_bits(b)
+	} $else {
+		return libm.f64_to_bits(a) == libm.f64_to_bits(b)
+	}
+}
+
+fn smallest_subnormal_cbrt[T]() T {
+	$if T is f32 {
+		return libm.cbrtf(libm.f32_from_bits(1))
+	} $else {
+		return libm.cbrt(libm.f64_from_bits(1))
+	}
+}
+
+// tests/mat4.rs:458
+fn check_mat4_decompose_reflections[T]() {
+	for i in 0 .. 32 {
+		rotation := quatt_from_euler[T](.xyz, (T(i) - T(16)) * T(0.13), (T(i) - T(7)) * T(0.29),
+			(T(i) - T(23)) * T(0.37))
+		for signs in 0 .. 8 {
+			for magnitude in [T(1.0e-9), T(1), T(1.0e9)] {
+				scale := v3(if signs & 1 == 0 { magnitude } else { -magnitude }, if signs & 2 == 0 {
+					T(2)
+				} else {
+					T(-2)
+				}, if signs & 4 == 0 { T(1) / magnitude } else { T(-1) / magnitude })
+				translation := v3(-T(0), T(i), T(-1.0e10))
+				matrix := mat4t_from_scale_rotation_translation[T](scale, rotation, translation)
+				s, r, t := matrix.to_scale_rotation_translation()
+				assert s_signum(s.x) == s_signum(matrix.determinant())
+				assert s_signum(s.x) == s_signum(scale.x * scale.y * scale.z)
+				assert s.y > 0 && s.z > 0
+				assert r.is_normalized()
+				assert same_bits(t.x, translation.x) && same_bits(t.y, translation.y)
+					&& same_bits(t.z, translation.z)
+				rebuilt := mat4t_from_scale_rotation_translation[T](s, r, t)
+				for column in 0 .. 3 {
+					tolerance := T(32) * s_epsilon[T]() * s_abs(scale.get(column))
+					assert rebuilt.col(column).abs_diff_eq(matrix.col(column), tolerance)
+				}
+			}
+		}
+	}
+}
+
+fn test_mat4_decompose_reflections() {
+	check_mat4_decompose_reflections[f32]()
+	check_mat4_decompose_reflections[f64]()
+}
+
+// tests/mat4.rs:491
+fn check_mat4_decompose_small_determinant[T]() {
+	small := smallest_subnormal_cbrt[T]()
+	scale := v3(small, small, small)
+	mut checked := 0
+	for i in 0 .. 64 {
+		rotation := quatt_from_euler[T](.xyz, T(i) * T(0.13), T(i) * T(0.29), T(i) * T(0.37))
+		matrix := mat4t_from_scale_rotation_translation[T](scale, rotation, Vec3T[T]{})
+		// inputs accepted by the 3×3 determinant, even near underflow
+		if mat3t_from_mat4[T](matrix).determinant() != 0 {
+			s, r, t := matrix.to_scale_rotation_translation()
+			assert s.abs_diff_eq(scale, T(32) * s_epsilon[T]() * small)
+			assert r.is_normalized()
+			assert t == Vec3T[T]{}
+			checked++
+		}
+	}
+	assert checked > 0
+}
+
+fn test_mat4_decompose_small_determinant() {
+	check_mat4_decompose_small_determinant[f32]()
+	check_mat4_decompose_small_determinant[f64]()
+}
+
+// tests/mat4.rs:531
+fn check_mat4_decompose[T]() {
+	eps := glam_eps[T]()
+	// identity
+	mut out_scale, mut out_rotation, mut out_translation := m4_identity[T]().to_scale_rotation_translation()
+	assert v3(T(1), T(1), T(1)).abs_diff_eq(out_scale, eps)
+	assert out_rotation.is_near_identity()
+	assert Vec3T[T]{}.abs_diff_eq(out_translation, eps)
+
+	// no scale
+	mut in_scale := v3(T(1), T(1), T(1))
+	in_translation := v3(T(-2), T(4), T(-0.125))
+	in_rotation := quatt_from_euler[T](.yxz, deg(T(-45)), deg(T(180)), deg(T(270)))
+	mut in_mat := mat4t_from_scale_rotation_translation[T](in_scale, in_rotation, in_translation)
+	out_scale, out_rotation, out_translation = in_mat.to_scale_rotation_translation()
+	assert in_scale.abs_diff_eq(out_scale, T(1e-6))
+	// out_rotation is different but produces the same matrix
+	assert in_translation.abs_diff_eq(out_translation, eps)
+	assert in_mat.abs_diff_eq(mat4t_from_scale_rotation_translation[T](out_scale, out_rotation,
+		out_translation), T(1e-6))
+
+	// positive scale
+	in_scale = v3(T(1), T(2), T(4))
+	in_mat = mat4t_from_scale_rotation_translation[T](in_scale, in_rotation, in_translation)
+	out_scale, out_rotation, out_translation = in_mat.to_scale_rotation_translation()
+	assert in_scale.abs_diff_eq(out_scale, T(1e-6))
+	assert in_translation.abs_diff_eq(out_translation, eps)
+	assert in_mat.abs_diff_eq(mat4t_from_scale_rotation_translation[T](out_scale, out_rotation,
+		out_translation), T(1e-5))
+
+	// negative scale
+	in_scale = v3(T(-4), T(1), T(2))
+	in_mat = mat4t_from_scale_rotation_translation[T](in_scale, in_rotation, in_translation)
+	out_scale, out_rotation, out_translation = in_mat.to_scale_rotation_translation()
+	assert in_scale.abs_diff_eq(out_scale, T(1e-6))
+	assert in_translation.abs_diff_eq(out_translation, eps)
+	assert in_mat.abs_diff_eq(mat4t_from_scale_rotation_translation[T](out_scale, out_rotation,
+		out_translation), T(1e-5))
+
+	// negative scale: out_scale and out_rotation differ but produce the same matrix
+	in_scale = v3(T(4), T(-1), T(-2))
+	in_mat = mat4t_from_scale_rotation_translation[T](in_scale, in_rotation, in_translation)
+	out_scale, out_rotation, out_translation = in_mat.to_scale_rotation_translation()
+	assert in_translation.abs_diff_eq(out_translation, eps)
+	assert in_mat.abs_diff_eq(mat4t_from_scale_rotation_translation[T](out_scale, out_rotation,
+		out_translation), T(1e-6))
+}
+
+fn test_mat4_decompose() {
+	check_mat4_decompose[f32]()
+	check_mat4_decompose[f64]()
 }
 
 // tests/mat4.rs:627
@@ -662,6 +837,14 @@ fn test_as() {
 
 // The DMat4 wrappers forward to the generic constructors.
 fn test_dmat4_constructors() {
+	q := dquat_from_rotation_y(0.5)
+	assert dmat4_from_quat(q) == mat4t_from_quat[f64](q)
+	assert dmat4_from_rotation_translation(q, dvec3(1, 2, 3)) == mat4t_from_rotation_translation[f64](q,
+		dvec3(1, 2, 3))
+	assert dmat4_from_scale_rotation_translation(dvec3(2, 3, 4), q, dvec3(1, 2, 3)) == mat4t_from_scale_rotation_translation[f64](dvec3(2,
+		3, 4), q, dvec3(1, 2, 3))
+	assert mat4t_from_rotation_translation[f64](q, dvec3(1, 2, 3)) == mat4t_from_scale_rotation_translation[f64](dvec3(1,
+		1, 1), q, dvec3(1, 2, 3))
 	assert dmat4_from_rotation_x(0.5) == mat4t_from_rotation_x[f64](0.5)
 	assert dmat4_from_rotation_y(0.5) == mat4t_from_rotation_y[f64](0.5)
 	assert dmat4_from_rotation_z(0.5) == mat4t_from_rotation_z[f64](0.5)

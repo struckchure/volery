@@ -122,11 +122,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `QuatT[T]` (`DQuat`, scalar base for `Quat`) and `EulerRot` with glam's API: axis-angle, rotation arcs, Euler conversions for all orders, `slerp`, `lerp`, `mul_vec3`, `angle_between`, `rotate_towards`.
 
 **Acceptance criteria:**
-- [ ] Full glam API for `DQuat` and `EulerRot`, or listed exclusions
-- [ ] glam's `tests/quat.rs` (f64) and `tests/euler.rs` cases ported
+- [x] Full glam API for `DQuat` and `EulerRot`, or listed exclusions
+- [x] glam's `tests/quat.rs` (f64) and `tests/euler.rs` cases ported
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T3b
 **Files:** `math/quat.v`, `math/euler.v`, `math/quat_test.v`, `math/euler_test.v`

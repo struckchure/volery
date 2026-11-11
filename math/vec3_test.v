@@ -5,8 +5,7 @@
 // :743 `test_assign_ops_propagation`, :953 `test_neg_propagation`),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a panic),
 // `Hash` (`test_mask_hash`, `impl_vec3_eq_hash_tests`), `{:?}` Debug
-// formatting, tuple conversions, the `Quat` comparisons in `test_rotate_axis`
-// (`QuatT` arrives in T3c), `Vec3A` / `BVec3A` (T4a: `mod bvec3a`, `mod vec3a`,
+// formatting, tuple conversions, `Vec3A` / `BVec3A` (T4a: `mod bvec3a`, `mod vec3a`,
 // `test_to_vec3a`, `as_vec3a`) and the integer widths Bevy does not enable.
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
@@ -1257,7 +1256,7 @@ fn test_slerp() {
 	check_slerp[f64]()
 }
 
-// tests/vec3.rs:1767 test_rotate_axis (without the Quat comparisons: T3c)
+// tests/vec3.rs:1767 test_rotate_axis
 fn check_rotate_axis[T]() {
 	e := glam_eps[T]()
 	pi := T(3.14159265358979323846264338327950288)
@@ -1268,15 +1267,20 @@ fn check_rotate_axis[T]() {
 	assert approx3(y, y.rotate_x(T(0)), e)
 	assert approx3(z, y.rotate_x(pi / T(2)), e)
 	assert approx3(v3(T(0), h, h), y.rotate_x(pi / T(4)), e)
+	assert approx3(quatt_from_rotation_x[T](pi / T(4)).mul_vec3(y), y.rotate_x(pi / T(4)), e)
 	assert approx3(x, x.rotate_y(T(0)), e)
 	assert approx3(z.neg(), x.rotate_y(pi / T(2)), e)
 	assert approx3(v3(h, T(0), -h), x.rotate_y(pi / T(4)), e)
+	assert approx3(quatt_from_rotation_y[T](pi / T(4)).mul_vec3(y), y.rotate_y(pi / T(4)), e)
 	assert approx3(x, x.rotate_z(T(0)), e)
 	assert approx3(y, x.rotate_z(pi / T(2)), e)
 	assert approx3(v3(-h, h, T(0)), y.rotate_z(pi / T(4)), e)
+	assert approx3(quatt_from_rotation_z[T](pi / T(4)).mul_vec3(y), y.rotate_z(pi / T(4)), e)
 	axis := s3(T(1)).normalize()
 	assert approx3(x.neg(), x.neg().rotate_axis(axis, T(0)), e)
 	assert approx3(y, x.rotate_axis(axis, pi * T(2) / T(3)), e)
+	assert approx3(quatt_from_axis_angle[T](axis, pi * T(2) / T(3)).mul_vec3(x), x.rotate_axis(axis,
+		pi * T(2) / T(3)), e)
 	// rotate_axis around a coordinate axis agrees with rotate_x/y/z
 	assert approx3(y.rotate_x(pi / T(4)), y.rotate_axis(x, pi / T(4)), e)
 	assert approx3(y.rotate_y(pi / T(4)), y.rotate_axis(y, pi / T(4)), e)

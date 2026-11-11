@@ -52,6 +52,17 @@ fn s_max_value[T]() T {
 	}
 }
 
+// s_epsilon is Rust's `EPSILON` for the float type T.
+fn s_epsilon[T]() T {
+	$if T is f32 {
+		return f32_epsilon
+	} $else $if T is f64 {
+		return f64_epsilon
+	} $else {
+		$compile_error('defined for float types only')
+	}
+}
+
 // s_min2 is glam's scalar `min`: `a < b ? a : b` (a NaN in `a` yields `b`).
 fn s_min2[T](a T, b T) T {
 	return if a < b { a } else { b }

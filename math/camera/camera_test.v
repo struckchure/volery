@@ -7,8 +7,7 @@
 //
 // Not ported: `should_glam_assert!` cases (V tests cannot catch a panic;
 // `test_deprecated_projection_glam_assert` is only those). Arriving with
-// later tasks: `test_look_at_quat`, `test_look_to_quat` and
-// `deprecated::test_quat_look_at` (`QuatT`: T3c); `test_look_at_affine3`,
+// later tasks: `test_look_at_affine3`,
 // `test_look_to_affine3` and `deprecated::test_affine3_look_at`
 // (`Affine3T`: T3d); `mod affine3a` and `mod mat3a` (the SIMD-layout types:
 // T4b, T4c).
@@ -271,6 +270,29 @@ fn check_view_rotation_mat3[T](world AxisConfig[T], rot math.Mat3T[T]) {
 	assert approx(p.x, T(0), eps) && approx(p.y, T(0), eps) && approx(p.z, -expected_z, eps)
 }
 
+fn view_look_at_quat[T](rh bool, eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return if rh { rh_look_at_quat(eye, center, up) } else { lh_look_at_quat(eye, center, up) }
+}
+
+fn view_look_to_quat[T](rh bool, dir math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
+	return if rh { rh_look_to_quat(dir, up) } else { lh_look_to_quat(dir, up) }
+}
+
+// check_view_rotation_quat is the body of tests/camera.rs:1100
+// `test_look_at_quat` and :1125 `test_look_to_quat`.
+fn check_view_rotation_quat[T](world AxisConfig[T], q math.QuatT[T]) {
+	eps := T(1e-6)
+	expected_z := handedness_sign(world) * T(5)
+	mut p := q.mul_vec3(world.right.mul_scalar(T(5)))
+	assert approx(p.x, T(5), eps) && approx(p.y, T(0), eps) && approx(p.z, T(0), eps)
+	p = q.mul_vec3(world.up.mul_scalar(T(5)))
+	assert approx(p.x, T(0), eps) && approx(p.y, T(5), eps) && approx(p.z, T(0), eps)
+	p = q.mul_vec3(world.forward.mul_scalar(T(5)))
+	assert approx(p.x, T(0), eps) && approx(p.y, T(0), eps) && approx(p.z, expected_z, eps)
+	p = q.mul_vec3(world.forward.neg().mul_scalar(T(5)))
+	assert approx(p.x, T(0), eps) && approx(p.y, T(0), eps) && approx(p.z, -expected_z, eps)
+}
+
 // --- impl_view_tests (tests/camera.rs:1066) ----------------------------------------
 
 // tests/camera.rs:1068
@@ -325,6 +347,33 @@ fn check_look_to_mat3[T]() {
 fn test_look_to_mat3() {
 	check_look_to_mat3[f32]()
 	check_look_to_mat3[f64]()
+}
+
+// tests/camera.rs:1100
+fn check_look_at_quat[T]() {
+	for c in view_cases[T]() {
+		q := view_look_at_quat(c.rh, math.Vec3T[T]{}, c.world.forward.mul_scalar(T(5)),
+			c.world.up)
+		check_view_rotation_quat(c.world, q)
+	}
+}
+
+fn test_look_at_quat() {
+	check_look_at_quat[f32]()
+	check_look_at_quat[f64]()
+}
+
+// tests/camera.rs:1125
+fn check_look_to_quat[T]() {
+	for c in view_cases[T]() {
+		q := view_look_to_quat(c.rh, c.world.forward, c.world.up)
+		check_view_rotation_quat(c.world, q)
+	}
+}
+
+fn test_look_to_quat() {
+	check_look_to_quat[f32]()
+	check_look_to_quat[f64]()
 }
 
 // --- proj_rh / proj_lh (tests/camera.rs:231, :260) ---------------------------------
@@ -628,6 +677,36 @@ fn test_directx_infinite_reverse_pipeline() {
 }
 
 // --- deprecated: the `Mat3T` / `Mat4T` constructors agree (tests/camera.rs:370) ----
+
+// tests/camera.rs:375
+fn check_quat_look_at[T]() {
+	eps := glam_eps[T]()
+	eye := v3(T(0), T(0), T(-5))
+	center := math.Vec3T[T]{}
+	up := v3(T(1), T(0), T(0))
+	point := v3(T(1), T(0), T(0))
+	y := v3(T(0), T(1), T(0))
+
+	mut lh := lh_look_at_quat(eye, center, up)
+	mut rh := rh_look_at_quat(eye, center, up)
+	assert math.quatt_look_at_lh[T](eye, center, up).abs_diff_eq(lh, eps)
+	assert math.quatt_look_at_rh[T](eye, center, up).abs_diff_eq(rh, eps)
+	assert lh.mul_vec3(point).abs_diff_eq(y, eps)
+	assert rh.mul_vec3(point).abs_diff_eq(y, eps)
+
+	dir := (center - eye).normalize()
+	lh = lh_look_to_quat(dir, up)
+	rh = rh_look_to_quat(dir, up)
+	assert math.quatt_look_to_lh[T](dir, up).abs_diff_eq(lh, eps)
+	assert math.quatt_look_to_rh[T](dir, up).abs_diff_eq(rh, eps)
+	assert lh.mul_vec3(point).abs_diff_eq(y, eps)
+	assert rh.mul_vec3(point).abs_diff_eq(y, eps)
+}
+
+fn test_quat_look_at() {
+	check_quat_look_at[f32]()
+	check_quat_look_at[f64]()
+}
 
 // tests/camera.rs:436
 fn check_mat3_look_at[T]() {

@@ -4,9 +4,7 @@
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
 // no V equivalent; `to_cols_array` covers reading). Arriving with later
-// tasks: the `from_quat` half of `test_from_rotation` and `test_from_ypr`
-// (`QuatT`, `EulerRot`: T3c), `mod mat3a` and `test_mul_vec3a` (`Mat3A`,
-// `Vec3A`: T4b).
+// tasks: `mod mat3a` and `test_mul_vec3a` (`Mat3A`, `Vec3A`: T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.
@@ -258,7 +256,7 @@ fn test_mat3_from_axes() {
 	assert dmat3(dvec3(1, 2, 3), dvec3(4, 5, 6), dvec3(7, 8, 9)) == dmat3_from_cols_array_2d(mat3_array3x3)
 }
 
-// tests/mat3.rs:179 (the `from_quat` comparisons arrive with `QuatT` in T3c)
+// tests/mat3.rs:179
 fn check_from_rotation[T]() {
 	eps := glam_eps[T]()
 	rot_x1 := mat3t_from_rotation_x[T](deg(T(180)))
@@ -272,11 +270,20 @@ fn check_from_rotation[T]() {
 	rot_z1 := mat3t_from_rotation_z[T](deg(T(180)))
 	rot_z2 := mat3t_from_axis_angle[T](v3(T(0), T(0), T(1)), deg(T(180)))
 	assert rot_z1.abs_diff_eq(rot_z2, eps)
+
+	rot_x3 := mat3t_from_quat[T](quatt_from_rotation_x[T](deg(T(180))))
+	assert rot_x1.abs_diff_eq(rot_x3, eps)
+	rot_y3 := mat3t_from_quat[T](quatt_from_rotation_y[T](deg(T(180))))
+	assert rot_y1.abs_diff_eq(rot_y3, eps)
+	rot_z3 := mat3t_from_quat[T](quatt_from_rotation_z[T](deg(T(180))))
+	assert rot_z1.abs_diff_eq(rot_z3, eps)
 }
 
 fn test_from_rotation() {
 	check_from_rotation[f32]()
 	check_from_rotation[f64]()
+	q := dquat_from_rotation_y(0.5)
+	assert dmat3_from_quat(q) == mat3t_from_quat[f64](q)
 }
 
 // tests/mat3.rs:202
@@ -359,6 +366,39 @@ fn check_mat3_transform2d[T]() {
 fn test_mat3_transform2d() {
 	check_mat3_transform2d[f32]()
 	check_mat3_transform2d[f64]()
+}
+
+// tests/mat3.rs:265
+fn check_from_ypr[T]() {
+	eps := glam_eps[T]()
+	zero := deg(T(0))
+	yaw := deg(T(30))
+	pitch := deg(T(60))
+	roll := deg(T(90))
+	y0 := mat3t_from_rotation_y[T](yaw)
+	y1 := mat3t_from_euler[T](.yxz, yaw, zero, zero)
+	assert y0.abs_diff_eq(y1, eps)
+
+	x0 := mat3t_from_rotation_x[T](pitch)
+	x1 := mat3t_from_euler[T](.yxz, zero, pitch, zero)
+	assert x0.abs_diff_eq(x1, eps)
+
+	z0 := mat3t_from_rotation_z[T](roll)
+	z1 := mat3t_from_euler[T](.yxz, zero, zero, roll)
+	assert z0.abs_diff_eq(z1, eps)
+
+	yx0 := y0 * x0
+	yx1 := mat3t_from_euler[T](.yxz, yaw, pitch, zero)
+	assert yx0.abs_diff_eq(yx1, T(1e-6))
+
+	yxz0 := y0 * x0 * z0
+	yxz1 := mat3t_from_euler[T](.yxz, yaw, pitch, roll)
+	assert yxz0.abs_diff_eq(yxz1, T(1e-6))
+}
+
+fn test_from_ypr() {
+	check_from_ypr[f32]()
+	check_from_ypr[f64]()
 }
 
 // tests/mat3.rs:292

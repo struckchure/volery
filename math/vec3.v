@@ -941,7 +941,7 @@ pub fn (a Vec3T[T]) rotate_axis(axis Vec3T[T], angle T) Vec3T[T] {
 	$if volery_math_assert ? {
 		assert axis.is_normalized()
 	}
-	return quat_axis_angle_mul_vec3(axis, angle, a)
+	return quatt_from_axis_angle[T](axis, angle).mul_vec3(a)
 }
 
 // rotate_towards rotates toward `b` by at most `max_angle` radians; a
@@ -959,7 +959,7 @@ pub fn (a Vec3T[T]) rotate_towards(b Vec3T[T], max_angle T) Vec3T[T] {
 		max_angle
 	}
 	axis := a.cross(b).try_normalize() or { a.any_orthogonal_vector().normalize() }
-	return quat_axis_angle_mul_vec3(axis, angle, a)
+	return quatt_from_axis_angle[T](axis, angle).mul_vec3(a)
 }
 
 // any_orthogonal_vector returns some vector orthogonal to this one (finite
@@ -1025,21 +1025,10 @@ pub fn (a Vec3T[T]) slerp(b Vec3T[T], s T) Vec3T[T] {
 		axis := a.any_orthogonal_vector().normalize()
 		pi := T(3.14159265358979323846264338327950288)
 		result_length := self_length + (rhs_length - self_length) * s
-		return quat_axis_angle_mul_vec3(axis, pi * s, a).mul_scalar(result_length / self_length)
+		return quatt_from_axis_angle[T](axis, pi * s).mul_vec3(a).mul_scalar(result_length / self_length)
 	}
 	// Nearly parallel, or the dot product was NaN.
 	return a.lerp(b, s)
-}
-
-// quat_axis_angle_mul_vec3 is glam's `Quat::from_axis_angle(axis, angle) *
-// v` (scalar-math `mul_vec3`), with the same operation order. T3c's
-// `QuatT` provides the same through its public API.
-fn quat_axis_angle_mul_vec3[T](axis Vec3T[T], angle T, v Vec3T[T]) Vec3T[T] {
-	s, w := s_sin_cos(angle * T(0.5))
-	b := axis.mul_scalar(s)
-	b2 := b.dot(b)
-	return v.mul_scalar(w * w - b2) + b.mul_scalar(v.dot(b) * T(2)) +
-		b.cross(v).mul_scalar(w * T(2))
 }
 
 // --- conversions (Rust's `as`: float to integer truncates and saturates) --------

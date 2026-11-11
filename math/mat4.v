@@ -2,9 +2,8 @@
 // f32 `Mat4` (src/f32/scalar/mat4.rs; the two have the same operation order)
 // as the generic `Mat4T[T]`. Column-major; conventions: math/README.md. glam's
 // f32 `Mat4` is a SIMD-layout type (T4b) built on `Mat4T[f32]`, so there is
-// no `Mat4` alias yet. Quaternion and Euler-angle constructors arrive with
-// `QuatT` in T3c, `DAffine3` conversions in T3d, and `Vec3A` / `Mat3A` interop
-// in T4b. glam's non-deprecated view and projection constructors are the
+// no `Mat4` alias yet. Euler-angle conversions are in euler.v; `DAffine3`
+// conversions arrive in T3d, and `Vec3A` / `Mat3A` interop in T4b. glam's non-deprecated view and projection constructors are the
 // `volery.math.camera` module.
 module math
 
@@ -74,6 +73,49 @@ pub fn mat4t_from_mat3[T](m Mat3T[T]) Mat4T[T] {
 // linear part `mat3` and `translation` (`from_translation(t) * from_mat3(m)`).
 pub fn mat4t_from_mat3_translation[T](mat3 Mat3T[T], translation Vec3T[T]) Mat4T[T] {
 	return Mat4T[T]{mat3.x_axis.extend(T(0)), mat3.y_axis.extend(T(0)), mat3.z_axis.extend(T(0)), translation.extend(T(1))}
+}
+
+// mat4t_quat_to_axes is glam's private `quat_to_axes`: the rotation
+// columns of the unit quaternion `rotation`.
+fn mat4t_quat_to_axes[T](rotation QuatT[T]) (Vec4T[T], Vec4T[T], Vec4T[T]) {
+	$if volery_math_assert ? {
+		assert rotation.is_normalized(), 'from_quat: rotation is not normalized'
+	}
+	x, y, z, w := rotation.x, rotation.y, rotation.z, rotation.w
+	x2 := x + x
+	y2 := y + y
+	z2 := z + z
+	xx := x * x2
+	xy := x * y2
+	xz := x * z2
+	yy := y * y2
+	yz := y * z2
+	zz := z * z2
+	wx := w * x2
+	wy := w * y2
+	wz := w * z2
+	return Vec4T[T]{T(1) - (yy + zz), xy + wz, xz - wy, T(0)}, Vec4T[T]{xy - wz, T(1) - (xx + zz), yz + wx, T(0)}, Vec4T[T]{xz + wy, yz - wx, T(1) - (xx + yy), T(0)}
+}
+
+// mat4t_from_quat creates an affine rotation from the unit quaternion
+// `rotation`.
+pub fn mat4t_from_quat[T](rotation QuatT[T]) Mat4T[T] {
+	x_axis, y_axis, z_axis := mat4t_quat_to_axes[T](rotation)
+	return Mat4T[T]{x_axis, y_axis, z_axis, Vec4T[T]{T(0), T(0), T(0), T(1)}}
+}
+
+// mat4t_from_rotation_translation creates an affine transform that rotates
+// by the unit quaternion `rotation`, then translates.
+pub fn mat4t_from_rotation_translation[T](rotation QuatT[T], translation Vec3T[T]) Mat4T[T] {
+	x_axis, y_axis, z_axis := mat4t_quat_to_axes[T](rotation)
+	return Mat4T[T]{x_axis, y_axis, z_axis, translation.extend(T(1))}
+}
+
+// mat4t_from_scale_rotation_translation creates an affine transform that
+// scales, rotates by the unit quaternion `rotation`, then translates.
+pub fn mat4t_from_scale_rotation_translation[T](scale Vec3T[T], rotation QuatT[T], translation Vec3T[T]) Mat4T[T] {
+	x_axis, y_axis, z_axis := mat4t_quat_to_axes[T](rotation)
+	return Mat4T[T]{x_axis.mul_scalar(scale.x), y_axis.mul_scalar(scale.y), z_axis.mul_scalar(scale.z), translation.extend(T(1))}
 }
 
 // mat4t_from_translation creates an affine translation.
@@ -420,6 +462,22 @@ pub fn dmat4_from_mat3(m DMat3) DMat4 {
 // and a translation.
 pub fn dmat4_from_mat3_translation(mat3 DMat3, translation DVec3) DMat4 {
 	return mat4t_from_mat3_translation[f64](mat3, translation)
+}
+
+// dmat4_from_quat creates a DMat4 rotation from a unit DQuat.
+pub fn dmat4_from_quat(rotation DQuat) DMat4 {
+	return mat4t_from_quat[f64](rotation)
+}
+
+// dmat4_from_rotation_translation creates a DMat4 that rotates, then translates.
+pub fn dmat4_from_rotation_translation(rotation DQuat, translation DVec3) DMat4 {
+	return mat4t_from_rotation_translation[f64](rotation, translation)
+}
+
+// dmat4_from_scale_rotation_translation creates a DMat4 that scales,
+// rotates, then translates.
+pub fn dmat4_from_scale_rotation_translation(scale DVec3, rotation DQuat, translation DVec3) DMat4 {
+	return mat4t_from_scale_rotation_translation[f64](scale, rotation, translation)
 }
 
 // dmat4_from_translation creates a DMat4 affine translation.
@@ -787,6 +845,30 @@ pub fn (a Mat4T[T]) diagonal() Vec4T[T] {
 }
 
 // --- maths ------------------------------------------------------------------------
+
+// to_scale_rotation_translation decomposes an affine transform into scale,
+// rotation and translation. A reflection gives a negative x scale. `-d
+// volery_math_assert` checks that the last row is (0, 0, 0, 1) and that the
+// upper 3×3 is invertible with non-zero scale.
+pub fn (a Mat4T[T]) to_scale_rotation_translation() (Vec3T[T], QuatT[T], Vec3T[T]) {
+	$if volery_math_assert ? {
+		assert a.row(3).abs_diff_eq(Vec4T[T]{T(0), T(0), T(0), T(1)}, T(1e-6)), 'to_scale_rotation_translation: not affine'
+	}
+	r := mat3t_from_mat4[T](a)
+	det := r.determinant()
+	$if volery_math_assert ? {
+		assert det != 0, 'to_scale_rotation_translation: determinant is zero'
+	}
+	scale := Vec3T[T]{r.x_axis.length() * s_signum(det), r.y_axis.length(), r.z_axis.length()}
+	$if volery_math_assert ? {
+		assert scale.cmpne(Vec3T[T]{}).all(), 'to_scale_rotation_translation: scale is zero'
+	}
+	inv_scale := scale.recip()
+	rotation := quatt_from_rotation_axes[T](r.x_axis.mul_scalar(inv_scale.x), r.y_axis.mul_scalar(inv_scale.y),
+		r.z_axis.mul_scalar(inv_scale.z))
+	translation := a.w_axis.xyz()
+	return scale, rotation, translation
+}
 
 // is_finite reports whether every element is finite.
 pub fn (a Mat4T[T]) is_finite() bool {
