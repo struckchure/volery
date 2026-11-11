@@ -216,6 +216,11 @@ pub fn (m BVec3) as_vec3() Vec3 {
 	return Vec3{f32(int(m.x)), f32(int(m.y)), f32(int(m.z))}
 }
 
+// as_vec3a converts true to 1.0 and false to 0.0 (glam's `From<BVec3> for Vec3A`).
+pub fn (m BVec3) as_vec3a() Vec3A {
+	return Vec3A{f32(int(m.x)), f32(int(m.y)), f32(int(m.z))}
+}
+
 // as_dvec3 converts true to 1.0 and false to 0.0.
 pub fn (m BVec3) as_dvec3() DVec3 {
 	return DVec3{f64(int(m.x)), f64(int(m.y)), f64(int(m.z))}
@@ -330,8 +335,12 @@ pub fn (a BVec4) not() BVec4 {
 	return BVec4{!a.x, !a.y, !a.z, !a.w}
 }
 
-// as_dvec4 converts true to 1.0 and false to 0.0 (glam's `From<BVec4>`;
-// `as_vec4` arrives with the SIMD-layout `Vec4` in T4a).
+// as_vec4 converts true to 1.0 and false to 0.0 (glam's `From<BVec4> for Vec4`).
+pub fn (m BVec4) as_vec4() Vec4 {
+	return Vec4{f32(int(m.x)), f32(int(m.y)), f32(int(m.z)), f32(int(m.w))}
+}
+
+// as_dvec4 converts true to 1.0 and false to 0.0 (glam's `From<BVec4>`).
 pub fn (m BVec4) as_dvec4() DVec4 {
 	return DVec4{f64(int(m.x)), f64(int(m.y)), f64(int(m.z)), f64(int(m.w))}
 }

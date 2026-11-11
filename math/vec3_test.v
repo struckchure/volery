@@ -5,8 +5,8 @@
 // :743 `test_assign_ops_propagation`, :953 `test_neg_propagation`),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a panic),
 // `Hash` (`test_mask_hash`, `impl_vec3_eq_hash_tests`), `{:?}` Debug
-// formatting, tuple conversions, `Vec3A` / `BVec3A` (T4a: `mod bvec3a`, `mod vec3a`,
-// `test_to_vec3a`, `as_vec3a`) and the integer widths Bevy does not enable.
+// formatting, tuple conversions and the integer widths Bevy does not enable.
+// `mod bvec3a`, `mod vec3a`, `test_to_vec3a` and `as_vec3a` are in vec3a_test.v.
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // vec2_test.v (`nan_of`, `inf_of`, …) are repeated here.
@@ -1499,8 +1499,8 @@ fn test_fmt_float() {
 fn check_homogeneous[T]() {
 	v := v3(T(1), T(2), T(3))
 	assert v.to_homogeneous() == Vec4T[T]{T(1), T(2), T(3), T(1)}
-	assert approx3(v, vec3_from_homogeneous(v.to_homogeneous()), glam_eps[T]())
-	assert vec3_from_homogeneous(Vec4T[T]{T(2), T(4), T(6), T(2)}) == v
+	assert approx3(v, vec3t_from_homogeneous(v.to_homogeneous()), glam_eps[T]())
+	assert vec3t_from_homogeneous(Vec4T[T]{T(2), T(4), T(6), T(2)}) == v
 }
 
 fn test_homogeneous() {

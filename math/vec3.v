@@ -127,9 +127,9 @@ pub fn vec3_select[T](mask BVec3, if_true Vec3T[T], if_false Vec3T[T]) Vec3T[T] 
 	}, if mask.z { if_true.z } else { if_false.z }}
 }
 
-// vec3_from_homogeneous divides x, y and z by w (non-zero; `-d
+// vec3t_from_homogeneous divides x, y and z by w (non-zero; `-d
 // volery_math_assert` checks), as glam's `Vec3::from_homogeneous`.
-pub fn vec3_from_homogeneous[T](v Vec4T[T]) Vec3T[T] {
+pub fn vec3t_from_homogeneous[T](v Vec4T[T]) Vec3T[T] {
 	$if T is $int {
 		$compile_error('from_homogeneous is defined for float vectors only')
 	}
@@ -137,6 +137,17 @@ pub fn vec3_from_homogeneous[T](v Vec4T[T]) Vec3T[T] {
 		assert v.w != 0, 'from_homogeneous: expected w != 0'
 	}
 	return Vec3T[T]{v.x / v.w, v.y / v.w, v.z / v.w}
+}
+
+// vec3_from_homogeneous divides x, y and z of the SIMD-layout `Vec4` by w
+// (glam's `Vec3::from_homogeneous`).
+pub fn vec3_from_homogeneous(v Vec4) Vec3 {
+	return vec3t_from_homogeneous(v.to_vec4t())
+}
+
+// dvec3_from_homogeneous divides x, y and z by w (glam's `DVec3::from_homogeneous`).
+pub fn dvec3_from_homogeneous(v DVec4) DVec3 {
+	return vec3t_from_homogeneous(v)
 }
 
 // vec3_sum adds all vectors in `vs` (glam's `Sum`); works for every alias.
@@ -1051,6 +1062,22 @@ pub fn (a Vec3T[T]) as_ivec3() IVec3 {
 // as_uvec3 converts to UVec3.
 pub fn (a Vec3T[T]) as_uvec3() UVec3 {
 	return UVec3{s_as[T, u32](a.x), s_as[T, u32](a.y), s_as[T, u32](a.z)}
+}
+
+// as_vec3a converts to the SIMD-layout Vec3A (glam's `as_vec3a` on `DVec3`,
+// `IVec3`, `UVec3`; `Vec3` has `to_vec3a`).
+pub fn (a Vec3T[T]) as_vec3a() Vec3A {
+	return Vec3A{s_as[T, f32](a.x), s_as[T, f32](a.y), s_as[T, f32](a.z)}
+}
+
+// to_vec3a converts a Vec3 to the SIMD-layout Vec3A (glam's
+// `Vec3::to_vec3a`, `Vec3A::from(Vec3)`); f32 only, like glam's.
+pub fn (a Vec3T[T]) to_vec3a() Vec3A {
+	$if T is f32 {
+		return Vec3A{a.x, a.y, a.z}
+	} $else {
+		$compile_error('to_vec3a is defined for Vec3 only (use as_vec3a)')
+	}
 }
 
 // try_into_ivec3 converts a UVec3 to IVec3, failing if a component exceeds

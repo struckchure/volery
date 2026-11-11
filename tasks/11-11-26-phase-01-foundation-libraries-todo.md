@@ -161,12 +161,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** The SIMD-layout vector types as concrete 16-byte-aligned structs with glam's layout and full API, in plain V written so the C compiler vectorises it (Principle 7).
 
 **Acceptance criteria:**
-- [ ] `sizeof` and alignment match glam (16 bytes, 16-byte aligned) and are pinned by a test
-- [ ] Full glam API, or listed exclusions; conversions to and from `Vec3` / `Vec4T`
-- [ ] glam's `tests/vec3.rs` (`Vec3A`) and `tests/vec4.rs` (f32) cases pass
+- [x] `sizeof` and alignment match glam (16 bytes, 16-byte aligned) and are pinned by a test
+- [x] Full glam API, or listed exclusions; conversions to and from `Vec3` / `Vec4T`
+- [x] glam's `tests/vec3.rs` (`Vec3A`) and `tests/vec4.rs` (f32) cases pass
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T3d
 **Files:** `math/vec3a.v`, `math/vec4_f32.v`, `math/bvec_a.v`, `math/vec3a_test.v`

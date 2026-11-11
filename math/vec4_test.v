@@ -1,15 +1,15 @@
 // Ports of glam 0.33.12's tests/vec4.rs (and tests/support/macros.rs) for
 // DVec4, IVec4, UVec4 and BVec4, plus the generic float checks on
-// `Vec4T[f32]` (T4a re-runs glam's f32 tests against the SIMD-layout `Vec4`).
+// `Vec4T[f32]` (vec4_f32_test.v runs glam's f32 tests on the SIMD-layout `Vec4`).
 // Each glam macro is a generic helper here, run for every alias the glam macro
 // is instantiated for. Not ported: Rust reference forms (`&a + b`,
 // tests/vec4.rs:768 `test_ops_propagated`, :858 `test_assign_ops_propagation`,
 // :1114 `test_neg_propagation`), `should_panic!` / `should_glam_assert!` cases
 // (V tests cannot catch a panic), `Hash` (`test_mask_hash`,
 // `impl_vec4_eq_hash_tests`), `{:?}` Debug formatting, tuple conversions
-// (`Vec4::from((1, vec3))` and friends), `Vec4` / `BVec4A` / `Vec3A` (T4a:
-// `mod bvec4a`, `mod vec4`'s `test_vec3a`, `as_vec4`) and the integer widths
-// Bevy does not enable.
+// (`Vec4::from((1, vec3))` and friends) and the integer widths Bevy does not
+// enable. `mod bvec4a` and `mod vec4` (the SIMD-layout f32 `Vec4`, `as_vec4`,
+// `test_vec3a`) are in vec4_f32_test.v.
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // vec2_test.v and vec3_test.v (`nan_of`, `inf_of`, …) are repeated here.
@@ -550,10 +550,10 @@ fn test_eq_cmp() {
 fn check_select_slice_sum[T]() {
 	a := v4(T(1), T(2), T(3), T(4))
 	b := v4(T(5), T(6), T(7), T(8))
-	assert vec4_select(bvec4(true, true, true, true), a, b) == v4(T(1), T(2), T(3), T(4))
-	assert vec4_select(bvec4(true, false, true, false), a, b) == v4(T(1), T(6), T(3), T(8))
-	assert vec4_select(bvec4(false, true, false, true), a, b) == v4(T(5), T(2), T(7), T(4))
-	assert vec4_select(bvec4(false, false, false, false), a, b) == v4(T(5), T(6), T(7), T(8))
+	assert vec4t_select(bvec4(true, true, true, true), a, b) == v4(T(1), T(2), T(3), T(4))
+	assert vec4t_select(bvec4(true, false, true, false), a, b) == v4(T(1), T(6), T(3), T(8))
+	assert vec4t_select(bvec4(false, true, false, true), a, b) == v4(T(5), T(2), T(7), T(4))
+	assert vec4t_select(bvec4(false, false, false, false), a, b) == v4(T(5), T(6), T(7), T(8))
 	arr := [T(1), T(2), T(3), T(4)]
 	assert vec4t_from_slice(arr) == a
 	mut d := []T{len: 4}
@@ -567,9 +567,9 @@ fn check_select_slice_sum[T]() {
 	assert vec4t_from_slice(big[..4]) == a
 	assert big[4..] == []T{len: 13}
 	one := s4(T(1))
-	assert vec4_sum([one, one]) == one + one
+	assert vec4t_sum([one, one]) == one + one
 	two := s4(T(2))
-	assert vec4_product([two, two]) == two * two
+	assert vec4t_product([two, two]) == two * two
 }
 
 fn test_select_slice_sum_product() {
@@ -1349,7 +1349,7 @@ fn check_clamp_length_reflect_project[T]() {
 	v := v4(T(1), T(2), T(3), T(1))
 	assert approx4(v, v.project().to_homogeneous(), e)
 	assert v4(T(2), T(4), T(6), T(2)).project() == Vec3T[T]{T(1), T(2), T(3)}
-	assert v.project() == vec3_from_homogeneous(v)
+	assert v.project() == vec3t_from_homogeneous(v)
 }
 
 fn test_clamp_length_reflect_project() {

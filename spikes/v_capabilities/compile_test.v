@@ -105,3 +105,16 @@ fn test_generic_struct_array_literal_in_generic_fn_fails() {
 	// passing, drop the workaround in math/vec2_test.v and the README note.
 	assert build('generic_array_literal.v', []).exit_code != 0
 }
+
+fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
+	// Pinned 2026-11-11 (found adding math's 16-byte-aligned Vec3A, Vec4,
+	// BVec3A, BVec4A). For tcc, V emits a double dereference of a value
+	// receiver, tcc rejects the file and V falls back to cc: such programs
+	// still build and run, only without tcc's fast compile. When this starts
+	// failing, the workaround note in math/README.md (T4a) can go.
+	out := os.join_path(os.vtmp_dir(), 'vcap_aligned_method_tcc.c')
+	res := os.exec([@VEXE, '-cc', 'tcc', '-o', out, os.join_path(data, 'aligned_method_tcc.v')])
+	assert res.exit_code == 0, res.output
+	c := os.read_file(out) or { panic(err) }
+	assert c.contains('A16__first(*(*a))'), 'V now emits the tcc call correctly'
+}

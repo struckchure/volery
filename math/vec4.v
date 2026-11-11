@@ -1,10 +1,10 @@
 // 4-component vectors: glam 0.33's `DVec4`, `IVec4` and `UVec4`
 // (src/f64/dvec4.rs, src/i32/ivec4.rs, src/u32/uvec4.rs) as one generic,
 // plus `Vec4T[f32]` with the API of glam's scalar-math `Vec4`
-// (src/f32/scalar/vec4.rs). glam's f32 `Vec4` itself is one of the eight
-// 16-byte SIMD-layout types and arrives in T4a, with `vec4(…)`, the `vec4_*`
-// constants and `as_vec4`. Methods glam defines only for some element types
-// fail to compile on the others. Conventions: math/README.md.
+// (src/f32/scalar/vec4.rs). glam's f32 `Vec4` itself is the 16-byte
+// SIMD-layout type in vec4_f32.v, which forwards to `Vec4T[f32]`. Methods glam
+// defines only for some element types fail to compile on the others.
+// Conventions: math/README.md.
 module math
 
 import strconv
@@ -101,9 +101,9 @@ pub fn vec4t_from_slice[T](s []T) Vec4T[T] {
 	return Vec4T[T]{s[0], s[1], s[2], s[3]}
 }
 
-// vec4_select picks each component from `if_true` where `mask` is true and
+// vec4t_select picks each component from `if_true` where `mask` is true and
 // from `if_false` elsewhere.
-pub fn vec4_select[T](mask BVec4, if_true Vec4T[T], if_false Vec4T[T]) Vec4T[T] {
+pub fn vec4t_select[T](mask BVec4, if_true Vec4T[T], if_false Vec4T[T]) Vec4T[T] {
 	return Vec4T[T]{if mask.x { if_true.x } else { if_false.x }, if mask.y {
 		if_true.y
 	} else {
@@ -111,8 +111,8 @@ pub fn vec4_select[T](mask BVec4, if_true Vec4T[T], if_false Vec4T[T]) Vec4T[T] 
 	}, if mask.z { if_true.z } else { if_false.z }, if mask.w { if_true.w } else { if_false.w }}
 }
 
-// vec4_sum adds all vectors in `vs` (glam's `Sum`); works for every alias.
-pub fn vec4_sum[T](vs []Vec4T[T]) Vec4T[T] {
+// vec4t_sum adds all vectors in `vs` (glam's `Sum`); works for every alias.
+pub fn vec4t_sum[T](vs []Vec4T[T]) Vec4T[T] {
 	mut acc := Vec4T[T]{}
 	for v in vs {
 		acc = acc + v
@@ -120,9 +120,9 @@ pub fn vec4_sum[T](vs []Vec4T[T]) Vec4T[T] {
 	return acc
 }
 
-// vec4_product multiplies all vectors in `vs` component-wise (glam's
+// vec4t_product multiplies all vectors in `vs` component-wise (glam's
 // `Product`); works for every alias.
-pub fn vec4_product[T](vs []Vec4T[T]) Vec4T[T] {
+pub fn vec4t_product[T](vs []Vec4T[T]) Vec4T[T] {
 	mut acc := Vec4T[T]{T(1), T(1), T(1), T(1)}
 	for v in vs {
 		acc = acc * v
@@ -293,7 +293,7 @@ pub fn (a Vec4T[T]) project() Vec3T[T] {
 	$if T is $int {
 		$compile_error('project is defined for float vectors only')
 	}
-	return vec3_from_homogeneous(a)
+	return vec3t_from_homogeneous(a)
 }
 
 // with_x returns the vector with x replaced.
@@ -682,7 +682,7 @@ pub fn (a Vec4T[T]) trunc() Vec4T[T] {
 // step returns 0 where `b` is less than the component and 1 elsewhere
 // (glam's `step(self, rhs)`: `select(rhs < self, 0, 1)`).
 pub fn (a Vec4T[T]) step(b Vec4T[T]) Vec4T[T] {
-	return vec4_select(b.cmplt(a), Vec4T[T]{}, Vec4T[T]{T(1), T(1), T(1), T(1)})
+	return vec4t_select(b.cmplt(a), Vec4T[T]{}, Vec4T[T]{T(1), T(1), T(1), T(1)})
 }
 
 // smoothstep is the Hermite interpolation between `edge0` and `edge1`.
@@ -862,6 +862,12 @@ pub fn (a Vec4T[T]) refract(normal Vec4T[T], eta T) Vec4T[T] {
 }
 
 // --- conversions (Rust's `as`: float to integer truncates and saturates) --------
+
+// as_vec4 converts to the SIMD-layout Vec4 (glam's `as_vec4`; on
+// `Vec4T[f32]` it is the conversion from the generic form).
+pub fn (a Vec4T[T]) as_vec4() Vec4 {
+	return Vec4{s_as[T, f32](a.x), s_as[T, f32](a.y), s_as[T, f32](a.z), s_as[T, f32](a.w)}
+}
 
 // as_dvec4 converts to DVec4.
 pub fn (a Vec4T[T]) as_dvec4() DVec4 {

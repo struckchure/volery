@@ -43,7 +43,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] After T3d: every scalar type passes glam's tests for f32, f64, i32 and u32 where they apply
 
 ### Part B: SIMD types and Bevy's additions
-- [ ] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)
+- [x] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)
 - [ ] T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (pure V, glam layout)
 - [ ] T4c: `Affine2`, `Affine3A` (pure V, glam layout)
 - [ ] T5a: Register-instruction assembly (sqrt, arm64 fma) with fallbacks; amd64 container
