@@ -497,7 +497,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint D: gate A2
 
-- [ ] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass
+- [x] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass (macOS; Linux arm64 with and without assembly)
 - [ ] Review with you
 
 ---

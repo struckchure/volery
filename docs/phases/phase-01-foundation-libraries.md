@@ -241,13 +241,13 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
 - [x] **T4 — SIMD-layout types**: `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A`, `BVec3A`, `BVec4A` with glam's layout and full API in pure V; same tests; `sizeof` and alignment pinned.
 - [x] **T5 — Assembly where measured**: hardware square root and arm64 fused multiply-add in `raw` assembly with pure-V fallbacks; the benchmark set; assembly kernels only where they beat plain V; tests pass with and without assembly on arm64 and amd64.
 - [x] **T6 — Bevy math additions**: `Dir*`, `Rot2`, `Isometry*`, `Rect`s, `FloatOrd`, compass, aspect ratio, `FloatExt`, `smooth_nudge`, projections, `Affine3` packing; `bevy_math`'s 82 tests.
-- [ ] **T7 — `shape` primitives and measurements**: 2D and 3D primitives, `Measured2d/3d`, `Inset`, polygon simplicity; the `dim2`, `dim3`, `polygon`, `inset` tests.
-- [ ] **T8 — `shape` bounding and casts**: `Aabb2d/3d`, bounding circle and sphere, `Bounded2d/3d` methods per primitive, ray and volume casts, `ViewFrustum`, `HalfSpace`; their tests.
-- [ ] **T9 — `shape` sampling**: `sample_interior` / `sample_boundary` per primitive, `UniformMeshSampler` (Walker alias table), over `rand.PRNG`; Bevy's sampling tests.
-- [ ] **T10 — `curve` core and easing**: `Interval`, `Curve[T]`, adaptors, `EaseFunction` (39), `EasingCurve`, `JumpAt`; `easing.rs` and adaptor tests.
-- [ ] **T11 — `curve` splines and sample curves**: cubic Bezier, Hermite, cardinal, B-spline, NURBS, linear, rational; `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, sample curves; their tests.
-- [ ] **T12 — `color` spaces and conversions**: 13 spaces, `Color`, conversion routes, `test_colors.rs` fixture, round-trip tests.
-- [ ] **T13 — `color` operations and palettes**: mix, hue, alpha, luminance, distance, ranges, gradients, primaries, hex, `css` / `tailwind` / `basic`; the remaining tests.
+- [x] **T7 — `shape` primitives and measurements**: 2D and 3D primitives, `Measured2d/3d`, `Inset`, polygon simplicity; the `dim2`, `dim3`, `polygon`, `inset` tests.
+- [x] **T8 — `shape` bounding and casts**: `Aabb2d/3d`, bounding circle and sphere, `Bounded2d/3d` methods per primitive, ray and volume casts, `ViewFrustum`, `HalfSpace`; their tests.
+- [x] **T9 — `shape` sampling**: `sample_interior` / `sample_boundary` per primitive, `UniformMeshSampler` (Walker alias table), over `rand.PRNG`; Bevy's sampling tests.
+- [x] **T10 — `curve` core and easing**: `Interval`, `Curve[T]`, adaptors, `EaseFunction` (39), `EasingCurve`, `JumpAt`; `easing.rs` and adaptor tests.
+- [x] **T11 — `curve` splines and sample curves**: cubic Bezier, Hermite, cardinal, B-spline, NURBS, linear, rational; `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, sample curves; their tests.
+- [x] **T12 — `color` spaces and conversions**: 13 spaces, `Color`, conversion routes, `test_colors.rs` fixture, round-trip tests.
+- [x] **T13 — `color` operations and palettes**: mix, hue, alpha, luminance, distance, ranges, gradients, primaries, hex, `css` / `tailwind` / `basic`; the remaining tests.
 - [x] **T14 — `log`**: logger, filter parsing, sinks, spans, `*_once`, `NO_COLOR`, reset for tests; our own tests for the filter and sink rules.
 - [x] **T15 — `time`**: `Time[T]`, contexts, `Timer`, `Stopwatch`, `TimeUpdateStrategy` logic; `bevy_time`'s tests that need no App.
 - [x] **T16 — `platform` and `utils`**: `Instant`, `preferences_dir`, `Hashed`, `fixed_hash`, `once`, `AtomicId`; their tests.

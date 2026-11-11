@@ -81,7 +81,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T13b: `color` palettes and hex
 
 ### Checkpoint D: gate A2
-- [ ] All in-scope `bevy_shape`, `bevy_curve` and `bevy_color` tests pass
+- [x] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass (macOS; Linux arm64 with and without assembly)
 - [ ] Review with you
 
 ### Part E: report
