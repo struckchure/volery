@@ -372,9 +372,10 @@ fn test_f64_against_c() {
 	ulp1_f64('atan', xs, atan, fn (x f64) f64 {
 		return C.atan(x)
 	})
-	ulp1_f64('cbrt', xs, cbrt, fn (x f64) f64 {
-		return C.cbrt(x)
-	})
+	// cbrt is not compared within 1 ulp of the platform: ours is correctly
+	// rounded (proved in test_cbrt_correctly_rounded), while glibc's cbrt is
+	// off by up to 2.55 ulp (x = 0xb58813aaa59a2362, checked against an
+	// 80-digit reference; found in the Linux container, 2026-11-11).
 	ys, xs2 := pairs_f64()
 	ulp2_f64('atan2', ys, xs2, atan2, fn (y f64, x f64) f64 {
 		return C.atan2(y, x)
@@ -464,6 +465,8 @@ fn test_cbrt_correctly_rounded() {
 			xs << -h
 		}
 	}
+	// glibc's cbrt is 2.55 ulp off here; ours must still be correctly rounded.
+	xs << f64_from_bits(0xb588_13aa_a59a_2362)
 	mut checked := 0
 	mut platform_wrong := 0
 	for x in xs {

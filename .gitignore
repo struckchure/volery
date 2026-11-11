@@ -35,3 +35,6 @@ bin/
 
 # Generated shader headers (tools/shaders.vsh)
 shaders/gen/
+
+# Claude Code session data and agent worktrees
+.claude/
