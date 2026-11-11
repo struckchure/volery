@@ -1,6 +1,6 @@
 # Phase 0 — Spikes and project skeleton
 
-> **Status:** approved 2026-11-09 · implemented 2026-11-11 (T15 partly, see below) · Mohammed
+> **Status:** approved 2026-11-09 · complete, signed off 2026-11-11 · Mohammed
 > **Roadmap:** [Phase 0](../../roadmap.md#phase-0--spikes-and-project-skeleton) · **Decisions exercised:** D1, D2, D3, D4, D9, D10, D13 (all decided; this phase proves them)
 > **Bevy reference:** `docs/bevy/01`, `02` (ECS), `05` (render core), `08` §9 and §15 (window, SDL3)
 
@@ -384,14 +384,14 @@ Ordered by dependency. Each task is one PR with its own test. T3–T8 depend on 
   - Verify: `v run spikes/sdl3_sokol -- --frames 3 --readback out.png` exits 0 only when the pixels match.
   - Files: `sys/sokol_gfx/readback_{metal.m,d3d11.c,gl.c}`, `sys/sokol_gfx/readback.c.v`, spike code.
 
-- [ ] **T15 — CI definition**
-  - Status: **partly done.** Built: the Linux checks job (T15a, green) and the Windows job running T13 and T14 on D3D11 and GL (green). Not built: the macOS job (`check.vsh` and dummy-backend tests) and running T13 and T14 on Linux in CI; Linux GL is verified in the local Docker container (`tools/linux.vsh`).
+- [x] **T15 — CI definition**
+  - Result: closed with a narrower scope, accepted at sign-off. Built: the Linux checks job (T15a, green) and the Windows job running T13 and T14 on D3D11 and GL (green). Not built: the macOS job (`check.vsh` and dummy-backend tests) and running T13 and T14 on Linux in CI; Linux GL is verified in the local Docker container (`tools/linux.vsh`).
   - Acceptance: `.github/workflows/ci.yml` for macOS, Linux and Windows: build V at `.v-version`, run `tools/check.vsh`, fetch deps, build SDL3 on Linux (cached), run T13 and T14 on Linux (Mesa llvmpipe under Xvfb) and Windows (WARP, GL). Metal runs in CI only if hosted macOS runners expose it; otherwise Metal is verified locally and the README says so.
   - Verify: the workflow runs on the private repo `struckchure/volery`. Windows jobs (D3D11 with WARP, GL) are the priority, since Windows has no local route. macOS and Linux jobs mirror the local runs. To save Actions minutes, the macOS job runs only `tools/check.vsh` and the dummy-backend tests.
   - Files: `.github/workflows/ci.yml`.
 
 - [x] **T16 — ADRs and Phase 0 report**
-  - Result: Done; review pending.
+  - Result: Done; reviewed at sign-off.
   - Acceptance: `docs/decisions/` has ADRs for D1, D2, D3, D4, D9, D10 and D13, each stating Bevy's mechanism, why Bevy built it that way, the V choice and the spike evidence; the roadmap is updated (V pin, root `v.mod` finding, Vulkan readback finding, any design changes); §6 gates are ticked with links to results.
   - Verify: review.
   - Files: `docs/decisions/D*.md`, `roadmap.md`, this file.

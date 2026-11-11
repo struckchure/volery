@@ -77,7 +77,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ## Checkpoint A: Skeleton (G7)
 
 - [x] `check.vsh` green locally and in CI
-- [ ] Capability suite results reviewed with you; any failure that touches D1, D9, D10 or D13 is discussed before Part B
+- [x] Capability suite results reviewed with you; any failure that touches D1, D9, D10 or D13 is discussed before Part B (signed off by Mohammed with Phase 0, 2026-11-11)
 
 ---
 
@@ -234,7 +234,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [x] Design changes found in Parts B and C are reflected in the roadmap's D notes
 
 **Verification:**
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 
 **Dependencies:** Checkpoint C
 **Files:** `docs/decisions/D01.md`, `D04.md`, `D09.md`, `D10.md`, `D13.md`
@@ -315,7 +315,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [x] Resizing works (`--resize-test`); `--frames N` exits with code 0
 
 **Verification:**
-- [ ] `v run spikes/sdl3_sokol -- --frames 120` (done), plus a manual resize (for Mohammed: run without `--frames` and drag the window edge)
+- [x] `v run spikes/sdl3_sokol -- --frames 120`, plus resizing (automated `--resize-test`) (signed off by Mohammed with Phase 0, 2026-11-11)
 
 **Dependencies:** T10, T11, T12
 **Files:** `spikes/sdl3_sokol/{main,window_side,render_side}.v`, `sys/sokol_gfx/glue_metal.m`
@@ -340,7 +340,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ## Checkpoint D: Drawing works
 
 - [x] Metal, macOS GL and Linux GL all draw, resize, and exit cleanly (pixels checked by readback in T14a)
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 
 ---
 
@@ -395,7 +395,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ## Checkpoint E: Graphics gates (G5, G5b)
 
 - [x] Readback passes on Metal, macOS GL, Linux GL and Windows D3D11 (and Windows GL)
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 
 ### T16b: Graphics ADRs and Phase 0 report
 
@@ -407,7 +407,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [x] Spec §6 gates G1–G7 ticked with links (G5b pending CI)
 
 **Verification:**
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 
 **Dependencies:** Checkpoint E, T16a
 **Files:** `docs/decisions/D02.md`, `docs/decisions/D03.md`, `roadmap.md`, `docs/phases/phase-00-spikes-and-skeleton.md`

@@ -36,7 +36,7 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 ### Checkpoint A: Skeleton (gate G7)
 - [x] `tools/check.vsh` green locally and in CI
 - [x] Capability suite passes, or each failure has a recorded workaround
-- [ ] Review with you. Phase 1 may start in parallel from here
+- [x] Review with you. Phase 1 may start in parallel from here (signed off by Mohammed with Phase 0, 2026-11-11)
 
 ### Part B: ECS core
 - [x] T3a: World, table storage and registration
@@ -71,7 +71,7 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 
 ### Checkpoint D: Drawing works (part of G5)
 - [x] Triangle on Metal, macOS GL and Linux GL; resize survives; `--frames N` exits cleanly
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 
 ### Part E: Readback and Windows
 - [x] T14a: Readback on Metal and GL
@@ -80,7 +80,7 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 
 ### Checkpoint E: Graphics gates (G5, G5b)
 - [x] Four-quadrant readback test passes on Metal, macOS GL, Linux GL and Windows D3D11
-- [ ] Review with you
+- [x] Review with you (signed off by Mohammed with Phase 0, 2026-11-11)
 - [x] T16b: ADRs for D2 and D3, roadmap update, gate table ticked
 
 ### Phase 0 exit
