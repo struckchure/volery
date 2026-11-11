@@ -13,12 +13,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Decide, with numbers, whether the scalar families are V generics with aliases (spec §3.2), and set up the `math` module: README, test helper, `ops`, constant and constructor conventions.
 
 **Acceptance criteria:**
-- [ ] `Vec3T[T]` (aliases `Vec3`, `DVec3`, `IVec3`, `UVec3`) and a hand-written concrete f32 `Vec3` compared under `-prod` over 1M elements: add, dot, length, normalize, cross; plus build time of a test file that uses about 50 methods on four aliases
-- [ ] Decision per family written in `math/README.md` (generics kept if within 5% run time and the build cost is proportionate)
-- [ ] `math/ops.v` (f32 and f64 transcendentals through one place), `abs_diff_eq` test helper with glam's tolerances, the `vec3(…)` / `vec3_x` convention
+- [x] `Vec3T[T]` (aliases `Vec3`, `DVec3`, `IVec3`, `UVec3`) and a hand-written concrete f32 `Vec3` compared under `-prod` over 1M elements: add, dot, length, normalize, cross; plus build time of a test file that uses about 50 methods on four aliases
+- [x] Decision per family written in `math/README.md` (generics kept if within 5% run time and the build cost is proportionate)
+- [x] `math/ops/ops.c.v` (Bevy's f32 `ops`; f64 through `scalar.c.v`), approximate-comparison helper with glam's tolerances (`testing.v`), the `vec3(…)` / `vec3_x` convention documented (the types arrive in T2)
 
 **Verification:**
-- [ ] `v run tools/bench.vsh math` prints the comparison; numbers in the README
+- [x] `v run tools/bench.vsh math-spike` and `v run math/bench/compile_cost.vsh` print the comparison; numbers in the README
 - [ ] Review with you (Checkpoint A)
 
 **Dependencies:** None

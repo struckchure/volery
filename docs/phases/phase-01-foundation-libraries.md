@@ -224,7 +224,7 @@ None new. SIMD headers ship with the C compiler. Tests read upstream sources onl
 
 Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend on it; `log`, `time`, `platform` and `utils` are independent and can run in parallel with them.
 
-- [ ] **T1 — Generic family spike and `math` skeleton**
+- [x] **T1 — Generic family spike and `math` skeleton**
   - Acceptance: `Vec3T[T]` with aliases and a hand-written concrete `Vec3` compared under `-prod` (dot, length, normalize, cross, add over 1M elements) and on compile time; decision recorded in `math/README.md`; module skeleton, test helpers (`abs_diff_eq`), constants convention.
   - Verify: `v run tools/bench.vsh math`; numbers in the README.
 - [ ] **T2 — Scalar vectors**: `Vec2T`, `Vec3T`, `Vec4T` with all four aliases each, `BVec2–4`, constructors, constants, swizzles; glam's `vec2.rs`, `vec3.rs`, `vec4.rs` tests for f32, f64, i32 and u32.

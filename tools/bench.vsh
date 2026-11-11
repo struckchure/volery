@@ -5,13 +5,15 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (spikes/ecs/bench). The binary goes to .cache/bench/.
+// Suites: ecs (spikes/ecs/bench), math-spike (math/bench, T1). The binary goes
+// to .cache/bench/.
 import os
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
 const suites = {
-	'ecs': 'spikes/ecs/bench/main.v'
+	'ecs':        'spikes/ecs/bench/main.v'
+	'math-spike': 'math/bench/generic_spike.v'
 }
 
 fn main() {

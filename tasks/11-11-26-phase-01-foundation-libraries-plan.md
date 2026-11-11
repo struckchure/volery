@@ -28,7 +28,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 ## Task list
 
 ### Part A: `math` core types
-- [ ] T1: Generic family spike and `math` skeleton
+- [x] T1: Generic family spike and `math` skeleton
 - [ ] T2a: `Vec2T` and `BVec2`
 - [ ] T2b: `Vec3T` and `BVec3`
 - [ ] T2c: `Vec4T` and `BVec4`
