@@ -85,19 +85,6 @@ fn test_lcha_to_from_linear() {
 
 // --- our own -----------------------------------------------------------------------
 
-// Bevy interpolate.rs:10 `test_color_stable_interpolate`, the Laba part.
-fn test_color_stable_interpolate_laba() {
-	assert laba_black.interpolate_stable(laba_white, 0.5) == laba_new(0.5, 0.0, 0.0, 1.0)
-}
-
-// Bevy color_ops.rs:215 `test_gray`, the Laba and Lcha cases.
-fn test_gray_laba_lcha() {
-	assert laba_gray(0.0) == laba_black
-	assert laba_gray(1.0) == laba_white
-	assert lcha_gray(0.0) == lcha_black
-	assert lcha_gray(1.0) == lcha_white
-}
-
 fn test_cie_constants_are_f32_divisions() {
 	mut a := f32(216.0)
 	mut b := f32(24389.0)

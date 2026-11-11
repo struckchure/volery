@@ -98,18 +98,6 @@ fn test_nan_and_constants() {
 	assert linear_rgba_white.luminance() == f32(0.2126) + f32(0.7152) + f32(0.0722)
 }
 
-// Bevy interpolate.rs:10 `test_color_stable_interpolate`, the LinearRgba part.
-fn test_color_stable_interpolate_linear_rgba() {
-	assert linear_rgba_black.interpolate_stable(linear_rgba_white, 0.5) == linear_rgba_new(0.5,
-		0.5, 0.5, 1.0)
-}
-
-// Bevy color_ops.rs:214 `test_gray`, the LinearRgba case.
-fn test_gray_linear_rgba() {
-	assert linear_rgba_gray(0.0) == linear_rgba_black
-	assert linear_rgba_gray(1.0) == linear_rgba_white
-}
-
 // The fixture's linear values agree with the transfer function both ways.
 fn test_fixture_linear_round_trip() {
 	for c in test_colors() {

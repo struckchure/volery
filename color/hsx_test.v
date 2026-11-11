@@ -176,16 +176,6 @@ fn test_hue_and_luminance_methods() {
 		0.1, 0.2)
 }
 
-// Bevy color_ops.rs:214 `test_gray`, the Hsla, Hsva and Hwba cases.
-fn test_gray_hsx() {
-	assert hsla_gray(0.0) == hsla_black
-	assert hsla_gray(1.0) == hsla_white
-	assert hsva_gray(0.0) == hsva_black
-	assert hsva_gray(1.0) == hsva_white
-	assert hwba_gray(0.0) == hwba_black
-	assert hwba_gray(1.0) == hwba_white
-}
-
 // Out-of-range and NaN hues do not panic in the HWB-to-sRGB sector switch.
 fn test_hwba_to_srgba_sectors() {
 	for hue in [f32(0.0), 59.0, 60.0, 119.0, 180.0, 240.0, 300.0, 359.9, 360.0, 720.0, -30.0] {

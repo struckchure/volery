@@ -157,15 +157,3 @@ fn test_components_and_vector_space() {
 	assert d.alpha() == 0.0 && d.is_fully_transparent() && !d.is_fully_opaque()
 	assert srgba_white.is_fully_opaque()
 }
-
-// Bevy interpolate.rs:10 `test_color_stable_interpolate`, the Srgba part
-// (the rest is in linear_rgba_test.v and xyza_test.v; Laba and Oklaba are T12b).
-fn test_color_stable_interpolate_srgba() {
-	assert srgba_black.interpolate_stable(srgba_white, 0.5) == srgba_new(0.5, 0.5, 0.5, 1.0)
-}
-
-// Bevy color_ops.rs:206 `verify_gray`, for Srgba (Gray but not in Bevy's list).
-fn test_gray_srgba() {
-	assert srgba_gray(0.0) == srgba_black
-	assert srgba_gray(1.0) == srgba_white
-}

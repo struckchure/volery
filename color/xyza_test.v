@@ -27,18 +27,6 @@ fn test_to_from_srgba_2() {
 
 // --- our own -----------------------------------------------------------------------
 
-// Bevy interpolate.rs:10 `test_color_stable_interpolate`, the Xyza part.
-fn test_color_stable_interpolate_xyza() {
-	assert xyza_black.interpolate_stable(xyza_white, 0.5) == xyza_gray(0.5)
-}
-
-// Bevy color_ops.rs:214 `test_gray`, the Xyza case.
-fn test_gray_xyza() {
-	assert xyza_gray(0.0) == xyza_black
-	assert xyza_gray(1.0) == xyza_white
-	assert xyza_white == xyza_d65_white
-}
-
 fn test_luminance_and_vector_space() {
 	c := xyza_new(0.2, 0.4, 0.6, 1.0)
 	assert c.luminance() == 0.4

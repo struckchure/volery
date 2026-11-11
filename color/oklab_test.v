@@ -71,19 +71,6 @@ fn test_oklcha_to_from_linear() {
 
 // --- our own -----------------------------------------------------------------------
 
-// Bevy interpolate.rs:10 `test_color_stable_interpolate`, the Oklaba part.
-fn test_color_stable_interpolate_oklaba() {
-	assert oklaba_black.interpolate_stable(oklaba_white, 0.5) == oklaba_gray(0.5)
-}
-
-// Bevy color_ops.rs:215 `test_gray`, the Oklaba and Oklcha cases.
-fn test_gray_oklaba_oklcha() {
-	assert oklaba_gray(0.0) == oklaba_black
-	assert oklaba_gray(1.0) == oklaba_white
-	assert oklcha_gray(0.0) == oklcha_black
-	assert oklcha_gray(1.0) == oklcha_white
-}
-
 // Bevy's `libm_cbrtf` (okcolor_convert.rs) is musl's `cbrtf`, as is
 // volery.math.libm's; they agree over every exponent and special values.
 fn test_libm_cbrtf_matches_libm() {

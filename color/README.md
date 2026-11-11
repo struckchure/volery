@@ -20,6 +20,9 @@ V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test color   # pure-V sqrt/p
 | `okcolor_convert.v` | Bevy's `okcolor_convert.rs`: Ottosson's Okhsl / Okhsv algorithms with Bevy's patches, and Bevy's copy of musl's `cbrtf` |
 | `routes.v` | Every conversion T12b adds that goes through another space, generated from Bevy's `From` impls |
 | `color.v` | The `Color` sum type |
+| `range.v` | `ColorRange[T]` (Bevy's `ColorRange` for `Range<T>`) |
+| `gradient.v` | `ColorCurve[T]`, a `curve.Curve[T]` through evenly spaced colours, and `EvenCoreError` |
+| `primaries.v` | `Chromaticity`, `RgbPrimaries` (BT.709, BT.2020, Display P3, ACEScg) and `matrix_to` |
 | `test_colors.v` | Bevy's `test_colors.rs` fixture (test builds only) and `assert_approx_eq` |
 
 ## Conventions
@@ -79,7 +82,7 @@ Bevy 0.20 `bevy_color/src/srgba.rs`, `linear_rgba.rs`, `hsla.rs`, `hsva.rs`, `hw
   | `hwba.rs` | 2 | `hsx_test.v` |
   | `xyza.rs` | 2 | `xyza_test.v` |
 
-  Also the `Srgba`, `LinearRgba` and `Xyza` parts of `interpolate.rs`'s `test_color_stable_interpolate` and the matching cases of `color_ops.rs`'s `test_gray` (the Lab and Oklab parts come with T12b, the rest of `color_ops.rs` with T13a), and our own: the routes (each conversion equals its explicit chain bit for bit), the transfer function's pass-through of values ≤ 0, u8 packing and NaN, `to_hex`, the `+` hex prefix, `as_u32`, `LinearRgba`'s layout, the fixture's linear values against the transfer function, and HWB's sector switch for out-of-range and NaN hues.
+  `interpolate.rs`'s `test_color_stable_interpolate` and `color_ops.rs`'s `test_gray` are in `ops_test.v` whole since T13a. Our own: the routes (each conversion equals its explicit chain bit for bit), the transfer function's pass-through of values ≤ 0, u8 packing and NaN, `to_hex`, the `+` hex prefix, `as_u32`, `LinearRgba`'s layout, the fixture's linear values against the transfer function, and HWB's sector switch for out-of-range and NaN hues.
 
 ## T12b: `Laba`, `Lcha`, `Oklaba`, `Oklcha`, `Okhsla`, `Okhsva`, `Okhwba` and `Color`
 
@@ -100,7 +103,28 @@ Bevy 0.20 `bevy_color/src/laba.rs`, `lcha.rs`, `oklaba.rs`, `oklcha.rs`, `okhsla
   | `okhsva.rs` | 4 | `okhsx_test.v` |
   | `okhwba.rs` | 5 | `okhsx_test.v` |
 
-  Also the `Laba` and `Oklaba` parts of `interpolate.rs`'s `test_color_stable_interpolate`, and the `Laba`, `Lcha`, `Oklaba`, `Oklcha` cases of `color_ops.rs`'s `test_gray`. Our own: the routes (bit-for-bit chains), the CIE constants, Bevy's `cbrtf` against libm's, each type's traits, and in `color_test.v` the fixture round trip of every colour through all 13 spaces (sRGB → space → sRGB and the fixture's stored value → sRGB, both within 0.001) and `Color`'s constructors, conversions, alpha, luminance, hue, saturation, mix, distance and `try_interpolate_stable`. `color.rs` has no tests of its own.
+  (`interpolate.rs` and `color_ops.rs`'s `test_gray` cover these types too; they are in `ops_test.v`, T13a.) Our own: the routes (bit-for-bit chains), the CIE constants, Bevy's `cbrtf` against libm's, each type's traits, and in `color_test.v` the fixture round trip of every colour through all 13 spaces (sRGB → space → sRGB and the fixture's stored value → sRGB, both within 0.001) and `Color`'s constructors, conversions, alpha, luminance, hue, saturation, mix, distance and `try_interpolate_stable`. `color.rs` has no tests of its own.
+
+## T13a: operations, ranges, gradients, primaries
+
+Bevy 0.20 `bevy_color/src/color_ops.rs`, `color_difference.rs`, `color_range.rs`, `color_gradient.rs`, `interpolate.rs`, `primaries.rs`.
+
+- **Operations:** Bevy's colour traits (`Luminance`, `Mix`, `Gray`, `Alpha`, `Hue`, `Saturation`, `EuclideanDistance`, `StableInterpolate`) are methods on each type from T12a and T12b (Conventions above); T13a ports their tests and checks the rules the spec names: `mix` works in the space of the colour it is called on (also for `Color`, which converts the other colour first), hue spaces mix along the shortest arc (`lerp_hue`), `rotate_hue` wraps with `rem_euclid`, and `with_luminance` does not clamp (PR 25394). `Srgba::with_luminance` passes its target through the sRGB transfer function before scaling in linear space, exactly as Bevy's does (`srgba.rs:244`), so `srgba.with_luminance(x).luminance()` is `gamma(x)`, not `x`; the test pins this.
+- **`ColorRange[T]`:** Bevy implements its `ColorRange` trait for `Range<T>`; here it is a struct, `color_range(start, end)`, with `at(factor)` mixing in the colours' space with the factor clamped to [0, 1] (NaN kept, as Rust's `clamp`). Any type with `mix` works, `Color` included.
+- **`ColorCurve[T]`:** `color_curve(colors)!` (Bevy's `ColorCurve::new`) over [0, n - 1]; it satisfies `curve.Curve[T]`, so `curve.sample`, `curve.map` and the other `curve` functions apply, and it also has `sample_clamped` as a method. Bevy builds it on `bevy_curve`'s `EvenCore`, which `volery.curve` adds with T11b; until then `gradient.v` carries the same `even_interp` arithmetic and Bevy's `EvenCoreError` (`.not_enough_samples` with the count, `.unbounded_domain`, Bevy's messages). When T11b lands, `ColorCurve` should hold a `curve.EvenCore[T]` and `EvenCoreError` become an alias of `curve.EvenCoreError`.
+- **Primaries:** `Chromaticity` (`chromaticity_new`, `chromaticity_d65`, `chromaticity_d60`, `to_xyza`) and `RgbPrimaries` (`rgb_primaries_bt709`, `_bt2020`, `_display_p3`, `_aces_cg`, `matrix_to`), with Bevy's arithmetic: the RGB-to-XYZ matrices are derived in f64 (`math.DMat3`, Lindbloom's method) and `matrix_to` rounds to `math.Mat3` once. `rgb_to_xyz_dmat3` stays private, as in Bevy.
+- **Tests:** Bevy's, with the same names and cited lines:
+
+  | Bevy file | Tests | V file |
+  |---|---|---|
+  | `color_ops.rs` | 3 (`test_rotate_hue`, `test_hue_wrap`, `test_gray`) | `ops_test.v` |
+  | `interpolate.rs` | 1 (`test_color_stable_interpolate`) | `ops_test.v` |
+  | `color_range.rs` | 1 (`test_color_range`) | `range_test.v` |
+  | `color_gradient.rs` | 1 (`test_color_curve`) | `gradient_test.v` |
+  | `primaries.rs` | 5 | `primaries_test.v` |
+
+  T12a and T12b had ported `test_gray` and `test_color_stable_interpolate` in parts, one per type file; they are now one test each in `ops_test.v`, as in Bevy. `basic::RED`, `BLUE`, `LIME` and `WHITE` (Bevy's `palettes::basic`, T13b) are written as `srgba_rgb(…)` in the tests. Our own: `Srgba`'s `Gray` and `Xyza`'s D65 white, `with_luminance` without clamping in every space with `Luminance`, `mix`'s shortest arc and space for hue types and `Color`, `ColorRange` of `Color` and of a hue space, `ColorCurve`'s errors, messages, clamping and exact samples, and the primaries' constants and identity matrices.
+- **Divergences:** `Chromaticity{}` and `RgbPrimaries{}` are all zeros (Bevy's `Default` is D65 and BT.709; use the constants). `Alpha` for `f32` (Bevy implements it on the scalar) is not provided: V cannot add methods to `f32` outside vlib. `ColorCurve`'s reflection and serde are not provided.
 
 ## Divergences
 

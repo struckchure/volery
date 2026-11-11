@@ -472,14 +472,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T13a: `color` operations, ranges, gradients, primaries
 
 **Acceptance criteria:**
-- [ ] Mix (in `self`'s space), hue along the shortest arc, alpha, luminance (no clamping), gray, saturation, Euclidean distance, `ColorRange`, gradients, `primaries` (BT709, BT2020, Display P3, ACEScg)
-- [ ] Bevy's tests in `color_ops.rs` (3), `color_range.rs` (1), `color_gradient.rs` (1), `interpolate.rs` (1), `primaries.rs` (5) ported
+- [x] Mix (in `self`'s space), hue along the shortest arc, alpha, luminance (no clamping), gray, saturation, Euclidean distance, `ColorRange`, gradients, `primaries` (BT709, BT2020, Display P3, ACEScg)
+- [x] Bevy's tests in `color_ops.rs` (3), `color_range.rs` (1), `color_gradient.rs` (1), `interpolate.rs` (1), `primaries.rs` (5) ported
 
 **Verification:**
-- [ ] `v -W test color`
+- [x] `v -W test color`
 
 **Dependencies:** T12b
-**Files:** `color/ops.v`, `color/range.v`, `color/primaries.v` (+ tests)
+**Files:** `color/range.v`, `color/gradient.v`, `color/primaries.v` (+ tests; the operations were already methods from T12a/T12b, so there is no `ops.v`)
 **Size:** M
 
 ### T13b: `color` palettes and hex
