@@ -30,7 +30,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 ### Part A: `math` core types
 - [x] T1: Generic family spike and `math` skeleton
 - [x] T1b: Pure-V libm (musl port) and `ops` on top of it
-- [ ] T2a: `Vec2T` and `BVec2`
+- [x] T2a: `Vec2T` and `BVec2`
 - [ ] T2b: `Vec3T` and `BVec3`
 - [ ] T2c: `Vec4T` and `BVec4`
 - [ ] T3a: `Mat2T` and `Mat3T`

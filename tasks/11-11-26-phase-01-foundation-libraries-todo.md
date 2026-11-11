@@ -46,12 +46,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** The full glam 0.33 API of `Vec2`, `DVec2`, `IVec2`, `UVec2` and `BVec2` as one generic plus aliases: constructors, constants, operators, scalar methods, float-only and integer-only methods (rejected at compile time on the wrong type), the spec's swizzles, `with_*`, `extend`.
 
 **Acceptance criteria:**
-- [ ] Every public glam method of `Vec2`, `DVec2`, `IVec2`, `UVec2`, `BVec2` exists, or is listed in the README as excluded with the reason (feature Bevy disables)
-- [ ] glam's `tests/vec2.rs` cases for f32, f64, i32 and u32 ported (same names, same values)
-- [ ] Integer-only and float-only methods fail to compile on the other kind (one negative-compile test each)
+- [x] Every public glam method of `Vec2`, `DVec2`, `IVec2`, `UVec2`, `BVec2` exists, or is listed in the README as excluded with the reason (feature Bevy disables); checked by script against glam's sources
+- [x] glam's `tests/vec2.rs` cases for f32, f64, i32 and u32 ported (same names, same values; reference-operator, `should_panic`, Hash and Debug cases listed as not ported)
+- [x] Integer-only and float-only methods fail to compile on the other kind (one negative-compile test each, plus `neg` on `UVec2`)
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math` (macOS and the Linux container)
 
 **Dependencies:** T1b
 **Files:** `math/vec2.v`, `math/bvec.v`, `math/vec2_test.v`, `math/README.md`

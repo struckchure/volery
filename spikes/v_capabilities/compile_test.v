@@ -99,3 +99,9 @@ fn test_module_named_like_vlib_imports_vlib() {
 	// `@[ecs.Bundle]`, and `$if a is Bundle` inside that module matches it.
 	assert ran.output.trim_space() == '4.0 3.0 info true false', ran.output
 }
+
+fn test_generic_struct_array_literal_in_generic_fn_fails() {
+	// Pinned 2026-11-11 (found porting glam's vec2 tests). When this starts
+	// passing, drop the workaround in math/vec2_test.v and the README note.
+	assert build('generic_array_literal.v', []).exit_code != 0
+}

@@ -56,4 +56,16 @@ The cost is linear and paid only for methods a program uses. A test file that co
 
 ## Parity notes and divergences
 
-Filled in as each type lands (T2a onwards).
+### `Vec2`, `DVec2`, `IVec2`, `UVec2`, `BVec2` (T2a)
+
+glam 0.33.12 `src/f32/vec2.rs`, `src/f64/dvec2.rs`, `src/i32/ivec2.rs`, `src/u32/uvec2.rs`, `src/bool/bvec2.rs`; tests from `tests/vec2.rs` (`vec2_test.v`, 53 test functions over all four element types).
+
+- **API coverage:** every public glam method of the four types exists, checked by script against glam's sources. glam's associated functions are module-level: `vec2(…)`, `vec2_splat`, `vec2_from_array`, `vec2_from_slice`, `vec2_select`, `vec2_from_angle` (and `dvec2_…`, `ivec2_…`, `uvec2_…`); constants likewise (`vec2_x`, `ivec2_max`, …). `vec2_sum` / `vec2_product` replace the `Sum` / `Product` traits and work for every alias.
+- **Excluded:** `as_i8vec2`, `as_u8vec2`, `as_i16vec2`, `as_u16vec2`, `as_i64vec2`, `as_u64vec2`, `as_isizevec2`, `as_usizevec2`: Bevy does not enable those integer widths. Also the `USES_*` backend constants: Volery always behaves like glam's `scalar-math` build.
+- **Type restrictions are compile errors:** float-only methods (`length`, `normalize`, `sin`, …) on `IVec2`/`UVec2`, integer-only ones (`wrapping_add`, `bitand`, …) on `Vec2`/`DVec2`, and the signed-only ones (`neg`, `perp`, …) on `UVec2` fail to compile with a message naming the method (`testdata/`, built by `test_type_restrictions_are_compile_errors`).
+- **Operators that V cannot overload become methods:** scalar operands (`add_scalar`, `sub_scalar`, `mul_scalar`, `div_scalar`, `rem_scalar`; glam's `s - v` is `vec2_splat(s) - v`), unary minus (`neg`), indexing (`get` / `set`), bitwise operators (`not`, `bitand`, `bitor`, `bitxor`, `*_scalar` forms) and shifts (`shl_scalar`, `shr_scalar`, `shl_ivec2`, `shr_ivec2`, `shl_uvec2`, `shr_uvec2`; Rust's `Shl<IVec2>` and `Shl<UVec2>`). Shift amounts are masked to the type width, as Rust does in release builds.
+- **Conversions:** `as_vec2`, `as_dvec2`, `as_ivec2`, `as_uvec2` follow Rust's `as` (float to integer truncates and saturates; NaN becomes 0). glam's `TryFrom` between `IVec2` and `UVec2` is `try_into_ivec2` / `try_into_uvec2` returning `!`; `From<BVec2>` is `BVec2.as_vec2()` and friends.
+- **Integer division:** division by zero panics, as in Rust; `i32::MIN / -1` wraps in V where Rust panics (`wrapping_div` matches Rust's wrapping form exactly).
+- **Formatting:** `str()` follows glam's `Display` (`[1, 2]`, `[1.5, -0.25]`; `str_prec(n)` for `{:.n}`). Very large floats keep V's exponent notation where Rust prints every digit. Each alias defines `str()` because V otherwise generates `math.Vec2([1, 2])` for aliases. glam's `Debug` form and `Hash` are not provided.
+- **Tests not ported:** Rust's reference operator forms (`&a + b`, identical in V), `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a panic; the panics and `-d volery_math_assert` checks exist), `Hash`, `Debug`, and the disabled integer widths.
+- **V bug worked around in the tests:** an array literal built from a local closure returning a generic struct loses its element type inside a generic function; pinned in `spikes/v_capabilities/compile_test.v`.
