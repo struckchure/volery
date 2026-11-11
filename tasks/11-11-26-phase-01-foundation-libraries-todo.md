@@ -432,12 +432,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T11b: sample curves and cores
 
 **Acceptance criteria:**
-- [ ] `lib.rs`'s `resampling` and `uneven_resampling` ported, and `CurveResampleExt` (carried from T10a)
-- [ ] `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, `SampleCurve`, `SampleAutoCurve`, `UnevenSampleCurve`, `UnevenSampleAutoCurve`, resampling
-- [ ] Bevy's tests in `cores.rs` (3) and `sample_curves.rs` (3) ported; all 50 in-scope `bevy_curve` tests pass
+- [x] `lib.rs`'s `resampling` and `uneven_resampling` ported, and `CurveResampleExt` (carried from T10a)
+- [x] `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, `SampleCurve`, `SampleAutoCurve`, `UnevenSampleCurve`, `UnevenSampleAutoCurve`, resampling
+- [x] Bevy's tests in `cores.rs` (3) and `sample_curves.rs` (3) ported; all 50 in-scope `bevy_curve` tests pass
 
 **Verification:**
-- [ ] `v -W test curve`
+- [x] `v -W test curve`
 
 **Dependencies:** T11a
 **Files:** `curve/cores.v`, `curve/sample_curves.v`, tests

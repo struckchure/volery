@@ -1,6 +1,6 @@
 # volery.curve
 
-Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a), easing (T10b) and cubic and rational splines (T11a); sample curves (T11b) follow. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
+Bevy 0.20's `bevy_curve`: the `Curve[T]` interface, intervals and adaptors (T10a), easing (T10b), cubic and rational splines (T11a), and the sample curves, their cores and resampling (T11b). Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.5.
 
 ```sh
 v -W -cc cc test curve
@@ -15,6 +15,8 @@ v -W -cc cc test curve
 | `easing_curves.v` | The single-function curves (`SmoothStepCurve`, …), generated from the `EaseKind` list |
 | `cubic.v` | The cubic spline generators (Bézier, Hermite, cardinal and Catmull-Rom, B-spline, linear), `CubicSegment`, `CubicCurve` and their errors (Bevy's `cubic_splines/mod.rs` and `curve_impls.rs`) |
 | `rational.v` | `CubicNurbs`, `RationalSegment`, `RationalCurve` and `CubicNurbsError` (the same files) |
+| `cores.v` | `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, `InterpolationDatum`, `even_interp`, `uneven_interp` and the core errors (Bevy's `cores.rs`) |
+| `sample_curves.v` | `SampleCurve`, `SampleAutoCurve`, `UnevenSampleCurve`, `UnevenSampleAutoCurve` (Bevy's `sample_curves.rs`) and resampling (`resample`, `resample_auto`, `resample_uneven`, `resample_uneven_auto`: Bevy's `CurveResampleExt`) |
 
 ## Design
 
@@ -57,9 +59,9 @@ y := curve.sample(doubled, 0.25) or { 0 } // Bevy: doubled.sample(0.25)
 
 - **API coverage:** every public item of `interval.rs` and `adaptors.rs`, and `Curve` / `CurveExt` from `lib.rs`: `sample`, `sample_clamped`, `sample_iter`, `sample_iter_unchecked`, `sample_iter_clamped`, `map`, `reparametrize`, `reparametrize_linear`, `reparametrize_by_curve`, `graph`, `zip`, `chain`, `reverse`, `repeat`, `forever`, `ping_pong`, `chain_continue`, `samples`, `flip`, and the errors (`InvalidIntervalError`, `SpacedPointsError`, `LinearMapError`, `LinearReparamError`, `ReverseError`, `RepeatError`, `PingPongError`, `ChainError`, `ResamplingError`).
 - **Same arithmetic as Bevy:** the adaptors sample in Bevy's order (`chain_continue` takes its offset as Bevy does, sampling the second curve at the first curve's start), `repeat`/`forever` use `rem_euclid` with Bevy's seam rule, `intersect` orders ends by IEEE 754 total order as `f32::total_cmp`, and `clamp` keeps NaN like Rust's `f32::clamp`.
-- **Deferred:** `CurveResampleExt` (`resample`, `resample_auto`, `resample_uneven`, `resample_uneven_auto`) needs the sample curves and their cores, and comes with T11b. `flip` returns a `FlipCurve` where Bevy returns `impl Curve` (a `map`).
+- **`CurveResampleExt`** (`resample`, `resample_auto`, `resample_uneven`, `resample_uneven_auto`) came with the sample curves in T11b. `flip` returns a `FlipCurve` where Bevy returns `impl Curve` (a `map`).
 - **Not provided:** reflection, serde, `Debug`, `TryFrom<RangeInclusive<f32>>` (use `interval(start, end)!`), `PartialOrd` on `Interval`.
-- **Tests:** all 8 of `interval.rs` (`interval_test.v`, internal so it can check `linear_map_to`) and 12 of `lib.rs`'s 17 (15 since T10b) (`curve_test.v`, external, so it reads `curve.map(…)` as users do), plus tests of our own for the adaptors and errors Bevy does not test (`chain`, `graph`, `zip`, `flip`, `reparametrize_linear`, `reparametrize_by_curve`, `samples`, the error kinds and messages, vector-valued curves). `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` came with `EasingCurve` in T10b; `resampling` and `uneven_resampling` need the resampled curves (T11b).
+- **Tests:** all 8 of `interval.rs` (`interval_test.v`, internal so it can check `linear_map_to`) and 12 of `lib.rs`'s 17 (all 17 since T11b) (`curve_test.v`, external, so it reads `curve.map(…)` as users do), plus tests of our own for the adaptors and errors Bevy does not test (`chain`, `graph`, `zip`, `flip`, `reparametrize_linear`, `reparametrize_by_curve`, `samples`, the error kinds and messages, vector-valued curves). `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` came with `EasingCurve` in T10b; `resampling` and `uneven_resampling` came with the resampled curves in T11b.
 
 ## Parity notes and divergences (T10b: easing)
 
@@ -108,6 +110,22 @@ n := nurbs.to_curve()!
 - **Bevy quirks kept:** an empty cyclic B-spline reports `expected: 2` (its acyclic form says 4); the cyclic cardinal spline's first segment joins the first two points while the cyclic B-spline's extra segments come last; a curve's zero value (`CubicCurve[P]{}`) is empty and its `domain()` panics, as Bevy's `expect` would on an invalid curve.
 - **Not provided:** `SampleDerivative` / `SampleTwoDerivatives` and `WithDerivative` (derivative traits are out of Phase 1; `velocity` and `acceleration` give the same values), reflection, serde, `Debug`.
 - **Tests:** all 7 of `mod.rs` (`cubic_test.v`: `cubic`, `easing_simple`, `easing_overshoot`, `easing_undershoot`, `cardinal_control_pts`, `cubic_to_rational`, `nurbs_circular_arc`, with Bevy's tolerances), plus 10 of our own: every generator's error and message, NURBS validation, default weights and knots and both knot helpers, Hermite and Catmull-Rom interpolation, closed cyclic curves, linear splines with extrapolation, derivatives against finite differences, the `Curve` interface and segment access, rational segment lookup across uneven spans, f32 / `Vec3` / `Vec3A` / `Vec4` points, and `ease` clamping and NaN.
+
+## Parity notes and divergences (T11b: sample curves and cores)
+
+Bevy 0.20 `crates/bevy_curve/src/cores.rs`, `sample_curves.rs`, and `CurveResampleExt` from `lib.rs`.
+
+- **API coverage:** every public item of `cores.rs` and `sample_curves.rs`, and `CurveResampleExt`: `InterpolationDatum` (with `map`), `EvenCore` (`even_core`, `domain`, `sample_with`, `sample_interp`, `sample_interp_timed`), `EvenCoreError`, `even_interp`, `UnevenCore` (`uneven_core`, the same methods, `map_sample_times`), `UnevenCoreError`, `ChunkedUnevenCore` (`chunked_uneven_core`, `chunked_uneven_core_width_inferred`, `domain`, `width`, `sample_interp`, `sample_interp_timed`), `ChunkedUnevenCoreError`, `uneven_interp`, the four sample curves with their constructors (`sample_curve`, `sample_auto_curve`, `uneven_sample_curve`, `uneven_sample_auto_curve`) and `map_sample_times` on the uneven ones, and `resample`, `resample_auto`, `resample_uneven`, `resample_uneven_auto` as functions over `Curve[T]`.
+- **`InterpolationDatum` is a struct with a kind** (`.exact`, `.left_tail`, `.right_tail`, `.between`) and fields `a`, `b`, `s`, where Bevy's is an enum whose variants carry values: `a` holds the value of the first three, `.between` uses all three. Bevy's variants carry references into the core; ours carry copies, and `ChunkedUnevenCore`'s carry slices (`[]T`) that share the core's array. The timed forms carry `Pair[f32, T]`.
+- **Interpolation is a function value.** Bevy's `SampleCurve<T, I>` and `UnevenSampleCurve<T, I>` are generic over the interpolation's type; ours hold `fn (T, T, f32) T` (`sample_curve(domain, samples, f)!`), so a named function, a closure or a function variable all work. V anonymous functions declare their argument types, which Bevy infers. The automatic curves use `math.interpolate_stable` (Bevy's `StableInterpolate`): f32, the f32 vectors, `Rot2`, `Quat`, the directions; other types fail to compile.
+- **Constructors take arrays of `Pair[f32, T]`** for timed samples (Bevy's `IntoIterator<Item = (f32, T)>`) and copy the samples. The cores' fields are public, as Bevy's are, so code can build or change a core directly; the constructors establish the invariants the methods rely on. The sample curves' cores are private, as Bevy's are crate-private; `core()` returns a copy.
+- **Same arithmetic as Bevy:** `even_interp` and `uneven_interp` keep Bevy's operations (an inner sample time is `.between` with fraction 0 for even cores, `.exact` for uneven ones); times are filtered to finite ones, sorted by `f32::total_cmp` (so -0.0 sorts before 0.0) and deduplicated with `==` (so -0.0 and 0.0 count as one), and resampling keeps only times inside the domain. `uneven_interp` panics on a NaN time, as Bevy's `partial_cmp().unwrap()` does. Sampling outside the domain returns the nearer end sample, as Bevy's `sample_with` clamps implicitly.
+- **Repeated times:** Bevy sorts timed samples with an unstable sort and keeps the first of each run of equal times, so which sample survives a repeated time is unspecified there; ours keeps the one given first.
+- **`ChunkedUnevenCore` keeps its values in the order given** while sorting the times, as Bevy's does; give times already sorted if the chunks must follow them.
+- **Not provided:** reflection, serde, `Debug`.
+- **`ColorCurve`** (`volery.color`) is now built on `EvenCore`, as Bevy's is; `color.EvenCoreError` is an alias of `curve.EvenCoreError`.
+- **Tests:** all 3 of `cores.rs` (`cores_test.v`, internal, as Bevy's are), all 3 of `sample_curves.rs` (`sample_curves_test.v`, external; Bevy's two `reflect_*` tests check that a named function, a closure and a function pointer are accepted, which ours check by building and sampling each, without reflection) and `lib.rs`'s `resampling` and `uneven_resampling` (carried from T10a, in `curve_test.v`), plus tests of our own: the core errors and messages, filtering, `total_cmp` ordering and -0.0 deduplication, `sample_with`, the timed data, `map_sample_times` (re-sorting and losing keyframes), width inference, `InterpolationDatum.map`, sampling and clamping through the `Curve` interface, the automatic curves over `Vec2`, `Rot2` and `Quat`, and the resampling errors.
+- **`bevy_curve`'s in-scope tests:** 8 (`interval.rs`) + 17 (`lib.rs`) + 12 (`easing.rs`) + 7 (`cubic_splines/mod.rs`) + 3 (`cores.rs`) + 3 (`sample_curves.rs`) = 50, all ported and passing.
 
 ### V bug: generic structs over an alias get two C names
 

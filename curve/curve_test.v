@@ -2,9 +2,8 @@
 // (module main) so the adaptors read as they do for users:
 // `curve.map(c, f)`. Calls inside `==`, `if x := …` guards, or with a `…!`
 // argument give the type argument explicitly (`curve.sample[f32](…)`), for
-// the V bug in curve/README.md. Two of lib.rs's 17 tests wait for their
-// types: `resampling` and `uneven_resampling` need the resampled sample curves
-// (T11b).
+// the V bug in curve/README.md. All 17 of lib.rs's tests are here
+// (`resampling` and `uneven_resampling` since T11b).
 module main
 
 import volery.curve
@@ -291,6 +290,71 @@ fn test_multiple_reparams() {
 	assert approx(second.sample_unchecked(0.0), 1.0, math.f32_epsilon)
 	assert approx(second.sample_unchecked(0.5), 1.5, math.f32_epsilon)
 	assert approx(second.sample_unchecked(1.0), 2.0, math.f32_epsilon)
+}
+
+// lib.rs:1288
+fn test_resampling() {
+	c := curve.function_curve(curve.interval(1.0, 4.0)!, ops.log2)
+
+	// Need at least one segment to sample.
+	if _ := curve.resample_auto[f32](c, 0) {
+		assert false
+	}
+
+	// The values of a resampled curve should be very close at the sample
+	// points. Because of denominators, it's not literally equal.
+	resampled := curve.resample_auto[f32](c, 100)!
+	for test_pt in c.domain().spaced_points(101)! {
+		expected := c.sample_unchecked(test_pt)
+		assert approx(resampled.sample_unchecked(test_pt), expected, 1e-6)
+	}
+
+	// Another example.
+	c2 := curve.function_curve(curve.interval(0.0, tau)!, ops.cos)
+	resampled2 := curve.resample_auto[f32](c2, 1000)!
+	for test_pt in c2.domain().spaced_points(1001)! {
+		expected := c2.sample_unchecked(test_pt)
+		assert approx(resampled2.sample_unchecked(test_pt), expected, 1e-6)
+	}
+}
+
+// lib.rs:1322
+fn test_uneven_resampling() {
+	c := curve.function_curve(curve.interval(0.0, math.f32_infinity)!, ops.exp)
+
+	// Need at least two points to resample.
+	if _ := curve.resample_uneven_auto[f32](c, [f32(1.0)]) {
+		assert false
+	}
+
+	// Uneven sampling should produce literal equality at the sample points.
+	mut sample_points := []f32{}
+	for idx in 0 .. 100 {
+		sample_points << f32(idx) * 0.1
+	}
+	resampled := curve.resample_uneven_auto[f32](c, sample_points)!
+	for idx in 0 .. 100 {
+		test_pt := f32(idx) * 0.1
+		expected := c.sample_unchecked(test_pt)
+		assert resampled.sample_unchecked(test_pt) == expected
+	}
+	assert approx(resampled.domain().start(), 0.0, math.f32_epsilon)
+	assert approx(resampled.domain().end(), 9.9, 1e-6)
+
+	// Another example.
+	c2 := curve.function_curve(curve.interval(1.0, math.f32_infinity)!, ops.log2)
+	mut points2 := []f32{}
+	for idx in 0 .. 10 {
+		points2 << ops.exp2(f32(idx))
+	}
+	resampled2 := curve.resample_uneven_auto[f32](c2, points2)!
+	for idx in 0 .. 10 {
+		test_pt := ops.exp2(f32(idx))
+		expected := c2.sample_unchecked(test_pt)
+		assert resampled2.sample_unchecked(test_pt) == expected
+	}
+	assert approx(resampled2.domain().start(), 1.0, math.f32_epsilon)
+	assert approx(resampled2.domain().end(), 512.0, math.f32_epsilon)
 }
 
 // lib.rs:1356
