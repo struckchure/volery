@@ -82,16 +82,38 @@ jobs:
           git clone https://github.com/vlang/v ~/v
           git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
 
+      # V's Windows build script is makev.bat at the pinned commit (README).
       - name: Build V
         if: steps.cache-v.outputs.cache-hit != 'true'
         shell: cmd
-        run: cd /d %USERPROFILE%\v && make.bat
+        run: cd /d %USERPROFILE%\v && makev.bat
 
-      - name: Add V to PATH
+      # GCC with complete D3D11 and DXGI headers, as V's own Windows CI uses
+      # (vlang/v .github/workflows/windows_ci_gcc.yml, same pinned action).
+      - name: Set up MSYS2 UCRT64 GCC
+        id: msys2
+        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: minimal
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+
+      - name: Add V and UCRT64 GCC to PATH
         run: |
           cygpath -w "$HOME/v" >> "$GITHUB_PATH"
-          "$HOME/v/v" version
+          printf '%s\\ucrt64\\bin\n' '${{ steps.msys2.outputs.msys2-location }}' >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        run: |
+          v version
+          which gcc
           gcc --version | head -1
+          inc="$(dirname "$(which gcc)")/../include"
+          for h in d3d11.h dxgi.h; do
+            test -f "$inc/$h" || { echo "$h missing in $inc"; exit 1; }
+          done
 
       - name: Fetch SDL3 (mingw release archive, sha256-checked)
         run: |
