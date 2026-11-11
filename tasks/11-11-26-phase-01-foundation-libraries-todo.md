@@ -107,14 +107,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `Mat4T[T]` (`DMat4`, and the scalar base for `Mat4`) with glam's API, including `look_at_rh/lh`, `perspective_*`, `orthographic_*`, `to_scale_rotation_translation`, `project_point3`.
 
 **Acceptance criteria:**
-- [ ] Full glam API for `DMat4`, or listed exclusions
-- [ ] glam's `tests/mat4.rs` (f64) and `tests/camera.rs` cases ported
+- [x] Full glam API for `DMat4`, or listed exclusions
+- [x] glam's `tests/mat4.rs` (f64) and `tests/camera.rs` cases ported
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T3a
-**Files:** `math/mat4.v`, `math/mat4_test.v`, `math/camera_test.v`
+**Files:** `math/mat4.v`, `math/mat4_test.v`, `math/camera/camera.v`, `math/camera/camera_test.v` (glam 0.33's `camera` module, which replaces the deprecated `Mat4` projection constructors and which Bevy re-exports as `bevy_math::proj`)
 **Size:** M
 
 ### T3c: `QuatT` and `EulerRot`

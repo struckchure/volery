@@ -1,8 +1,8 @@
 // 3×3 matrices: glam 0.33's `Mat3` and `DMat3` (src/f32/mat3.rs,
 // src/f64/dmat3.rs; the two differ only in `Vec3A` / `Mat3A`) as the generic
 // `Mat3T[T]`. Column-major; conventions: math/README.md. Quaternion and
-// Euler-angle constructors arrive with `QuatT` in T3c, `Mat4T` conversions in
-// T3b, and `Vec3A` / `Mat3A` interop in T4b.
+// Euler-angle constructors arrive with `QuatT` in T3c, and `Vec3A` / `Mat3A`
+// interop in T4b.
 module math
 
 // Mat3T is glam's column-major 3×3 matrix over f32 or f64; use the aliases
@@ -126,6 +126,38 @@ pub fn mat3t_from_scale[T](scale Vec2T[T]) Mat3T[T] {
 // mat3t_from_mat2 embeds `m` in the upper-left 2×2, with 1 at (2, 2).
 pub fn mat3t_from_mat2[T](m Mat2T[T]) Mat3T[T] {
 	return Mat3T[T]{m.x_axis.extend(T(0)), m.y_axis.extend(T(0)), Vec3T[T]{T(0), T(0), T(1)}}
+}
+
+// mat3t_from_mat4 takes the upper-left 3×3 of `m` (drops the last row and
+// column).
+pub fn mat3t_from_mat4[T](m Mat4T[T]) Mat3T[T] {
+	return Mat3T[T]{m.x_axis.xyz(), m.y_axis.xyz(), m.z_axis.xyz()}
+}
+
+// mat3t_from_mat4_minor takes the 3×3 minor of `m` without column `i` and
+// row `j` (each 0 to 3); other indices panic, as in glam.
+pub fn mat3t_from_mat4_minor[T](m Mat4T[T], i int, j int) Mat3T[T] {
+	if j < 0 || j > 3 {
+		panic('index out of bounds')
+	}
+	return match i {
+		0 { Mat3T[T]{vec4_drop(m.y_axis, j), vec4_drop(m.z_axis, j), vec4_drop(m.w_axis, j)} }
+		1 { Mat3T[T]{vec4_drop(m.x_axis, j), vec4_drop(m.z_axis, j), vec4_drop(m.w_axis, j)} }
+		2 { Mat3T[T]{vec4_drop(m.x_axis, j), vec4_drop(m.y_axis, j), vec4_drop(m.w_axis, j)} }
+		3 { Mat3T[T]{vec4_drop(m.x_axis, j), vec4_drop(m.y_axis, j), vec4_drop(m.z_axis, j)} }
+		else { panic('index out of bounds') }
+	}
+}
+
+// vec4_drop returns `v` without component `j` (glam's `yzw`, `xzw`, `xyw`
+// and `xyz` swizzles in `from_mat4_minor`).
+fn vec4_drop[T](v Vec4T[T], j int) Vec3T[T] {
+	return match j {
+		0 { Vec3T[T]{v.y, v.z, v.w} }
+		1 { Vec3T[T]{v.x, v.z, v.w} }
+		2 { Vec3T[T]{v.x, v.y, v.w} }
+		else { Vec3T[T]{v.x, v.y, v.z} }
+	}
 }
 
 // mat3t_from_cols_slice creates a matrix from the first nine elements in
@@ -351,6 +383,19 @@ pub fn dmat3_from_scale(scale DVec2) DMat3 {
 // SIMD-layout f32 `Mat2` and arrives in T4b; `mat3t_from_mat2[f32]` works now.)
 pub fn dmat3_from_mat2(m DMat2) DMat3 {
 	return mat3t_from_mat2[f64](m)
+}
+
+// dmat3_from_mat4 takes the upper-left 3×3 of a DMat4. (`mat3_from_mat4`
+// takes the SIMD-layout f32 `Mat4` and arrives in T4b; `mat3t_from_mat4[f32]`
+// works now.)
+pub fn dmat3_from_mat4(m DMat4) DMat3 {
+	return mat3t_from_mat4[f64](m)
+}
+
+// dmat3_from_mat4_minor takes the 3×3 minor of a DMat4 without column `i`
+// and row `j`.
+pub fn dmat3_from_mat4_minor(m DMat4, i int, j int) DMat3 {
+	return mat3t_from_mat4_minor[f64](m, i, j)
 }
 
 // mat3_from_cols_slice creates a Mat3 from a column-major slice.

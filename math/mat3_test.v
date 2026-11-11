@@ -5,8 +5,8 @@
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
 // no V equivalent; `to_cols_array` covers reading). Arriving with later
 // tasks: the `from_quat` half of `test_from_rotation` and `test_from_ypr`
-// (`QuatT`, `EulerRot`: T3c), `test_from_mat4` and `test_from_mat4_minor`
-// (`Mat4T`: T3b), `mod mat3a` and `test_mul_vec3a` (`Mat3A`, `Vec3A`: T4b).
+// (`QuatT`, `EulerRot`: T3c), `mod mat3a` and `test_mul_vec3a` (`Mat3A`,
+// `Vec3A`: T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.
@@ -392,6 +392,58 @@ fn test_from_mat2() {
 		3,
 		4,
 	]!))
+}
+
+// tests/mat3.rs:309
+fn check_from_mat4[T]() {
+	m4 := m4_from_2d[T]()
+	m3 := mat3t_from_mat4[T](m4)
+	assert m3_from_2d[T]([[1.0, 2.0, 3.0]!, [5.0, 6.0, 7.0]!, [9.0, 10.0, 11.0]!]!) == m3
+}
+
+fn test_from_mat4() {
+	check_from_mat4[f32]()
+	check_from_mat4[f64]()
+	assert dmat3_from_mat4(m4_from_2d[f64]()) == mat3t_from_mat4[f64](m4_from_2d[f64]())
+}
+
+// m4_from_2d is tests/mat3.rs's `ARRAY4X4` as a Mat4T.
+fn m4_from_2d[T]() Mat4T[T] {
+	mut m := [16]T{}
+	for i in 0 .. 16 {
+		m[i] = T(i + 1)
+	}
+	return mat4t_from_cols_array[T](m)
+}
+
+// tests/mat3.rs:318 (`test_matrix_minor!`, tests/support/macros.rs:555)
+fn check_from_mat4_minor[T]() {
+	m4 := m4_from_2d[T]()
+	for i in 0 .. 4 {
+		for j in 0 .. 4 {
+			m3 := mat3t_from_mat4_minor[T](m4, i, j)
+			mut yy := 0
+			for y in 0 .. 4 {
+				if y != j {
+					mut xx := 0
+					for x in 0 .. 4 {
+						if x != i {
+							assert m3.col(xx).get(yy) == m4.col(x).get(y)
+							xx++
+						}
+					}
+					yy++
+				}
+			}
+		}
+	}
+}
+
+fn test_from_mat4_minor() {
+	check_from_mat4_minor[f32]()
+	check_from_mat4_minor[f64]()
+	assert dmat3_from_mat4_minor(m4_from_2d[f64](), 2, 1) == mat3t_from_mat4_minor[f64](m4_from_2d[f64](),
+		2, 1)
 }
 
 // tests/mat3.rs:330

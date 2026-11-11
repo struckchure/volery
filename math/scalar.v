@@ -167,6 +167,16 @@ fn s_cos[T](x T) T {
 	}
 }
 
+fn s_tan[T](x T) T {
+	$if T is f32 {
+		return libm.tanf(x)
+	} $else $if T is f64 {
+		return libm.tan(x)
+	} $else {
+		$compile_error('defined for float types only')
+	}
+}
+
 fn s_sin_cos[T](x T) (T, T) {
 	$if T is f32 {
 		return libm.sincosf(x)

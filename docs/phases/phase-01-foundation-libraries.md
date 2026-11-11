@@ -57,6 +57,7 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 math/      volery.math     glam types, Dir, Rot2, Isometry, Rect, FloatOrd, projections
 math/libm/ volery.math.libm  pure-V port of musl's libm (f32, f64)
 math/ops/  volery.math.ops   Bevy's `ops`, routed through libm
+math/camera/ volery.math.camera  glam's `camera` / `dcamera`: view and projection matrices
 shape/     volery.shape    primitives, bounding, ray casts, sampling
 curve/     volery.curve    Curve, adaptors, easing, splines, sample curves
 color/     volery.color    colour spaces, palettes
