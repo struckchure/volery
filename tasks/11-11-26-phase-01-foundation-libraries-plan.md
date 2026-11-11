@@ -70,7 +70,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T7b: `shape` 3D primitives and measurements
 - [x] T8a: 2D bounding volumes and casts
 - [x] T8b: 3D bounding volumes, casts, `ViewFrustum`, `HalfSpace`
-- [ ] T9: `shape` sampling
+- [x] T9: `shape` sampling
 - [x] T10a: `curve` intervals, the `Curve` interface and adaptors
 - [x] T10b: easing
 - [x] T11a: cubic and rational splines

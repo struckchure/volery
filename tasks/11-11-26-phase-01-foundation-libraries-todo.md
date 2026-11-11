@@ -379,11 +379,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T9: `shape` sampling
 
 **Acceptance criteria:**
-- [ ] `sample_interior` / `sample_boundary` for each primitive Bevy samples, over vlib `rand.PRNG`; `UniformMeshSampler` with a Walker alias table
-- [ ] Bevy's tests in `sampling/shape_sampling.rs` (2) ported, plus distribution checks of our own
+- [x] `sample_interior` / `sample_boundary` for each primitive Bevy samples, over vlib `rand.PRNG`; `UniformMeshSampler` with a Walker alias table
+- [x] Bevy's tests in `sampling/shape_sampling.rs` (2) ported, plus distribution checks of our own
 
 **Verification:**
-- [ ] `v -W test shape`
+- [x] `v -W test shape`
 
 **Dependencies:** T8b
 **Files:** `shape/sampling.v`, `shape/mesh_sampling.v`, `shape/sampling_test.v`
