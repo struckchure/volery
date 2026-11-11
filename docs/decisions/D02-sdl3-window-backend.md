@@ -1,6 +1,6 @@
 # D2: SDL3 for windows and input, with our own sokol_gfx glue
 
-**Status:** accepted, Phase 0 (2026-11-11). Metal and GL are verified; D3D11 is written and cross-compiled, and runs in Windows CI (gate G5b). Spike: `spikes/sdl3_sokol/`. Binding: `sys/sdl3/`. Roadmap: [D2](../../roadmap.md#decisions).
+**Status:** accepted, Phase 0 (2026-11-11). Verified on Metal, GL (macOS, Linux, Windows) and D3D11 (Windows CI, gate G5b). Spike: `spikes/sdl3_sokol/`. Binding: `sys/sdl3/`. Roadmap: [D2](../../roadmap.md#decisions).
 
 ## Bevy's mechanism
 
@@ -27,7 +27,7 @@ winit and gilrs are the Rust ecosystem's window and gamepad crates; raw-window-h
 | GL 4.1 core on macOS and GL 4.3 core in the Linux container (Mesa llvmpipe) draw, resize and exit 0 | README § T13b; `tools/linux.vsh` |
 | Readback through native handles gives identical pixels on Metal, macOS GL and Linux GL; a wrong pattern fails | README § T14a |
 | D3D11 and Windows GL builds cross-compile and link with mingw-w64 | README § T13c and T14b |
-| D3D11 runs (WARP) and reads back | **Pending** the `windows-graphics` CI job (G5b) |
+| D3D11 draws, resizes its swapchain and reads back the same pixels as Metal; Windows GL on Mesa llvmpipe too | `windows-graphics` CI job, run 42997698997 (2026-11-11). The runner provided a D3D11 device directly, so the WARP fallback has not run yet |
 
 ## Consequences
 

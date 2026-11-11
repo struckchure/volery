@@ -75,17 +75,17 @@ Phase 0 proves the decided designs on the pinned V compiler before real engine c
 
 ### Part E: Readback and Windows
 - [x] T14a: Readback on Metal and GL
-- [ ] T13c: D3D11 glue and Windows CI GPU job (written and cross-compiled; first Windows run pending)
-- [ ] T14b: D3D11 readback in Windows CI (written; first Windows run pending)
+- [x] T13c: D3D11 glue and Windows CI GPU job
+- [x] T14b: D3D11 readback in Windows CI
 
 ### Checkpoint E: Graphics gates (G5, G5b)
-- [ ] Four-quadrant readback test passes on Metal, macOS GL, Linux GL and Windows D3D11
+- [x] Four-quadrant readback test passes on Metal, macOS GL, Linux GL and Windows D3D11
 - [ ] Review with you
-- [x] T16b: ADRs for D2 and D3, roadmap update, gate table ticked (G5b row pending)
+- [x] T16b: ADRs for D2 and D3, roadmap update, gate table ticked
 
 ### Phase 0 exit
-- [x] G1–G7 ticked in the spec with links to results (G5b pending the Windows run)
-- [ ] Phase 1 and Phase 2 specs can start
+- [x] G1–G7 ticked in the spec with links to results
+- [x] Phase 1 and Phase 2 specs can start (Phase 1 spec approved 2026-11-11)
 
 ## Dependency graph
 

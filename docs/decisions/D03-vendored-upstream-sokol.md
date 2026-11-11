@@ -28,7 +28,7 @@ wgpu is the Rust ecosystem's portable GPU layer, with runtime backend selection 
 | Shader build skips unchanged sources | `tools/shaders.vsh`, `spikes/sdl3_sokol/README.md` § T11 |
 | Triangle and readback on Metal, macOS GL and Linux GL; identical pixels on all three; a wrong pattern fails | `spikes/sdl3_sokol/README.md` § T13a, T13b, T14a |
 | Indirect draws are absent upstream (no `indirect` anywhere in `sokol_gfx.h` at the pin), confirming the D14 workarounds | `grep -ci indirect thirdparty/sokol/sokol_gfx.h` → 0 |
-| D3D11 readback | **Pending** Windows CI (G5b) |
+| D3D11 readback matches Metal and GL pixel for pixel | `windows-graphics` CI job, run 42997698997 |
 
 ## Consequences
 

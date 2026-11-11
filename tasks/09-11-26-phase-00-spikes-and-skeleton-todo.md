@@ -367,12 +367,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Write the D3D11 swapchain glue following sokol_app's D3D11 code, with a WARP fallback, and add a Windows CI job that runs the triangle spike on D3D11 and GL.
 
 **Acceptance criteria:**
-- [x] Device and flip-model swapchain on the window's HWND; render-target and depth views; resize; `Present` (written; cross-compiles with mingw-w64; runs in CI after your push)
-- [x] The CI job installs the SDL3 release archive, builds the spike, and runs `--frames 120` on D3D11 (WARP) and GL (`windows-graphics`; actionlint clean; not run yet)
+- [x] Device and flip-model swapchain on the window's HWND; render-target and depth views; resize; `Present` (the runner provided a D3D11 device directly, so the WARP fallback path has not run yet)
+- [x] The CI job installs the SDL3 release archive, builds the spike, and runs `--frames 120` on D3D11 and GL (Mesa llvmpipe)
 - [x] GPU jobs run on `main` pushes and manual dispatch only
 
 **Verification:**
-- [ ] A green Windows run on `struckchure/volery` (push with your OK)
+- [x] A green Windows run on `struckchure/volery` (run 42997698997, commit `c49d155`, 2026-11-11)
 
 **Dependencies:** T15a, T13a
 **Files:** `sys/sokol_gfx/glue_d3d11.c`, `spikes/sdl3_sokol/window_side.v`, `.github/workflows/ci.yml`
@@ -383,10 +383,10 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Readback through `sg_d3d11_query_image_info` and a staging texture, run in the Windows job.
 
 **Acceptance criteria:**
-- [ ] The four-quadrant test passes on D3D11 (WARP) in CI; the PNG is uploaded as a CI artifact
+- [x] The four-quadrant test passes on D3D11 in CI; the PNG is uploaded as a CI artifact (`readback-windows`); `--break-pattern` fails as it should
 
 **Verification:**
-- [ ] A green Windows run, with the artifact checked by eye once
+- [x] A green Windows run, with the artifact checked by eye once (red, green / blue, white; byte-identical to the macOS GL PNG)
 
 **Dependencies:** T13c, T14a
 **Files:** `sys/sokol_gfx/readback_d3d11.c`, `.github/workflows/ci.yml`
@@ -394,7 +394,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint E: Graphics gates (G5, G5b)
 
-- [ ] Readback passes on Metal, macOS GL, Linux GL and Windows D3D11
+- [x] Readback passes on Metal, macOS GL, Linux GL and Windows D3D11 (and Windows GL)
 - [ ] Review with you
 
 ### T16b: Graphics ADRs and Phase 0 report
