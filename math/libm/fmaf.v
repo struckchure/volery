@@ -3,8 +3,9 @@
 // of two f32 is exact in f64; only halfway cases need a correction.
 module libm
 
-// fmaf returns x * y + z rounded once.
-pub fn fmaf(x f32, y f32, z f32) f32 {
+// soft_fmaf is the pure-V `fmaf`: x * y + z rounded once. `fmaf` (asm.v)
+// uses the hardware instruction where T5a enables it.
+pub fn soft_fmaf(x f32, y f32, z f32) f32 {
 	xy := f64(x) * f64(y)
 	zb := f64(z)
 	result := xy + zb

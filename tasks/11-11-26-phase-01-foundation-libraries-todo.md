@@ -205,12 +205,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `raw` inline assembly for the single register instructions where hardware beats any V code: square root (`fsqrt` on arm64, `sqrtss`/`sqrtsd` on amd64) and fused multiply-add on arm64 (`fmadd`). Each has the pure-V libm fallback, chosen with `-d volery_scalar_math`, on other targets, and under tcc (`$if tinyc`). `tools/linux.vsh --amd64` runs the Linux container under amd64 emulation.
 
 **Acceptance criteria:**
-- [ ] Assembly and fallback give bit-identical results over the libm tests and a sweep of inputs, on arm64 and amd64
-- [ ] All `math` tests pass with and without assembly
-- [ ] A benchmark shows each assembly path faster than its fallback; otherwise it is removed
+- [x] Assembly and fallback give bit-identical results over the libm tests and a sweep of inputs, on arm64 and amd64 (amd64: `asm_test.v` under Rosetta; NaN sign/payload differences counted, as in Rust's `libm`)
+- [x] All `math` tests pass with and without assembly (macOS and Linux arm64; amd64 container pending, see below)
+- [x] A benchmark shows each assembly path faster than its fallback; otherwise it is removed (all kept; numbers in `math/README.md`)
 
 **Verification:**
 - [ ] `v -W test math`; `v -W -d volery_scalar_math test math`; `v run tools/linux.vsh -- v -W test math`; `v run tools/linux.vsh --amd64 -- v -W test math`
+
+**Open:** `tools/linux.vsh --amd64` is written but its image does not build here: inside OrbStack's build containers the Ubuntu mirrors resolve to IPv6 addresses only and apt cannot reach them (2026-11-11). The amd64 suite runs in CI's Linux job until that is fixed.
 
 **Dependencies:** T4c
 **Files:** `math/libm/asm_arm64.v`, `math/libm/asm_amd64.v`, `tools/linux.vsh`, `math/README.md`

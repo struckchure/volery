@@ -5,8 +5,9 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (spikes/ecs/bench), math-spike (math/bench, T1). The binary goes
-// to .cache/bench/.
+// Suites: ecs (spikes/ecs/bench), math-spike (math/bench, T1), math-asm
+// (math/bench/asm.v, T5a: built twice, with assembly and with
+// `-d volery_scalar_math`). The binaries go to .cache/bench/.
 import os
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
@@ -14,6 +15,12 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const suites = {
 	'ecs':        'spikes/ecs/bench/main.v'
 	'math-spike': 'math/bench/generic_spike.v'
+	'math-asm':   'math/bench/asm.v'
+}
+
+// Suites built and run once per flag set.
+const variants = {
+	'math-asm': [[]string{}, ['-d', 'volery_scalar_math']]
 }
 
 fn main() {
@@ -25,16 +32,27 @@ fn main() {
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
 	out_dir := os.join_path(root, '.cache', 'bench')
 	os.mkdir_all(out_dir)!
-	bin := os.join_path(out_dir, suite)
 	src := os.join_path(root, suites[suite])
-	build := os.exec([@VEXE, '-prod', '-o', bin, src])
-	if build.exit_code != 0 {
-		eprintln(build.output)
-		exit(1)
+	flag_sets := variants[suite] or { [[]string{}] }
+	for i, flags in flag_sets {
+		bin := os.join_path(out_dir, if i == 0 { suite } else { '${suite}-${i}' })
+		mut cmd := [@VEXE, '-prod']
+		cmd << flags
+		cmd << ['-o', bin, src]
+		build := os.exec(cmd)
+		if build.exit_code != 0 {
+			eprintln(build.output)
+			exit(1)
+		}
+		if flags.len > 0 {
+			println('--- ${flags.join(' ')}')
+		}
+		mut args := [bin]
+		args << os.args[2..]
+		res := os.exec(args)
+		print(res.output)
+		if res.exit_code != 0 {
+			exit(res.exit_code)
+		}
 	}
-	mut args := [bin]
-	args << os.args[2..]
-	res := os.exec(args)
-	print(res.output)
-	exit(res.exit_code)
 }

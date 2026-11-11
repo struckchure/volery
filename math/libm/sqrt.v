@@ -1,8 +1,8 @@
 // Correctly rounded square root. Origin: musl src/math/sqrt.c, through the
 // `libm` crate's generic port (generic/sqrt.rs): a 7-bit reciprocal
 // square-root table refined by Goldschmidt iterations in fixed point, then
-// a final rounding correction. T5a may use the hardware instruction, which
-// gives the same bits.
+// a final rounding correction. `sqrtf` / `sqrt` in asm.v use the hardware
+// instruction where enabled, which gives the same bits (asm_test.v).
 module libm
 
 const rsqrt_tab = [u16(0xb451), 0xb2f0, 0xb196, 0xb044, 0xaef9, 0xadb6, 0xac79, 0xab43, 0xaa14,
@@ -58,8 +58,9 @@ fn goldschmidt64(r_u0_ u64, s_u2_ u64, count u32, final_set bool) (u64, u64) {
 	return r_u0, s_u2
 }
 
-// sqrtf returns the correctly rounded square root of x.
-pub fn sqrtf(x f32) f32 {
+// soft_sqrtf is the pure-V `sqrtf`: the correctly rounded square root of x.
+// `sqrtf` (asm.v) uses the hardware instruction where T5a enables it.
+pub fn soft_sqrtf(x f32) f32 {
 	mut ix := f32_to_bits(x)
 	exp_lsb := u32(1) << 23
 	if ix - exp_lsb >= f32_exp_mask - exp_lsb {
@@ -100,8 +101,9 @@ pub fn sqrtf(x f32) f32 {
 	return y
 }
 
-// sqrt returns the correctly rounded square root of x.
-pub fn sqrt(x f64) f64 {
+// soft_sqrt is the pure-V `sqrt`: the correctly rounded square root of x.
+// `sqrt` (asm.v) uses the hardware instruction where T5a enables it.
+pub fn soft_sqrt(x f64) f64 {
 	mut ix := f64_to_bits(x)
 	mut top := u32(ix >> 52)
 	if top - 1 >= 0x7ff - 1 {

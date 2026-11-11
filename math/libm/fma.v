@@ -96,8 +96,10 @@ fn b2u64(b bool) u64 {
 	return if b { u64(1) } else { u64(0) }
 }
 
-// fma returns x * y + z computed with infinite precision and rounded once.
-pub fn fma(x f64, y f64, z f64) f64 {
+// soft_fma is the pure-V `fma`: x * y + z computed with infinite precision
+// and rounded once. `fma` (asm.v) uses the hardware instruction where T5a
+// enables it.
+pub fn soft_fma(x f64, y f64, z f64) f64 {
 	sbits := 64
 	// Normalize such that the top of the mantissa is zero and we have a guard bit.
 	nx := fma_norm(x)

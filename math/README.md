@@ -4,7 +4,10 @@ glam 0.33's types as Bevy 0.20 configures them (f32, f64, i32, u32, bool; D20), 
 
 ```sh
 V_MACOS_V3_NO_FALLBACK=1 v -W test math
+V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test math   # without assembly
+v run tools/linux.vsh --amd64 -- v -W test math                 # amd64, emulated
 v run tools/bench.vsh math-spike           # T1: generic vs concrete run time
+v run tools/bench.vsh math-asm             # T5a: hardware sqrt/fma vs pure V
 v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 ```
 
@@ -12,7 +15,7 @@ v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 |---|---|
 | `math.v` | Module doc |
 | `ops/` | `volery.math.ops`: Bevy's `ops` (f32 transcendentals routed through one place) |
-| `libm/` | `volery.math.libm`: pure-V port of musl's libm |
+| `libm/` | `volery.math.libm`: pure-V port of musl's libm, with hardware `sqrt` and `fma` where measured faster (T5a) |
 | `camera/` | `volery.math.camera`: glam's `camera` / `dcamera` modules (view and projection matrices), generic over f32 and f64 |
 | `scalar.v` | Per-type scalar helpers (`s_sqrt[T]`, checked and saturating integer arithmetic, Rust's `as`, …) that the generic families call |
 | `testing.v` | Approximate comparison with glam's tolerances, for the ported tests |
@@ -226,3 +229,24 @@ Every scalar type runs glam's tests for the element types that apply (matrices, 
 | `Affine3T` | `affine3_test.v` | f32, f64 | 22 |
 
 Passing on macOS (arm64) and in the Linux container (arm64), 2026-11-11. amd64 is covered by the CI Linux job.
+
+## T5a: hardware square root and fused multiply-add
+
+`volery.math.libm`'s `sqrtf`, `sqrt`, `fmaf` and `fma` use one register instruction each where that is faster (Principle 7), with the pure-V functions (`soft_*`) as the fallback on other targets, under tcc and msvc, and with `-d volery_scalar_math`. They give the same bits apart from NaN payloads; details and the bit-identity test are in `libm/README.md`. Everything in `volery.math` that takes a square root or a fused multiply-add (`length`, `normalize`, `mul_add`, Bevy's `ops`, libm's own `hypot`, `acos`, `asinh`, …) goes through them.
+
+`v run tools/bench.vsh math-asm` (`bench/asm.v`): `-prod`, 1M elements, best of 7, milliseconds. The scalar rows call the dispatching function and the `soft_*` function in one binary; the vector rows go through the whole library and compare the default build with a `-d volery_scalar_math` build. Two runs each, 2026-11-11:
+
+| Operation | arm64 hardware | arm64 pure V | Speed-up | amd64 hardware | amd64 pure V | Speed-up |
+|---|---|---|---|---|---|---|
+| `sqrtf` | 2.0–2.3 | 4.0–5.4 | 2.0–2.3× | 0.60 | 3.18 | 5.3× |
+| `sqrt` | 1.6–3.2 | 11.5–12.5 | 4.0–7.0× | 0.50 | 6.20 | 12.3× |
+| `fmaf` | 1.6 | 2.3–2.6 | 1.4–1.6× | — (pure V) | 2.8 | — |
+| `fma` | 1.8–1.9 | 18.4–22.3 | 10–12× | — (pure V) | 17.8 | — |
+| `Vec3A.normalize` | 4.9–6.3 | 8.8–9.5 | 1.4–1.9× | 8.7 | 8.5 | none |
+| `DVec3.length` | 1.6–1.9 | 13.0–13.1 | 7–8× | 0.77 | 11.5 | 15× |
+| `Vec4.mul_add` | 9.0–9.9 | 9.6–13.7 | 1.1–1.4× | 6.4 | 7.6 | 1.2× |
+
+- **arm64:** Apple M4, macOS, Apple clang.
+- **amd64:** the same machine running an x86-64 build under Rosetta 2, which translates `sqrtss`/`sqrtsd` to native instructions; it shows the direction, not native x86 timings. The CI Linux job runs on real amd64.
+- **Every path stays:** each instruction is faster than its fallback. `Vec3A.normalize` under Rosetta is dominated by the forwarding call T4a measured (T5b), not by the square root.
+- **Vectorisation:** an `asm` block is opaque to clang, so a loop around one is not auto-vectorised; the pure-V square root (integer Goldschmidt iterations with a table lookup) is not vectorised either, so nothing is lost. T5b measures the SIMD-layout kernels.

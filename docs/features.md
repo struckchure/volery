@@ -14,7 +14,7 @@ Bevy turns parts of the engine on and off with Cargo features. Volery does the s
 |---|---|---|
 | `-d volery_headless` | No window, input or platform layer: the `sdl` backend, clipboard and default font are left out | building without `default_platform` / `bevy_winit` |
 | `-d volery_single_threaded` | No worker threads; jobs run inline in spawn order (D12) | building without `multi_threaded` |
-| `-d volery_scalar_math` | No inline assembly in `volery.math`: pure V everywhere (D20, Principle 7) | glam's `scalar-math` |
+| `-d volery_scalar_math` | No inline assembly in `volery.math`: pure V everywhere (D20, Principle 7). Today that switches `libm`'s `sqrtf`, `sqrt` (arm64 `fsqrt`, amd64 `sqrtss`/`sqrtsd`) and `fmaf`, `fma` (arm64 `fmadd`) to their pure-V versions, which give the same bits apart from NaN payloads (`math/libm/README.md`). tcc and msvc builds always use pure V | glam's `scalar-math` |
 | `-d volery_track_location` | Source locations for spawns and change detection | `track_location` |
 
 ## How a flag removes a module
