@@ -353,11 +353,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T8a: 2D bounding volumes and casts
 
 **Acceptance criteria:**
-- [ ] `Aabb2d`, `BoundingCircle`, `aabb_2d` / `bounding_circle` for every 2D primitive, `RayCast2d`, `AabbCast2d`, `BoundingCircleCast`
-- [ ] Bevy's tests in `bounded2d/mod.rs` (24), `bounded2d/primitive_impls.rs` (16), `raycast2d.rs` (8) ported
+- [x] `Aabb2d`, `BoundingCircle`, `aabb_2d` / `bounding_circle` for every 2D primitive, `RayCast2d`, `AabbCast2d`, `BoundingCircleCast`
+- [x] Bevy's tests in `bounded2d/mod.rs` (24), `bounded2d/primitive_impls.rs` (16), `raycast2d.rs` (8) ported
 
 **Verification:**
-- [ ] `v -W test shape`
+- [x] `v -W test shape`
 
 **Dependencies:** T7b
 **Files:** `shape/bounded2d.v`, `shape/bounded2d_impls.v`, `shape/raycast2d.v`, tests

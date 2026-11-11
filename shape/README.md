@@ -15,6 +15,9 @@ v -W -cc cc -d volery_scalar_math test shape    # and again without assembly
 | `polygon.v` | `is_polygon_simple` (Shamos–Hoey) | `polygon.rs` |
 | `dim3.v` | 3D primitives, their measurements, `Extrusion[T]` | `dim3.rs` |
 | `ray.v` | `Ray2d`, `Ray3d` | `ray.rs` |
+| `bounded2d.v` | `Aabb2d`, `BoundingCircle`, the `Bounded2d` interface | `bounding/bounded2d/mod.rs`, `bounding/mod.rs` |
+| `bounded2d_impls.v` | `aabb_2d` / `bounding_circle` for every 2D primitive | `bounding/bounded2d/primitive_impls.rs` |
+| `raycast2d.v` | `RayCast2d`, `AabbCast2d`, `BoundingCircleCast` | `bounding/raycast2d.rs` |
 
 ## Conventions
 
@@ -48,3 +51,19 @@ v -W -cc cc -d volery_scalar_math test shape    # and again without assembly
 - **`ConicalFrustum`** has no constructor in Bevy; use a struct literal.
 - **Arithmetic follows Bevy's operation order,** so every exact `assert_eq!` in `dim3.rs` holds without tolerance (`201.06193`, `268.08257`, `85.345`, `101.05296`, `19.251068`, `107.8808`, the triangle normal `[-0.04134491, -0.4134491, 0.90958804]`, …).
 - **Tests:** `dim3_test.v` ports all 16 tests of `dim3.rs` with Bevy's names, values and `approx` tolerances, plus 6 of our own (defaults, `Segment3d` constructors and transforms, `Polyline3d`, `Cuboid` constructors and `Plane3d`, outward `Tetrahedron` faces, the `Measured3d` interface). `ray_test.v` ports `intersect_plane_3d` and checks the point form.
+
+### 2D bounding volumes and casts (T8a)
+
+- **Coverage:** every public item of `bounding/bounded2d/mod.rs`, `bounded2d/primitive_impls.rs` and `raycast2d.rs`, checked by script against Bevy's sources: `Aabb2d`, `BoundingCircle`, `RayCast2d`, `AabbCast2d`, `BoundingCircleCast`, and `aabb_2d` / `bounding_circle` for all 18 types Bevy implements `Bounded2d` for (`Ring[P]` included, through `P`'s).
+- **Bevy's bounding traits in V:**
+  - **`Bounded2d`** is a V interface (`aabb_2d(Isometry2d) Aabb2d`, `bounding_circle(Isometry2d) BoundingCircle`), as `Measured2d` is, so heterogeneous lists of shapes work; every 2D primitive satisfies it (tested).
+  - **`BoundingVolume`** has associated types (`HalfSize` is `Vec2` for a box and `f32` for a circle; `Translation`, `Rotation`), which a V interface cannot express. Its methods are methods with Bevy's names on each volume: `center`, `half_size`, `visible_area`, `contains`, `merge`, `grow`, `shrink`, `scale_around_center`, `transformed_by` / `transform_by`, `translated_by` / `translate_by`, `rotated_by` / `rotate_by`. `BoundingCircle` has both the field `center` and Bevy's `center()`.
+  - **`IntersectsVolume<V>`** is implemented several times per type, and V cannot overload a method by argument type, so it is `intersects_aabb(Aabb2d)` and `intersects_circle(BoundingCircle)` on each volume and cast (T8b adds the 3D forms).
+- **Constructors:** `Aabb2d::new(center, half_size)` is `aabb2d(…)`, `BoundingCircle::new` is `bounding_circle(center, radius)`, `from_point_cloud` is `aabb2d_from_point_cloud(isometry, points)` / `bounding_circle_from_point_cloud`, `RayCast2d::new` / `from_ray` are `ray_cast2d` / `ray_cast2d_from_ray`, likewise `aabb_cast2d*` and `bounding_circle_cast*`. `RayCast2d`'s cached reciprocal direction is private, as in Bevy (`direction_recip()`).
+- **Parameters:** `impl Into<Rot2>` takes a `Rot2` (Bevy's tests pass an angle; ours `math.rot2_radians(a)`), `impl Into<HalfSize>` takes the half-size type, `impl Into<Isometry2d>` an `Isometry2d`.
+- **Debug checks:** Bevy's `debug_assert!`s (non-negative half-sizes and radii, `grow`/`shrink` keeping `min <= max`) run in non-`-prod` builds, as in `volery.math`.
+- **NaN handling:** the slab test and the triangle's box use Rust's NaN-ignoring `f32::max`/`min` (`fmax`/`fmin`), so a ray parallel to an axis, whose reciprocal direction is infinite, gives NaN times on that axis that are dropped (spec §3.4; tested). Vector `min`/`max` keep glam's rule, as Bevy's do.
+- **Bevy's exact comparisons kept:** `Plane2d`'s box tests the rotated normal against the axes with `==`, so a quarter turn of +Y (not exactly -X in f32) gives an unbounded box (tested).
+- **Arithmetic follows Bevy's operation order,** so every exact `assert_eq!` holds without tolerance (`1.2928932`, `0.29289323`, `1.0606601`, `hypot(2, 2)` corners, …).
+- **Tests:** `bounded2d_test.v` ports all 24 tests of `bounded2d/mod.rs` (13 in `aabb2d_tests`, 11 in `bounding_circle_tests`), names prefixed `aabb2d_` / `bounding_circle_` because the two modules reuse names, plus 2 of our own (the volume methods Bevy's tests do not reach, point clouds, `center()`). `bounded2d_impls_test.v` ports all 16 of `primitive_impls.rs` (prefixed `bounded2d_`), plus 1 that puts every primitive in a `[]Bounded2d` and checks `ConvexPolygon`, `Ring`, whole-circle arcs and the plane comparison. `raycast2d_test.v` ports all 8 of `raycast2d.rs`, plus 1 for the cached reciprocal and an axis-parallel ray along a box edge.
+- **Not ported:** `Reflect` / `serde` derives and `Debug` output.
