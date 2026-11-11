@@ -59,7 +59,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 ### Part C: `log`, `time`, `platform`, `utils` (Phase 2 needs these)
 - [x] T14: `log`
 - [ ] T15: `time`
-- [ ] T16: `platform` and `utils`
+- [x] T16: `platform` and `utils`
 
 ### Checkpoint C: Phase 2 prerequisites (gates A1, A3)
 - [ ] Tests pass; `Time` behaviour rows from spec §3.8 each have a test

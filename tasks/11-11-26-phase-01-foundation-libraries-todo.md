@@ -305,11 +305,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T16: `platform` and `utils`
 
 **Acceptance criteria:**
-- [ ] `Instant`, `preferences_dir()` with Bevy's per-OS rules (Linux test `empty_is_not_absolute` ported), `Hashed[T]`, `fixed_hash`
-- [ ] `utils.once` (first call per key true, thread-safe), `AtomicId` (unique, increasing)
+- [x] `Instant`, `preferences_dir()` with Bevy's per-OS rules (Linux test `empty_is_not_absolute` ported), `Hashed[T]`, `fixed_hash`
+- [x] `utils.once` (first call per key true, thread-safe), `AtomicId` (unique, increasing)
 
 **Verification:**
-- [ ] `v -W test platform utils`
+- [x] `v -W test platform utils`
 
 **Dependencies:** T1
 **Files:** `platform/*.v`, `utils/*.v` (+ tests)
