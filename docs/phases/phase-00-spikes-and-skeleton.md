@@ -1,6 +1,6 @@
 # Phase 0 — Spikes and project skeleton
 
-> **Status:** draft for review · 2026-11-09 · Mohammed
+> **Status:** approved 2026-11-09 · implemented 2026-11-11 (T15 partly, see below) · Mohammed
 > **Roadmap:** [Phase 0](../../roadmap.md#phase-0--spikes-and-project-skeleton) · **Decisions exercised:** D1, D2, D3, D4, D9, D10, D13 (all decided; this phase proves them)
 > **Bevy reference:** `docs/bevy/01`, `02` (ECS), `05` (render core), `08` §9 and §15 (window, SDL3)
 
@@ -304,88 +304,94 @@ Linking Volery together with vlib's `sokol` or `gg` modules is unsupported, beca
 
 Ordered by dependency. Each task is one PR with its own test. T3–T8 depend on T2; T9–T14 depend on T0 only, so the ECS and graphics tracks can run in parallel.
 
-- [ ] **T0 — Pin V and create the skeleton**
+- [x] **T0 — Pin V and create the skeleton**
   - Acceptance: `.v-version` holds the pinned commit (`fe883631f954aac0f078e527e6a33a57c40fb983`; the roadmap's `c300164` is stale); directories from §3.1 exist; no root `v.mod`; `.gitignore` covers `.cache/`; `tools/check.vsh` runs fmt-verify, vet and `v -W test` and passes on the empty tree; a placeholder module and example prove that `import volery.<mod>` and vlib `math`/`time` both resolve.
   - Verify: `v run tools/check.vsh`; `v run examples/app/skeleton.v`.
   - Files: `.v-version`, `.gitignore`, `volery.v`, `tools/check.vsh`, `examples/app/skeleton.v`.
 
-- [ ] **T1 — Module map, import allowlist and feature table**
+- [x] **T1 — Module map, import allowlist and feature table**
   - Acceptance: `docs/modules.md` carries §3.3 plus the allowlist; `check.vsh` fails when a module imports a `volery.sys.*` module it is not listed for; `docs/features.md` maps all 177 Bevy 0.20.1 features.
   - Verify: a fixture module that imports `volery.sys.sokol_gfx` from outside `render` makes `check.vsh` fail.
   - Files: `docs/modules.md`, `docs/features.md`, `tools/check.vsh`.
 
-- [ ] **T2 — V capability suite**
+- [x] **T2 — V capability suite**
   - Acceptance: one `_test.v` per feature the designs rely on, each passing on the pinned V or replaced by a documented workaround: `f.is_mut`, `f.is_option`, `f.attrs`, `T.attributes` with `@[attribute]` schemas and no warning under `-W`, `T.methods` and `t.$method()`, `isreftype`, `typeof[T]().idx`, type inference from `d.$(f.name)`, `$if f.typ is SomeInterface` on generic structs, `$compile_error` inside a generic `$if` branch, `$if volery_x ?`, `$for v in E.values`, `@[aligned: 16]`, `malloc_noscan`, partial `C.` struct declarations with nested fixed arrays, `volery.math` importing vlib `math`. Negative cases (writing a read-only field) are checked by compiling a snippet and matching the error text.
   - Verify: `v -W test spikes/v_capabilities`. Rerun on every V re-pin.
   - Files: `spikes/v_capabilities/*_test.v`, `spikes/v_capabilities/README.md`.
 
-- [ ] **T3 — ECS storage, registration and `Query[D]`** (Q1, Q6)
+- [x] **T3 — ECS storage, registration and `Query[D]`** (Q1, Q6)
   - Acceptance: entities (index + generation), archetype tables with D7 column kinds, first-use registration with dense ids, `register[T]()`; `Query[D]` classifies every field kind in §3.7; `iter`, `iter_mut`, `get`, `single`; `?&T` resolved per archetype; access sets built at init.
   - Verify: unit tests for each field kind, for archetype matching after new archetypes appear, and that `isreftype` components land in scanned memory.
   - Files: `spikes/ecs/{world,storage,registry,query}.v` and tests.
 
-- [ ] **T4 — Systems as structs** (Q3)
+- [x] **T4 — Systems as structs** (Q3)
   - Acceptance: the `Movement` system in §3.6 compiles unchanged and runs in the frame loop; local state persists across runs; param groups; `&World` makes a system exclusive; `@[optional]` param; `Single` returns `Skipped` on zero or many matches; a system with two conflicting queries is rejected at init.
   - Verify: unit tests; the read-only-write negative test from T2 applied to a query field.
   - Files: `spikes/ecs/{system,params}.v` and tests.
 
-- [ ] **T5 — Change detection** (Q4)
+- [x] **T5 — Change detection** (Q4)
   - Acceptance: plain `mut:` marks every yielded row; `Mut[T]` marks only on explicit writes; `Ref[T]` reports ticks; `Added`/`Changed` filters; a headless port of `examples/ecs/change_detection.rs` logic reports only the rows it changed, not all rows.
   - Verify: unit tests plus the port's printed output compared against the Bevy example's behaviour.
   - Files: `spikes/ecs/{ticks,change}.v`, `spikes/ecs/change_detection.v`.
 
-- [ ] **T6 — Bundles and commands** (Q5)
+- [x] **T6 — Bundles and commands** (Q5)
   - Acceptance: flat and nested `@[Bundle]` spawns; field defaults apply; duplicate component rejected at compile time (or the T2 fallback); cached bundle → archetype transition; `commands.spawn(a).insert(b)` applied as one move (debug move counter); missing-`@[Bundle]` warning.
   - Verify: unit tests, including move counts.
   - Files: `spikes/ecs/{bundle,commands}.v` and tests.
 
-- [ ] **T7 — Iteration tiers**
+- [x] **T7 — Iteration tiers**
   - Acceptance: cursor, `each` and chunk iteration produce identical results; chunk API shape chosen and written up.
   - Verify: one test runs the same update through all three tiers and compares the worlds.
   - Files: `spikes/ecs/{iter,chunks}.v` and tests.
 
-- [ ] **T8 — Benchmarks and compile cost**
+- [x] **T8 — Benchmarks and compile cost**
+  - Result: Done, except Bevy's own numbers: deferred at Checkpoint C (no Bevy benchmarks in Phase 0).
   - Acceptance: ports of Bevy's `iter_simple` (foreach, system, no_detection, contiguous), `iter_frag`, `spawn_many`, `add_remove` (table) and `change_detection` benches, same data shapes; a hand-written loop baseline; Bevy's own numbers from `.ref/bevy/benches` on the same machine; compile time and binary size of a generated-by-hand 100-system program in debug and `-prod`. Results and machine details in `spikes/ecs/README.md`.
   - Verify: `v -prod run tools/bench.vsh ecs`; numbers checked against the targets in §6.
   - Files: `spikes/ecs/bench/*.v`, `tools/bench.vsh`, `spikes/ecs/README.md`.
 
-- [ ] **T9 — Vendor sokol and pin sokol-shdc**
+- [x] **T9 — Vendor sokol and pin sokol-shdc**
   - Acceptance: `thirdparty/sokol/` holds the upstream files, `LICENSE` and a `PIN` file (commit, date); `tools/deps.vsh` fetches the matching sokol-shdc for macOS, Linux and Windows with sha256 checks; a test calls `sg_setup` and `sg_shutdown` on sokol's dummy backend.
   - Verify: `v -W test sys/sokol_gfx` (dummy backend, no window).
   - Files: `thirdparty/sokol/*`, `tools/deps.vsh`, `sys/sokol_gfx/sokol_gfx.c.v`, test.
 
-- [ ] **T10 — sokol_gfx bindings**
+- [x] **T10 — sokol_gfx bindings**
   - Acceptance: the subset the spike needs (setup, buffers, images, views, samplers, shaders, pipelines, passes, `apply_*`, `draw`, `commit`, `query_*_info`, native queries for Metal, D3D11 and GL); enum mirrors with a test against the C constants; the symbol-clash check from §4.
   - Verify: dummy-backend test creates each resource kind and runs an empty pass.
   - Files: `sys/sokol_gfx/*.c.v`, `sys/sokol_gfx/volery_sokol.h`, tests.
 
-- [ ] **T11 — Shader build step**
+- [x] **T11 — Shader build step**
   - Acceptance: `tools/shaders.vsh` runs the pinned sokol-shdc over `shaders/*.glsl` for `metal_macos`, `hlsl5`, `glsl410` and `glsl430`, skipping unchanged files; generated headers are git-ignored and rebuilt on demand.
   - Verify: the triangle and quad shaders compile into the T13 spike.
   - Files: `tools/shaders.vsh`, `shaders/{triangle,blit}.glsl`.
 
-- [ ] **T12 — SDL3 binding choice**
+- [x] **T12 — SDL3 binding choice**
+  - Result: Done: `vlang/sdl` does not compile on the pinned V, so we wrote `volery.sys.sdl3`.
   - Acceptance: `vlang/sdl` branch `3.4.0` tried at a pinned commit against the pinned V under `-W`. It is adopted if it builds cleanly, exposes window properties, Metal view, GL context, events, gamepad, clipboard and audio streams, and does not shadow a vlib name; otherwise we write `volery.sys.sdl3` with partial `C.` declarations. Decision and evidence in `spikes/sdl3_sokol/README.md`.
   - Verify: a window opens and closes on macOS with the chosen binding.
   - Files: `tools/deps.vsh` (if adopted) or `sys/sdl3/*.c.v`; README.
   - Prerequisite: SDL3 installed locally (`brew install sdl3`, ask first).
 
-- [ ] **T13 — SDL3 + sokol_gfx on Metal, D3D11 and GL**
+- [x] **T13 — SDL3 + sokol_gfx on Metal, D3D11 and GL**
+  - Result: Done; D3D11 also runs in Windows CI (`windows-graphics`).
   - Acceptance: the spike draws a triangle through the §3.8 split on Metal and GL on macOS and on GL in the Linux container; survives resizing; exits cleanly after `--frames N`. The D3D11 glue is written and compiles in CI; running it waits for Windows CI (see §6, G5b).
   - Verify: `v run spikes/sdl3_sokol -- --frames 120` (Metal), with `-d volery_gl` (GL), and the same through `tools/linux.vsh`.
   - Files: `spikes/sdl3_sokol/{main,window_side,render_side}.v`, `sys/sokol_gfx/glue_{metal.m,d3d11.c,gl.c}`, `tools/linux.vsh`, `tools/docker/linux-gl/Dockerfile`.
 
-- [ ] **T14 — Readback**
+- [x] **T14 — Readback**
+  - Result: Done on Metal, macOS GL, Linux GL, Windows D3D11 and Windows GL; identical pixels everywhere.
   - Acceptance: §3.9 on Metal, D3D11 and GL: render a four-quadrant colour pattern offscreen, read it back, blit it to the window, write a PNG; pixel values at the quadrant centres match exactly; GL rows are flipped to top-left. The Vulkan limitation is written into the README.
   - Verify: `v run spikes/sdl3_sokol -- --frames 3 --readback out.png` exits 0 only when the pixels match.
   - Files: `sys/sokol_gfx/readback_{metal.m,d3d11.c,gl.c}`, `sys/sokol_gfx/readback.c.v`, spike code.
 
 - [ ] **T15 — CI definition**
+  - Status: **partly done.** Built: the Linux checks job (T15a, green) and the Windows job running T13 and T14 on D3D11 and GL (green). Not built: the macOS job (`check.vsh` and dummy-backend tests) and running T13 and T14 on Linux in CI; Linux GL is verified in the local Docker container (`tools/linux.vsh`).
   - Acceptance: `.github/workflows/ci.yml` for macOS, Linux and Windows: build V at `.v-version`, run `tools/check.vsh`, fetch deps, build SDL3 on Linux (cached), run T13 and T14 on Linux (Mesa llvmpipe under Xvfb) and Windows (WARP, GL). Metal runs in CI only if hosted macOS runners expose it; otherwise Metal is verified locally and the README says so.
   - Verify: the workflow runs on the private repo `struckchure/volery`. Windows jobs (D3D11 with WARP, GL) are the priority, since Windows has no local route. macOS and Linux jobs mirror the local runs. To save Actions minutes, the macOS job runs only `tools/check.vsh` and the dummy-backend tests.
   - Files: `.github/workflows/ci.yml`.
 
-- [ ] **T16 — ADRs and Phase 0 report**
+- [x] **T16 — ADRs and Phase 0 report**
+  - Result: Done; review pending.
   - Acceptance: `docs/decisions/` has ADRs for D1, D2, D3, D4, D9, D10 and D13, each stating Bevy's mechanism, why Bevy built it that way, the V choice and the spike evidence; the roadmap is updated (V pin, root `v.mod` finding, Vulkan readback finding, any design changes); §6 gates are ticked with links to results.
   - Verify: review.
   - Files: `docs/decisions/D*.md`, `roadmap.md`, this file.
