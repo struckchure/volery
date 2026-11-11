@@ -291,12 +291,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Spec §3.8: `Time[T]` with `Real`, `Virtual`, `Fixed`; `Timer`, `TimerMode`, `Stopwatch`; `TimeUpdateStrategy`.
 
 **Acceptance criteria:**
-- [ ] Bevy's tests in `time.rs` (6), `real.rs` (3), `virt.rs` (7), `fixed.rs` (3), `timer.rs` (9) ported
-- [ ] One test per behaviour row in spec §3.8 (first delta 0, `max_delta` clamp, pause and speed, 64 Hz fixed with overstep, hourly wrap, repeating timer overflow)
-- [ ] `Timer` and `Stopwatch` hold no references (`isreftype` false)
+- [x] Bevy's tests in `time.rs` (6), `real.rs` (3), `virt.rs` (7), `fixed.rs` (3), `timer.rs` (9) ported
+- [x] One test per behaviour row in spec §3.8 (first delta 0, `max_delta` clamp, pause and speed, 64 Hz fixed with overstep, hourly wrap, repeating timer overflow)
+- [x] `Timer` and `Stopwatch` hold no references (`isreftype` false)
 
 **Verification:**
-- [ ] `v -W test time`
+- [x] `v -W test time`
 
 **Dependencies:** T1
 **Files:** `time/time.v`, `time/real.v`, `time/virt.v`, `time/fixed.v`, `time/timer.v` (+ tests)
@@ -317,7 +317,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint C: Phase 2 prerequisites (gates A1, A3)
 
-- [ ] Tests pass; every `Time` behaviour row in spec §3.8 has a test
+- [x] Tests pass; every `Time` behaviour row in spec §3.8 has a test
 - [ ] Review with you; Phase 2's spec can start from here
 
 ---

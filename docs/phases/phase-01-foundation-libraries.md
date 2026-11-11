@@ -249,7 +249,7 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
 - [ ] **T12 — `color` spaces and conversions**: 13 spaces, `Color`, conversion routes, `test_colors.rs` fixture, round-trip tests.
 - [ ] **T13 — `color` operations and palettes**: mix, hue, alpha, luminance, distance, ranges, gradients, primaries, hex, `css` / `tailwind` / `basic`; the remaining tests.
 - [x] **T14 — `log`**: logger, filter parsing, sinks, spans, `*_once`, `NO_COLOR`, reset for tests; our own tests for the filter and sink rules.
-- [ ] **T15 — `time`**: `Time[T]`, contexts, `Timer`, `Stopwatch`, `TimeUpdateStrategy` logic; `bevy_time`'s tests that need no App.
+- [x] **T15 — `time`**: `Time[T]`, contexts, `Timer`, `Stopwatch`, `TimeUpdateStrategy` logic; `bevy_time`'s tests that need no App.
 - [x] **T16 — `platform` and `utils`**: `Instant`, `preferences_dir`, `Hashed`, `fixed_hash`, `once`, `AtomicId`; their tests.
 - [ ] **T17 — Checks and report**: scalar-math step in `check.vsh`; module READMEs with parity notes and divergences; benchmark tables; roadmap and `docs/modules.md` updated.
 
