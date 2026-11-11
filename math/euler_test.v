@@ -2,9 +2,9 @@
 // triple in -180..=180 degrees by 15, for `QuatT[f32]`, `DQuat`, `Mat3`,
 // `DMat3`, `Mat4T[f32]` and `DMat4`. Each round trip (angles → rotation →
 // angles → rotation) and the product of the three axis rotations must match
-// the rotation built from the angles. Not ported: `test_to_euler_glam_assert`
-// (`should_glam_assert!`; V tests cannot catch a panic) and `mod mat3a`
-// (`Mat3A`, T4b).
+// the rotation built from the angles; `mod mat3a` runs the same for `Mat3A`
+// (T4b). Not ported: `test_to_euler_glam_assert` (`should_glam_assert!`; V
+// tests cannot catch a panic).
 module math
 
 const euler_all_orders = [EulerRot.xyz, .xzy, .yzx, .yxz, .zxy, .zyx, .xzx, .xyx, .yxy, .yzy, .zyz,
@@ -183,6 +183,34 @@ fn check_mat4_euler[T]() {
 	}
 }
 
+// tests/euler.rs:281 (impl_mat_euler_test::test_euler for Mat3A)
+fn check_mat3a_euler() {
+	e := euler_e_eps[f32]()
+	for order in euler_all_orders {
+		ai, aj, ak := euler_axis_order(order)
+		intrinsic := euler_is_intrinsic(order)
+		for i := -180; i <= 180; i += 15 {
+			for j := -180; j <= 180; j += 15 {
+				for k := -180; k <= 180; k += 15 {
+					a, b, c := euler_deg[f32](i), euler_deg[f32](j), euler_deg[f32](k)
+					m := mat3a_from_euler(order, a, b, c)
+					ei, ej, ek := m.to_euler(order)
+					n := mat3a_from_euler(order, ei, ej, ek)
+					assert m.abs_diff_eq(n, e), '${order} (${i}, ${j}, ${k})'
+					o := if intrinsic {
+						euler_axis_mat3[f32](ai, a) * euler_axis_mat3[f32](aj, b) * euler_axis_mat3[f32](ak,
+							c)
+					} else {
+						euler_axis_mat3[f32](ak, c) * euler_axis_mat3[f32](aj, b) * euler_axis_mat3[f32](ai,
+							a)
+					}
+					assert m.abs_diff_eq(o.to_mat3a(), e), '${order} (${i}, ${j}, ${k})'
+				}
+			}
+		}
+	}
+}
+
 struct EulerHolder {
 	order EulerRot
 }
@@ -211,6 +239,11 @@ fn test_mat4_all_euler_orders() {
 	check_mat4_euler[f64]()
 }
 
+// tests/euler.rs:281 (mod mat3a)
+fn test_mat3a_all_euler_orders() {
+	check_mat3a_euler()
+}
+
 // The per-alias wrappers forward to the generic constructors.
 fn test_euler_wrappers() {
 	a, b, c := f32(0.5), f32(-0.25), f32(1.5)
@@ -218,4 +251,11 @@ fn test_euler_wrappers() {
 	assert dmat3_from_euler(.zxy_ex, a, b, c) == mat3t_from_euler[f64](.zxy_ex, a, b, c)
 	assert dmat4_from_euler(.xyx, a, b, c) == mat4t_from_euler[f64](.xyx, a, b, c)
 	assert dquat_from_euler(.yzy_ex, a, b, c) == quatt_from_euler[f64](.yzy_ex, a, b, c)
+	// the SIMD-layout f32 types (T4b)
+	assert mat4_from_euler(.xyx, a, b, c) == mat4t_from_euler[f32](.xyx, a, b, c).as_mat4()
+	assert quat_from_euler(.yzy_ex, a, b, c) == quatt_from_euler[f32](.yzy_ex, a, b, c).as_quat()
+	assert mat3a_from_euler(.zxy_ex, a, b, c) == mat3t_from_euler[f32](.zxy_ex, a, b, c).to_mat3a()
+	x, y, z := mat4_from_euler(.xyx, a, b, c).to_euler(.xyx)
+	x2, y2, z2 := mat4t_from_euler[f32](.xyx, a, b, c).to_euler(.xyx)
+	assert x == x2 && y == y2 && z == z2
 }

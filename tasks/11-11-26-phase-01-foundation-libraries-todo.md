@@ -177,14 +177,14 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** The aligned f32 quaternion and matrix types in plain V, matrices as columns of 4-vectors (glam-style, measured as fast as hand-written NEON).
 
 **Acceptance criteria:**
-- [ ] Layout pinned by tests; full glam API, or listed exclusions
-- [ ] glam's f32 cases of `quat.rs`, `mat2.rs`, `mat3.rs` (`Mat3A`), `mat4.rs`, `camera.rs` pass
+- [x] Layout pinned by tests; full glam API, or listed exclusions
+- [x] glam's f32 cases of `quat.rs`, `mat2.rs`, `mat3.rs` (`Mat3A`), `mat4.rs`, `camera.rs` pass
 
 **Verification:**
-- [ ] `v -W test math`
+- [x] `v -W test math`
 
 **Dependencies:** T4a
-**Files:** `math/quat_f32.v`, `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/simd_mat_test.v`
+**Files:** `math/quat_f32.v`, `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/quat_f32_test.v`, `math/mat2_f32_test.v`, `math/mat3a_test.v`, `math/mat4_f32_test.v`
 **Size:** M
 
 ### T4c: `Affine2`, `Affine3A` (pure V, glam layout)

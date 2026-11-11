@@ -1,11 +1,11 @@
 // Ports of glam 0.33.12's tests/mat2.rs for DMat2 and for `Mat2T[f32]`
-// (T4b re-runs glam's f32 tests against the SIMD-layout `Mat2`). Each test in
+// (mat2_f32_test.v re-runs glam's f32 tests against the SIMD-layout `Mat2`). Each test in
 // glam's `impl_mat2_tests` macro is a generic helper here, run for f32 and
 // f64. Not ported: Rust reference forms (`&m * v`, `&2.0 * m`, …),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
-// no V equivalent; `to_cols_array` covers reading), `Mat2::from_mat3a*` and
-// `as_mat2` (T4b), and the f32 `test_align` (T4b pins the SIMD layout).
+// no V equivalent; `to_cols_array` covers reading). `Mat2::from_mat3a*`,
+// `as_mat2` and the f32 `test_align` run in mat2_f32_test.v (T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.
@@ -551,7 +551,7 @@ fn test_align() {
 	assert sizeof(Mat2T[f32]) == 16
 }
 
-// tests/mat2.rs:459 (`as_dmat2`; `as_mat2` returns the SIMD-layout `Mat2`, T4b)
+// tests/mat2.rs:459 (`as_dmat2`; `as_mat2`, to the SIMD-layout `Mat2`, is tested in mat2_f32_test.v)
 fn test_as() {
 	m := mat2t_from_cols_array[f32]([f32(1), 2, 3, 4]!)
 	assert m.as_dmat2() == dmat2_from_cols_array([1.0, 2, 3, 4]!)

@@ -1,13 +1,13 @@
 // Ports of glam 0.33.12's tests/quat.rs for DQuat and QuatT[f32] (the
-// scalar base of the SIMD-layout f32 `Quat`, T4b). Each test in glam's
+// scalar base of the SIMD-layout f32 `Quat`; quat_f32_test.v runs them on `Quat`). Each test in glam's
 // `impl_quat_tests` macro is a generic helper here, run for f32 and f64.
 // `assert_approx_eq!` without a tolerance is glam's `f32::EPSILON` for both
 // (`glam_eps`). Not ported: Rust reference forms (`&y0 * x0`, `&a + b`, …),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
-// panic), `{:?}` Debug formatting, `as_ref`. Arriving with later tasks:
-// `test_mul_vec3a`, `test_from_mat3a`, the `as_quat` half of `test_as` and
-// the f32 `Quat` layout (`Vec3A`, `Mat3A`, the SIMD-layout `Quat`: T4b);
-// `test_from_affine3a` (T4c).
+// panic), `{:?}` Debug formatting, `as_ref`. `test_mul_vec3a`,
+// `test_from_mat3a`, the `as_quat` half of `test_as` and the f32 `Quat`
+// layout run in quat_f32_test.v (T4b); `test_from_affine3a` arrives with
+// `Affine3A` (T4c).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`glam_eps`, `deg`, …) are repeated here.
@@ -859,7 +859,7 @@ fn test_to_axis_angle() {
 
 // --- mod quat / mod dquat (tests/quat.rs:798, :949) -----------------------------
 
-// tests/quat.rs:803 (f32 `Quat`: the SIMD layout is pinned in T4b) and :954
+// tests/quat.rs:803 (f32 `Quat`: the SIMD layout is pinned in quat_f32_test.v) and :954
 fn test_align() {
 	assert sizeof(QuatT[f32]) == 16
 	assert sizeof(DQuat) == 32
@@ -872,8 +872,8 @@ fn test_quat_deref_mut() {
 	assert q.x == 42
 }
 
-// tests/quat.rs:913 (the `as_dquat` half; `as_quat` arrives with the
-// SIMD-layout `Quat` in T4b)
+// tests/quat.rs:913 (the `as_dquat` half; `as_quat`, to the SIMD-layout
+// `Quat`, is tested in quat_f32_test.v)
 fn test_as() {
 	assert dquat_from_euler(.yxz, 1, 2, 3).abs_diff_eq(quatt_from_euler[f32](.yxz, 1, 2,
 		3).as_dquat(), f32_epsilon)

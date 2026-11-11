@@ -2,13 +2,13 @@
 // `QuatT[T]`, whose f32 instance has the API of glam's scalar-math `Quat`
 // (src/f32/scalar/quat.rs). The two differ only in `is_near_identity`'s
 // threshold and in `Vec3A` / `Mat3A` / `Affine3A` interop. glam's f32 `Quat`
-// itself is a SIMD-layout type (T4b), built on `QuatT[f32]`.
+// itself is a SIMD-layout type built on `QuatT[f32]` (quat_f32.v, T4b).
 // `quatt_from_affine3` is in affine3.v, Euler-angle conversions in euler.v.
 // Conventions: math/README.md.
 module math
 
 // QuatT is glam's quaternion `x i + y j + z k + w` over f32 or f64; use the
-// alias `DQuat` (glam's f32 `Quat` is the SIMD-layout type, T4b). Rotation
+// alias `DQuat` (glam's f32 `Quat` is the SIMD-layout type in quat_f32.v). Rotation
 // quaternions must be normalized.
 pub struct QuatT[T] {
 pub mut:

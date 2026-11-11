@@ -6,9 +6,8 @@
 // `f32::EPSILON` for both types (`glam_eps`).
 //
 // Not ported: `should_glam_assert!` cases (V tests cannot catch a panic;
-// `test_deprecated_projection_glam_assert` is only those). Arriving with
-// later tasks: `mod affine3a` and `mod mat3a` (the SIMD-layout types: T4b,
-// T4c).
+// `test_deprecated_projection_glam_assert` is only those). `mod mat3a` is at
+// the end of this file (T4b); `mod affine3a` arrives with `Affine3A` (T4c).
 module camera
 
 import volery.math
@@ -1075,4 +1074,62 @@ fn test_element_type_follows_arguments() {
 	assert typeof(p32).name == 'volery.math.Mat4T[f32]'
 	assert typeof(p64).name == 'volery.math.Mat4T[f64]'
 	assert p32.as_dmat4().abs_diff_eq(p64, 1e-6)
+}
+
+// --- mod mat3a (tests/camera.rs:1339): the SIMD-layout Mat3A view rotations ------
+
+fn approx3a(a math.Vec3A, b math.Vec3A) bool {
+	return a.abs_diff_eq(b, f32(1.1920929e-07))
+}
+
+// tests/camera.rs:1344
+fn test_rh_look_at_mat3a() {
+	rot := rh_look_at_mat3a(math.vec3(0, 0, -5), math.vec3_zero, math.vec3(1, 0, 0))
+	assert approx3a(rot.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+}
+
+// tests/camera.rs:1353
+fn test_rh_look_to_mat3a() {
+	rot := rh_look_to_mat3a(math.vec3(0, 0, 1), math.vec3(1, 0, 0))
+	assert approx3a(rot.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+}
+
+// tests/camera.rs:1361
+fn test_lh_look_at_mat3a() {
+	rot := lh_look_at_mat3a(math.vec3(0, 0, -5), math.vec3_zero, math.vec3(1, 0, 0))
+	assert approx3a(rot.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+}
+
+// tests/camera.rs:1370
+fn test_lh_look_to_mat3a() {
+	rot := lh_look_to_mat3a(math.vec3(0, 0, 1), math.vec3(1, 0, 0))
+	assert approx3a(rot.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+}
+
+// tests/camera.rs:1384 (mod mat3a::deprecated)
+fn test_mat3a_look_at() {
+	eye := math.vec3(0, 0, -5)
+	center := math.vec3_zero
+	up := math.vec3(1, 0, 0)
+	eps := f32(1.1920929e-07)
+	mut deprecated_lh := math.mat3a_look_at_lh(eye, center, up)
+	mut deprecated_rh := math.mat3a_look_at_rh(eye, center, up)
+	mut lh := lh_look_at_mat3a(eye, center, up)
+	mut rh := rh_look_at_mat3a(eye, center, up)
+	assert deprecated_lh.abs_diff_eq(lh, eps)
+	assert deprecated_rh.abs_diff_eq(rh, eps)
+	assert approx3a(lh.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+	assert approx3a(rh.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+
+	dir := (center - eye).normalize()
+	deprecated_lh = math.mat3a_look_to_lh(dir, up)
+	deprecated_rh = math.mat3a_look_to_rh(dir, up)
+	lh = lh_look_to_mat3a(dir, up)
+	rh = rh_look_to_mat3a(dir, up)
+	assert deprecated_lh.abs_diff_eq(lh, eps)
+	assert deprecated_rh.abs_diff_eq(rh, eps)
+	assert approx3a(lh.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+	assert approx3a(rh.mul_vec3a(math.vec3a_x), math.vec3a(0, 1, 0))
+	// Mat3A matches the generic Mat3 result
+	assert rh == rh_look_to_mat3[f32](dir, up).to_mat3a()
 }

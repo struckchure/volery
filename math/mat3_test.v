@@ -3,8 +3,8 @@
 // f64. Not ported: Rust reference forms (`&m * v`, `&2.0 * m`, …),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
-// no V equivalent; `to_cols_array` covers reading). Arriving with later
-// tasks: `mod mat3a` and `test_mul_vec3a` (`Mat3A`, `Vec3A`: T4b).
+// no V equivalent; `to_cols_array` covers reading). `mod mat3a` and
+// `test_mul_vec3a` run in mat3a_test.v (T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.

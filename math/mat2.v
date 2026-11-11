@@ -1,14 +1,14 @@
 // 2×2 matrices: glam 0.33's `DMat2` (src/f64/dmat2.rs) as the generic
 // `Mat2T[T]`, plus `Mat2T[f32]` with the API of glam's scalar-math `Mat2`
 // (src/f32/scalar/mat2.rs; the two files differ only in `Mat3A`). glam's f32
-// `Mat2` itself is a 16-byte SIMD-layout type and arrives in T4b, with
+// `Mat2` itself is a 16-byte SIMD-layout type in mat2_f32.v (T4b), with
 // `mat2(…)`, the `mat2_*` constructors and constants, `as_mat2`,
 // `from_mat3a` and `from_mat3a_minor`. Column-major; conventions:
 // math/README.md.
 module math
 
 // Mat2T is glam's column-major 2×2 matrix over f32 or f64; use the alias
-// `DMat2` (glam's f32 `Mat2` is the SIMD-layout type, T4b).
+// `DMat2` (glam's f32 `Mat2` is the SIMD-layout type in mat2_f32.v).
 pub struct Mat2T[T] {
 pub mut:
 	x_axis Vec2T[T]

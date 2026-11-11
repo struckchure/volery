@@ -1,15 +1,14 @@
 // Ports of glam 0.33.12's tests/mat4.rs for DMat4 and Mat4T[f32] (the scalar
-// base of the SIMD-layout f32 `Mat4`, T4b). Each test in glam's
+// base of the SIMD-layout f32 `Mat4`; mat4_f32_test.v runs them on `Mat4`). Each test in glam's
 // `impl_mat4_tests` macro is a generic helper here, run for f32 and f64.
 // `assert_approx_eq!` without a tolerance is glam's `f32::EPSILON` for both
 // (`glam_eps`). Not ported: Rust reference forms (`&m * v`, `&2.0 * m`, …),
 // `should_panic!` / `should_glam_assert!` cases (V tests cannot catch a
 // panic), `{:?}` Debug formatting, `as_ref` / `as_mut` (`impl_as_ref_tests`:
 // no V equivalent; `to_cols_array` covers reading), `test_mat4_decompose_singular`
-// (glam-assert only). Arriving with later tasks: `test_from_mat3a`,
-// `test_transform_vec3a`, the
-// `as_mat4` half of `test_as` and the f32 `Mat4` layout (`Mat3A`, `Vec3A`, the
-// SIMD-layout `Mat4`: T4b).
+// (glam-assert only). `test_from_mat3a`, `test_transform_vec3a`, the
+// `as_mat4` half of `test_as` and the f32 `Mat4` layout run in
+// mat4_f32_test.v (T4b).
 //
 // V compiles each `_test.v` file on its own, so the small helpers shared with
 // the other test files (`min_positive_of`, `glam_eps`, …) are repeated here.
@@ -823,13 +822,13 @@ fn test_mat4_abs() {
 
 // --- mod mat4 / mod dmat4 (tests/mat4.rs:819, :916) ---------------------------------
 
-// tests/mat4.rs:823, :920 (the f32 SIMD-layout `Mat4`'s alignment is pinned in T4b)
+// tests/mat4.rs:823, :920 (the f32 SIMD-layout `Mat4`'s alignment is pinned in mat4_f32_test.v)
 fn test_align() {
 	assert sizeof(Mat4T[f32]) == 64
 	assert sizeof(DMat4) == 128
 }
 
-// tests/mat4.rs:877 (`DMat4.as_mat4`, to the SIMD-layout `Mat4`, arrives in T4b)
+// tests/mat4.rs:877 (`DMat4.as_mat4`, to the SIMD-layout `Mat4`, is tested in mat4_f32_test.v)
 fn test_as() {
 	assert m4_from_2d[f32](mat4_array4x4).as_dmat4() == dmat4_from_cols_array_2d(mat4_array4x4)
 	assert dmat4_from_cols_array_2d(mat4_array4x4).as_dmat4() == dmat4_from_cols_array_2d(mat4_array4x4)

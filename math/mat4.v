@@ -1,15 +1,15 @@
 // 4×4 matrices: glam 0.33's `DMat4` (src/f64/dmat4.rs) and the scalar-math
 // f32 `Mat4` (src/f32/scalar/mat4.rs; the two have the same operation order)
 // as the generic `Mat4T[T]`. Column-major; conventions: math/README.md. glam's
-// f32 `Mat4` is a SIMD-layout type (T4b) built on `Mat4T[f32]`, so there is
-// no `Mat4` alias yet. Euler-angle conversions are in euler.v; `Affine3T`
-// conversions (`mat4t_from_affine3`, `mul_affine3`) in affine3.v; `Vec3A` /
-// `Mat3A` interop arrives in T4b. glam's non-deprecated view and projection
+// f32 `Mat4` is a SIMD-layout type built on `Mat4T[f32]` (mat4_f32.v, T4b),
+// so there is no `Mat4` alias. Euler-angle conversions are in euler.v;
+// `Affine3T` conversions (`mat4t_from_affine3`, `mul_affine3`) in affine3.v;
+// `Vec3A` / `Mat3A` interop in mat4_f32.v. glam's non-deprecated view and projection
 // constructors are the `volery.math.camera` module.
 module math
 
 // Mat4T is glam's column-major 4×4 matrix over f32 or f64; use the alias
-// `DMat4` (glam's f32 `Mat4` is the SIMD-layout type, T4b).
+// `DMat4` (glam's f32 `Mat4` is the SIMD-layout type in mat4_f32.v).
 pub struct Mat4T[T] {
 pub mut:
 	x_axis Vec4T[T]
@@ -416,8 +416,7 @@ pub fn mat4t_product[T](ms []Mat4T[T]) Mat4T[T] {
 // --- DMat4 constructors and constants -------------------------------------------
 //
 // glam's f32 `Mat4` wrappers (`mat4(…)`, `mat4_from_*`, `mat4_identity`, …)
-// arrive with the SIMD-layout `Mat4` in T4b; the generic forms work on
-// `Mat4T[f32]` now.
+// are in mat4_f32.v, with the SIMD-layout `Mat4`.
 
 // dmat4 creates a DMat4 from four columns.
 pub fn dmat4(x_axis DVec4, y_axis DVec4, z_axis DVec4, w_axis DVec4) DMat4 {
@@ -1011,8 +1010,8 @@ pub fn (a Mat4T[T]) abs_diff_eq(b Mat4T[T], max_abs_diff T) bool {
 		&& a.w_axis.abs_diff_eq(b.w_axis, max_abs_diff)
 }
 
-// as_dmat4 converts to DMat4. (`as_mat4`, to the SIMD-layout f32 `Mat4`,
-// arrives in T4b.)
+// as_dmat4 converts to DMat4. (`as_mat4`, to the SIMD-layout f32 `Mat4`, is
+// in mat4_f32.v.)
 pub fn (a Mat4T[T]) as_dmat4() DMat4 {
 	return DMat4{a.x_axis.as_dvec4(), a.y_axis.as_dvec4(), a.z_axis.as_dvec4(), a.w_axis.as_dvec4()}
 }

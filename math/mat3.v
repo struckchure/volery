@@ -2,7 +2,8 @@
 // src/f64/dmat3.rs; the two differ only in `Vec3A` / `Mat3A`) as the generic
 // `Mat3T[T]`. Column-major; conventions: math/README.md. Euler-angle
 // conversions are in euler.v, `Affine2T` ones (`mat3t_from_affine2`,
-// `mul_affine2`) in affine2.v; `Vec3A` / `Mat3A` interop arrives in T4b.
+// `mul_affine2`) in affine2.v; `Vec3A` / `Mat3A` interop (`to_mat3a`,
+// `mul_vec3a`) in mat3a.v.
 module math
 
 // Mat3T is glam's column-major 3×3 matrix over f32 or f64; use the aliases
@@ -405,15 +406,14 @@ pub fn dmat3_from_quat(rotation DQuat) DMat3 {
 	return mat3t_from_quat[f64](rotation)
 }
 
-// dmat3_from_mat2 embeds a DMat2 in a DMat3. (`mat3_from_mat2` takes the
-// SIMD-layout f32 `Mat2` and arrives in T4b; `mat3t_from_mat2[f32]` works now.)
+// dmat3_from_mat2 embeds a DMat2 in a DMat3. (`mat3_from_mat2`, which takes
+// the SIMD-layout f32 `Mat2`, is in mat2_f32.v.)
 pub fn dmat3_from_mat2(m DMat2) DMat3 {
 	return mat3t_from_mat2[f64](m)
 }
 
-// dmat3_from_mat4 takes the upper-left 3×3 of a DMat4. (`mat3_from_mat4`
-// takes the SIMD-layout f32 `Mat4` and arrives in T4b; `mat3t_from_mat4[f32]`
-// works now.)
+// dmat3_from_mat4 takes the upper-left 3×3 of a DMat4. (`mat3_from_mat4`,
+// which takes the SIMD-layout f32 `Mat4`, is in mat4_f32.v.)
 pub fn dmat3_from_mat4(m DMat4) DMat3 {
 	return mat3t_from_mat4[f64](m)
 }

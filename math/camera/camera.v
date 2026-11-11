@@ -21,8 +21,10 @@
 // | `directx` | [0, 1] | up |
 // | `vulkan` | [0, 1] | down |
 //
-// The `*_mat3a` / `*_affine3a` functions arrive with the SIMD-layout types
-// in T4b and T4c.
+// The `*_mat3a` functions return the SIMD-layout `Mat3A` (f32 only, T4b);
+// the `*_affine3a` ones arrive with `Affine3A` in T4c. The generic functions
+// return `Mat4T[f32]` / `QuatT[f32]` for f32: `.as_mat4()` / `.as_quat()`
+// give the SIMD-layout types (README, T4 convention).
 module camera
 
 import volery.math
@@ -243,6 +245,19 @@ pub fn rh_look_to_mat3[T](dir math.Vec3T[T], up math.Vec3T[T]) math.Mat3T[T] {
 	return look_to_mat3[T](true, dir, up)
 }
 
+// rh_look_at_mat3a returns the right-handed view rotation from `eye` toward
+// `center` with the unit `up`, as the SIMD-layout Mat3A (glam's
+// `rh::view::look_at_mat3a`; f32 only).
+pub fn rh_look_at_mat3a(eye math.Vec3, center math.Vec3, up math.Vec3) math.Mat3A {
+	return rh_look_to_mat3a((center - eye).normalize(), up)
+}
+
+// rh_look_to_mat3a returns the right-handed view rotation looking in the
+// unit direction `dir` with the unit `up`, as a Mat3A (f32 only).
+pub fn rh_look_to_mat3a(dir math.Vec3, up math.Vec3) math.Mat3A {
+	return look_to_mat3[f32](true, dir, up).to_mat3a()
+}
+
 // rh_look_at_quat returns the right-handed view rotation from `eye` toward
 // `center` with the unit `up`, as a quaternion (glam's `rh::view::look_at_quat`).
 pub fn rh_look_at_quat[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T[T]) math.QuatT[T] {
@@ -367,6 +382,19 @@ pub fn lh_look_at_mat3[T](eye math.Vec3T[T], center math.Vec3T[T], up math.Vec3T
 // direction `dir` with the unit `up`.
 pub fn lh_look_to_mat3[T](dir math.Vec3T[T], up math.Vec3T[T]) math.Mat3T[T] {
 	return look_to_mat3[T](false, dir, up)
+}
+
+// lh_look_at_mat3a returns the left-handed view rotation from `eye` toward
+// `center` with the unit `up`, as the SIMD-layout Mat3A (glam's
+// `lh::view::look_at_mat3a`; f32 only).
+pub fn lh_look_at_mat3a(eye math.Vec3, center math.Vec3, up math.Vec3) math.Mat3A {
+	return lh_look_to_mat3a((center - eye).normalize(), up)
+}
+
+// lh_look_to_mat3a returns the left-handed view rotation looking in the
+// unit direction `dir` with the unit `up`, as a Mat3A (f32 only).
+pub fn lh_look_to_mat3a(dir math.Vec3, up math.Vec3) math.Mat3A {
+	return look_to_mat3[f32](false, dir, up).to_mat3a()
 }
 
 // lh_look_at_quat returns the left-handed view rotation from `eye` toward

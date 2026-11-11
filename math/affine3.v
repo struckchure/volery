@@ -3,8 +3,8 @@
 // generic `Affine3T[T]`. glam's `Affine3A` is a SIMD-layout type and arrives
 // in T4c with `as_affine3a`; the f32 wrappers that take or return the
 // SIMD-layout `Quat` or `Mat4` (`affine3_from_quat`, `affine3_from_mat4`,
-// `mat4_from_affine3`, …) arrive with those types in T4b. Conventions:
-// math/README.md.
+// `mat4_from_affine3`, …) are in quat_f32.v and mat4_f32.v (T4b).
+// Conventions: math/README.md.
 module math
 
 // Affine3T is glam's 3D affine transform (a 3×3 linear part and a
