@@ -8,6 +8,7 @@
 // and `v -W test` on every directory that has tests. It exits non-zero on the
 // first failing step and prints what failed.
 import os
+import runtime
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
@@ -256,6 +257,12 @@ fn main() {
 	// On macOS, V's driver retries a failed build with an older bundled
 	// compiler. That hides regressions, so checks always run without it.
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
+	// `v test` defaults to 2 parallel jobs here; the math tests (each built
+	// with cc, see math/README.md) take 143 s that way and 81 s on 8 jobs
+	// (Apple M4, 10 cores). An explicit VJOBS wins.
+	if os.getenv('VJOBS') == '' {
+		os.setenv('VJOBS', '${runtime.nr_cpus()}', true)
+	}
 	os.chdir(root)!
 	files := v_files()
 	steps := [
