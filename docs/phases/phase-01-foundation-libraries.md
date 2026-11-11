@@ -239,7 +239,7 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
 - [x] **T3 — Scalar matrices, quaternions, affines**: `Mat2T`, `Mat3T`, `Mat4T`, `QuatT`, `Affine2T`, `Affine3T` for f32 scalar and f64 types, `EulerRot`; glam's `mat*.rs`, `quat.rs`, `affine*.rs`, `euler.rs`, `camera.rs` tests.
 - [x] **T1b — Pure-V libm**: port of the musl functions glam and Bevy use (f32 and f64) from Rust's `libm` crate, with its tests; `ops` and the generic helpers switched from `math.h` to it.
 - [x] **T4 — SIMD-layout types**: `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A`, `BVec3A`, `BVec4A` with glam's layout and full API in pure V; same tests; `sizeof` and alignment pinned.
-- [ ] **T5 — Assembly where measured**: hardware square root and arm64 fused multiply-add in `raw` assembly with pure-V fallbacks; the benchmark set; assembly kernels only where they beat plain V; tests pass with and without assembly on arm64 and amd64.
+- [x] **T5 — Assembly where measured**: hardware square root and arm64 fused multiply-add in `raw` assembly with pure-V fallbacks; the benchmark set; assembly kernels only where they beat plain V; tests pass with and without assembly on arm64 and amd64.
 - [x] **T6 — Bevy math additions**: `Dir*`, `Rot2`, `Isometry*`, `Rect`s, `FloatOrd`, compass, aspect ratio, `FloatExt`, `smooth_nudge`, projections, `Affine3` packing; `bevy_math`'s 82 tests.
 - [ ] **T7 — `shape` primitives and measurements**: 2D and 3D primitives, `Measured2d/3d`, `Inset`, polygon simplicity; the `dim2`, `dim3`, `polygon`, `inset` tests.
 - [ ] **T8 — `shape` bounding and casts**: `Aabb2d/3d`, bounding circle and sphere, `Bounded2d/3d` methods per primitive, ray and volume casts, `ViewFrustum`, `HalfSpace`; their tests.

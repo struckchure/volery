@@ -46,13 +46,13 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)
 - [x] T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (pure V, glam layout)
 - [x] T4c: `Affine2`, `Affine3A` (pure V, glam layout)
-- [ ] T5a: Register-instruction assembly (sqrt, arm64 fma) with fallbacks; amd64 container (done except the amd64 container run: OrbStack DNS, see the todo)
+- [x] T5a: Register-instruction assembly (sqrt, arm64 fma) with fallbacks; amd64 container
 - [x] T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
 - [x] T6a: `Dir*`, `Rot2`, `FloatOrd`, `FloatExt`, `ops`
 - [x] T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
 
 ### Checkpoint B: `math` done (gate A1)
-- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64 (arm64 done on macOS and Linux; amd64 pending CI or the OrbStack DNS fix)
+- [x] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 (macOS, Linux) and amd64 (Linux)
 - [x] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
 - [ ] Review with you
 

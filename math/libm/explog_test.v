@@ -291,6 +291,17 @@ fn test_no_fp_contraction() {
 
 // explog_checksum hashes (FNV-1a) the bits of every function in the family
 // over 20,000 inputs spread over binary exponents -40 to 11 and both signs.
+// Every NaN hashes as one value: the sign and payload of a NaN result are
+// the hardware's (x86-64's default NaN is negative, arm64's positive), as in
+// Rust's `libm`, while every other result must match bit for bit.
+fn canonical_bits32(r f32) u64 {
+	return if r != r { u64(0x7fc0_0000) } else { u64(f32_to_bits(r)) }
+}
+
+fn canonical_bits64(r f64) u64 {
+	return if r != r { u64(0x7ff8_0000_0000_0000) } else { f64_to_bits(r) }
+}
+
 fn explog_checksum() u64 {
 	mut h := u64(0xcbf2_9ce4_8422_2325)
 	mut s := u64(0x2545_f491_4f6c_dd1d)
@@ -304,13 +315,13 @@ fn explog_checksum() u64 {
 		y := f64(i64(s >> 40) % 8000) / 100.0
 		mut bits := []u64{}
 		for f in f32s {
-			bits << u64(f32_to_bits(f(f32(x))))
+			bits << canonical_bits32(f(f32(x)))
 		}
 		for f in f64s {
-			bits << f64_to_bits(f(x))
+			bits << canonical_bits64(f(x))
 		}
-		bits << u64(f32_to_bits(powf(f32(fabs(x)), f32(y))))
-		bits << f64_to_bits(pow(fabs(x), y))
+		bits << canonical_bits32(powf(f32(fabs(x)), f32(y)))
+		bits << canonical_bits64(pow(fabs(x), y))
 		for b in bits {
 			h = (h ^ b) * 0x0000_0100_0000_01b3
 		}
@@ -318,10 +329,12 @@ fn explog_checksum() u64 {
 	return h
 }
 
-// The pinned value was computed with tcc and with clang -prod on arm64
-// (identical; clang -prod without contract.v gives 0xa8270a0d6009aff8). A
-// change means some function no longer returns the same bits on this
+// The pinned value is the same with tcc, clang -prod and gcc -prod on arm64
+// (macOS, Linux) and with gcc and gcc -prod on amd64 (Linux), with and
+// without assembly (2026-11-11). Before NaNs were canonicalised it differed
+// on amd64 only through the sign of NaN results; every other result matched.
+// A change means some function no longer returns the same bits on this
 // platform or compiler.
 fn test_explog_checksum() {
-	assert explog_checksum() == 0x005e_5c52_97ec_a6bb
+	assert explog_checksum() == 0xaa66_40ec_17ec_a6bb
 }

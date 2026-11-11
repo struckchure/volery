@@ -206,13 +206,13 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [x] Assembly and fallback give bit-identical results over the libm tests and a sweep of inputs, on arm64 and amd64 (amd64: `asm_test.v` under Rosetta; NaN sign/payload differences counted, as in Rust's `libm`)
-- [x] All `math` tests pass with and without assembly (macOS and Linux arm64; amd64 container pending, see below)
+- [x] All `math` tests pass with and without assembly (macOS, Linux arm64 and Linux amd64)
 - [x] A benchmark shows each assembly path faster than its fallback; otherwise it is removed (all kept; numbers in `math/README.md`)
 
 **Verification:**
-- [ ] `v -W test math`; `v -W -d volery_scalar_math test math`; `v run tools/linux.vsh -- v -W test math`; `v run tools/linux.vsh --amd64 -- v -W test math`
+- [x] `v -W test math`; `v -W -d volery_scalar_math test math`; `v run tools/linux.vsh -- v -W test math`; `v run tools/linux.vsh --amd64 -- v -W test math`
 
-**Open:** `tools/linux.vsh --amd64` is written but its image does not build here: inside OrbStack's build containers the Ubuntu mirrors resolve to IPv6 addresses only and apt cannot reach them (2026-11-11). The amd64 suite runs in CI's Linux job until that is fixed.
+**amd64 container (2026-11-11):** OrbStack's DNS fails inside `docker build`, so the `-amd64` image was built by hand: the Dockerfile's steps in a container started with `--dns 1.1.1.1`, committed under the tag `tools/linux.vsh --amd64` expects. V's `make` fetches the latest `vlang/vc`, which no longer compiles on x86-64 glibc (`struct pollfd` redefinition), so V was bootstrapped from vc `aaf7a08c` (the last before the pin) instead; the Dockerfile should pin that commit too. The run found one test fault: `explog_test.v`'s checksum hashed NaN bits, whose sign is the hardware's; it now canonicalises NaNs, and every non-NaN result matches across architectures.
 
 **Dependencies:** T4c
 **Files:** `math/libm/asm_arm64.v`, `math/libm/asm_amd64.v`, `tools/linux.vsh`, `math/README.md`
@@ -262,7 +262,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint B: `math` done (gate A1)
 
-- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64 (arm64 done on macOS and Linux; amd64 pending CI or the OrbStack DNS fix)
+- [x] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 (macOS, Linux) and amd64 (Linux)
 - [x] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
 - [ ] Review with you
 
