@@ -392,11 +392,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T10a: `curve` intervals, the `Curve` interface and adaptors
 
 **Acceptance criteria:**
-- [ ] `Interval`, `Curve[T]`, `sample` / `sample_clamped`, and the adaptors of `adaptors.rs`
-- [ ] Bevy's tests in `interval.rs` (8) and `lib.rs` (17) ported
+- [x] `Interval`, `Curve[T]`, `sample` / `sample_clamped`, and the adaptors of `adaptors.rs`
+- [x] Bevy's tests in `interval.rs` (8) and `lib.rs` (12 of 17; `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` need `EasingCurve` and move to T10b, `resampling` and `uneven_resampling` need the sample curves and move to T11b) ported
 
 **Verification:**
-- [ ] `v -W test curve`
+- [x] `v -W test curve`
 
 **Dependencies:** T6b
 **Files:** `curve/interval.v`, `curve/curve.v`, `curve/adaptors.v`, tests
@@ -405,6 +405,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T10b: easing
 
 **Acceptance criteria:**
+- [ ] `lib.rs`'s `linear_curve`, `easing_curves_step` and `easing_curves_quadratic` ported (carried from T10a)
 - [ ] `EaseFunction` (39 variants), `EasingCurve`, `JumpAt`, easing for every type Bevy eases (shortest-path `Quat`, `Dir3` through rotation arcs)
 - [ ] Bevy's 12 tests in `easing.rs` ported, including `ease_functions_zero_to_one` and `ease_function_inout_deciles`
 
@@ -431,6 +432,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T11b: sample curves and cores
 
 **Acceptance criteria:**
+- [ ] `lib.rs`'s `resampling` and `uneven_resampling` ported, and `CurveResampleExt` (carried from T10a)
 - [ ] `EvenCore`, `UnevenCore`, `ChunkedUnevenCore`, `SampleCurve`, `SampleAutoCurve`, `UnevenSampleCurve`, `UnevenSampleAutoCurve`, resampling
 - [ ] Bevy's tests in `cores.rs` (3) and `sample_curves.rs` (3) ported; all 50 in-scope `bevy_curve` tests pass
 

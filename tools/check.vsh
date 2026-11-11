@@ -244,7 +244,7 @@ fn check_tests(files []string) bool {
 // for cc anyway (every module that imports volery.math compiles those
 // structs). Measured on the M4 with VJOBS=10 (T5b): `v -W test math`
 // 120 s by default, 72 s with `-cc cc`. A directory's subdirectories count.
-const cc_test_dirs = ['math', 'shape']
+const cc_test_dirs = ['math', 'shape', 'curve']
 
 // no_asm_test_dirs run their tests a second time with
 // `-d volery_scalar_math`, so the pure-V fallbacks of every assembly path

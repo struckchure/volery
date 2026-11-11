@@ -113,6 +113,17 @@ fn test_embedded_generic_method_shadowing_in_generic_fn_fails() {
 	assert build('embedded_generic_method_dispatch.v', []).exit_code != 0
 }
 
+fn test_generic_call_inferred_from_interface_not_instantiated() {
+	// Pinned 2026-11-11 (found adding volery.curve, whose functions take a
+	// `Curve[T]` interface). Inside `==` and with a `!` argument, a
+	// cross-module generic call whose T comes from an interface parameter is
+	// emitted uninstantiated. When this starts passing, drop the explicit
+	// type arguments in curve/curve_test.v and the note in curve/README.md.
+	res := build('generic_iface_infer.v', [])
+	assert res.exit_code != 0
+	assert res.output.contains('geninfer__pick') || res.output.contains('geninfer__at'), res.output
+}
+
 fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
 	// Pinned 2026-11-11 (found adding math's 16-byte-aligned Vec3A, Vec4,
 	// BVec3A, BVec4A). For tcc, V emits a double dereference of a value
