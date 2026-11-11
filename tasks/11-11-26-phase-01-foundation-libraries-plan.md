@@ -52,8 +52,8 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [x] T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
 
 ### Checkpoint B: `math` done (gate A1)
-- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64
-- [ ] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
+- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64 (arm64 done on macOS and Linux; amd64 pending CI or the OrbStack DNS fix)
+- [x] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
 - [ ] Review with you
 
 ### Part C: `log`, `time`, `platform`, `utils` (Phase 2 needs these)
