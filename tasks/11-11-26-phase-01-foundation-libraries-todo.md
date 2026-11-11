@@ -327,11 +327,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T7a: `shape` 2D primitives, measurements, polygon simplicity, inset
 
 **Acceptance criteria:**
-- [ ] The 2D primitives of `dim2.rs` with their methods, `Measured2d`, `Inset`, `is_polygon_simple` (Shamos–Hoey)
-- [ ] Bevy's tests in `dim2.rs` (22), `polygon.rs` (2) and `inset` ported
+- [x] The 2D primitives of `dim2.rs` with their methods, `Measured2d`, `Inset`, `is_polygon_simple` (Shamos–Hoey)
+- [x] Bevy's tests in `dim2.rs` (22), `polygon.rs` (2) and `inset` ported
 
 **Verification:**
-- [ ] `v -W test shape`
+- [x] `v -W test shape`
 
 **Dependencies:** T6b
 **Files:** `shape/dim2.v`, `shape/polygon.v`, `shape/inset.v`, `shape/dim2_test.v`

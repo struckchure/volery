@@ -241,15 +241,15 @@ fn check_tests(files []string) bool {
 // reasons: the assembly in volery.math.libm only builds with cc (under tcc
 // libm falls back to pure V), and V 0.5.2 emits C that tcc rejects for
 // method calls on `@[aligned]` structs, after which it regenerates the file
-// for cc anyway. Measured on the M4 with VJOBS=10 (T5b): `v -W test math`
+// for cc anyway (every module that imports volery.math compiles those
+// structs). Measured on the M4 with VJOBS=10 (T5b): `v -W test math`
 // 120 s by default, 72 s with `-cc cc`. A directory's subdirectories count.
-const cc_test_dirs = ['math']
+const cc_test_dirs = ['math', 'shape']
 
 // no_asm_test_dirs run their tests a second time with
 // `-d volery_scalar_math`, so the pure-V fallbacks of every assembly path
-// are tested too (roadmap Principle 7, docs/features.md). Add `shape` when it
-// lands (T8b).
-const no_asm_test_dirs = ['math']
+// are tested too (roadmap Principle 7, docs/features.md).
+const no_asm_test_dirs = ['math', 'shape']
 
 fn check_no_asm_tests(files []string) bool {
 	mut dirs := map[string]bool{}
