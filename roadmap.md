@@ -12,6 +12,7 @@
 4. **One owner per external dependency.** `render` alone imports sokol_gfx; `window` alone imports the windowing backend; each C library sits behind one module.
 5. **Third-party libraries stay unmodified.** The project is experimental, so we neither patch vendored libraries (sokol, SDL3, HarfBuzz, …) nor contribute changes upstream for now. Missing features are worked around in our own code, usually the way Bevy does on weaker backends. Calling native GPU APIs through handles a library exposes is allowed; editing the library is not.
 6. **Low-risk crates fill gaps.** Pure-V, low-risk crates (math, color, time) run alongside high-risk work so no one waits on a spike.
+7. **Pure V, assembly where measured.** Volery's own libraries are written in V and call no C: no `math.h`, no C intrinsic headers. Where performance truly matters, V's inline assembly is used, and only after a benchmark shows it beats plain V (which the C compiler already vectorises). Only bindings to the external C libraries we depend on (`volery.sys.*`) call C. Decided 2026-11-11, Phase 1.
 
 ## Phase overview
 
@@ -105,7 +106,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Design note:** V operator overloading only accepts two operands of the same type, so `Vec3 + Vec3` works but `Vec3 * f32` and `Mat4 * Vec4` become methods (`scale`, `mul_vec4`). Unary minus cannot be overloaded, so negation is `neg()`. V lets an operator return a different type (`Vec3 * Vec3 -> f32` compiles); ban that by convention. Rust enums with data become V sum types.
 
-**Exit criteria:** unit tests against glam and `bevy_color` reference values, run on both the SIMD and the scalar (`-d volery_scalar_math`) builds; benchmarks of the SIMD types against the scalar build.
+**Exit criteria:** unit tests against glam and `bevy_color` reference values, run with and without inline assembly (`-d volery_scalar_math`); benchmarks showing each assembly path beats its pure-V fallback (Principle 7).
 
 **Acceptance examples:** `math/` examples that do not render (render-dependent ones are re-run in Phase 6).
 
@@ -726,7 +727,7 @@ Bevy builds glam 0.33 with the `f64`, `i32` and `u32` features. Volery's `math` 
 | Integer, scalar | `IVec2`–`IVec4`, `UVec2`–`UVec4` | Only i32 and u32, the widths Bevy enables |
 | Bool | `BVec2`–`BVec4`, plus mask types for the SIMD comparisons | As in glam |
 
-**SIMD backends** (glam's defaults): NEON on arm64, SSE2 on x86-64, simd128 on wasm. Each is C intrinsics through V's C interop, selected at compile time with `$if arm64 {}` / `$if amd64 {}`. `-d volery_scalar_math` disables SIMD everywhere, matching glam's `scalar-math` feature. NEON intrinsics are verified to work under `-prod` on this machine.
+**No hand-written SIMD backends; pure V, assembly where measured** (revised 2026-11-11, Phase 1; Principle 7). The eight SIMD types keep glam's 16-byte layout, so data and GPU uploads match, but are implemented in plain V written glam-style (unrolled, columns as vectors), which clang vectorises under `-prod`. Measured on an Apple M4: per-operation inline assembly on a `Vec4` was *slower* than plain V (each `asm` block is an optimisation barrier through memory), and a glam-style plain-V `Mat4` product matched hand-written NEON. Inline assembly (`asm arm64 raw`, `asm amd64 raw`) is used for single register instructions (hardware square root, arm64 fused multiply-add) and for batch kernels a benchmark shows are faster, each with a pure-V fallback. `-d volery_scalar_math` turns all assembly off. Behaviour therefore matches glam's `scalar-math` build on every platform (for example NaN handling in `min`/`max`). Transcendentals are a pure-V port of musl's libm (via Rust's `libm` crate, the one Bevy's `libm` feature uses), so results are identical on every platform and match Bevy built with `libm`.
 
 **Where V differs from glam**
 - **Fields:** glam stores a SIMD type as a register type and uses `Deref` to fake `.x`, `.y`, `.z`. Volery stores plain `f32` fields in a 16-byte-aligned struct (`@[aligned: 16]`, verified) and loads them into registers inside each operation. `v.x` is an ordinary field.

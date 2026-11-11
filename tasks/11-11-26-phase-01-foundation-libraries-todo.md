@@ -15,7 +15,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Acceptance criteria:**
 - [x] `Vec3T[T]` (aliases `Vec3`, `DVec3`, `IVec3`, `UVec3`) and a hand-written concrete f32 `Vec3` compared under `-prod` over 1M elements: add, dot, length, normalize, cross; plus build time of a test file that uses about 50 methods on four aliases
 - [x] Decision per family written in `math/README.md` (generics kept if within 5% run time and the build cost is proportionate)
-- [x] `math/ops/ops.c.v` (Bevy's f32 `ops`; f64 through `scalar.c.v`), approximate-comparison helper with glam's tolerances (`testing.v`), the `vec3(…)` / `vec3_x` convention documented (the types arrive in T2)
+- [x] `math/ops/ops.c.v` (Bevy's f32 `ops`; f64 through `scalar.c.v`), approximate-comparison helper with glam's tolerances (`testing.v`), the `vec3(…)` / `vec3_x` convention documented (the types arrive in T2). Note: these first called C's `math.h`; T1b replaces that with pure V (Principle 7)
 
 **Verification:**
 - [x] `v run tools/bench.vsh math-spike` and `v run math/bench/compile_cost.vsh` print the comparison; numbers in the README
@@ -24,6 +24,22 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Dependencies:** None
 **Files:** `math/math.v`, `math/ops.v`, `math/testing.v`, `math/bench/generic_spike.v`, `math/README.md`, `tools/bench.vsh`
 **Size:** M
+
+### T1b: Pure-V libm (musl port) and `ops` on top of it
+
+**Description:** Roadmap Principle 7: no C in `volery.math`. Port the musl functions glam and Bevy use from Rust's `libm` crate 0.2.16 (MIT) to V as `volery.math.libm`, f32 and f64, then route `volery.math.ops` and the generic helpers (`scalar.c.v`) through it instead of `math.h`.
+
+**Acceptance criteria:**
+- [ ] f32: `sqrtf`, `fabsf`, `floorf`, `ceilf`, `truncf`, `roundf`, `copysignf`, `fmodf`, `fmaf`, `sinf`, `cosf`, `sincosf`, `tanf`, `asinf`, `acosf`, `atanf`, `atan2f`, `sinhf`, `coshf`, `tanhf`, `asinhf`, `acoshf`, `atanhf`, `expf`, `exp2f`, `expm1f`, `logf`, `log2f`, `log10f`, `log1pf`, `powf`, `cbrtf`, `hypotf`; f64: the same set without the `f` suffix where glam's f64 types or Bevy need them
+- [ ] The crate's unit tests for those functions ported; spot checks against the C library agree within 1 ulp (most bit-exact); sqrt, floor, ceil, trunc, round, fabs, copysign, fmod and fma are exact
+- [ ] `ops`, `scalar.c.v` and every `math` file call no `C.` function; `grep` check added to `math`'s tests
+
+**Verification:**
+- [ ] `v -W test math`; `v run tools/linux.vsh -- v -W test math`
+
+**Dependencies:** T1
+**Files:** `math/libm/*.v`, `math/libm/README.md`, `math/ops/ops.v`, `math/scalar.v`, tests
+**Size:** M (split by function family if a session runs out: exp/log/pow, trig, the rest)
 
 ### T2a: `Vec2T` and `BVec2`
 
@@ -37,7 +53,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Verification:**
 - [ ] `v -W test math`
 
-**Dependencies:** T1
+**Dependencies:** T1b
 **Files:** `math/vec2.v`, `math/bvec.v`, `math/vec2_test.v`, `math/README.md`
 **Size:** M
 
@@ -140,9 +156,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Part B: SIMD types and Bevy's additions
 
-### T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (scalar path)
+### T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)
 
-**Description:** The SIMD vector types as concrete 16-byte-aligned structs with glam's layout and full API, implemented in plain f32 first (the code `-d volery_scalar_math` will use).
+**Description:** The SIMD-layout vector types as concrete 16-byte-aligned structs with glam's layout and full API, in plain V written so the C compiler vectorises it (Principle 7).
 
 **Acceptance criteria:**
 - [ ] `sizeof` and alignment match glam (16 bytes, 16-byte aligned) and are pinned by a test
@@ -156,9 +172,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Files:** `math/vec3a.v`, `math/vec4_f32.v`, `math/bvec_a.v`, `math/vec3a_test.v`
 **Size:** M
 
-### T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (scalar path)
+### T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (pure V, glam layout)
 
-**Description:** The aligned f32 quaternion and matrix types, in plain f32.
+**Description:** The aligned f32 quaternion and matrix types in plain V, matrices as columns of 4-vectors (glam-style, measured as fast as hand-written NEON).
 
 **Acceptance criteria:**
 - [ ] Layout pinned by tests; full glam API, or listed exclusions
@@ -171,7 +187,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Files:** `math/quat_f32.v`, `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/simd_mat_test.v`
 **Size:** M
 
-### T4c: `Affine2`, `Affine3A` (scalar path)
+### T4c: `Affine2`, `Affine3A` (pure V, glam layout)
 
 **Acceptance criteria:**
 - [ ] Layout pinned; full glam API, or listed exclusions
@@ -184,59 +200,32 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Files:** `math/affine2_f32.v`, `math/affine3a.v`, `math/simd_affine_test.v`
 **Size:** S
 
-### T5a: NEON backend for the vector and quaternion types
+### T5a: Register-instruction assembly with fallbacks; amd64 container
 
-**Description:** `$if arm64 && !volery_scalar_math ?` paths for `Vec3A`, `Vec4`, `Quat` and the bool masks, following glam's `src/f32/neon/*.rs` operation by operation.
+**Description:** `raw` inline assembly for the single register instructions where hardware beats any V code: square root (`fsqrt` on arm64, `sqrtss`/`sqrtsd` on amd64) and fused multiply-add on arm64 (`fmadd`). Each has the pure-V libm fallback, chosen with `-d volery_scalar_math`, on other targets, and under tcc (`$if tinyc`). `tools/linux.vsh --amd64` runs the Linux container under amd64 emulation.
 
 **Acceptance criteria:**
-- [ ] Every operation glam implements with NEON has a NEON path here; the rest share the scalar code, as in glam
-- [ ] All T4a and T4b tests pass in the NEON and the scalar build
+- [ ] Assembly and fallback give bit-identical results over the libm tests and a sweep of inputs, on arm64 and amd64
+- [ ] All `math` tests pass with and without assembly
+- [ ] A benchmark shows each assembly path faster than its fallback; otherwise it is removed
 
 **Verification:**
-- [ ] `v -W test math` and `v -W -d volery_scalar_math test math`; also `v run tools/linux.vsh -- v -W test math`
+- [ ] `v -W test math`; `v -W -d volery_scalar_math test math`; `v run tools/linux.vsh -- v -W test math`; `v run tools/linux.vsh --amd64 -- v -W test math`
 
 **Dependencies:** T4c
-**Files:** `math/neon.c.v`, `math/vec3a.v`, `math/vec4_f32.v`, `math/quat_f32.v`
+**Files:** `math/libm/asm_arm64.v`, `math/libm/asm_amd64.v`, `tools/linux.vsh`, `math/README.md`
 **Size:** M
 
-### T5b: NEON backend for the matrix and affine types
+### T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
 
 **Acceptance criteria:**
-- [ ] NEON paths for `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A` where glam has them
-- [ ] All `math` tests pass in the NEON and the scalar build
-
-**Verification:**
-- [ ] As T5a
-
-**Dependencies:** T5a
-**Files:** `math/mat2_f32.v`, `math/mat3a.v`, `math/mat4_f32.v`, `math/affine2_f32.v`, `math/affine3a.v`
-**Size:** M
-
-### T5c: SSE2 backend, tested in an amd64 container
-
-**Description:** `$if amd64 && !volery_scalar_math ?` paths following glam's `src/f32/sse2/*.rs`; `tools/linux.vsh --amd64` runs the container under emulation so SSE2 is tested before a push.
-
-**Acceptance criteria:**
-- [ ] SSE2 paths for the eight SIMD types where glam has them
-- [ ] All `math` tests pass on amd64 (SSE2 and scalar)
-
-**Verification:**
-- [ ] `v run tools/linux.vsh --amd64 -- v -W test math`; the Linux CI job after your next push
-
-**Dependencies:** T5b
-**Files:** `math/sse2.c.v`, the eight SIMD type files, `tools/linux.vsh`
-**Size:** M
-
-### T5d: `math` benchmarks and the scalar-math check step
-
-**Acceptance criteria:**
-- [ ] The spec §6 benchmark set, SIMD build against scalar build, in `math/README.md` with machine details
+- [ ] The spec §6 benchmark set in `math/README.md`: each SIMD-layout operation in plain V, with the generated code checked for vector instructions; any assembly kernel only with a measured win over plain V
 - [ ] `tools/check.vsh` runs `math` (and later `shape`) tests a second time with `-d volery_scalar_math`
 
 **Verification:**
-- [ ] `v run tools/bench.vsh math`; `v run tools/check.vsh` shows the scalar step
+- [ ] `v run tools/bench.vsh math`; `v run tools/check.vsh` shows the no-assembly step
 
-**Dependencies:** T5c
+**Dependencies:** T5a
 **Files:** `math/bench/*.v`, `tools/bench.vsh`, `tools/check.vsh`, `math/README.md`
 **Size:** M
 
@@ -251,7 +240,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Verification:**
 - [ ] `v -W test math`
 
-**Dependencies:** T5d
+**Dependencies:** T5b
 **Files:** `math/direction.v`, `math/rotation2d.v`, `math/float_ord.v`, `math/common.v`, tests
 **Size:** M
 
@@ -259,10 +248,10 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] Bevy's tests in `isometry.rs` (12), `rects/rect.rs` (7), `rects/irect.rs` (5), `rects/urect.rs` (5), `compass.rs` (20) ported, plus `aspect_ratio` and `Affine3` packing tests of our own
-- [ ] All 82 `bevy_math` tests pass in every build
+- [ ] All 82 `bevy_math` tests pass with and without assembly
 
 **Verification:**
-- [ ] `v -W test math`; scalar build; `tools/linux.vsh` (arm64 and amd64)
+- [ ] `v -W test math`; `-d volery_scalar_math`; `tools/linux.vsh` (arm64 and amd64)
 
 **Dependencies:** T6a
 **Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/proj.v`, tests
@@ -270,8 +259,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint B: `math` done (gate A1)
 
-- [ ] glam's and `bevy_math`'s tests pass in the NEON, SSE2 and scalar builds
-- [ ] Benchmark table in `math/README.md`; every SIMD row at least as fast as scalar, or explained
+- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64
+- [ ] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
 - [ ] Review with you
 
 ---
@@ -375,7 +364,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] `Aabb3d` on `Vec3A`, `BoundingSphere`, bounds for every 3D primitive and extrusion, `RayCast3d` with NaN-ignoring min/max, sphere casts, `ViewFrustum`, `HalfSpace`
-- [ ] Bevy's tests in `bounded3d/mod.rs` (24), `bounded3d/primitive_impls.rs` (13), `bounded3d/extrusion.rs` (10), `raycast3d.rs` (8), `view_frustum.rs` (4), `half_space.rs` (1) ported, in the SIMD and scalar builds
+- [ ] Bevy's tests in `bounded3d/mod.rs` (24), `bounded3d/primitive_impls.rs` (13), `bounded3d/extrusion.rs` (10), `raycast3d.rs` (8), `view_frustum.rs` (4), `half_space.rs` (1) ported, with and without assembly
 
 **Verification:**
 - [ ] `v -W test shape`; `v -W -d volery_scalar_math test shape`
@@ -513,7 +502,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T17: Checks and report
 
 **Acceptance criteria:**
-- [ ] `check.vsh` runs `math` and `shape` tests in the scalar build too; green locally, in the Linux container (arm64, amd64) and in CI
+- [ ] `check.vsh` runs `math` and `shape` tests without assembly too; green locally, in the Linux container (arm64, amd64) and in CI
 - [ ] Each module's README carries its parity notes, divergences and (for `math`) benchmark table
 - [ ] Spec §6 gates A1–A5 ticked with links; roadmap Phase 1 notes and `docs/modules.md` updated
 

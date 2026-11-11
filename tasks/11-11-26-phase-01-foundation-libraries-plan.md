@@ -5,7 +5,7 @@
 
 ## Overview
 
-Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 as Bevy configures it, plus Bevy's additions), `shape`, `curve`, `color`, `log`, `time`, `platform` and `utils`. Correctness is measured by porting Bevy's and glam's own tests; speed by benchmarking the SIMD build against the scalar build. `math` comes first because everything else uses it and because the generic-family decision (T1) sets the shape of most of the code.
+Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 as Bevy configures it, plus Bevy's additions), `shape`, `curve`, `color`, `log`, `time`, `platform` and `utils`. Correctness is measured by porting Bevy's and glam's own tests; speed by benchmarks that show plain V vectorises and that each inline-assembly path beats its pure-V fallback. Everything is pure V (roadmap Principle 7). `math` comes first because everything else uses it and because the generic-family decision (T1) sets the shape of most of the code.
 
 ## Architecture decisions (from the spec)
 
@@ -13,13 +13,13 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - **Constructors and constants are module-level** (`vec3(…)`, `vec3_y`), because V cannot call static methods through a generic alias.
 - **Operators only between same types;** scalar operations are `mul_scalar` / `div_scalar` / `add_scalar` / `sub_scalar` / `rem_scalar`; negation is `neg()`.
 - **Full glam API per enabled type**, with glam's tests (decided 2026-11-11).
-- **SIMD follows glam's NEON and SSE2 code operation by operation**; `-d volery_scalar_math` gives the same layout without intrinsics.
+- **Pure V (roadmap Principle 7, decided 2026-11-11).** No C calls: transcendentals are a pure-V port of musl's libm (T1b); the eight SIMD-layout types are plain V that clang vectorises (measured as fast as hand NEON); `raw` inline assembly only for single register instructions (sqrt, arm64 fma) and kernels a benchmark shows faster, each with a pure-V fallback (`-d volery_scalar_math`).
 - **`curve` is complete in Phase 1** (decided 2026-11-11).
 - **Log targets are explicit** (`const log = vlog.target(@MOD)`), because V binds default arguments at the definition.
 
 ## Definition of done (every task)
 
-- `v run tools/check.vsh` passes (format, vet, allowlist, examples, `v -W test`; from T5d on, also the scalar-math test step).
+- `v run tools/check.vsh` passes (format, vet, allowlist, examples, `v -W test`; from T5b on, also the no-assembly test step).
 - The task's ported tests keep their upstream names and cite the upstream file and line.
 - The module's `README.md` lists any parity note or divergence the task introduced.
 - All three task lists are updated in the same commit: the todo, this plan's index, and the spec's §5.
@@ -29,6 +29,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 
 ### Part A: `math` core types
 - [x] T1: Generic family spike and `math` skeleton
+- [ ] T1b: Pure-V libm (musl port) and `ops` on top of it
 - [ ] T2a: `Vec2T` and `BVec2`
 - [ ] T2b: `Vec3T` and `BVec3`
 - [ ] T2c: `Vec4T` and `BVec4`
@@ -42,19 +43,17 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - [ ] After T3d: every scalar type passes glam's tests for f32, f64, i32 and u32 where they apply
 
 ### Part B: SIMD types and Bevy's additions
-- [ ] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (scalar path)
-- [ ] T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (scalar path)
-- [ ] T4c: `Affine2`, `Affine3A` (scalar path)
-- [ ] T5a: NEON backend for the vector and quaternion types
-- [ ] T5b: NEON backend for the matrix and affine types
-- [ ] T5c: SSE2 backend, tested in an amd64 container
-- [ ] T5d: `math` benchmarks and the scalar-math check step
+- [ ] T4a: `Vec3A`, `Vec4`, `BVec3A`, `BVec4A` (pure V, glam layout)
+- [ ] T4b: `Quat`, `Mat2`, `Mat3A`, `Mat4` (pure V, glam layout)
+- [ ] T4c: `Affine2`, `Affine3A` (pure V, glam layout)
+- [ ] T5a: Register-instruction assembly (sqrt, arm64 fma) with fallbacks; amd64 container
+- [ ] T5b: `math` benchmarks, assembly kernels only where measured, and the no-assembly check step
 - [ ] T6a: `Dir*`, `Rot2`, `FloatOrd`, `FloatExt`, `ops`
 - [ ] T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
 
 ### Checkpoint B: `math` done (gate A1)
-- [ ] glam's and `bevy_math`'s tests pass in the NEON, SSE2 and scalar builds
-- [ ] Benchmark table in `math/README.md`; every SIMD row at least as fast as scalar, or explained
+- [ ] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 and amd64
+- [ ] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
 - [ ] Review with you
 
 ### Part C: `log`, `time`, `platform`, `utils` (Phase 2 needs these)
@@ -95,9 +94,9 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 ## Dependency graph
 
 ```
-T1 ── T2a ── T2b ── T2c ──┬── T3a ── T3b ── T3c ── T3d ──┐
-                          │                              ├── T4a ── T4b ── T4c ── T5a ── T5b ── T5c ── T5d
-                          │                              └── T6a ── T6b
+T1 ── T1b ── T2a ── T2b ── T2c ──┬── T3a ── T3b ── T3c ── T3d ──┐
+                                 │                              ├── T4a ── T4b ── T4c ── T5a ── T5b
+                                 │                              └── T6a ── T6b
 T1 ── T14, T15, T16 (independent of the vector work; scheduled after Checkpoint B)
 T6b ── T7a ── T7b ── T8a ── T8b ── T9
 T6b ── T10a ── T10b ── T11a ── T11b
@@ -109,11 +108,11 @@ all ── T17
 
 One agent works the list top to bottom: `math` first (highest risk, and every other math-using module needs it), then Part C (Phase 2 is waiting on `log` and `time`), then Part D, then the report. Parts C and D are independent of each other and of T4–T5, so they could run in parallel worktrees if you want to speed the phase up; the shared contract they depend on is `math`'s public API after T6b.
 
-## Testing SIMD on both architectures
+## Testing on both architectures
 
-- **NEON (arm64):** this Mac, and the Linux container from Phase 0.
-- **SSE2 (amd64):** the Linux CI job, and locally an amd64 container under emulation (`tools/linux.vsh --amd64`, added in T5c), so SSE2 failures are found before a push.
-- **Scalar:** `-d volery_scalar_math` on every machine, as a `check.vsh` step from T5d.
+- **arm64:** this Mac, and the Linux container from Phase 0.
+- **amd64:** the Linux CI job, and locally an amd64 container under emulation (`tools/linux.vsh --amd64`, added in T5a), so x86 assembly paths are tested before a push.
+- **No assembly:** `-d volery_scalar_math` on every machine, as a `check.vsh` step from T5b.
 
 ## Risks and mitigations
 
@@ -121,14 +120,15 @@ One agent works the list top to bottom: `math` first (highest risk, and every ot
 |---|---|---|
 | T1 shows generics cost run time or compile time | High: about 20 types to write by hand | Decide per family; fall back to concrete types only where measured; review at Checkpoint A |
 | glam's tests depend on Rust features (`approx` tolerances, `#[should_panic]`, debug-only asserts) | Medium | One `abs_diff_eq` helper with glam's tolerances; `should_panic` cases become `-d volery_math_assert` checks or are listed as divergences |
-| Bit-exact SIMD differs from glam because of operation order | Medium | Follow glam's backend code literally; where glam's own backends differ, use glam's tolerances |
+| The libm port is large (about 50 functions) | Medium | Port function by function with the crate's tests; f32 first, as glam's f32 types and Bevy's `ops` need them |
+| Pure-V transcendentals differ from the platform libm glam's tests were written against | Low | Within glam's tolerances; results match Bevy built with `libm` |
 | Generic test files compile slowly (about 5 ms per instantiated function) | Medium: slow `check.vsh` | One test file per type family; measure in T1; split further if a file takes over 30 s |
-| amd64 emulation is slow or unavailable | Low | Fall back to the Linux CI job for SSE2, pushed at checkpoints |
+| amd64 emulation is slow or unavailable | Low | Fall back to the Linux CI job for the x86 assembly paths, pushed at checkpoints |
 | Bevy behaviour depends on `rand` sequences | Low | Tests check distributions, as Bevy's do; documented in `shape/README.md` |
 
 ## Pushes
 
-You push at checkpoints, as in Phase 0. The CI checks job covers SSE2 and Linux; no CI changes are planned except the scalar-math step, which lives in `tools/check.vsh` and needs no workflow edit.
+You push at checkpoints, as in Phase 0. The CI checks job covers amd64 and Linux; no CI changes are planned except the no-assembly step, which lives in `tools/check.vsh` and needs no workflow edit.
 
 ## Open questions
 

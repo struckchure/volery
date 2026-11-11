@@ -1,6 +1,6 @@
 # Phase 1 — Foundation libraries
 
-> **Status:** approved · 2026-11-11 · Mohammed
+> **Status:** approved 2026-11-11 · revised 2026-11-11 for Principle 7 (pure V, assembly where measured) · Mohammed
 > **Roadmap:** [Phase 1](../../roadmap.md#phase-1--foundation-libraries) · **Decisions exercised:** D4 (module layout), D7 (memory), D8 (errors), D20 (maths types and SIMD)
 > **Bevy reference:** `docs/bevy/08` §1–4 (math, shape, curve, color), `docs/bevy/03` §4 (time), §9 (log), §11 (platform, utils)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy`; glam 0.33.12 at `~/.cargo/registry/src/*/glam-0.33.12` (Bevy requires `^0.33.2`)
@@ -9,7 +9,7 @@
 
 At the end of Phase 1, Volery has the pure-V libraries every later phase uses, matching Bevy 0.20.1's behaviour and checked against Bevy's and glam's own tests:
 
-- `volery.math` mirrors glam 0.33 as Bevy configures it (f32, f64, i32, u32 and bool types; SIMD on the same eight f32 types as glam) plus Bevy's own `Dir*`, `Rot2`, `Isometry*`, `Rect`, `FloatOrd` and `ops`.
+- `volery.math` mirrors glam 0.33 as Bevy configures it (f32, f64, i32, u32 and bool types; glam's 16-byte layout for its eight SIMD types) plus Bevy's own `Dir*`, `Rot2`, `Isometry*`, `Rect`, `FloatOrd` and `ops`, all in pure V with a pure-V port of musl's libm for transcendentals.
 - `volery.shape`, `volery.curve` and `volery.color` port `bevy_shape`, `bevy_curve` and `bevy_color`.
 - `volery.log`, `volery.time`, `volery.utils` and `volery.platform` provide logging, clocks and timers, and the small utilities later phases need.
 
@@ -21,7 +21,7 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 
 | Module | What | Bevy crate | Bevy tests to port |
 |---|---|---|---|
-| `math` | glam types (§3.2), `Dir2/3/3A/4`, `Rot2`, `Isometry2d/3d`, `Rect/IRect/URect`, `FloatOrd`, `ops`, `CompassQuadrant/Octant`, `AspectRatio`, `FloatExt`, `smooth_nudge`, `Affine3` GPU packing, right-handed projections | `bevy_math` + glam | 82 (`bevy_math`) + glam's tests for the enabled types (glam has about 700 test cases; some cover integer widths Bevy does not enable) |
+| `math` | glam types (§3.2), `Dir2/3/3A/4`, `Rot2`, `Isometry2d/3d`, `Rect/IRect/URect`, `FloatOrd`, `ops`, `CompassQuadrant/Octant`, `AspectRatio`, `FloatExt`, `smooth_nudge`, `Affine3` GPU packing, right-handed projections; `libm`: pure-V port of musl's libm | `bevy_math` + glam + Rust's `libm` crate | 82 (`bevy_math`) + glam's tests for the enabled types (glam has about 700 test cases; some cover integer widths Bevy does not enable) |
 | `shape` | 2D and 3D primitives, `Measured2d/3d`, bounding volumes, ray and volume casts, `ViewFrustum`, `HalfSpace`, polygon simplicity, shape sampling, `UniformMeshSampler` | `bevy_shape` | 152 |
 | `curve` | `Curve[T]` interface and adaptors, the 39 easing functions and `EasingCurve`, cubic and rational splines, `SampleCurve` / `UnevenSampleCurve` and their cores | `bevy_curve` | 50 (the other 11 test derivatives, deferred) |
 | `color` | The 13 colour spaces, `Color` sum type, conversions along Bevy's routes, mixing, hue, alpha, luminance, primaries, `css` / `tailwind` / `basic` palettes, hex | `bevy_color` | 54 + the `test_colors.rs` fixture |
@@ -38,8 +38,7 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 | `Parallel[T]`, `BufferedChannel`, `BloomFilter`, `TypeIdMap`, `AlignedVec` | Phases 2, 3 and 5, with their first user |
 | Chrome / Tracy trace sinks | Phase 13 (dev tools); Phase 1 provides the span API they will consume |
 | `curve` derivatives and `IterableCurve` ("wide" multi-value curves) | Phase 10, with animation |
-| wasm `simd128` backend | Phase 12 (web target) |
-| `libm` (cross-platform deterministic transcendentals) | Gap register (Phase 14), as in `docs/features.md` |
+| Hand-written SIMD backends per operation (glam's NEON, SSE2, simd128 code) | Not planned: measured slower than plain V (§3.2). Assembly kernels are added only where a benchmark shows a win |
 | glam's `mint`, `bytemuck`, `serde`, `approx`, `rand` integrations; i8/i16/i64/u8/u16/u64/usize vectors | Not enabled by Bevy |
 | Running Bevy's `examples/math/*`: all five render | Phase 6 |
 
@@ -48,14 +47,16 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 - **Parity first.** Formulas, edge cases and error classes follow Bevy and glam, cited by file and line in comments where the behaviour is not obvious. Divergences are listed in §7 and in each module's README.
 - **Tests come from upstream.** Every Bevy test in the scope above is ported, plus glam's tests for each enabled type, with the same input and expected values. Our own tests cover V-specific behaviour.
 - **Every pub item has a doc comment** (Phase 0 code style, §3.11).
-- **No new C dependencies.** SIMD uses the compiler's own intrinsic headers (`arm_neon.h`, `emmintrin.h`).
+- **Pure V (roadmap Principle 7).** These modules call no C: no `math.h`, no intrinsic headers. Transcendentals are a pure-V port of musl's libm (§3.2). Inline assembly (`asm arm64 raw`, `asm amd64 raw`) is used only for single register instructions and for kernels a benchmark shows are faster than plain V, each with a pure-V fallback that `-d volery_scalar_math` selects.
 
 ## 3. Design
 
 ### 3.1 Layout
 
 ```
-math/      volery.math     glam types, Dir, Rot2, Isometry, Rect, FloatOrd, ops, projections
+math/      volery.math     glam types, Dir, Rot2, Isometry, Rect, FloatOrd, projections
+math/libm/ volery.math.libm  pure-V port of musl's libm (f32, f64)
+math/ops/  volery.math.ops   Bevy's `ops`, routed through libm
 shape/     volery.shape    primitives, bounding, ray casts, sampling
 curve/     volery.curve    Curve, adaptors, easing, splines, sample curves
 color/     volery.color    colour spaces, palettes
@@ -133,19 +134,21 @@ By convention no operator returns a different type than its operands, although V
 
 **Swizzles.** Bevy and its examples use 11 swizzles: `xy` (38 uses), `xyz` (25), `xz` (11), `zw` (10), `yx`, `zxy`, `yz`, `yzx`, `xzy`, `zy`, `xw`. Volery provides those on every vector type where they are valid, plus glam's `with_x/y/z/w`, `truncate` and `extend`. Others are added when a port needs them; glam's generated full set (hundreds per type) is not reproduced.
 
-**SIMD.** The eight SIMD types have three implementations, selected at compile time:
+**The eight SIMD types, in pure V.** `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2` and `Affine3A` keep glam's 16-byte layout (`@[aligned: 16]`, padding as in glam), so data and GPU uploads match glam's, but are written in plain V, glam-style (unrolled; matrices as columns of 4-vectors) so the C compiler vectorises them under `-prod`. Measured on 2026-11-11 (Apple M4, `-prod`):
 
-| Build | Implementation |
-|---|---|
-| arm64 | NEON intrinsics (`arm_neon.h`) through C interop |
-| amd64 | SSE2 intrinsics (`emmintrin.h`) |
-| `-d volery_scalar_math`, or any other target | Plain f32 code; same 16-byte layout, so data and GPU uploads do not change |
+| Kernel | Plain V | Inline assembly (NEON) |
+|---|---|---|
+| `Vec4` add, 1M | 791–985 µs | 1245–1432 µs (one `asm` block per operation) |
+| `Vec4` dot, 1M | 756–762 µs | 786–944 µs |
+| `Mat4 × Mat4`, 200k | 924–1692 µs (glam-style) | 1114–1430 µs |
 
-Each SIMD operation follows glam's own NEON or SSE2 implementation for that operation (`src/f32/neon/*.rs`, `src/f32/sse2/*.rs`), so results match glam bit for bit where glam's do across its backends. Fields stay plain `f32` (`v.x` is an ordinary field); operations load registers internally.
+Per-operation assembly is slower because each `asm` block is an optimisation barrier that forces values through memory; well-written V already reaches hand-written NEON. So there are no per-operation SIMD backends. Behaviour matches glam's `scalar-math` build on every platform (NaN handling in `min`/`max`, `min_element`), which also makes results identical across machines.
+
+**Inline assembly where measured.** Single register instructions with no memory traffic use V's `raw` assembly: hardware square root (`fsqrt`, `sqrtss`) and, on arm64, fused multiply-add (`fmadd`). Each has a pure-V fallback, used with `-d volery_scalar_math`, on other targets, and under tcc (which rejects NEON operands). Larger kernels get assembly only when the benchmark set (§6) shows a win.
 
 **Integer arithmetic** wraps on overflow in every build, matching glam in Rust release builds (Rust debug builds panic). glam's `wrapping_*`, `saturating_*` and `checked_*` methods are provided.
 
-**Transcendentals** go through one internal `ops` file, as in `bevy_math::ops`: `math.sinf` / `cosf` / `sqrtf` and friends from C's `math.h` for f32, never the f64 versions in f32 code.
+**Transcendentals** are a pure-V port of musl's libm, through Rust's `libm` crate 0.2.16 (MIT; `~/.cargo/registry/src/*/libm-0.2.16`), the crate Bevy's `libm` feature uses: `volery.math.libm` has the f32 and f64 functions glam and Bevy need (`sinf`/`sin`, `cosf`, `expf`, `powf`, `atan2f`, `acosf`, …). `volery.math.ops` routes Bevy's `ops` through it, as `bevy_math::ops` does. Results are identical on every platform and match Bevy built with `libm`; against Bevy's default build (the platform's libm) they differ by at most an ulp or two, which glam's test tolerances cover.
 
 ### 3.3 `math`: Bevy additions
 
@@ -201,16 +204,17 @@ fn load() {
 ```sh
 v run tools/check.vsh                         # every commit: fmt, vet, examples, all tests
 v -W test math                                # one module
-v -W -d volery_scalar_math test math          # scalar build
-v run tools/bench.vsh math                    # SIMD vs scalar tables
-v run tools/linux.vsh -- v -W test math       # arm64 Linux, NEON
+v -W -d volery_scalar_math test math          # no inline assembly
+v run tools/bench.vsh math                    # assembly vs pure-V tables
+v run tools/linux.vsh -- v -W test math       # arm64 Linux
+v run tools/linux.vsh --amd64 -- v -W test math   # amd64 (assembly paths for x86)
 ```
 
-`tools/check.vsh` gains one step: `math` (and `shape`, which uses its SIMD types) are tested a second time with `-d volery_scalar_math`. The Linux CI job (amd64) covers the SSE2 path, the Mac and the Linux container cover NEON.
+`tools/check.vsh` gains one step: `math` (and `shape`) are tested a second time with `-d volery_scalar_math`, so every assembly path and its pure-V fallback agree. The Linux CI job covers amd64, the Mac and the Linux container cover arm64.
 
 ### 3.11 Code style
 
-As in Phase 0 (`v fmt`, `v vet`, `-W`, doc comment on every pub item, `unsafe` only in SIMD and storage code with a comment saying why it is sound), plus:
+As in Phase 0 (`v fmt`, `v vet`, `-W`, doc comment on every pub item, `unsafe` and `asm` only where a comment says why they are sound and, for `asm`, which benchmark justifies it), plus:
 
 - glam's and Bevy's method names are kept (`length_squared`, `normalize_or_zero`, `from_rotation_arc`), so ports read like the Rust they came from.
 - Every ported test keeps the upstream test name and cites its source file and line.
@@ -218,7 +222,7 @@ As in Phase 0 (`v fmt`, `v vet`, `-W`, doc comment on every pub item, `unsafe` o
 
 ## 4. Dependencies
 
-None new. SIMD headers ship with the C compiler. Tests read upstream sources only to port them; nothing at build or run time depends on `.ref/` or the cargo registry.
+None. The libm port is a translation of MIT-licensed code, credited in `math/libm/README.md`. Tests read upstream sources only to port them; nothing at build or run time depends on `.ref/` or the cargo registry.
 
 ## 5. Tasks
 
@@ -229,8 +233,9 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
   - Verify: `v run tools/bench.vsh math`; numbers in the README.
 - [ ] **T2 — Scalar vectors**: `Vec2T`, `Vec3T`, `Vec4T` with all four aliases each, `BVec2–4`, constructors, constants, swizzles; glam's `vec2.rs`, `vec3.rs`, `vec4.rs` tests for f32, f64, i32 and u32.
 - [ ] **T3 — Scalar matrices, quaternions, affines**: `Mat2T`, `Mat3T`, `Mat4T`, `QuatT`, `Affine2T`, `Affine3T` for f32 scalar and f64 types, `EulerRot`; glam's `mat*.rs`, `quat.rs`, `affine*.rs`, `euler.rs`, `camera.rs` tests.
-- [ ] **T4 — SIMD types, scalar path**: `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A`, `BVec3A`, `BVec4A` with glam's layout and full API; same tests; `sizeof` and alignment pinned.
-- [ ] **T5 — NEON and SSE2 backends**: per-operation intrinsics following glam's backends; tests pass in all three builds; benchmarks of SIMD against scalar.
+- [ ] **T1b — Pure-V libm**: port of the musl functions glam and Bevy use (f32 and f64) from Rust's `libm` crate, with its tests; `ops` and the generic helpers switched from `math.h` to it.
+- [ ] **T4 — SIMD-layout types**: `Vec3A`, `Vec4`, `Quat`, `Mat2`, `Mat3A`, `Mat4`, `Affine2`, `Affine3A`, `BVec3A`, `BVec4A` with glam's layout and full API in pure V; same tests; `sizeof` and alignment pinned.
+- [ ] **T5 — Assembly where measured**: hardware square root and arm64 fused multiply-add in `raw` assembly with pure-V fallbacks; the benchmark set; assembly kernels only where they beat plain V; tests pass with and without assembly on arm64 and amd64.
 - [ ] **T6 — Bevy math additions**: `Dir*`, `Rot2`, `Isometry*`, `Rect`s, `FloatOrd`, compass, aspect ratio, `FloatExt`, `smooth_nudge`, projections, `Affine3` packing; `bevy_math`'s 82 tests.
 - [ ] **T7 — `shape` primitives and measurements**: 2D and 3D primitives, `Measured2d/3d`, `Inset`, polygon simplicity; the `dim2`, `dim3`, `polygon`, `inset` tests.
 - [ ] **T8 — `shape` bounding and casts**: `Aabb2d/3d`, bounding circle and sphere, `Bounded2d/3d` methods per primitive, ray and volume casts, `ViewFrustum`, `HalfSpace`; their tests.
@@ -250,10 +255,10 @@ Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and
 
 | Gate | Passes when | Blocks |
 |---|---|---|
-| A1 — math parity | glam's tests for every enabled type and `bevy_math`'s 82 tests pass in the NEON, SSE2 and scalar builds | Phase 2 (`transform`, `time` users) |
+| A1 — math parity | glam's tests for every enabled type, `bevy_math`'s 82 tests and the libm tests pass with and without inline assembly, on arm64 and amd64 | Phase 2 (`transform`, `time` users) |
 | A2 — shape, curve, color parity | All in-scope Bevy tests pass (152, 50, 54 + fixture) | Phases 5–7 |
 | A3 — log, time, platform, utils | Ported and own tests pass; `Time` behaviour rows in §3.8 each have a test | Phase 2 |
-| A4 — performance | Every SIMD operation in the benchmark set is at least as fast as the scalar build; generic families within 5% of concrete code (T1) | — (a miss needs an explanation and a plan) |
+| A4 — performance | Every assembly path is faster than its pure-V fallback (or is removed); generic families within 5% of concrete code (T1, met); the SIMD-layout types vectorise (benchmark set) | — (a miss needs an explanation and a plan) |
 | A5 — checks | `tools/check.vsh` green, including the scalar-math step, locally, in the Linux container and in CI | Phase 2 |
 
 Benchmark set (`-prod`, 1M elements unless noted): `Vec3A` add / dot / normalize, `Vec4` lerp, `Quat` mul and `mul_vec3`, `Mat4` × `Mat4`, `Mat4.mul_vec4`, `Mat4.inverse`, `Affine3A.transform_point3`, `Aabb3d` ray slab test. Comparison with glam itself waits, as Bevy's ECS benchmarks did, until a Rust toolchain is approved.
@@ -262,7 +267,9 @@ Benchmark set (`-prod`, 1M elements unless noted): `Vec3A` add / dot / normalize
 
 | glam / Bevy | Why Rust does it | Volery |
 |---|---|---|
-| Code generated from templates for every type | No generic numeric traits that compile to the same code | V generics over `T` with comptime dispatch; concrete SIMD types |
+| Code generated from templates for every type | No generic numeric traits that compile to the same code | V generics over `T` with comptime dispatch; concrete SIMD-layout types |
+| Per-backend SIMD code (NEON, SSE2, wasm) through `core::arch` intrinsics | Rust's compiler does not vectorise glam's scalar code reliably enough | Plain V that the C compiler vectorises; `raw` assembly only where measured faster (Principle 7) |
+| `std` / `libm` crate for transcendentals | Platform maths library, or a Rust port of musl | A pure-V port of the same musl code |
 | `impl Mul<f32> for Vec3`, `Neg`, `Index` | Operator traits | `mul_scalar`, `neg`, `get` / `set` methods |
 | `Vec3::ZERO`, `Vec3::new` | Associated constants and functions | Module-level `vec3_zero`, `vec3(…)` |
 | `Deref` to fake `.x` on SIMD types | SIMD register types have no fields | Plain `f32` fields in an aligned struct |
@@ -277,7 +284,8 @@ Benchmark set (`-prod`, 1M elements unless noted): `Vec3A` add / dot / normalize
 **Risks**
 - **Volume.** Full glam parity is about 35 types × 50–110 methods. Generics (T1) are what make this tractable; if T1 rejects them for a family, that family is written out by hand and the phase gets longer.
 - **Compile time.** Phase 0 measured about 5 ms of V time per instantiated generic function. Only methods a program uses are instantiated, so a typical program pays for a few hundred, but test files that touch the whole API will be slow to build. T1 measures it.
-- **Bit-exact SIMD.** Matching glam across backends requires following its operation order (fused multiply-add on NEON, reciprocal estimates). Where glam's backends themselves differ, our tests use glam's tolerances.
+- **libm port volume.** About 30 f32 and 20 f64 functions, with their argument-reduction helpers (`rem_pio2`, `k_sin`, …). The crate's own tests and glam's tolerances check the port; T1b lands before T2a continues so every later type builds on it.
+- **Results versus Bevy's default build.** Transcendentals match Bevy built with `libm`, not Bevy's default (the platform libm); differences are within glam's test tolerances.
 
 **Resolved questions** (2026-11-11)
 1. **API size:** the full glam 0.33 API for each enabled type, with glam's tests.

@@ -14,7 +14,7 @@ Bevy turns parts of the engine on and off with Cargo features. Volery does the s
 |---|---|---|
 | `-d volery_headless` | No window, input or platform layer: the `sdl` backend, clipboard and default font are left out | building without `default_platform` / `bevy_winit` |
 | `-d volery_single_threaded` | No worker threads; jobs run inline in spawn order (D12) | building without `multi_threaded` |
-| `-d volery_scalar_math` | No SIMD in `volery.math` (D20) | glam's `scalar-math` |
+| `-d volery_scalar_math` | No inline assembly in `volery.math`: pure V everywhere (D20, Principle 7) | glam's `scalar-math` |
 | `-d volery_track_location` | Source locations for spawns and change detection | `track_location` |
 
 ## How a flag removes a module
@@ -161,7 +161,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `jpeg` | off | `-d volery_jpeg` | JPEG image format support |
 | `keyboard` | off | always on | Keyboard support; Part of the `sdl` backend |
 | `ktx2` | on | `-d volery_no_ktx2` | KTX2 compressed texture support |
-| `libm` | off | n/a | Uses the `libm` maths library instead of the one provided in `std` and `core`; `no_std` support, Phase 14 gap register |
+| `libm` | off | always on | Uses the `libm` maths library instead of the one provided in `std` and `core`; Volery's transcendentals are always a pure-V port of musl's libm (Principle 7), so results match Bevy built with `libm` |
 | `mesh_picking` | on | `-d volery_no_mesh_picking` | Provides an implementation for picking meshes |
 | `meshlet` | off | `-d volery_meshlet` | Enables the meshlet renderer for dense high-poly scenes (experimental) |
 | `meshlet_processor` | off | `-d volery_meshlet_processor` | Enables processing meshes into meshlet meshes for `bevy_pbr` |

@@ -32,7 +32,7 @@ v run math/bench/compile_cost.vsh          # T1: generic vs concrete build time
 - **Constructors and constants are module-level**, as glam's free functions are: `math.vec3(1, 2, 3)`, `math.dvec3(…)`, `math.vec3_y`, `math.mat4_identity`. V cannot call a static method through a generic alias (`DVec3.new(…)` does not compile; checked 2026-11-11).
 - **Operators** `+ - * / %` work between two values of the same type, component-wise, as in glam (`Mat4 * Mat4` is the matrix product). No operator returns another type.
 - **Scalar operations are methods:** `mul_scalar`, `div_scalar`, `add_scalar`, `sub_scalar`, `rem_scalar` (glam: `v * 2.0`, `2.0 * v`, …). Negation is `neg()`; indexing is `get(i)` / `set(i, s)`; component-wise comparisons keep glam's names (`cmplt`, …) and return a `BVec`.
-- **f32 maths goes through `volery.math.ops`**, as Bevy's does through `bevy_math::ops`; f64 calls the C library directly, as glam's f64 types call Rust's std. Each `ops` function maps to the C library's f32 function (Bevy's default `std` build); `rem_euclid` and `fract` follow Rust's definitions.
+- **Pure V, no C (roadmap Principle 7).** Transcendentals come from `volery.math.libm`, a pure-V port of musl's libm (T1b), and f32 maths goes through `volery.math.ops` as Bevy's does through `bevy_math::ops`; `rem_euclid` and `fract` follow Rust's definitions. Until T1b lands, `ops` and `scalar.c.v` still call `math.h`.
 - **Integer arithmetic wraps** in every build, as glam does in Rust release builds; glam's `wrapping_*`, `saturating_*` and `checked_*` methods give explicit control.
 - **Tests** port glam's (`tests/*.rs`) and Bevy's cases with the same names and values and cite their source.
 
