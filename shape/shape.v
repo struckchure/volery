@@ -53,3 +53,10 @@ fn fmax(a f32, b f32) f32 {
 fn is_sign_negative(x f32) bool {
 	return libm.f32_to_bits(x) >> 31 != 0
 }
+
+// Measured3d is a 3D shape with a surface area and a volume (Bevy's
+// `Measured3d`); every 3D primitive with measurements satisfies it.
+pub interface Measured3d {
+	area() f32
+	volume() f32
+}

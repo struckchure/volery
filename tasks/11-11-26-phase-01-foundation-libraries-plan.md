@@ -67,7 +67,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 
 ### Part D: `shape`, `curve`, `color`
 - [x] T7a: `shape` 2D primitives, measurements, polygon simplicity, inset
-- [ ] T7b: `shape` 3D primitives and measurements
+- [x] T7b: `shape` 3D primitives and measurements
 - [ ] T8a: 2D bounding volumes and casts
 - [ ] T8b: 3D bounding volumes, casts, `ViewFrustum`, `HalfSpace`
 - [ ] T9: `shape` sampling

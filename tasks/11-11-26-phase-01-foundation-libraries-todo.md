@@ -340,11 +340,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T7b: `shape` 3D primitives and measurements
 
 **Acceptance criteria:**
-- [ ] The 3D primitives of `dim3.rs`, `Measured3d`, `Extrusion[T]`, `Ray2d` / `Ray3d`
-- [ ] Bevy's tests in `dim3.rs` (16) and `ray.rs` (2) ported
+- [x] The 3D primitives of `dim3.rs`, `Measured3d`, `Extrusion[T]`, `Ray2d` / `Ray3d`
+- [x] Bevy's tests in `dim3.rs` (16) and `ray.rs` (2) ported
 
 **Verification:**
-- [ ] `v -W test shape`
+- [x] `v -W test shape`
 
 **Dependencies:** T7a
 **Files:** `shape/dim3.v`, `shape/ray.v`, `shape/dim3_test.v`
