@@ -394,16 +394,16 @@ Ordered by dependency. Each task is one PR with its own test. T3–T8 depend on 
 
 No Bevy examples are ported in Phase 0. Acceptance is a set of gates.
 
-| Gate | Passes when | Blocks |
-|---|---|---|
-| G1 — D1 query and systems | T3, T4 pass; the §3.6 code compiles unchanged; writing a read-only field is a compile error | Phase 2 |
-| G2 — D9 change detection | T5 passes; the `change_detection` port reports only changed rows | Phase 2 |
-| G3 — D10 bundles | T6 passes; one archetype move per spawn and per merged chain | Phase 2 |
-| G4 — D13 registration | T3 registration tests pass; ids are dense | Phase 2 |
-| G5 — D2 and D3 graphics | T13 and T14 pass on Metal and GL (macOS) and GL (Linux container) | Phase 5 |
-| G5b — D3D11 | T13 and T14 pass on D3D11 in Windows CI | The D3D11 backend at Phase 5's exit, not the start of Phase 5 |
-| G6 — Performance | Targets below are met, or each miss has an explanation and a plan in the README | Phase 2 |
-| G7 — Skeleton | `tools/check.vsh` green; T0 and T1 merged; T15 written | Phase 1 |
+| Gate | Passes when | Blocks | Result (2026-11-11) |
+|---|---|---|---|
+| G1 — D1 query and systems | T3, T4 pass; the §3.6 code compiles unchanged; writing a read-only field is a compile error | Phase 2 | **Pass**, with two API changes: `Res.get()`, `ecs.WorldAccess` ([D01](../decisions/D01-query-and-system-encoding.md)) |
+| G2 — D9 change detection | T5 passes; the `change_detection` port reports only changed rows | Phase 2 | **Pass** ([D09](../decisions/D09-change-detection.md)) |
+| G3 — D10 bundles | T6 passes; one archetype move per spawn and per merged chain | Phase 2 | **Pass**; duplicate components are caught at first use, not compile time ([D10](../decisions/D10-named-bundle-structs.md)) |
+| G4 — D13 registration | T3 registration tests pass; ids are dense | Phase 2 | **Pass** ([D13](../decisions/D13-type-registration.md)) |
+| G5 — D2 and D3 graphics | T13 and T14 pass on Metal and GL (macOS) and GL (Linux container) | Phase 5 | **Pass**: identical readback pixels on all three ([D02](../decisions/D02-sdl3-window-backend.md), [D03](../decisions/D03-vendored-upstream-sokol.md), `spikes/sdl3_sokol/README.md`) |
+| G5b — D3D11 | T13 and T14 pass on D3D11 in Windows CI | The D3D11 backend at Phase 5's exit, not the start of Phase 5 | **Pending**: written and cross-compiled; the `windows-graphics` job runs after the push |
+| G6 — Performance | Targets below are met, or each miss has an explanation and a plan in the README | Phase 2 | **Pass by explanation**: marking met; chunk tier 1.3×–2×, cursor 7.8× and compile time 15.8 s missed, accepted as tiers at Checkpoint C with Phase 2 plans; Bevy comparisons deferred (`spikes/ecs/README.md`) |
+| G7 — Skeleton | `tools/check.vsh` green; T0 and T1 merged; T15 written | Phase 1 | **Pass** locally and in the Linux container; first CI run after the push |
 
 **Performance targets** (`-prod`, same machine, data shapes from Bevy's benches):
 

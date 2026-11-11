@@ -402,9 +402,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** ADRs for D2 and D3, roadmap corrections, and the spec's gate table ticked.
 
 **Acceptance criteria:**
-- [ ] `docs/decisions/D02.md` and `D03.md` with spike evidence
-- [ ] Roadmap updated: V pin, root `v.mod` finding, Vulkan readback finding, `vlang/sdl` choice, any design changes
-- [ ] Spec §6 gates G1–G7 ticked with links
+- [x] `docs/decisions/D02.md` and `D03.md` with spike evidence (D3D11 rows pending CI)
+- [x] Roadmap updated: V pin, root `v.mod` finding, Vulkan readback finding, `vlang/sdl` choice, any design changes
+- [x] Spec §6 gates G1–G7 ticked with links (G5b pending CI)
 
 **Verification:**
 - [ ] Review with you
