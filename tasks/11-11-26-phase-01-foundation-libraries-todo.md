@@ -249,14 +249,15 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T6b: `Isometry*`, rects, compass, aspect ratio, `smooth_nudge`, projections, `Affine3` packing
 
 **Acceptance criteria:**
-- [ ] Bevy's tests in `isometry.rs` (12), `rects/rect.rs` (7), `rects/irect.rs` (5), `rects/urect.rs` (5), `compass.rs` (20) ported, plus `aspect_ratio` and `Affine3` packing tests of our own
-- [ ] All 82 `bevy_math` tests pass with and without assembly
+- [x] Bevy's tests in `isometry.rs` (12), `rects/rect.rs` (7), `rects/irect.rs` (5), `rects/urect.rs` (5), `compass.rs` (20) ported, plus `aspect_ratio` and `Affine3` packing tests of our own
+- [x] All 82 `bevy_math` tests pass with and without assembly
 
 **Verification:**
-- [ ] `v -W test math`; `-d volery_scalar_math`; `tools/linux.vsh` (arm64 and amd64)
+- [x] `v -W test math`; `-d volery_scalar_math`; `tools/linux.vsh` arm64
+- [ ] `tools/linux.vsh --amd64` (blocked locally by OrbStack DNS, see T5a; CI's Linux job is amd64)
 
 **Dependencies:** T6a
-**Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/proj.v`, tests
+**Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/affine3_ext.v`, `math/proj/proj.v`, `math/dproj/dproj.v` (submodules over `volery.math.camera`, which imports `math`), tests
 **Size:** M
 
 ## Checkpoint B: `math` done (gate A1)

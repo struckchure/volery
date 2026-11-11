@@ -308,3 +308,74 @@ pub fn (a Dir3A) interpolate_stable(b Dir3A, t f32) Dir3A {
 pub fn (mut a Dir3A) interpolate_stable_assign(b Dir3A, t f32) {
 	a = a.interpolate_stable(b, t)
 }
+
+// --- smooth_nudge (T6b) ----------------------------------------------------------
+
+// smooth_nudge_t is the interpolation parameter of Bevy's `smooth_nudge`:
+// `1 − e^(−decay_rate · delta)`.
+fn smooth_nudge_t(decay_rate f32, delta f32) f32 {
+	return f32(1) - s_exp(-decay_rate * delta)
+}
+
+// smooth_nudge moves `a` toward `target` by exponential decay (Bevy's
+// `StableInterpolate::smooth_nudge`): called every frame with the frame's
+// `delta` seconds, the remaining distance shrinks by e^(−decay_rate) per
+// second, independent of the frame rate. A `decay_rate` of ln(10) leaves a
+// tenth of the distance after one second.
+pub fn smooth_nudge[T](mut a T, target T, decay_rate f32, delta f32) {
+	a = interpolate_stable(a, target, smooth_nudge_t(decay_rate, delta))
+}
+
+// try_smooth_nudge is `smooth_nudge` for the types `try_interpolate_stable`
+// accepts (Bevy's `TryStableInterpolate::try_smooth_nudge`); on failure `a`
+// is unchanged.
+pub fn try_smooth_nudge[T](mut a T, target T, decay_rate f32, delta f32) ! {
+	try_interpolate_stable_assign(mut a, target, smooth_nudge_t(decay_rate, delta))!
+}
+
+// smooth_nudge moves the vector toward `target` by exponential decay (see
+// the module-level `smooth_nudge`); f32 vectors only.
+pub fn (mut a Vec2T[T]) smooth_nudge(target Vec2T[T], decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge moves the vector toward `target` by exponential decay; f32
+// vectors only.
+pub fn (mut a Vec3T[T]) smooth_nudge(target Vec3T[T], decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge moves the vector toward `target` by exponential decay.
+pub fn (mut a Vec3A) smooth_nudge(target Vec3A, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge moves the vector toward `target` by exponential decay.
+pub fn (mut a Vec4) smooth_nudge(target Vec4, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge rotates toward `target` by exponential decay.
+pub fn (mut a Rot2) smooth_nudge(target Rot2, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge rotates toward `target` by exponential decay.
+pub fn (mut a Quat) smooth_nudge(target Quat, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge turns toward `target` by exponential decay.
+pub fn (mut a Dir2) smooth_nudge(target Dir2, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge turns toward `target` by exponential decay.
+pub fn (mut a Dir3) smooth_nudge(target Dir3, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
+
+// smooth_nudge turns toward `target` by exponential decay.
+pub fn (mut a Dir3A) smooth_nudge(target Dir3A, decay_rate f32, delta f32) {
+	a.interpolate_stable_assign(target, smooth_nudge_t(decay_rate, delta))
+}
