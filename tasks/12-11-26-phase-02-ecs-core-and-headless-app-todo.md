@@ -169,14 +169,14 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The iteration tiers, with the cursor redesigned per spec §3.5, and the first measurements of the two Phase 0 shortfalls.
 
 **Acceptance criteria:**
-- [ ] `iter_mut()` cursor: per-row step from locals, archetype step out of line; same results as the spike's tiers
-- [ ] `iter_many(entities)` yields `!Item` per entity, `.matched()` keeps hits; `each(fn)`; `chunks()` / `chunks_mut()` (array views, `nogrow | nofree`); chunks reject `Added` / `Changed` and sparse-set fields (error); a `?&T` field yields an empty column where `T` is absent
-- [ ] `ecs/bench/` with `iter_simple` (hand loop, cursor, `each`, chunks; 10k and 1M); `tools/bench.vsh ecs` points at it, the spike suite renamed `ecs-spike`
-- [ ] The compile-cost generator ported to `ecs/bench/compile_cost.vsh` against `volery.ecs`; numbers in `ecs/README.md`
-- [ ] 11 tests (`lib.rs` 5, `query/fetch.rs` 3, `query/mod.rs` 2, `query/iter.rs` 1); spike: the iteration-tier tests, `test_many_rows_across_growth`
+- [x] `iter_mut()` cursor: per-row step from registers (items as `base + row`), table step out of line; same results as the spike's tiers (cursor 2.75× a hand loop at 10k)
+- [x] `iter_many(entities)` yields `!Item` per entity, `.matched()` keeps hits; `each(fn)`; `chunks()` / `chunks_mut()` (array views, `nogrow | nofree`); chunks reject `Added` / `Changed` and sparse-set fields (error); a `?&T` field yields an empty column where `T` is absent
+- [x] `ecs/bench/` with `iter_simple` (hand loop, cursor, `each`, chunks; 10k and 1M); `tools/bench.vsh ecs` points at it, the spike suite renamed `ecs-spike`
+- [x] The compile-cost generator ported to `ecs/bench/compile_cost.vsh` against `volery.ecs`; numbers in `ecs/README.md` (7.5 s debug, queries only)
+- [x] 11 tests (`lib.rs` 5, `query/fetch.rs` 3, `query/mod.rs` 2, `query/iter.rs` 1); spike: the iteration-tier tests, `test_many_rows_across_growth`
 
 **Verification:**
-- [ ] `v -W test ecs`; `v run tools/bench.vsh ecs`; `v run ecs/bench/compile_cost.vsh`
+- [x] `v -W test ecs`; `v run tools/bench.vsh ecs`; `v run ecs/bench/compile_cost.vsh`
 
 **Dependencies:** T5b
 **Files:** `ecs/iter.v`, `ecs/chunks.v`, `ecs/bench/main.v`, `ecs/bench/compile_cost.vsh`, `tools/bench.vsh`

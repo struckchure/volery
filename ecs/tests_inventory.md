@@ -345,18 +345,18 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `despawn_table_storage` | 406 | 2 | T4a | [x] |  |
 | `despawn_mixed_storage` | 420 | 2 | T4a | [x] |  |
 | `query_all` | 435 | 2 | T5a | [x] |  |
-| `query_all_for_each` | 455 | 2 | T5c | [ ] | adapted: for_each closure via each() |
+| `query_all_for_each` | 455 | 2 | T5c | [x] | adapted: for_each closure via each() |
 | `query_single_component` | 475 | 2 | T5a | [x] |  |
 | `stateful_query_handles_new_archetype` | 489 | 2 | T5a | [x] | query state picks up archetypes created after it |
-| `query_single_component_for_each` | 503 | 2 | T5c | [ ] | adapted: for_each via each() |
+| `query_single_component_for_each` | 503 | 2 | T5c | [x] | adapted: for_each via each() |
 | `par_for_each_dense` | 519 | 3 |  |  | par_iter (multi-threaded) |
 | `par_for_each_sparse` | 541 | 3 |  |  | par_iter (multi-threaded) |
 | `query_missing_component` | 561 | 2 | T5a | [x] |  |
 | `query_sparse_component` | 569 | 2 | T5a | [x] |  |
 | `query_filter_with` | 582 | 2 | T5a | [x] |  |
-| `query_filter_with_for_each` | 595 | 2 | T5c | [ ] | adapted: for_each via each() |
+| `query_filter_with_for_each` | 595 | 2 | T5c | [x] | adapted: for_each via each() |
 | `query_filter_with_sparse` | 609 | 2 | T5a | [x] |  |
-| `query_filter_with_sparse_for_each` | 623 | 2 | T5c | [ ] | adapted: for_each via each() |
+| `query_filter_with_sparse_for_each` | 623 | 2 | T5c | [x] | adapted: for_each via each() |
 | `query_filter_without` | 637 | 2 | T5a | [x] |  |
 | `query_optional_component_table` | 650 | 2 | T5a | [x] |  |
 | `query_optional_component_sparse` | 666 | 2 | T5a | [x] |  |
@@ -395,7 +395,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `query_filters_dont_collide_with_fetches` | 1532 | 2 | T5a | [x] | Changed[A] filter does not conflict with mut A |
 | `filtered_query_access` | 1538 | 2 | T5a | [x] | needs comparable FilteredAccess; filter reads join access |
 | `multiple_worlds_same_query_get` | 1557 | 2 | T5a | [x] | panics: query state used with another world (needs WorldId) |
-| `multiple_worlds_same_query_for_each` | 1567 | 2 | T5c | [ ] | panics: other world; adapted: for_each via each() |
+| `multiple_worlds_same_query_for_each` | 1567 | 2 | T5c | [x] | panics: other world; adapted: for_each via each() |
 | `resource_scope` | 1576 | n/a |  |  | resource_scope splits borrows; V holds resource_mut and world together |
 | `resource_scope_unwind` | 1589 | n/a |  |  | resource_scope with catch_unwind; borrow-splitting, no unwinding in V |
 | `resource_scope_resources_cleared` | 1608 | n/a |  |  | resource_scope borrow-splitting; no V counterpart |
@@ -591,10 +591,10 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `read_only_field_visibility` | 4489 | n/a |  |  | derived ReadOnly variant; D1 read-only fields replace it |
 | `world_query_metadata_collision` | 4515 | n/a |  |  | derive-macro name collision |
 | `test_entity_ref_query_with_ticks` | 4543 | 3 |  |  | EntityRef query term with Ref ticks |
-| `test_contiguous_query_data` | 4570 | 2 | T5c | [ ] | adapted: chunks()/chunks_mut() replace contiguous_iter |
-| `sparse_set_contiguous_query` | 4633 | 2 | T5c | [ ] | chunks must reject sparse-set queries (spec silent) |
+| `test_contiguous_query_data` | 4570 | 2 | T5c | [x] | adapted: chunks()/chunks_mut() replace contiguous_iter |
+| `sparse_set_contiguous_query` | 4633 | 2 | T5c | [x] | chunks must reject sparse-set queries (spec silent) |
 | `any_of_contiguous_test` | 4647 | 3 |  |  | AnyOf |
-| `option_contiguous_test` | 4686 | 2 | T5c | [ ] | adapted: chunks with ?&T field (spec silent on optional) |
+| `option_contiguous_test` | 4686 | 2 | T5c | [x] | adapted: chunks with ?&T field (spec silent on optional) |
 | `contiguous_par_iter_basic_test` | 4722 | 3 |  |  | par_iter (contiguous) |
 | `contiguous_par_iter_single_table_scheduling_test` | 4770 | 3 |  |  | par_iter batching |
 | `contiguous_par_iter_multi_table_scheduling_test` | 4819 | 3 |  |  | par_iter batching |
@@ -609,7 +609,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `query_iter_sort_after_next` | 3391 | 3 |  |  | query sort |
 | `query_iter_sort_after_next_dense` | 3421 | 3 |  |  | query sort |
 | `empty_query_iter_sort_after_next_does_not_panic` | 3450 | 3 |  |  | query sort |
-| `query_iter_cursor_state_non_empty_after_next` | 3475 | 2 | T5c | [ ] | adapted: assert cursor rows loaded after first next |
+| `query_iter_cursor_state_non_empty_after_next` | 3475 | 2 | T5c | [x] | adapted: assert cursor rows loaded after first next |
 | `query_iter_many_sorts` | 3509 | 3 |  |  | query sort on iter_many |
 | `query_iter_many_sort_doesnt_panic_after_next` | 3612 | 3 |  |  | query sort on iter_many |
 | `query_iter_many_sorts_duplicate_entities_no_ub` | 3637 | 3 |  |  | query sort on iter_many |
@@ -619,7 +619,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `query` | 145 | 2 | T5a | [x] |  |
-| `query_filtered_exactsizeiterator_len` | 162 | 2 | T5c | [ ] | adapted: drop iter_combinations; check len/count with nested Or |
+| `query_filtered_exactsizeiterator_len` | 162 | 2 | T5c | [x] | adapted: drop iter_combinations; check len/count with nested Or |
 | `query_iter_combinations` | 312 | 3 |  |  | iter_combinations |
 | `query_filtered_iter_combinations` | 355 | 3 |  |  | iter_combinations |
 | `query_iter_combinations_sparse` | 430 | 3 |  |  | iter_combinations |
@@ -629,7 +629,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `has_query` | 500 | 2 | T5a | [x] |  |
 | `self_conflicting_worldquery` | 518 | 2 | T5a | [x] | panics; two mut fields of one component (spec silent) |
 | `derived_worldqueries` | 531 | n/a |  |  | derive vs tuple equivalence; V has only struct queries |
-| `many_entities` | 715 | 2 | T5c | [ ] | iter_many yields Results in 0.20; spec says matches only |
+| `many_entities` | 715 | 2 | T5c | [x] | iter_many yields Results in 0.20; spec says matches only |
 | `mut_to_immut_query_methods_have_immut_item` | 757 | n/a |  |  | ReadOnly item type proof; D1 has one item struct |
 | `par_iter_mut_change_detection` | 794 | 3 |  |  | par_iter_mut change ticks regression |
 | `par_iter_many_unique_visits_each_listed_entity_once` | 822 | 3 |  |  | par_iter_many_unique |

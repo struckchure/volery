@@ -34,12 +34,12 @@ pub:
 }
 
 // QueryTerm is implemented by every wrapper and filter type. `reset` points
-// a wrapper at a row, `advance` moves it to the next one; filters do
-// nothing.
+// a wrapper at a row; `advance_by(n)` moves it `n` rows further along its
+// table; filters do nothing.
 pub interface QueryTerm {
 	term(mut w World, write bool) Term
 mut:
-	advance()
+	advance_by(n int)
 	reset(c ColumnView)
 }
 
@@ -58,8 +58,8 @@ pub:
 // With matches entities that have `T`.
 pub struct With[K] {}
 
-// advance does nothing: filters hold no per-row data.
-pub fn (mut _ With[K]) advance() {}
+// advance_by does nothing: filters hold no per-row data.
+pub fn (mut _ With[K]) advance_by(n int) {}
 
 // reset does nothing: filters hold no per-row data.
 pub fn (mut _ With[K]) reset(c ColumnView) {}
@@ -75,8 +75,8 @@ pub fn (_ With[K]) term(mut w World, write bool) Term {
 // Without matches entities that do not have `T`.
 pub struct Without[K] {}
 
-// advance does nothing: filters hold no per-row data.
-pub fn (mut _ Without[K]) advance() {}
+// advance_by does nothing: filters hold no per-row data.
+pub fn (mut _ Without[K]) advance_by(n int) {}
 
 // reset does nothing: filters hold no per-row data.
 pub fn (mut _ Without[K]) reset(c ColumnView) {}
@@ -92,8 +92,8 @@ pub fn (_ Without[K]) term(mut w World, write bool) Term {
 // Added matches rows whose `T` was added since the system last ran.
 pub struct Added[K] {}
 
-// advance does nothing: the row filter reads ticks separately.
-pub fn (mut _ Added[K]) advance() {}
+// advance_by does nothing: the row filter reads ticks separately.
+pub fn (mut _ Added[K]) advance_by(n int) {}
 
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Added[K]) reset(c ColumnView) {}
@@ -110,8 +110,8 @@ pub fn (_ Added[K]) term(mut w World, write bool) Term {
 // last ran.
 pub struct Changed[K] {}
 
-// advance does nothing: the row filter reads ticks separately.
-pub fn (mut _ Changed[K]) advance() {}
+// advance_by does nothing: the row filter reads ticks separately.
+pub fn (mut _ Changed[K]) advance_by(n int) {}
 
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Changed[K]) reset(c ColumnView) {}
@@ -137,8 +137,8 @@ pub fn (_ Changed[K]) term(mut w World, write bool) Term {
 //	}
 pub struct Or[N] {}
 
-// advance does nothing: the row filter reads ticks separately.
-pub fn (mut _ Or[N]) advance() {}
+// advance_by does nothing: the row filter reads ticks separately.
+pub fn (mut _ Or[N]) advance_by(n int) {}
 
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Or[N]) reset(c ColumnView) {}
@@ -165,8 +165,8 @@ pub:
 	value bool
 }
 
-// advance does nothing: `Has` is constant per archetype.
-pub fn (mut _ Has[K]) advance() {}
+// advance_by does nothing: `Has` is constant per archetype.
+pub fn (mut _ Has[K]) advance_by(n int) {}
 
 // reset records whether the entity has `T`.
 pub fn (mut h Has[K]) reset(c ColumnView) {

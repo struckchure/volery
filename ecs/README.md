@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes), T4a (world, bundles), T4b (resources), T4c (batch inserts, manual allocation, `WorldId`) T5a (queries) and T5b (access sets) done.
+Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes), T4a (world, bundles), T4b (resources), T4c (batch inserts, manual allocation, `WorldId`) T5a (queries), T5b (access sets) and T5c (iteration tiers, first numbers) done.
 
 ## Parity notes and divergences
 
@@ -45,3 +45,31 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 - **Queries** (T5a): `world.query[Q]()` returns a `QueryState[Q]`, used with a world argument (`qs.iter(w)`, `qs.get(w, e)`), as Bevy's `world.query::<D>()`; `qs.query(w)` gives the `Query[Q]` a system sees, bound to its world. Rust's `(data, filter)` pair is one struct (D1). A query panics when two fields alias a component one of them writes (B0001 inside one query; `try_query` returns the error) and when used with another world. Like Bevy, a query whose components are all table-stored is dense and walks tables, stepping pointers row by row; any other query walks archetypes and looks components up. Default query filters exclude disabling components the query does not mention (data, `With`, `Without` and `Has` mention; `?&T` does not). `QueryIter.collect()` stands in for Rust's iterator adaptors. `despawn_all[Q]` and `despawn_all_where[Q]` take a query struct. A query struct cannot be generic: V cannot evaluate `$if f.typ is QueryTerm` for a field of type `&K`.
 - **Generic parameter names** (T5a): V miscompiles a type argument named like its generic parameter across modules (a user struct `D` passed as `[D]`; pinned in `spikes/v_capabilities`). The ECS's generic parameters use letters Bevy's tests and examples never use as type names: `K` (component or bundle), `Q` (query), `H` (resource), `J` (container value), `N` (`Or` alternatives).
 - **Access sets** (T5b): `Access` and the filter clauses use a `ComponentIdSet` bitset, as Bevy, so they iterate in id order. `FilteredAccess` keeps filters in disjunctive normal form, so two queries with `Or` filters can be proved disjoint; conflict checks return the conflicting ids (or "all", for world access). `FilteredAccessSet` is a system's combined access (T7a uses it for B0001). V copies structs shallowly, so the clause operations copy bitsets where Bevy's `clone` would.
+- **Iteration tiers** (T5c): the cursor (`for mut m in q.iter_mut()`), `each` (Bevy's `for_each`) and chunks (Bevy's `contiguous_iter`, as `chunks()` / `chunks_mut()` returning per-table array views). Chunks need a dense query without `Added` / `Changed` and return an error otherwise (Bevy's `QueryNotDenseError`); a `?&T` field gives an empty column where the table lacks `T`. `iter_many` yields a `QueryManyItem` per listed entity (Bevy 0.20 yields `Result`s); `.matched()` keeps the items.
+
+## Benchmarks (T5c)
+
+`v run tools/bench.vsh ecs` (`-prod -nocache`, clang `-O3 -flto`), Apple M4, 2026-11-12. Bevy's `iter_simple` data (Transform `Mat4`, Position, Rotation, Velocity; `pos += vel`), median of 11 samples.
+
+| Benchmark | 10k | vs hand | 1M | vs hand |
+|---|---|---|---|---|
+| hand loop (two arrays) | 2.56 µs | 1× | 260 µs | 1× |
+| cursor (`iter_mut`) | 7.03 µs | **2.75×** | 729 µs | 2.80× |
+| `each` | 7.02 µs | 2.74× | 726 µs | 2.79× |
+| chunks (`chunks_mut`) | 2.93 µs | 1.14× | 343 µs | 1.32× |
+
+Phase 0's cursor was 7.8× (20.8 µs at 10k). Spec §6 targets: cursor ≤ 3× (met), chunks ≤ 1.3× (met at 10k, 1.32× at 1M, within noise of the target), trigger > 6× / > 2×.
+
+**What made the cursor fast.** The cursor is two-level (spec §3.5). Measured on the way, at 10k rows:
+
+| Change | Cursor |
+|---|---|
+| Phase 0 design: pointer fields bumped per row, slow path taking the cursor's address | 21.1 µs |
+| Slow path taking and returning the cursor by value | 31.0 µs (V heap-copies the receiver) |
+| Hot state split from a heap "cold" state; slow path through the cold pointer | 34.2 µs (the item's two pointers became one vector, stored and reloaded each row) |
+| Items built as `base + row` from a loop-invariant row-0 item | 9.0 µs |
+| No per-row entity store (`current_entity()` reads it on demand) | 7.1 µs |
+
+The rule that came out of it: the cursor's address must never escape the caller's loop (no `mut it.field` passed to a function, no slow path with a `&cursor` receiver), and nothing but the row may be carried from one row to the next. Then clang keeps the cursor in registers. `next`, `finish_row` and `fill_item` are the only per-query generic functions on the path; table entry and the general path (sparse components, row filters) are shared, non-generic code.
+
+**Compile cost** (`v run ecs/bench/compile_cost.vsh`: 100 "systems" of two queries each, 20 components; systems arrive in T7c, so each is a function running its queries): debug **7.52 s**, `-prod` 15.69 s (Phase 0: 15.8 s debug for the same shape with systems; target ≤ 10 s). Making the cold iterator path and item filling non-generic took it from 14.4 s to 7.5 s; V's monomorphisation and C generation scale with generic functions per query type.

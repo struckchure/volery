@@ -86,16 +86,16 @@ fn optional_ptr[K](_ ?&K, p voidptr) ?&K {
 	return unsafe { &K(p) }
 }
 
-// optional_next steps a `?&K` field to the next row; none stays none.
+// optional_add steps a `?&K` field `n` rows on; none stays none.
 @[inline]
-fn optional_next[K](o ?&K) ?&K {
+fn optional_add[K](o ?&K, n int) ?&K {
 	if p := o {
-		return unsafe { p + 1 }
+		return unsafe { p + n }
 	}
 	return none
 }
 
-// zeroed returns a zeroed `D`. Query structs hold `&K` fields, which V
+// zeroed returns a zeroed `Q`. Query structs hold `&K` fields, which V
 // will not default-initialise, so items start as zeroed memory and every
 // field is assigned before user code sees it.
 @[inline]
@@ -325,8 +325,49 @@ fn (plan &QueryPlan) view(w &World, s Slot, e Entity, loc EntityLocation, last_r
 	}
 }
 
-// fill_entity points every field of `item` at entity `e`'s components.
-fn fill_entity[Q](mut item Q, plan &QueryPlan, w &World, e Entity, loc EntityLocation, last_run u32, this_run u32) {
+// entity_views returns the column view of every slot for entity `e`
+// (non-generic: the generic part is `fill_item`).
+fn (plan &QueryPlan) entity_views(w &World, e Entity, loc EntityLocation, last_run u32, this_run u32) []ColumnView {
+	mut views := []ColumnView{cap: plan.slots.len}
+	for s in plan.slots {
+		if s.entity {
+			views << ColumnView{}
+		} else {
+			views << plan.view(w, s, e, loc, last_run, this_run)
+		}
+	}
+	return views
+}
+
+// table_views returns the column view of every slot at `row` of table `t`.
+fn (plan &QueryPlan) table_views(t &Table, row u32, last_run u32, this_run u32) []ColumnView {
+	mut views := []ColumnView{cap: plan.slots.len}
+	for s in plan.slots {
+		if !s.entity {
+			if col := t.get_column(s.id) {
+				views << ColumnView{
+					data:     col.ptr(row)
+					added:    unsafe { &col.added[row] }
+					changed:  unsafe { &col.changed[row] }
+					present:  true
+					last_run: last_run
+					this_run: this_run
+				}
+				continue
+			}
+		}
+		views << ColumnView{
+			data:     unsafe { nil }
+			last_run: last_run
+			this_run: this_run
+		}
+	}
+	return views
+}
+
+// fill_item points every field of `item` at its slot's view and writes
+// entity fields: the only per-query generic step of filling items.
+fn fill_item[Q](mut item Q, plan &QueryPlan, views []ColumnView, e Entity) {
 	mut fi := 0
 	$for f in Q.fields {
 		si := plan.field_slot[fi]
@@ -335,7 +376,7 @@ fn fill_entity[Q](mut item Q, plan &QueryPlan, w &World, e Entity, loc EntityLoc
 			item.$(f.name) = e
 		} $else {
 			if si >= 0 {
-				view := plan.view(w, plan.slots[si], e, loc, last_run, this_run)
+				view := views[si]
 				$if f.is_option {
 					item.$(f.name) = optional_ptr(item.$(f.name), view.data)
 				} $else $if f.typ is QueryTerm {
@@ -522,18 +563,6 @@ pub fn (mut q Query[Q]) iter_mut() QueryIter[Q] {
 	return q.cursor(true)
 }
 
-fn (mut q Query[Q]) cursor(mark bool) QueryIter[Q] {
-	q.plan.update(q.world)
-	return QueryIter[Q]{
-		plan:     q.plan
-		world:    q.world
-		item:     zeroed[Q]()
-		last_run: q.last_run
-		this_run: q.this_run
-		mark:     mark
-	}
-}
-
 // get returns `e`'s item, or `QueryEntityError` (`not_spawned`,
 // `query_does_not_match`).
 pub fn (mut q Query[Q]) get(e Entity) !Q {
@@ -563,7 +592,8 @@ fn (mut q Query[Q]) get_item(e Entity, mark bool) !Q {
 		}
 	}
 	mut item := zeroed[Q]()
-	fill_entity[Q](mut item, q.plan, q.world, e, loc, q.last_run, q.this_run)
+	fill_item[Q](mut item, q.plan, q.plan.entity_views(q.world, e, loc, q.last_run, q.this_run),
+		e)
 	if mark {
 		q.plan.mark_entity(mut q.world, e, loc, q.this_run)
 	}
@@ -660,164 +690,6 @@ pub fn (mut q Query[Q]) contains(e Entity) bool {
 	return true
 }
 
-// QueryIter is the cursor: `for m in q.iter() {}` or `for mut m in
-// q.iter_mut() {}`. A dense query walks matched tables, stepping every
-// pointer field by one element per row; any other query walks matched
-// archetypes and looks each entity's components up.
-pub struct QueryIter[Q] {
-mut:
-	plan     &QueryPlan
-	world    &World
-	item     Q
-	mi       int // next matched table or archetype
-	row      int = -1
-	len      int
-	table    &Table     = unsafe { nil }
-	arch     &Archetype = unsafe { nil }
-	last_run u32
-	this_run u32
-	mark     bool
-	// last_entity is the entity of the item `next` last returned.
-	last_entity Entity
-}
-
-// enter moves to the next non-empty matched table (dense) or archetype.
-fn (mut it QueryIter[Q]) enter() bool {
-	if it.plan.dense {
-		for it.mi < it.plan.matched_tables.len {
-			t := it.world.tables.get(it.plan.matched_tables[it.mi])
-			it.mi++
-			if t.entity_count() == 0 {
-				continue
-			}
-			it.table = t
-			it.len = int(t.entity_count())
-			it.row = 0
-			fill_table_row[Q](mut it.item, it.plan, t, 0, it.last_run, it.this_run)
-			return true
-		}
-		return false
-	}
-	for it.mi < it.plan.matched.len {
-		a := it.world.archetypes.get(it.plan.matched[it.mi])
-		it.mi++
-		if a.len() == 0 {
-			continue
-		}
-		it.arch = a
-		it.len = int(a.len())
-		it.row = 0
-		return true
-	}
-	return false
-}
-
-// fill_table_row points every field of `item` at `row` of table `t`.
-fn fill_table_row[Q](mut item Q, plan &QueryPlan, t &Table, row u32, last_run u32, this_run u32) {
-	mut fi := 0
-	$for f in Q.fields {
-		si := plan.field_slot[fi]
-		fi++
-		$if f.typ is Entity {
-		} $else {
-			if si >= 0 {
-				view := if col := t.get_column(plan.slots[si].id) {
-					ColumnView{
-						data:     col.ptr(row)
-						added:    unsafe { &col.added[row] }
-						changed:  unsafe { &col.changed[row] }
-						present:  true
-						last_run: last_run
-						this_run: this_run
-					}
-				} else {
-					ColumnView{
-						data:     unsafe { nil }
-						last_run: last_run
-						this_run: this_run
-					}
-				}
-				$if f.is_option {
-					item.$(f.name) = optional_ptr(item.$(f.name), view.data)
-				} $else $if f.typ is QueryTerm {
-					item.$(f.name).reset(view)
-				} $else {
-					item.$(f.name) = component_ptr(item.$(f.name), view.data)
-				}
-			}
-		}
-	}
-}
-
-// advance_item steps every per-row field to the next table row.
-fn (mut it QueryIter[Q]) advance_item() {
-	$for f in Q.fields {
-		$if f.typ is Entity {
-		} $else $if f.is_option {
-			it.item.$(f.name) = optional_next(it.item.$(f.name))
-		} $else $if f.typ is QueryTerm {
-			it.item.$(f.name).advance()
-		} $else {
-			it.item.$(f.name) = unsafe { it.item.$(f.name) + 1 }
-		}
-	}
-}
-
-// next yields the next matching row, or none at the end.
-pub fn (mut it QueryIter[Q]) next() ?Q {
-	for {
-		it.row++
-		if it.row >= it.len {
-			if !it.enter() {
-				return none
-			}
-		} else if it.plan.dense {
-			it.advance_item()
-		}
-		e, loc := it.current()
-		if !it.plan.dense {
-			fill_entity[Q](mut it.item, it.plan, it.world, e, loc, it.last_run, it.this_run)
-		}
-		if it.plan.row_filters.len > 0
-			&& !it.plan.row_passes(it.world, e, loc, it.last_run, it.this_run) {
-			continue
-		}
-		if it.mark {
-			it.plan.mark_entity(mut it.world, e, loc, it.this_run)
-		}
-		$for f in Q.fields {
-			$if f.typ is Entity {
-				it.item.$(f.name) = e
-			}
-		}
-		it.last_entity = e
-		return it.item
-	}
-	return none
-}
-
-// collect returns every remaining item (of a copy of the cursor).
-pub fn (it QueryIter[Q]) collect() []Q {
-	mut c := it
-	mut out := []Q{}
-	for {
-		item := c.next() or { break }
-		out << item
-	}
-	return out
-}
-
-// current returns the entity at the cursor and its location.
-fn (it &QueryIter[Q]) current() (Entity, EntityLocation) {
-	e := if it.plan.dense {
-		it.table.entities[it.row]
-	} else {
-		it.arch.entities[it.row].entity
-	}
-	loc := it.world.entities.get_spawned(e) or { panic(err) }
-	return e, loc
-}
-
 // QueryEntityErrorKind says why a query could not return an entity's item.
 pub enum QueryEntityErrorKind {
 	query_does_not_match
@@ -884,7 +756,7 @@ pub fn (mut w World) despawn_all[Q]() {
 	mut cursor := qs.iter(w)
 	for {
 		cursor.next() or { break }
-		doomed << cursor.last_entity
+		doomed << cursor.current_entity()
 	}
 	for e in doomed {
 		w.despawn(e)
@@ -900,7 +772,7 @@ pub fn (mut w World) despawn_all_where[Q](cond fn (Q) bool) {
 	for {
 		item := cursor.next() or { break }
 		if cond(item) {
-			doomed << cursor.last_entity
+			doomed << cursor.current_entity()
 		}
 	}
 	for e in doomed {

@@ -5,7 +5,7 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (spikes/ecs/bench), math (math/bench/math.v, T5b: the spec §6
+// Suites: ecs (ecs/bench, Phase 2), ecs-spike (spikes/ecs/bench, Phase 0), math (math/bench/math.v, T5b: the spec §6
 // set, SIMD-layout types against the generic f32 types), math-spike
 // (math/bench, T1), math-asm
 // (math/bench/asm.v, T5a: built twice, with assembly and with
@@ -17,7 +17,8 @@ import os
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
 const suites = {
-	'ecs':        'spikes/ecs/bench/main.v'
+	'ecs':        'ecs/bench/main.v'
+	'ecs-spike':  'spikes/ecs/bench/main.v'
 	'math-spike': 'math/bench/generic_spike.v'
 	'math-asm':   'math/bench/asm.v'
 	'math':       'math/bench/math.v'

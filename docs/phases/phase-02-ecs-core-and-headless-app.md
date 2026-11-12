@@ -269,7 +269,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T2 — Entities**: `Entity`, allocator with the 128-free reuse rule, ordering, `EntityHashMap` / `Set`, reservation; `entity/mod.rs` tests.
 - [x] **T3 — Storage and registration**: component registry (thin generic shim), tables with D7 column memory, sparse sets, archetypes and cached edges; storage tests.
 - [x] **T4 — World, bundles, resources**: spawn / insert / remove / take / despawn / `despawn_all[F]`, `@[ecs.Bundle]` flattening, resources as entities, `Disabled` and `DefaultQueryFilters`; `bundle/tests.rs`, `resource.rs`, `entity_disabling.rs`, world tests.
-- [ ] **T5 — Queries**: `QueryPlan`, terms, access sets and conflicts, `get`, `single`, `iter`, `iter_many`, chunks, `each`, two-level cursor; query tests.
+- [x] **T5 — Queries**: `QueryPlan`, terms, access sets and conflicts, `get`, `single`, `iter`, `iter_many`, chunks, `each`, two-level cursor; query tests.
 - [ ] **T6 — Change detection**: ticks, `Ref`, `Mut`, `Added`, `Changed`, tick clamping, resource ticks; `change_detection/mod.rs` tests and the spike's D9 tests.
 - [ ] **T7 — Systems and params**: `SystemParam`, `ecs.system[T]`, `Res`, `ResMut`, `Single`, `Populated`, `WorldAccess`, param groups, `@[optional]`, `run_system_once`, `EcsError` / `Skipped` and the default handler; param and system tests.
 - [ ] **T8 — Commands**: command queue in scanned memory, merged chains, entity commands, `queue`; `system/commands/mod.rs`, `world/command_queue.rs` tests.
