@@ -225,15 +225,15 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `entity_niche_optimization` | 1240 | n/a |  |  | Option niche layout |
-| `entity_bits_roundtrip` | 1245 | 2 | T2 | [ ] |  |
-| `entity_const` | 1257 | 2 | T2 | [ ] | adapted: const fns become plain calls; index stored inverted |
-| `entity_comparison` | 1280 | 2 | T2 | [ ] |  |
+| `entity_bits_roundtrip` | 1245 | 2 | T2 | [x] |  |
+| `entity_const` | 1257 | 2 | T2 | [x] | adapted: const fns become plain calls; index stored inverted |
+| `entity_comparison` | 1280 | 2 | T2 | [x] |  |
 | `entity_hash_keeps_similar_ids_together` | 1421 | n/a |  |  | EntityHash hasher; V maps keyed by to_bits |
 | `entity_hash_id_bitflip_affects_high_7_bits` | 1438 | n/a |  |  | EntityHash hasher; V maps keyed by to_bits |
-| `entity_generation_is_approximately_ordered` | 1457 | 2 | T2 | [ ] | spec gap: EntityGeneration cmp_approx, after_versions, DIFF_MAX |
-| `entity_debug` | 1475 | 2 | T2 | [ ] | PLACEHOLDER prints as PLACEHOLDER |
-| `entity_display` | 1486 | 2 | T2 | [ ] | adapted: padding via string interpolation |
-| `allocator` | 1503 | 2 | T2 | [ ] | needs alloc_many |
+| `entity_generation_is_approximately_ordered` | 1457 | 2 | T2 | [x] | spec gap: EntityGeneration cmp_approx, after_versions, DIFF_MAX |
+| `entity_debug` | 1475 | 2 | T2 | [x] | PLACEHOLDER prints as PLACEHOLDER |
+| `entity_display` | 1486 | 2 | T2 | [x] | adapted: padding via string interpolation |
+| `allocator` | 1503 | 2 | T2 | [x] | needs alloc_many |
 
 ## `entity/remote_allocator.rs`
 

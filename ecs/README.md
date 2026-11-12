@@ -2,7 +2,13 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 done (test inventory); the module code starts with T2.
+Status: T1 (test inventory) and T2 (entities) done.
+
+## Parity notes and divergences
+
+- **Entities** (T2): `Entity`, `EntityIndex` (stored inverted, like Bevy's `NonMaxU32`, so `to_bits` and ordering match) and `EntityGeneration` follow `entity/mod.rs`. Rust associated constants are module constants: `entity_placeholder`, `entity_generation_first`, `entity_generation_diff_max`. `cmp_approx` returns `ecs.Ordering`.
+- **Allocator** (T2): Bevy's single-threaded behaviour: freed entities wait in a 128-entry local buffer and become reusable, last in first out, only when the next free flushes it; `alloc_many` takes the end of the free list, then fresh indices. `free` is spelled `free_entity`, because V reserves `free` for destructors. The remote (cross-thread) allocator is Phase 3.
+- **`Entities`** (T2): `get_spawned` returns `InvalidEntityError` or `EntityValidButNotSpawnedError` with Bevy's messages. Bevy's `get` (`Result<Option<EntityLocation>>`) has no V equivalent (V has no option inside a result); callers use `get_spawned` and `contains`. The spawn/despawn tick and location tracking arrive with T6 and Phase 3.
 
 ## Bevy tests
 

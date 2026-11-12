@@ -33,13 +33,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** `Entity` (index + generation, Bevy's bit layout, ordering and display), the allocator with Bevy 0.20's reuse rule, reservation for commands, and entity hash collections.
 
 **Acceptance criteria:**
-- [ ] `Entity` with `index()`, `generation()`, `to_bits()`, `from_bits()`, `placeholder` (displays `PLACEHOLDER`), `str()` as Bevy (`5v0`, padding as Bevy); ordering by generation, then descending index; `EntityGeneration` `cmp_approx`, `after_versions`, `DIFF_MAX`
-- [ ] Allocator: freed indices reused only after 128 frees accumulate, last in first out; generations bump on free; `alloc_many`; `reserve` for commands, flushed before use
-- [ ] `EntityHashMap[V]` / `EntityHashSet` (wrappers over V maps keyed by `to_bits()`)
-- [ ] 7 tests (`entity/mod.rs`); spike: `test_freed_index_reused_with_new_generation` (adapted to the 128-free rule)
+- [x] `Entity` with `index()`, `generation()`, `to_bits()`, `from_bits()`, `placeholder` (displays `PLACEHOLDER`), `str()` as Bevy (`5v0`, padding as Bevy); ordering by generation, then descending index; `EntityGeneration` `cmp_approx`, `after_versions`, `DIFF_MAX`
+- [x] Allocator: freed indices reused only after 128 frees accumulate, last in first out; generations bump on free; `alloc_many`; `reserve` for commands, flushed before use
+- [x] `EntityHashMap[V]` / `EntityHashSet` (wrappers over V maps keyed by `to_bits()`); `Entities` meta (generation, location) with Bevy's `get_spawned` errors
+- [x] 7 tests (`entity/mod.rs`); spike: `test_freed_index_reused_with_new_generation` (adapted to the 128-free rule)
 
 **Verification:**
-- [ ] `V_MACOS_V3_NO_FALLBACK=1 v -W test ecs`
+- [x] `V_MACOS_V3_NO_FALLBACK=1 v -W test ecs`
 
 **Dependencies:** T1
 **Files:** `ecs/entity.v`, `ecs/allocator.v`, `ecs/entity_set.v`, `ecs/entity_test.v`
