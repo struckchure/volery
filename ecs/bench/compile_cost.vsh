@@ -3,8 +3,8 @@
 // compile_cost.vsh writes a program with 100 "systems", 200 query structs
 // and 20 component types into .cache/compile_cost_ecs/, then times a debug
 // build and a -prod build and reports binary sizes (spec §6: ≤ 10 s debug,
-// trigger 20 s; Phase 0 measured 15.8 s). Until systems exist (T7c), each
-// "system" is a function running its two queries on the world. Run with:
+// trigger 20 s; Phase 0 measured 15.8 s). Each system is a struct with two
+// query params, run once per frame. Run with:
 //
 //	v run ecs/bench/compile_cost.vsh
 import os
@@ -28,17 +28,17 @@ fn program() string {
 		e2 := (i + 11) % components
 		b << 'struct Q${i} {\n\ta &C${r}\nmut:\n\tb &C${w}\n}\n'
 		b << 'struct R${i} {\n\ta &C${e1}\n\tb &C${e2}\n}\n'
-		b << 'fn s${i}(mut w ecs.World) int {\n\tmut n := 0\n\tfor mut m in w.query[Q${i}]().iter_mut(mut w) {\n\t\tm.b.x += m.a.x\n\t}\n\tfor m in w.query[R${i}]().iter(w) {\n\t\tn += int(m.a.y + m.b.z)\n\t}\n\treturn n\n}\n'
+		b << 'struct S${i} {\nmut:\n\tq1 ecs.Query[Q${i}]\n\tq2 ecs.Query[R${i}]\n\tn  int\n}\n'
+		b << 'fn (mut s S${i}) run() ! {\n\tfor mut m in s.q1.iter_mut() {\n\t\tm.b.x += m.a.x\n\t}\n\tfor m in s.q2.iter() {\n\t\ts.n += int(m.a.y + m.b.z)\n\t}\n}\n'
 	}
-	b << 'fn main() {\n\tmut w := ecs.World.new()\n\tmut n := 0'
+	b << 'fn main() {\n\tmut w := ecs.World.new()\n\tmut systems := []ecs.SystemConfig{}'
 	for c in 0 .. components {
 		b << '\tw.spawn(C${c}{})'
 	}
-	b << '\tfor _ in 0 .. 3 {'
 	for i in 0 .. systems {
-		b << '\t\tn += s${i}(mut w)'
+		b << '\tsystems << ecs.system(S${i}{})'
 	}
-	b << '\t}\n\tprintln("ok \${n}")\n}\n'
+	b << '\tfor _ in 0 .. 3 {\n\t\tfor mut s in systems {\n\t\t\ts.system.run(mut w) or { panic(err) }\n\t\t}\n\t}\n\tprintln("ok")\n}\n'
 	return b.join('\n')
 }
 

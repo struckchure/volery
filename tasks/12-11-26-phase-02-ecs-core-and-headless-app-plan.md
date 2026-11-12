@@ -48,9 +48,9 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [ ] Review with you
 
 ### Part B: systems, commands, messages, schedules
-- [ ] T7a: System params
-- [ ] T7b: System access, `WorldAccess`, `SystemState`
-- [ ] T7c: System configs, `run_system_once`, errors and the default handler
+- [x] T7a: System params
+- [x] T7b: System access, `WorldAccess`, `SystemState`
+- [x] T7c: System configs, `run_system_once`, errors and the default handler
 - [ ] T8: Commands
 - [ ] T9: Messages
 - [ ] T10a: Labels, sets and the schedule graph

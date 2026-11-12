@@ -22,6 +22,7 @@ pub enum TermKind {
 	added   // `Added[K]`: required, row filter on ticks
 	changed // `Changed[K]`: required, row filter on ticks
 	or_     // `Or[N]`: any of the alternatives
+	and_    // a plain struct of filters inside an `Or`: all of them
 }
 
 // Term is one query field after classification.
@@ -143,17 +144,37 @@ pub fn (mut _ Or[N]) advance_by(n int) {}
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Or[N]) reset(c ColumnView) {}
 
-// term describes this field to `Query[D]`.
+// term describes this field to `Query[Q]`. A field of `N` that is a plain
+// struct of filters is one alternative needing all of them (a Rust tuple
+// inside `Or<(..)>`); an empty struct matches everything.
 pub fn (_ Or[N]) term(mut w World, write bool) Term {
 	s := N{}
 	mut alts := []Term{}
 	$for f in N.fields {
 		$if f.typ is QueryTerm {
 			alts << s.$(f.name).term(mut w, false)
+		} $else $if f.typ is $struct {
+			alts << group_term(mut w, s.$(f.name))
 		}
 	}
 	return Term{
 		kind: .or_
+		alts: alts
+	}
+}
+
+// group_term is the conjunction of the filter fields of `g`.
+fn group_term[G](mut w World, g G) Term {
+	mut alts := []Term{}
+	$for f in G.fields {
+		$if f.typ is QueryTerm {
+			alts << g.$(f.name).term(mut w, false)
+		} $else $if f.typ is $struct {
+			alts << group_term(mut w, g.$(f.name))
+		}
+	}
+	return Term{
+		kind: .and_
 		alts: alts
 	}
 }
@@ -188,5 +209,6 @@ fn term_matches(a &Archetype, t Term) bool {
 		.without { !a.contains(t.id) }
 		.opt, .has { true }
 		.or_ { t.alts.any(term_matches(a, it)) }
+		.and_ { t.alts.all(term_matches(a, it)) }
 	}
 }

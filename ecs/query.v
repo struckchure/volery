@@ -196,7 +196,7 @@ fn (mut plan QueryPlan) finish(mut w World, terms []Term, field_names []string) 
 				}
 			}
 			.or_ {
-				if t.alts.any(it.kind in [.added, .changed]) {
+				if t.alts.any(has_tick_filter(it)) {
 					plan.row_filters << RowFilter{
 						alts: t.alts
 					}
@@ -232,7 +232,7 @@ fn (mut plan QueryPlan) finish(mut w World, terms []Term, field_names []string) 
 }
 
 fn (plan &QueryPlan) term_is_dense(w &World, t Term) bool {
-	if t.kind == .or_ {
+	if t.kind in [.or_, .and_] {
 		return t.alts.all(plan.term_is_dense(w, it))
 	}
 	return w.components.info(t.id).storage == .table
@@ -389,32 +389,36 @@ fn fill_item[Q](mut item Q, plan &QueryPlan, views []ColumnView, e Entity) {
 	}
 }
 
+// has_tick_filter reports whether a term needs per-row tick checks.
+fn has_tick_filter(t Term) bool {
+	return t.kind in [.added, .changed] || (t.kind == .and_ && t.alts.any(has_tick_filter(it)))
+}
+
+// alt_passes checks one `Or` alternative for entity `e`.
+fn (plan &QueryPlan) alt_passes(w &World, arch &Archetype, e Entity, alt Term, last_run u32, this_run u32) bool {
+	return match alt.kind {
+		.added, .changed {
+			if ticks := w.ticks_by_id(e, alt.id) {
+				tick := if alt.kind == .added { ticks.added } else { ticks.changed }
+				tick_is_newer(tick, last_run, this_run)
+			} else {
+				false
+			}
+		}
+		.and_ {
+			alt.alts.all(plan.alt_passes(w, arch, e, it, last_run, this_run))
+		}
+		else {
+			term_matches(arch, alt)
+		}
+	}
+}
+
 // row_passes reports whether `e` passes the `Added` / `Changed` filters.
 fn (plan &QueryPlan) row_passes(w &World, e Entity, loc EntityLocation, last_run u32, this_run u32) bool {
 	arch := w.archetypes.get(loc.archetype_id)
 	for f in plan.row_filters {
-		mut ok := false
-		for alt in f.alts {
-			match alt.kind {
-				.added, .changed {
-					if ticks := w.ticks_by_id(e, alt.id) {
-						tick := if alt.kind == .added { ticks.added } else { ticks.changed }
-						if tick_is_newer(tick, last_run, this_run) {
-							ok = true
-						}
-					}
-				}
-				else {
-					if term_matches(arch, alt) {
-						ok = true
-					}
-				}
-			}
-			if ok {
-				break
-			}
-		}
-		if !ok {
+		if !f.alts.any(plan.alt_passes(w, arch, e, it, last_run, this_run)) {
 			return false
 		}
 	}

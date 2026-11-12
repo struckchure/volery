@@ -565,6 +565,11 @@ fn term_access(mut f FilteredAccess, t Term) {
 			// `add_component_read`); they are not `with` filters.
 			f.access.add_read(t.id)
 		}
+		.and_ {
+			for alt in t.alts {
+				term_access(mut f, alt)
+			}
+		}
 		.or_ {
 			mut either := FilteredAccess.matches_nothing()
 			for alt in t.alts {

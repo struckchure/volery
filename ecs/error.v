@@ -13,7 +13,8 @@ pub enum Severity {
 }
 
 // EcsError is the ECS's general error (Bevy's `BevyError`, D8): a message,
-// context lines added on the way up, a severity and an optional cause.
+// context lines added on the way up (oldest first), a severity and an
+// optional cause, matched with `is` (Bevy's `downcast_ref`).
 pub struct EcsError {
 	Error
 pub:
@@ -23,7 +24,77 @@ pub:
 	cause    ?IError
 }
 
-// msg returns the message.
+// msg returns the error as Bevy displays it (see `display`), without the
+// trailing newline.
 pub fn (e EcsError) msg() string {
-	return e.message
+	return e.display().trim_right('\n')
+}
+
+// display formats the error as Bevy does: the message; with one context
+// line, `context: message`; with more, the newest context, a blank line,
+// `Caused by:` and the older lines and the message, tab-indented.
+pub fn (e EcsError) display() string {
+	if e.context.len == 0 {
+		return '${e.message}\n'
+	}
+	if e.context.len == 1 {
+		return '${e.context[0].trim_space()}: ${e.message}\n'
+	}
+	mut out := '${e.context.last().trim_space()}\n\nCaused by:\n'
+	for i := e.context.len - 2; i >= 0; i-- {
+		out += '\t${e.context[i].trim_space()}\n'
+	}
+	out += '\t${e.message}\n'
+	return out
+}
+
+// has_cause reports whether the error was built from another error.
+pub fn (e EcsError) has_cause() bool {
+	return e.cause != none
+}
+
+// ecs_error makes an `EcsError` with a severity.
+pub fn ecs_error(severity Severity, message string) EcsError {
+	return EcsError{
+		message:  message
+		severity: severity
+	}
+}
+
+// with_context adds a context line to `err` (Bevy's `.context(..)`): an
+// `EcsError` keeps its message, severity and cause; any other error becomes
+// the cause of a new `EcsError`.
+pub fn with_context(err IError, context string) EcsError {
+	if err is EcsError {
+		mut ctx := err.context.clone()
+		ctx << context
+		return EcsError{
+			message:  err.message
+			context:  ctx
+			severity: err.severity
+			cause:    err.cause
+		}
+	}
+	return EcsError{
+		message: err.msg()
+		context: [context]
+		cause:   err
+	}
+}
+
+// ensure returns an `EcsError` with `message` (at `severity`, `.panic` by
+// default) when `cond` is false (Bevy's `ensure!`).
+pub fn ensure(cond bool, message string, severity Severity) ! {
+	if !cond {
+		return EcsError{
+			message:  message
+			severity: severity
+		}
+	}
+}
+
+// handler_message is the message the default error handler panics or logs
+// with (Bevy's handler: "Encountered an error in system `name`: …").
+pub fn handler_message(err IError, system string) string {
+	return 'Encountered an error in system `${system}`: ${err.msg()}'
 }

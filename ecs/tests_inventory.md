@@ -121,7 +121,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `change_expiration` | 70 | 2 | T7a | [ ] | adapted: struct system with @[optional] Single[Ref[C]]; MAX_CHANGE_AGE |
+| `change_expiration` | 70 | 2 | T7a | [x] | adapted: struct system with @[optional] Single[Ref[C]]; MAX_CHANGE_AGE |
 | `change_tick_wraparound` | 105 | 2 | T6 | [x] | needs settable world last_change_tick |
 | `change_tick_scan` | 122 | 2 | T6 | [x] | check_change_ticks clamps to MAX_CHANGE_AGE |
 | `mut_from_res_mut` | 152 | n/a |  |  | From<ResMut> for Mut conversion; trait impl |
@@ -257,12 +257,12 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `filtered_backtrace_test` | 720 | n/a |  |  | Rust backtrace filtering |
-| `downcasting` | 814 | 2 | T7c | [ ] | adapted: cause matched with `is` instead of downcast |
+| `downcasting` | 814 | 2 | T7c | [x] | adapted: cause matched with `is` instead of downcast |
 | `bevy_error_macro` | 834 | n/a |  |  | bevy_error! macro compile check |
 | `bevy_bail_macro` | 848 | n/a |  |  | bail! macro; V returns error directly |
-| `bevy_ensure_macro` | 869 | 2 | T7c | [ ] | adapted: ensure! as plain checks; default severity panic |
-| `context` | 895 | 2 | T7c | [ ] | context chaining and "Caused by:" display format |
-| `context_downcasting` | 925 | 2 | T7c | [ ] | adapted: context keeps cause matchable with `is` |
+| `bevy_ensure_macro` | 869 | 2 | T7c | [x] | adapted: ensure! as plain checks; default severity panic |
+| `context` | 895 | 2 | T7c | [x] | context chaining and "Caused by:" display format |
+| `context_downcasting` | 925 | 2 | T7c | [x] | adapted: context keeps cause matchable with `is` |
 
 ## `event/mod.rs`
 
@@ -777,9 +777,9 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `piped_system_panic_and_skip` | 520 | 3 |  |  | piping and In |
 | `piped_system_panic_and_panic` | 539 | 3 |  |  | piping and In |
 | `piped_system_skip_and_skip` | 557 | 3 |  |  | piping and In |
-| `function_system_validation_failure_is_error` | 636 | 2 | T7c | [ ] | run_system_once returns Failed on missing Res |
-| `function_system_validation_skip` | 648 | 2 | T7c | [ ] | run_system_once returns Skipped for Single |
-| `function_system_validation_success` | 660 | 2 | T7c | [ ] | struct system instead of fn |
+| `function_system_validation_failure_is_error` | 636 | 2 | T7c | [x] | run_system_once returns Failed on missing Res |
+| `function_system_validation_skip` | 648 | 2 | T7c | [x] | run_system_once returns Skipped for Single |
+| `function_system_validation_success` | 660 | 2 | T7c | [x] | struct system instead of fn |
 | `adapter_system_validation_failure` | 670 | 3 |  |  | system.map adapter (piping family) |
 | `adapter_system_validation_skip` | 684 | 3 |  |  | system.map adapter (piping family) |
 | `pipe_system_validation_failure_in_first` | 698 | 3 |  |  | piping and In |
@@ -792,7 +792,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `dyn_system_param_validation_skip` | 796 | 3 |  |  | DynSystemParam, SystemParamBuilder |
 | `dyn_system_param_validation_success` | 809 | 3 |  |  | DynSystemParam, SystemParamBuilder |
 | `exclusive_system_validation_failure` | 823 | n/a |  |  | exclusive param besides World; Volery allows only WorldAccess |
-| `exclusive_system_validation_success` | 835 | 2 | T7c | [ ] | Local becomes struct field beside WorldAccess |
+| `exclusive_system_validation_success` | 835 | 2 | T7c | [x] | Local becomes struct field beside WorldAccess |
 | `validation_skips_system_in_schedule_singlethreaded` | 847 | 2 | T10b | [ ] | Skipped system body not run |
 | `validation_skips_system_in_schedule_multithreaded` | 854 | 2 | T10b | [ ] | adapted: run on single-threaded executor |
 | `param_set_validation_skip` | 882 | n/a |  |  | ParamSet left out in V |
@@ -841,7 +841,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `run_system` | 97 | 2 | T10b | [ ] | closure system becomes struct with tag field |
 | `run_exclusive_system` | 110 | 2 | T10b | [ ] | exclusive system via WorldAccess field |
 | `exclusive_system_change_detection` | 123 | 2 | T10b | [ ] | exclusive system sees resource change ticks |
-| `failed_systems_should_update_change_ticks` | 149 | 2 | T7c | [ ] | ticks advance even when run() returns error |
+| `failed_systems_should_update_change_ticks` | 149 | 2 | T7c | [x] | ticks advance even when run() returns error |
 | `parallel_execution` | 173 | 3 |  |  | multi-threaded executor, task pool barrier |
 | `order_systems` | 199 | 2 | T10a | [ ] | before/after, in_set, configure_sets after first run |
 | `order_exclusive_systems` | 237 | 2 | T10a | [ ] | ordering exclusive systems |
@@ -1040,17 +1040,17 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `check_default_access` | 303 | 2 | T7b | [ ] | adapted: system access kinds none/shared/exclusive |
-| `check_shared_access` | 320 | 2 | T7b | [ ] | adapted: system access kinds none/shared/exclusive |
-| `check_exclusive_access` | 339 | 2 | T7b | [ ] | adapted: WorldAccess in mut: = exclusive |
-| `check_compatibility` | 358 | 2 | T7b | [ ] | exclusive system conflicts with any shared access |
-| `conflict_reporting` | 382 | 2 | T7b | [ ] | exclusive vs shared reports all-conflict |
-| `require_shared_access_panics_on_exclusive` | 416 | 2 | T7b | [ ] | panics; exclusive plus other params rejected at init |
-| `require_exclusive_access_panics_on_shared` | 423 | 2 | T7b | [ ] | panics; exclusive plus other params rejected at init |
-| `require_exclusive_access_panics_on_exclusive` | 430 | 2 | T7b | [ ] | panics; two WorldAccess fields rejected at init |
-| `try_add_returns_correctly` | 436 | 2 | T7b | [ ] | adding query access to exclusive system errors |
-| `conversion_to_access_sets` | 451 | 2 | T7b | [ ] | exclusive access converts to write-all set |
-| `extending_access` | 482 | 2 | T7b | [ ] | param group access union |
+| `check_default_access` | 303 | 2 | T7b | [x] | adapted: system access kinds none/shared/exclusive |
+| `check_shared_access` | 320 | 2 | T7b | [x] | adapted: system access kinds none/shared/exclusive |
+| `check_exclusive_access` | 339 | 2 | T7b | [x] | adapted: WorldAccess in mut: = exclusive |
+| `check_compatibility` | 358 | 2 | T7b | [x] | exclusive system conflicts with any shared access |
+| `conflict_reporting` | 382 | 2 | T7b | [x] | exclusive vs shared reports all-conflict |
+| `require_shared_access_panics_on_exclusive` | 416 | 2 | T7b | [x] | panics; exclusive plus other params rejected at init |
+| `require_exclusive_access_panics_on_shared` | 423 | 2 | T7b | [x] | panics; exclusive plus other params rejected at init |
+| `require_exclusive_access_panics_on_exclusive` | 430 | 2 | T7b | [x] | panics; two WorldAccess fields rejected at init |
+| `try_add_returns_correctly` | 436 | 2 | T7b | [x] | adding query access to exclusive system errors |
+| `conversion_to_access_sets` | 451 | 2 | T7b | [x] | exclusive access converts to write-all set |
+| `extending_access` | 482 | 2 | T7b | [x] | param group access union |
 
 ## `system/builder.rs`
 
@@ -1126,12 +1126,12 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `simple_system` | 472 | 2 | T7c | [ ] | spec gap: run a built system directly (initialize/run) |
-| `get_many_is_ordered` | 497 | 2 | T7a | [ ] | get_many / get_many_mut ordered; get_many not listed |
-| `or_param_set_system` | 550 | 2 | T7a | [ ] | adapted: two read-only queries instead of ParamSet |
-| `changed_resource_system` | 578 | 2 | T7a | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
-| `option_has_no_filter_with` | 629 | 2 | T7a | [ ] | panics B0001; ?&A adds no With<A> |
-| `option_doesnt_remove_unrelated_filter_with` | 636 | 2 | T7a | [ ] | &A field keeps With<A> despite ?&A |
+| `simple_system` | 472 | 2 | T7c | [x] | spec gap: run a built system directly (initialize/run) |
+| `get_many_is_ordered` | 497 | 2 | T7a | [x] | get_many / get_many_mut ordered; get_many not listed |
+| `or_param_set_system` | 550 | 2 | T7a | [x] | adapted: two read-only queries instead of ParamSet |
+| `changed_resource_system` | 578 | 2 | T10b | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
+| `option_has_no_filter_with` | 629 | 2 | T7a | [x] | panics B0001; ?&A adds no With<A> |
+| `option_doesnt_remove_unrelated_filter_with` | 636 | 2 | T7a | [x] | &A field keeps With<A> despite ?&A |
 | `any_of_working` | 643 | 3 |  |  | AnyOf query term |
 | `any_of_with_and_without_common` | 650 | 3 |  |  | AnyOf query term |
 | `any_of_with_mut_and_ref` | 658 | 3 |  |  | AnyOf query term |
@@ -1144,54 +1144,54 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `any_of_has_filter_with_when_both_have_it` | 711 | 3 |  |  | AnyOf query term |
 | `any_of_doesnt_remove_unrelated_filter_with` | 718 | 3 |  |  | AnyOf query term |
 | `any_of_and_without` | 725 | 3 |  |  | AnyOf query term |
-| `or_has_no_filter_with` | 733 | 2 | T7a | [ ] | panics B0001; Or filter disjointness |
-| `or_has_filter_with_when_both_have_it` | 740 | 2 | T7a | [ ] | Or(With A, With A) still disjoint from Without A |
-| `or_has_filter_with` | 747 | 2 | T7a | [ ] | Or disjoint from Without both |
-| `or_expanded_with_and_without_common` | 758 | 2 | T7a | [ ] | With + Or expansion disjoint via common With |
-| `or_expanded_nested_with_and_without_common` | 765 | 2 | T7a | [ ] | nested Or expansion (DNF) disjointness |
-| `or_expanded_nested_with_and_disjoint_without` | 777 | 2 | T7a | [ ] | panics B0001; nested Or expansion |
-| `or_expanded_nested_or_with_and_disjoint_without` | 789 | 2 | T7a | [ ] | panics B0001; nested Or in Or |
-| `or_expanded_nested_with_and_common_nested_without` | 800 | 2 | T7a | [ ] | Or-of-Without vs Or-of-With disjointness |
-| `or_with_without_and_compatible_with_without` | 811 | 2 | T7a | [ ] | Or with Without in filter clause |
-| `with_and_disjoint_or_empty_without` | 823 | 2 | T7a | [ ] | panics B0001; Or with empty clause |
-| `or_expanded_with_and_disjoint_nested_without` | 831 | 2 | T7a | [ ] | panics B0001; Or vs Or disjointness |
-| `or_expanded_nested_with_and_disjoint_nested_without` | 843 | 2 | T7a | [ ] | panics B0001; nested Or vs Or |
-| `or_doesnt_remove_unrelated_filter_with` | 854 | 2 | T7a | [ ] | Or plus With keeps With disjointness |
-| `conflicting_query_mut_system` | 862 | 2 | T7a | [ ] | panics B0001; two mut queries |
-| `disjoint_query_mut_system` | 870 | 2 | T7a | [ ] | With/Without makes queries disjoint |
-| `disjoint_query_mut_read_component_system` | 878 | 2 | T7a | [ ] | &B data implies With<B> for disjointness |
-| `conflicting_query_immut_system` | 887 | 2 | T7a | [ ] | panics B0001; read vs write |
-| `changed_trackers_or_conflict` | 896 | 2 | T7a | [ ] | panics; Changed in Or reads component |
+| `or_has_no_filter_with` | 733 | 2 | T7a | [x] | panics B0001; Or filter disjointness |
+| `or_has_filter_with_when_both_have_it` | 740 | 2 | T7a | [x] | Or(With A, With A) still disjoint from Without A |
+| `or_has_filter_with` | 747 | 2 | T7a | [x] | Or disjoint from Without both |
+| `or_expanded_with_and_without_common` | 758 | 2 | T7a | [x] | With + Or expansion disjoint via common With |
+| `or_expanded_nested_with_and_without_common` | 765 | 2 | T7a | [x] | nested Or expansion (DNF) disjointness |
+| `or_expanded_nested_with_and_disjoint_without` | 777 | 2 | T7a | [x] | panics B0001; nested Or expansion |
+| `or_expanded_nested_or_with_and_disjoint_without` | 789 | 2 | T7a | [x] | panics B0001; nested Or in Or |
+| `or_expanded_nested_with_and_common_nested_without` | 800 | 2 | T7a | [x] | Or-of-Without vs Or-of-With disjointness |
+| `or_with_without_and_compatible_with_without` | 811 | 2 | T7a | [x] | Or with Without in filter clause |
+| `with_and_disjoint_or_empty_without` | 823 | 2 | T7a | [x] | panics B0001; Or with empty clause |
+| `or_expanded_with_and_disjoint_nested_without` | 831 | 2 | T7a | [x] | panics B0001; Or vs Or disjointness |
+| `or_expanded_nested_with_and_disjoint_nested_without` | 843 | 2 | T7a | [x] | panics B0001; nested Or vs Or |
+| `or_doesnt_remove_unrelated_filter_with` | 854 | 2 | T7a | [x] | Or plus With keeps With disjointness |
+| `conflicting_query_mut_system` | 862 | 2 | T7a | [x] | panics B0001; two mut queries |
+| `disjoint_query_mut_system` | 870 | 2 | T7a | [x] | With/Without makes queries disjoint |
+| `disjoint_query_mut_read_component_system` | 878 | 2 | T7a | [x] | &B data implies With<B> for disjointness |
+| `conflicting_query_immut_system` | 887 | 2 | T7a | [x] | panics B0001; read vs write |
+| `changed_trackers_or_conflict` | 896 | 2 | T7a | [x] | panics; Changed in Or reads component |
 | `nested_query_conflicts_with_main_query` | 905 | 3 |  |  | NestedQuery query term |
 | `nested_query_conflicts_with_earlier_query` | 914 | 3 |  |  | NestedQuery query term |
 | `nested_query_conflicts_with_later_query` | 923 | 3 |  |  | NestedQuery query term |
 | `query_set_system` | 931 | n/a |  |  | ParamSet; V uses union of accesses |
 | `conflicting_query_with_query_set_system` | 939 | n/a |  |  | ParamSet conflict; no ParamSet in V |
 | `conflicting_query_sets_system` | 948 | n/a |  |  | ParamSet conflict; no ParamSet in V |
-| `conflicting_system_resources` | 970 | 2 | T7a | [ ] | panics B0001-style; Res vs ResMut same resource |
-| `conflicting_system_resources_reverse_order` | 977 | 2 | T7a | [ ] | panics; Res vs ResMut reverse order |
-| `conflicting_system_resources_multiple_mutable` | 984 | 2 | T7a | [ ] | panics; two ResMut same resource |
-| `nonconflicting_system_resources` | 990 | 2 | T7a | [ ] | adapted: local fields alongside ResMut, no conflict |
-| `local_system` | 996 | 2 | T7a | [ ] | spec gap: local state initialised from world (FromWorld) |
+| `conflicting_system_resources` | 970 | 2 | T7a | [x] | panics B0001-style; Res vs ResMut same resource |
+| `conflicting_system_resources_reverse_order` | 977 | 2 | T7a | [x] | panics; Res vs ResMut reverse order |
+| `conflicting_system_resources_multiple_mutable` | 984 | 2 | T7a | [x] | panics; two ResMut same resource |
+| `nonconflicting_system_resources` | 990 | 2 | T7a | [x] | adapted: local fields alongside ResMut, no conflict |
+| `local_system` | 996 | 2 | T7a | [x] | spec gap: local state initialised from world (FromWorld) |
 | `non_send_option_system` | 1034 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
 | `non_send_system` | 1064 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
 | `removal_tracking` | 1087 | 3 |  |  | RemovedComponents removal detection |
-| `world_collections_system` | 1161 | 2 | T7b | [ ] | adapted: read-only WorldAccess for archetype/bundle metadata |
-| `get_system_conflicts` | 1205 | 2 | T7a | [ ] | access get_conflicts between two systems |
-| `query_is_empty` | 1223 | 2 | T7a | [ ] | is_empty with and without filters |
+| `world_collections_system` | 1161 | 2 | T7b | [x] | adapted: read-only WorldAccess for archetype/bundle metadata |
+| `get_system_conflicts` | 1205 | 2 | T7a | [x] | access get_conflicts between two systems |
+| `query_is_empty` | 1223 | 2 | T7a | [x] | is_empty with and without filters |
 | `can_have_16_parameters` | 1247 | n/a |  |  | function arity limit; struct fields unlimited |
-| `read_system_state` | 1294 | 2 | T7c | [ ] | adapted: param fetch outside schedule; ParamSet dropped; SystemState gap |
-| `write_system_state` | 1320 | 2 | T7c | [ ] | adapted: SystemState-style fetch with ResMut, @[optional] Single |
-| `system_state_change_detection` | 1347 | 2 | T7b | [ ] | spec gap: persistent SystemState across fetches for Changed |
+| `read_system_state` | 1294 | 2 | T7c | [x] | adapted: param fetch outside schedule; ParamSet dropped; SystemState gap |
+| `write_system_state` | 1320 | 2 | T7c | [x] | adapted: SystemState-style fetch with ResMut, @[optional] Single |
+| `system_state_change_detection` | 1347 | 2 | T7b | [x] | spec gap: persistent SystemState across fetches for Changed |
 | `system_state_spawned` | 1374 | 3 |  |  | Spawned filter / SpawnDetails |
-| `system_state_invalid_world` | 1394 | 2 | T7c | [ ] | panics; state used with a different World (WorldId check) |
-| `system_state_archetype_update` | 1402 | 2 | T7b | [ ] | query sees archetypes created after init |
+| `system_state_invalid_world` | 1394 | 2 | T7c | [x] | panics; state used with a different World (WorldId check) |
+| `system_state_archetype_update` | 1402 | 2 | T7b | [x] | query sees archetypes created after init |
 | `long_life_test` | 1438 | n/a |  |  | lifetimes ('w data outliving state) |
-| `immutable_mut_test` | 1476 | 2 | T7a | [ ] | iter and iter_mut on a mut query |
+| `immutable_mut_test` | 1476 | 2 | T7a | [x] | iter and iter_mut on a mut query |
 | `convert_mut_to_immut` | 1501 | n/a |  |  | as_readonly type conversion; mut: section decides access |
 | `commands_param_set` | 1639 | 2 | T8 | [ ] | adapted: two Commands fields instead of ParamSet |
-| `into_iter_impl` | 1658 | 2 | T7a | [ ] | iter_mut writes then iter reads |
-| `assert_system_does_not_conflict` | 1674 | 2 | T7a | [ ] | panics B0001; same component written twice in one query |
+| `into_iter_impl` | 1658 | 2 | T7a | [x] | iter_mut writes then iter reads |
+| `assert_system_does_not_conflict` | 1674 | 2 | T7a | [x] | panics B0001; same component written twice in one query |
 | `assert_world_and_entity_mut_system_does_conflict_first` | 1681 | 3 |  |  | EntityMut query term |
 | `assert_world_and_entity_mut_system_does_conflict_second` | 1688 | 3 |  |  | EntityMut query term |
 | `assert_entity_ref_and_entity_mut_system_does_conflict` | 1695 | 3 |  |  | EntityRef / EntityMut query terms |
@@ -1204,8 +1204,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `assert_systems` | 1744 | n/a |  |  | compile check of map/pipe/IntoSystem impls |
 | `pipe_change_detection` | 1796 | 3 |  |  | piping and In inputs |
 | `test_combinator_clone` | 1872 | 3 |  |  | run conditions (distributive_run_if, or_eager) |
-| `simple_fallible_system` | 1905 | 2 | T7c | [ ] | panics via default handler; message names the system |
-| `simple_fallible_exclusive_system` | 1920 | 2 | T7c | [ ] | panics via default handler; exclusive system error |
+| `simple_fallible_system` | 1905 | 2 | T7c | [x] | panics via default handler; message names the system |
+| `simple_fallible_exclusive_system` | 1920 | 2 | T7c | [x] | panics via default handler; exclusive system error |
 | `nondiverging_never_trait_impls` | 1944 | n/a |  |  | compile check: never-type trait impls, closures |
 | `with_input` | 1983 | 3 |  |  | In / InMut inputs, with_input |
 | `with_input_from` | 1996 | 3 |  |  | InMut inputs, with_input_from |
@@ -1228,10 +1228,10 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `run_system_once` | 415 | 3 |  |  | In input and system output (run_system_once_with) |
-| `run_two_systems` | 438 | 2 | T7c | [ ] | run_system_once twice |
-| `command_processing` | 456 | 2 | T7c | [ ] | run_system_once applies commands |
+| `run_two_systems` | 438 | 2 | T7c | [x] | run_system_once twice |
+| `command_processing` | 456 | 2 | T8 | [ ] | run_system_once applies commands |
 | `non_send` | 464 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
-| `run_system_once_invalid_params` | 477 | 2 | T7c | [ ] | error instead of panic: missing Res, "Resource does not exist" |
+| `run_system_once_invalid_params` | 477 | 2 | T7c | [x] | error instead of panic: missing Res, "Resource does not exist" |
 
 ## `system/system_name.rs`
 
@@ -1253,7 +1253,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `system_param_generic_bounds` | 2904 | n/a |  |  | SystemParam derive generic bounds |
 | `system_param_flexibility` | 2921 | n/a |  |  | SystemParam derive with generics, lifetimes |
 | `system_param_const_generics` | 2944 | n/a |  |  | SystemParam derive const generics |
-| `system_param_field_limit` | 2958 | 2 | T7a | [ ] | param group with 17 fields, distinct types |
+| `system_param_field_limit` | 2958 | 2 | T7a | [x] | param group with 17 fields, distinct types |
 | `system_param_phantom_data` | 2989 | n/a |  |  | SystemParam derive PhantomData |
 | `system_param_struct_variants` | 3002 | n/a |  |  | SystemParam derive unit/tuple structs |
 | `system_param_private_fields` | 3022 | n/a |  |  | SystemParam derive privacy |
@@ -1263,28 +1263,28 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `non_sync_local` | 3081 | n/a |  |  | Sync bound on Local |
 | `param_set_non_send_first` | 3094 | n/a |  |  | ParamSet with NonSend |
 | `param_set_non_send_second` | 3109 | n/a |  |  | ParamSet with NonSendMut |
-| `missing_resource_error` | 3132 | 2 | T7c | [ ] | panics: missing Res fails param validation |
-| `missing_message_error` | 3146 | 2 | T7c | [ ] | panics: MessageReader without add_message |
-| `test_exclusive_system_params` | 3161 | 2 | T7a | [ ] | WorldAccess in mut: with local state field |
-| `mutable_world_conflicts_with_commands_first` | 3187 | 2 | T7a | [ ] | panics: WorldAccess with Commands rejected at init |
-| `mutable_world_conflicts_with_commands_second` | 3194 | 2 | T7a | [ ] | panics: WorldAccess with Commands rejected (other order) |
+| `missing_resource_error` | 3132 | 2 | T7c | [x] | panics: missing Res fails param validation |
+| `missing_message_error` | 3146 | 2 | T9 | [ ] | panics: MessageReader without add_message |
+| `test_exclusive_system_params` | 3161 | 2 | T7a | [x] | WorldAccess in mut: with local state field |
+| `mutable_world_conflicts_with_commands_first` | 3187 | 2 | T8 | [ ] | panics: WorldAccess with Commands rejected at init |
+| `mutable_world_conflicts_with_commands_second` | 3194 | 2 | T8 | [ ] | panics: WorldAccess with Commands rejected (other order) |
 | `mutable_world_conflicts_with_entities_first` | 3201 | n/a |  |  | &Entities metadata param; no V counterpart |
 | `mutable_world_conflicts_with_entities_second` | 3208 | n/a |  |  | &Entities metadata param; no V counterpart |
 | `mutable_world_conflicts_with_archetypes` | 3215 | n/a |  |  | &Archetypes metadata param; no V counterpart |
 | `mutable_world_conflicts_with_components` | 3222 | n/a |  |  | &Components metadata param; no V counterpart |
 | `mutable_world_conflicts_with_entity_allocator` | 3229 | n/a |  |  | &EntityAllocator metadata param; no V counterpart |
 | `mutable_world_conflicts_with_bundles` | 3236 | n/a |  |  | &Bundles metadata param; no V counterpart |
-| `mutable_world_conflicts_with_immutable_world` | 3243 | 2 | T7a | [ ] | panics: mut WorldAccess with read WorldAccess rejected |
+| `mutable_world_conflicts_with_immutable_world` | 3243 | 2 | T7a | [x] | panics: mut WorldAccess with read WorldAccess rejected |
 | `mutable_world_conflicts_with_deferred_world` | 3250 | 3 |  |  | DeferredWorld param |
 | `mutable_world_with_query_and_system_state_works` | 3256 | n/a |  |  | &mut QueryState / SystemState params; local fields instead |
 | `mutable_world_param_set_works` | 3262 | n/a |  |  | ParamSet of &mut World |
 | `mutable_world_param_set_conflicts_outside` | 3269 | n/a |  |  | ParamSet of &mut World |
 | `mutable_world_param_set_conflicts_outside_reverse` | 3276 | n/a |  |  | ParamSet of &mut World |
 | `mutable_world_conflicts_with_optional_entities` | 3283 | n/a |  |  | &Entities metadata param; no V counterpart |
-| `mutable_world_conflicts_with_optional_query` | 3290 | 2 | T7a | [ ] | panics B0002: WorldAccess with @[optional] Query |
-| `mutable_world_conflicts_with_query` | 3299 | 2 | T7a | [ ] | panics B0002: WorldAccess with Query |
-| `mutable_world_conflicts_with_empty_query` | 3308 | 2 | T7a | [ ] | panics B0002: WorldAccess with empty Query |
-| `metadata_readers_work` | 3314 | 2 | T7a | [ ] | adapted: read WorldAccess + Commands; drop DeferredWorld, metadata |
+| `mutable_world_conflicts_with_optional_query` | 3290 | 2 | T7a | [x] | panics B0002: WorldAccess with @[optional] Query |
+| `mutable_world_conflicts_with_query` | 3299 | 2 | T7a | [x] | panics B0002: WorldAccess with Query |
+| `mutable_world_conflicts_with_empty_query` | 3308 | 2 | T7a | [x] | panics B0002: WorldAccess with empty Query |
+| `metadata_readers_work` | 3314 | 2 | T8 | [ ] | adapted: read WorldAccess + Commands; drop DeferredWorld, metadata |
 | `query_and_query_state_works` | 3341 | n/a |  |  | &mut QueryState as param; no V counterpart |
 | `exclusive_systems_are_non_send` | 3355 | n/a |  |  | is_send on exclusive systems; NonSend flag |
 
@@ -1422,8 +1422,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `world_ids_unique` | 109 | 2 | T4c | [x] | spec gap: WorldId, unique per World |
-| `world_id_system_param` | 123 | 2 | T7a | [ ] | adapted: run_system_once instead of register_system; WorldId param |
-| `world_id_cannot_be_exclusive_system_param` | 136 | 2 | T7a | [ ] | panics: WorldAccess with another param rejected |
+| `world_id_system_param` | 123 | 2 | T7a | [x] | adapted: run_system_once instead of register_system; WorldId param |
+| `world_id_cannot_be_exclusive_system_param` | 136 | 2 | T7a | [x] | panics: WorldAccess with another param rejected |
 
 ## `world/mod.rs`
 

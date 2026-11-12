@@ -9,6 +9,7 @@ __global volery_ecs_max_world_id = u64(0)
 // world/identifier.rs). Queries and system states remember the world they
 // were made for and panic when used with another.
 pub struct WorldId {
+mut:
 	id u64
 }
 

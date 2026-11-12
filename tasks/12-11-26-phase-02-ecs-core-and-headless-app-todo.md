@@ -214,13 +214,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The `SystemParam` interface and every Phase 2 param.
 
 **Acceptance criteria:**
-- [ ] `SystemParam` (`init_param`, `fetch_param`, access reporting); field classification once per system type into a non-generic `SystemMeta`
-- [ ] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `WorldId`, param groups, local-state fields (initialised with `from_world` when the type has it), `@[optional]` params; a missing resource is a validation failure with Bevy's message
-- [ ] Conflicts between params rejected at init with both field names (B0001, from T5b's conflict lists)
-- [ ] 45 tests (`system/mod.rs` 33, `system/system_param.rs` 9, `world/identifier.rs` 2, `change_detection/mod.rs` 1); spike: the D1 system tests
+- [x] `SystemParam` (`init_param`, `fetch_param`, access reporting); field classification once per system type into a non-generic `SystemMeta`
+- [x] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `WorldId`, param groups, local-state fields (initialised with `from_world` when the type has it), `@[optional]` params; a missing resource is a validation failure with Bevy's message
+- [x] Conflicts between params rejected at init with both field names (B0001, from T5b's conflict lists)
+- [x] 41 tests (the three needing `Commands` moved to T8, `changed_resource_system` to T10b); spike: the D1 system tests
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T6
 **Files:** `ecs/system_param.v`, `ecs/params.v`, `ecs/system_param_test.v`
@@ -231,12 +231,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Exclusive and read-all world access, and running params outside a schedule.
 
 **Acceptance criteria:**
-- [ ] System access is none / shared / exclusive; `ecs.WorldAccess` in `mut:` is exclusive and rejects every other param (including `@[optional]` and empty queries) and a second `WorldAccess`; read-only `WorldAccess` is shared read-all and may sit next to `Commands`
-- [ ] `ecs.SystemState[P]`: a param struct's state kept across fetches on one world (panics on another world), so `Changed` works between fetches
-- [ ] 14 tests (`system/access.rs` 11, `system/mod.rs` 3)
+- [x] System access is none / shared / exclusive; `ecs.WorldAccess` in `mut:` is exclusive and rejects every other param (including `@[optional]` and empty queries) and a second `WorldAccess`; read-only `WorldAccess` is shared read-all and may sit next to `Commands`
+- [x] `ecs.SystemState[P]`: a param struct's state kept across fetches on one world (panics on another world), so `Changed` works between fetches
+- [x] 14 tests (`system/access.rs` 11, `system/mod.rs` 3)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T7a
 **Files:** `ecs/system_access.v`, `ecs/system_state.v`, `ecs/system_access_test.v`
@@ -247,13 +247,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** `ecs.system[T]` and the D8 baseline.
 
 **Acceptance criteria:**
-- [ ] `ecs.system[T](s T) SystemConfig` builds a type-erased system (struct systems only); a built system can be initialised and run on a world; `World.run_system_once[T](s)` returns `RunSystemError` telling `Failed` (validation, e.g. "Resource does not exist") from `Skipped`
-- [ ] `EcsError` (message, context chain displayed as Bevy does, severity defaulting to `.panic`, cause), `Skipped`; the default handler logs through `volery.log` and panics on `.panic` with Bevy's message ("Encountered an error in system `<name>`: …"), ignores `Skipped`
-- [ ] Compile cost rerun with systems; numbers in `ecs/README.md`
-- [ ] 20 tests (`system/mod.rs` 6, `error/bevy_error.rs` 4, `schedule/executor/mod.rs` 4, `system/system.rs` 3, `system/system_param.rs` 2, `schedule/mod.rs` 1); spike: `test_spec_example_runs_and_keeps_local_state`
+- [x] `ecs.system[T](s T) SystemConfig` builds a type-erased system (struct systems only); a built system can be initialised and run on a world; `World.run_system_once[T](s)` returns `RunSystemError` telling `Failed` (validation, e.g. "Resource does not exist") from `Skipped`
+- [x] `EcsError` (message, context chain displayed as Bevy does, severity defaulting to `.panic`, cause), `Skipped`; the default handler logs through `volery.log` and panics on `.panic` with Bevy's message ("Encountered an error in system `<name>`: …"), ignores `Skipped`
+- [x] Compile cost rerun with systems; numbers in `ecs/README.md` (8.97 s debug)
+- [x] 18 tests (`command_processing` moved to T8, `missing_message_error` to T9); spike: `test_spec_example_runs_and_keeps_local_state`
 
 **Verification:**
-- [ ] `v -W test ecs`; `v run ecs/bench/compile_cost.vsh`
+- [x] `v -W test ecs`; `v run ecs/bench/compile_cost.vsh`
 
 **Dependencies:** T7b
 **Files:** `ecs/system.v`, `ecs/error.v`, `ecs/system_test.v`
