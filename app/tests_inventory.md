@@ -38,12 +38,12 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_app/src` (54), classified on 2026-
 | `test_derive_app_label` | 1795 | n/a |  |  | derive/DynEq AppLabel; sub-app labels Phase 5 |
 | `test_update_clears_trackers_once` | 1905 | 3 |  |  | RemovedComponents |
 | `test_extract_sees_changes` | 1934 | 5 |  |  | SubApp and extract |
-| `runner_returns_correct_exit_code` | 1960 | 2 | T11b | [ ] | first error AppExit wins over Success |
-| `regression_test_10385` | 1979 | 2 | T11b | [ ] | custom set_runner owns update calls |
+| `runner_returns_correct_exit_code` | 1960 | 2 | T11b | [x] | first error AppExit wins over Success |
+| `regression_test_10385` | 1979 | 2 | T11b | [x] | custom set_runner owns update calls |
 | `app_exit_size` | 2009 | n/a |  |  | Rust layout check of AppExit |
 | `initializing_resources_from_world` | 2016 | n/a |  |  | init_non_send and FromWorld trait |
 | `plugin_should_not_be_added_during_build_time` | 2046 | 2 | T11a | [x] | is_plugin_added false inside own build |
-| `events_should_be_updated_once_per_update` | 2058 | 2 | T11b | [ ] | message swap once per update; iter_current_update_messages |
+| `events_should_be_updated_once_per_update` | 2058 | 2 | T11b | [x] | message swap once per update; iter_current_update_messages |
 | `auto_despawn_unused_registered_systems` | 2095 | 3 |  |  | register_tracked_system, one-shot systems |
 
 ## `plugin_group.rs`

@@ -275,7 +275,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T8 — Commands**: command queue in scanned memory, merged chains, entity commands, `queue`; `system/commands/mod.rs`, `world/command_queue.rs` tests.
 - [x] **T9 — Messages**: `Messages[T]`, reader, writer, mutator, update system; `message/*.rs` tests.
 - [x] **T10 — Schedules**: labels, sets, `before` / `after` / `chain` / `configure_sets`, topological sort, sync points, cycle errors, single-threaded executor, `Schedules`; schedule tests.
-- [ ] **T11 — App**: `App`, `Plugin`, `PluginGroup`, `Main` / `FixedMain` order resources, `ScheduleRunnerPlugin`, `AppExit`, `FrameCountPlugin`, `PanicHandlerPlugin`, `TerminalCtrlCHandlerPlugin`; `app.rs`, `plugin_group.rs` tests.
+- [x] **T11 — App**: `App`, `Plugin`, `PluginGroup`, `Main` / `FixedMain` order resources, `ScheduleRunnerPlugin`, `AppExit`, `FrameCountPlugin`, `PanicHandlerPlugin`, `TerminalCtrlCHandlerPlugin`; `app.rs`, `plugin_group.rs` tests.
 - [ ] **T12 — Time and log plugins**: `TimePlugin`, fixed-main loop, message gating, `LogPlugin` in `volery.log.plugin`, `volery.minimal_plugins()` / `default_plugins()`; the 5 deferred `bevy_time` tests.
 - [ ] **T13 — Acceptance examples**: the nine examples of §6 with `.out` files; the `examples-run` check step.
 - [ ] **T14 — Benchmarks and GC mode**: `bevy_ecs` benchmark ports, compile cost, GC mode comparison; default GC mode chosen and documented.

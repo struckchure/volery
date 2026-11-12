@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_app` in V: `App`, plugins and plugin groups, the `Main` and `FixedMain` schedules, the schedule runner and `AppExit`. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md) (T11a, T11b); sub-apps arrive with the render world in Phase 5.
 
-Status: T1 (test inventory) and T11a (`App`, plugins, plugin groups) done; T11b (`Main`, the runner, `AppExit`) next.
+Status: T1 (test inventory), T11a (`App`, plugins, plugin groups) and T11b (`Main` / `FixedMain`, the schedule runner, `AppExit`, frame count, Ctrl-C) done: all 27 Phase 2 tests of `bevy_app` pass.
 
 ## Parity notes and divergences
 
@@ -11,7 +11,12 @@ Status: T1 (test inventory) and T11a (`App`, plugins, plugin groups) done; T11b 
 - **Tuples of plugins** become chained calls: `a.add_plugins(A{}).add_plugins(B{})`. `add_plugins` also takes a `PluginGroup` (any type with `build() PluginGroupBuilder`) or a `PluginGroupBuilder`.
 - **`PluginGroupBuilder`** (T11a) is keyed by plugin type name. Its methods return a new builder (Rust consumes `self`), so earlier builders are unchanged. The `try_` forms return an error instead of Bevy's `Err((self, plugin))`; `add_before[X, P](p)` takes the target and plugin types explicitly, since V cannot infer one generic argument and take the other.
 - **Panics** (T11a): adding a unique plugin twice and adding plugins after `finish` panic with Bevy's messages; `try_add_plugins` returns the same messages as errors, and the ported `#[should_panic]` tests use it. `update` and `run` panic while a plugin builds, as in Bevy.
-- **`MainSchedulePlugin`** (T11a) only creates `Main` so far; T11b gives it Bevy's schedule order.
+- **Schedule labels** (T11b) are module constants: `app.startup`, `app.update`, `app.fixed_update` and so on; `Main` is `app.main_label`. `MainSchedulePlugin` adds `Main`, `FixedMain`, `RunFixedMainLoop`, `MainScheduleOrder` and `FixedMainScheduleOrder` as in Bevy; `Main` runs `RunMain`, an exclusive struct system whose `run_at_least_once` field is Bevy's `Local<bool>`. The `StateTransition` slots are filled by the states plugin in Phase 3; the gizmo set `TransformGizmoRenderStep` arrives with gizmos.
+- **`ScheduleRunnerPlugin`** (T11b): `RunMode` is a sum type `RunLoop | RunOnce`; frames are timed with `volery.platform` instants and `time.sleep`.
+- **`AppExit`** (T11b) is a struct with a `code` (0 is success) instead of Rust's enum with `NonZero<u8>`; `str()` prints `Success` / `Error(n)` like Bevy's `Debug`.
+- **`FrameCountPlugin`** (T11b) lives in `app` until Phase 3 adds `volery.diagnostic`; Bevy's tuple field is `FrameCount.count`.
+- **`TerminalCtrlCHandlerPlugin`** (T11b) installs a SIGINT handler with vlib's `os.signal_opt` (Bevy uses the `ctrlc` crate). Bevy's `register_exit_handler` list is left out until something needs it.
+- **`PanicHandlerPlugin`** (T11b) does nothing, as Bevy's does on native targets without `error_panic_hook`.
 
 ## Bevy tests
 

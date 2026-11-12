@@ -357,14 +357,14 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The frame structure and the headless runner.
 
 **Acceptance criteria:**
-- [ ] `Main` runs `PreStartup` (after the `StateTransition` slot), `Startup`, `PostStartup` once, then `First`, `PreUpdate`, `StateTransition` slot, `RunFixedMainLoop`, `Update`, `SpawnScene` slot, `PostUpdate`, `Last`; `MainScheduleOrder` and `FixedMainScheduleOrder` editable resources; `FixedMain` order (`FixedFirst` … `FixedLast`)
-- [ ] `AppExit` message (`success`, `error(code)`); `run() AppExit`; `ScheduleRunnerPlugin.run_once()` and `run_loop(wait)`
-- [ ] `FrameCountPlugin` (`FrameCount` resource, wraps), `PanicHandlerPlugin` (no-op), `TerminalCtrlCHandlerPlugin` (first Ctrl-C writes `AppExit`)
-- [ ] When several `AppExit` messages are written, the first error wins
-- [ ] 3 tests (`app.rs`)
+- [x] `Main` runs `PreStartup` (after the `StateTransition` slot), `Startup`, `PostStartup` once, then `First`, `PreUpdate`, `StateTransition` slot, `RunFixedMainLoop`, `Update`, `SpawnScene` slot, `PostUpdate`, `Last`; `MainScheduleOrder` and `FixedMainScheduleOrder` editable resources; `FixedMain` order (`FixedFirst` … `FixedLast`)
+- [x] `AppExit` message (`success`, `error(code)`); `run() AppExit`; `ScheduleRunnerPlugin.run_once()` and `run_loop(wait)`
+- [x] `FrameCountPlugin` (`FrameCount` resource, wraps), `PanicHandlerPlugin` (no-op), `TerminalCtrlCHandlerPlugin` (first Ctrl-C writes `AppExit`)
+- [x] When several `AppExit` messages are written, the first error wins
+- [x] 3 tests (`app.rs`)
 
 **Verification:**
-- [ ] `v -W test app`
+- [x] `v -W test app`
 
 **Dependencies:** T11a
 **Files:** `app/main_schedule.v`, `app/runner.v`, `app/exit.v`, `app/plugins.v`, `app/main_schedule_test.v`
