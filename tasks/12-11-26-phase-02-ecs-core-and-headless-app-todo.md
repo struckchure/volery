@@ -281,12 +281,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Bevy's double-buffered messages.
 
 **Acceptance criteria:**
-- [ ] `Messages[T]` resource (two buffers, running counter, `update()`, `iter_current_update_messages`), `MessageReader[T]` (own cursor, `read`, `len`, `is_empty`, `clear`), `PopulatedMessageReader[T]` (skips the system when empty), `MessageWriter[T]` (`write`, `write_batch` returning ids, `write_default`), `MessageMutator[T]`
-- [ ] `World.add_message[T]()`, `World.write_message`, `message_update_system`; unread messages dropped after two updates; a `ShouldUpdateMessages` hook for `TimePlugin` (T12)
-- [ ] 3 tests (`message/messages.rs` 2, `message/message_reader.rs` 1)
+- [x] `Messages[T]` resource (two buffers, running counter, `update()`, `iter_current_update_messages`), `MessageReader[T]` (own cursor, `read`, `len`, `is_empty`, `clear`), `PopulatedMessageReader[T]` (skips the system when empty), `MessageWriter[T]` (`write`, `write_batch` returning ids, `write_default`), `MessageMutator[T]`
+- [x] `World.add_message[T]()`, `World.write_message`, `message_update_system`; unread messages dropped after two updates; a `ShouldUpdateMessages` hook for `TimePlugin` (T12)
+- [x] 4 tests (`message/messages.rs` 2, `message/message_reader.rs` 1, `system/system_param.rs` 1)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T8
 **Files:** `ecs/message.v`, `ecs/message_test.v`

@@ -419,14 +419,14 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `test_populated_message_reader` | 206 | 2 | T9 | [ ] | spec gap: PopulatedMessageReader (skips when no messages) |
+| `test_populated_message_reader` | 206 | 2 | T9 | [x] | spec gap: PopulatedMessageReader (skips when no messages) |
 
 ## `message/messages.rs`
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `iter_current_update_messages_iterates_over_current_messages` | 403 | 2 | T9 | [ ] | iter_current_update_messages not listed in spec |
-| `write_batch_iter_size_hint` | 435 | 2 | T9 | [ ] | adapted: check returned id count; size_hint is Rust iterator |
+| `iter_current_update_messages_iterates_over_current_messages` | 403 | 2 | T9 | [x] | iter_current_update_messages not listed in spec |
+| `write_batch_iter_size_hint` | 435 | 2 | T9 | [x] | adapted: check returned id count; size_hint is Rust iterator |
 
 ## `name.rs`
 
@@ -1264,7 +1264,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `param_set_non_send_first` | 3094 | n/a |  |  | ParamSet with NonSend |
 | `param_set_non_send_second` | 3109 | n/a |  |  | ParamSet with NonSendMut |
 | `missing_resource_error` | 3132 | 2 | T7c | [x] | panics: missing Res fails param validation |
-| `missing_message_error` | 3146 | 2 | T9 | [ ] | panics: MessageReader without add_message |
+| `missing_message_error` | 3146 | 2 | T9 | [x] | panics: MessageReader without add_message |
 | `test_exclusive_system_params` | 3161 | 2 | T7a | [x] | WorldAccess in mut: with local state field |
 | `mutable_world_conflicts_with_commands_first` | 3187 | 2 | T8 | [x] | panics: WorldAccess with Commands rejected at init |
 | `mutable_world_conflicts_with_commands_second` | 3194 | 2 | T8 | [x] | panics: WorldAccess with Commands rejected (other order) |
