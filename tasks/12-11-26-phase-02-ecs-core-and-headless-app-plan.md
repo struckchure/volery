@@ -36,7 +36,7 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [x] T3b: Sparse sets, archetypes and cached edges
 - [x] T4a: World operations and bundles
 - [x] T4b: Resources as entities, `Disabled`, `despawn_all`
-- [ ] T4c: Batch inserts, `insert_if_new`, manual allocation, `WorldId`
+- [x] T4c: Batch inserts, `insert_if_new`, manual allocation, `WorldId`
 - [ ] T5a: Query plans, terms, `get` / `single` / `iter`
 - [ ] T5b: Access sets and conflicts
 - [ ] T5c: Two-level cursor, `iter_many`, `each`, chunks; early `iter_simple` and compile-cost numbers

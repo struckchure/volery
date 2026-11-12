@@ -106,8 +106,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `component_hook_order_replace` | 121 | 3 |  |  | component hooks |
 | `component_hook_order_recursive` | 142 | 3 |  |  | component hooks |
 | `component_hook_order_recursive_multiple` | 174 | 3 |  |  | component hooks |
-| `insert_if_new` | 208 | 2 | T4c | [ ] | spec gap: insert_if_new |
-| `sparse_set_insert_if_new` | 230 | 2 | T4c | [ ] | spec gap: insert_if_new on sparse components |
+| `insert_if_new` | 208 | 2 | T4c | [x] | spec gap: insert_if_new |
+| `sparse_set_insert_if_new` | 230 | 2 | T4c | [x] | spec gap: insert_if_new on sparse components |
 | `new_archetype_created` | 244 | 3 |  |  | observers (ArchetypeCreated) |
 | `new_archetype_created_triggered_first` | 263 | 3 |  |  | observers (ArchetypeCreated, Insert) |
 
@@ -341,7 +341,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 |---|---|---|---|---|---|
 | `random_access` | 219 | 2 | T4a | [x] |  |
 | `bundle_derive` | 241 | 2 | T4a | [x] | needs take[Bundle] and a bundle field-ignore attribute (spec gap) |
-| `spawning_with_manual_entity_allocation` | 373 | 2 | T4c | [ ] | spec gap: spawn_at, despawn_no_free, allocator alloc/free on World |
+| `spawning_with_manual_entity_allocation` | 373 | 2 | T4c | [x] | spec gap: spawn_at, despawn_no_free, allocator alloc/free on World |
 | `despawn_table_storage` | 406 | 2 | T4a | [x] |  |
 | `despawn_mixed_storage` | 420 | 2 | T4a | [x] |  |
 | `query_all` | 435 | 2 | T5a | [ ] |  |
@@ -405,11 +405,11 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `insert_overwrite_drop_sparse` | 1675 | n/a |  |  | Drop counting; GC frees values |
 | `clear_entities` | 1691 | 2 | T4b | [x] | clear_entities also removes resources (resource entities) |
 | `test_is_archetypal_size_hints` | 1724 | n/a |  |  | Iterator::size_hint; V has no size_hint |
-| `insert_batch` | 1758 | 2 | T4c | [ ] | spec gap: World.insert_batch |
-| `insert_batch_same_archetype` | 1790 | 2 | T4c | [ ] | spec gap: insert_batch, Query.get_many |
-| `insert_batch_if_new` | 1810 | 2 | T4c | [ ] | spec gap: insert_batch_if_new |
-| `try_insert_batch` | 1842 | 2 | T4c | [ ] | spec gap: try_insert_batch error listing entities |
-| `try_insert_batch_if_new` | 1866 | 2 | T4c | [ ] | spec gap: try_insert_batch_if_new |
+| `insert_batch` | 1758 | 2 | T4c | [x] | spec gap: World.insert_batch |
+| `insert_batch_same_archetype` | 1790 | 2 | T4c | [x] | spec gap: insert_batch, Query.get_many |
+| `insert_batch_if_new` | 1810 | 2 | T4c | [x] | spec gap: insert_batch_if_new |
+| `try_insert_batch` | 1842 | 2 | T4c | [x] | spec gap: try_insert_batch error listing entities |
+| `try_insert_batch_if_new` | 1866 | 2 | T4c | [x] | spec gap: try_insert_batch_if_new |
 | `map_struct_entities` | 1901 | 4 |  |  | MapEntities derive (#[entities]) |
 | `map_enum_entities` | 1943 | 4 |  |  | MapEntities derive (#[entities]) |
 | `clone_entities` | 2037 | 3 |  |  | entity cloning (clone_behavior) |
@@ -1421,7 +1421,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `world_ids_unique` | 109 | 2 | T4c | [ ] | spec gap: WorldId, unique per World |
+| `world_ids_unique` | 109 | 2 | T4c | [x] | spec gap: WorldId, unique per World |
 | `world_id_system_param` | 123 | 2 | T7a | [ ] | adapted: run_system_once instead of register_system; WorldId param |
 | `world_id_cannot_be_exclusive_system_param` | 136 | 2 | T7a | [ ] | panics: WorldAccess with another param rejected |
 

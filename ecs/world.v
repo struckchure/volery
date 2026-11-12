@@ -9,6 +9,7 @@ import log
 @[heap]
 pub struct World {
 mut:
+	id          WorldId
 	entities    Entities
 	allocator   EntityAllocator
 	components  Components
@@ -35,6 +36,7 @@ pub mut:
 // registers `Disabled`.
 pub fn World.new() &World {
 	mut w := &World{
+		id:         WorldId.new()
 		allocator:  EntityAllocator.new()
 		tables:     Tables.new()
 		archetypes: Archetypes.new()
@@ -296,12 +298,28 @@ pub fn (mut w World) insert[T](e Entity, b T) ! {
 
 // insert_parts is the non-generic body of `insert`.
 fn (mut w World) insert_parts(e Entity, info &BundleInfo, src voidptr) ! {
+	w.insert_parts_mode(e, info, src, .replace)!
+}
+
+// insert_parts_mode inserts a bundle; with `.keep`, components `e` already
+// has are left untouched (Bevy's `InsertMode::Keep`).
+fn (mut w World) insert_parts_mode(e Entity, info &BundleInfo, src voidptr, mode InsertMode) ! {
 	loc := w.entities.get_spawned(e)!
 	from := w.archetypes.get(loc.archetype_id)
 	fresh := info.parts.map(!from.contains(it.id))
 	to := w.insert_target(loc.archetype_id, info)
 	w.move_entity(e, to)
-	w.write_parts(e, info.parts, src, fresh)
+	if mode == .keep {
+		mut parts := []BundlePart{}
+		for i, p in info.parts {
+			if fresh[i] {
+				parts << p
+			}
+		}
+		w.write_parts(e, parts, src, []bool{len: parts.len, init: true})
+	} else {
+		w.write_parts(e, info.parts, src, fresh)
+	}
 	w.after_insert(e, info)
 }
 
@@ -425,7 +443,7 @@ pub fn (mut w World) get_mut_by_id(e Entity, id ComponentId) ?voidptr {
 // warning, as Bevy) when `e` is not spawned.
 pub fn (mut w World) despawn(e Entity) bool {
 	w.try_despawn(e) or {
-		log.warn('error[B0003]: Could not despawn entity: ${err.msg()}')
+		log.warn(err.msg())
 		return false
 	}
 	return true
@@ -488,7 +506,7 @@ pub:
 	cause IError
 }
 
-// msg is the cause's message.
+// msg is Bevy's message.
 pub fn (e EntityDespawnError) msg() string {
-	return e.cause.msg()
+	return 'Could not despawn entity: ${e.cause.msg()}'
 }

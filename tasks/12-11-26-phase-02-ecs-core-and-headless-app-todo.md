@@ -118,13 +118,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** World APIs found by T1 (spec §2, "Added after the T1 inventory").
 
 **Acceptance criteria:**
-- [ ] `insert_batch`, `insert_batch_if_new`, `try_insert_batch`, `try_insert_batch_if_new` (errors list the entities that were not spawned); `insert_if_new` for table and sparse components
-- [ ] `spawn_at` with a manually allocated entity, `despawn_no_free`, `try_despawn_no_free`
-- [ ] `WorldId`, unique per world (checked by queries and system states in T5a and T7b)
-- [ ] 9 tests (`lib.rs` 6, `bundle/tests.rs` 2, `world/identifier.rs` 1)
+- [x] `insert_batch`, `insert_batch_if_new`, `try_insert_batch`, `try_insert_batch_if_new` (errors list the entities that were not spawned); `insert_if_new` for table and sparse components
+- [x] `spawn_at` with a manually allocated entity, `despawn_no_free`, `try_despawn_no_free`
+- [x] `WorldId`, unique per world (checked by queries and system states in T5a and T7b)
+- [x] 9 tests (`lib.rs` 6, `bundle/tests.rs` 2, `world/identifier.rs` 1)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T4b
 **Files:** `ecs/world_batch.v`, `ecs/world_id.v`, `ecs/world_batch_test.v`
