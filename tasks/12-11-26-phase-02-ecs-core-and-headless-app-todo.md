@@ -68,13 +68,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Sparse-set storage for `@[ecs.SparseSet]` components, archetypes (table plus sparse components), and the insert / remove edges cached per bundle.
 
 **Acceptance criteria:**
-- [ ] `SparseSet` per component: dense values plus sparse index array (noscan), ticks alongside
-- [ ] `Archetype`: id, table id, component set (sorted ids), entity list with table rows; archetype lookup by component set
-- [ ] Edges: `insert bundle B` and `remove bundle B` from each archetype cached after first use
-- [ ] 3 tests (`storage/sparse_set.rs`, `bundle/remove.rs`); spike: `test_same_component_set_reuses_archetype`
+- [x] `ComponentSparseSet` per component (and Bevy's typed `SparseSet<I, V>` as `SparseSetMap[V]`): dense values plus sparse index array (noscan), ticks alongside
+- [x] `Archetype`: id, table id, component set (sorted ids), entity list with table rows; archetype lookup by component set
+- [x] Edges: `insert bundle B` and `remove bundle B` from each archetype cached after first use
+- [x] 3 tests (`storage/sparse_set.rs`, `bundle/remove.rs`); spike: `test_same_component_set_reuses_archetype`
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T3a
 **Files:** `ecs/sparse_set.v`, `ecs/archetype.v`, `ecs/archetype_test.v`

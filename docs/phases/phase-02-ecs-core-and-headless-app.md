@@ -267,7 +267,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 
 - [x] **T1 — Test inventory**: classify every `#[test]` in `bevy_ecs` and `bevy_app` (Phase 2 / Phase 3 / not applicable, with a reason); list them per file in `ecs/tests_inventory.md` and `app/tests_inventory.md`; fix the gate counts in §6.
 - [x] **T2 — Entities**: `Entity`, allocator with the 128-free reuse rule, ordering, `EntityHashMap` / `Set`, reservation; `entity/mod.rs` tests.
-- [ ] **T3 — Storage and registration**: component registry (thin generic shim), tables with D7 column memory, sparse sets, archetypes and cached edges; storage tests.
+- [x] **T3 — Storage and registration**: component registry (thin generic shim), tables with D7 column memory, sparse sets, archetypes and cached edges; storage tests.
 - [ ] **T4 — World, bundles, resources**: spawn / insert / remove / take / despawn / `despawn_all[F]`, `@[ecs.Bundle]` flattening, resources as entities, `Disabled` and `DefaultQueryFilters`; `bundle/tests.rs`, `resource.rs`, `entity_disabling.rs`, world tests.
 - [ ] **T5 — Queries**: `QueryPlan`, terms, access sets and conflicts, `get`, `single`, `iter`, `iter_many`, chunks, `each`, two-level cursor; query tests.
 - [ ] **T6 — Change detection**: ticks, `Ref`, `Mut`, `Added`, `Changed`, tick clamping, resource ticks; `change_detection/mod.rs` tests and the spike's D9 tests.

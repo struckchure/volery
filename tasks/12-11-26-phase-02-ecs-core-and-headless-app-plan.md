@@ -33,7 +33,7 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [x] T1: Test inventory of `bevy_ecs` and `bevy_app` (295 Phase 2 tests: 268 `bevy_ecs`, 27 `bevy_app`)
 - [x] T2: Entities and the allocator
 - [x] T3a: Component registry and table storage
-- [ ] T3b: Sparse sets, archetypes and cached edges
+- [x] T3b: Sparse sets, archetypes and cached edges
 - [ ] T4a: World operations and bundles
 - [ ] T4b: Resources as entities, `Disabled`, `despawn_all`
 - [ ] T4c: Batch inserts, `insert_if_new`, manual allocation, `WorldId`

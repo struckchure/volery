@@ -93,7 +93,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `sorted_remove` | 504 | 2 | T3b | [ ] | internal sorted_remove helper |
+| `sorted_remove` | 504 | 2 | T3b | [x] | internal sorted_remove helper |
 
 ## `bundle/tests.rs`
 
@@ -1026,8 +1026,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `sparse_set` | 865 | 2 | T3b | [ ] |  |
-| `sparse_sets` | 914 | 2 | T3b | [ ] |  |
+| `sparse_set` | 865 | 2 | T3b | [x] |  |
+| `sparse_sets` | 914 | 2 | T3b | [x] |  |
 
 ## `storage/table/mod.rs`
 
