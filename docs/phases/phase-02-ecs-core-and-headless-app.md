@@ -322,9 +322,11 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 - **Test volume.** `bevy_ecs` has 1,023 tests; T1 may find several hundred in scope. The counts in §6 come from T1, and the plan sizes the work from them.
 - **Determinism of examples.** `ecs_guide` and `message` use randomness and real time; their `.out` files only work with fixed seeds and manual time, which changes the program slightly (§3.10).
 
+**Resolved questions** (2026-11-12)
+1. **Ordering in Phase 2:** yes. `before` / `after`, `chain`, `in_set`, `configure_sets` and automatic sync points land on the single-threaded executor (§3.7), because `ecs_guide` and `message` need them. Weak edges, run conditions, ambiguity detection and the rest of scheduling stay in Phase 3.
+2. **`FixedMain` in Phase 2:** yes. Message gating with `TimePlugin` depends on it, so the fixed-main loop lands in T12; the `ecs/fixed_timestep` example stays in Phase 3.
+4. **`LogPlugin`** lives in `volery.log.plugin` (§3.1).
+5. **GC default:** if the numbers do not separate the two modes, keep V's default, `boehm_full_opt`.
+
 **Open questions**
-1. **Ordering in Phase 2.** The roadmap puts `before` / `after`, `chain`, system sets and automatic sync points in Phase 3, but two acceptance examples (`ecs_guide`, `message`) need them. This spec moves that subset into Phase 2 on the single-threaded executor (§3.7) and leaves the rest of scheduling in Phase 3. Alternative: drop `ecs_guide` and `message` to Phase 3 and run Phase 2 systems in insertion order.
-2. **`FixedMain` in Phase 2.** Message gating with `TimePlugin` depends on `FixedMain` having run, so the fixed-main loop lands here (T12); `ecs/fixed_timestep` stays in Phase 3. Agree?
-3. **Plain `fn () !` systems.** Accepting them keeps `hello_world` one line, at the cost of a second system shape. Keep, or require a struct for every system?
-4. **`LogPlugin` location.** `volery.log.plugin` avoids an import cycle (§3.1). The alternative is putting `LogPlugin` in `volery.app`, which Bevy does not do.
-5. **GC default.** If the numbers do not separate `boehm_full_opt` from `boehm_incr_opt`, keep V's default (`boehm_full_opt`)?
+3. **Plain `fn () !` systems** next to struct systems: pending (pros and cons sent 2026-11-12).
