@@ -2,7 +2,7 @@
 
 ## T12: SDL3 binding choice
 
-**Decision: our own thin binding, `volery.sys.sdl3` (`sys/sdl3/`). `vlang/sdl` is not used.**
+**Decision: our own thin binding, `volery.pkg.sys.sdl3` (`sys/sdl3/`). `vlang/sdl` is not used.**
 
 SDL3 3.4.20 from Homebrew (`pkg-config --modversion sdl3`), Apple M4, V 0.5.2 `fe88363`, 2026-11-10.
 
@@ -23,7 +23,7 @@ pass a named function directly, or declare the callback with `i32`
 
 A second finding: `~/.vmodules/sdl` on this machine is the SDL2 binding (`2.30.0`). V found it before a repo-local copy unless the local path came first. A pinned dependency must sit first on the module path, or under a name nothing else uses.
 
-### What volery.sys.sdl3 covers
+### What volery.pkg.sys.sdl3 covers
 
 Thin `C.` declarations plus one-line wrappers, every C `int` declared as `i32`. Linked through `#pkgconfig sdl3`.
 
@@ -36,14 +36,14 @@ Thin `C.` declarations plus one-line wrappers, every C `int` declared as `i32`. 
 | Gamepad | `get_gamepads`, `open_gamepad`, axis and button reads | `test_gamepad_enumeration` (no pad attached here: enumeration only) |
 | Clipboard | `set_clipboard_text`, `get_clipboard_text`, `has_clipboard_text` | `test_clipboard_round_trip_restores_the_original` |
 | Audio streams | `create_audio_stream`, `open_audio_device_stream`, put / get / flush / queued | `test_audio_stream_converts_s16_to_f32` (no device needed) |
-| No name clash | Module `sdl3` (`volery.sys.sdl3`): no vlib module of that name, and distinct from `vlang/sdl`'s `sdl` | builds next to `~/.vmodules/sdl` on this machine |
+| No name clash | Module `sdl3` (`volery.pkg.sys.sdl3`): no vlib module of that name, and distinct from `vlang/sdl`'s `sdl` | builds next to `~/.vmodules/sdl` on this machine |
 
 `V_MACOS_V3_NO_FALLBACK=1 v -W test sys/sdl3` passes; window tests run on macOS only for now, hidden. **Verified: a window opens and closes on macOS** (Metal and GL).
 
 ### Notes
 
 - **tcc cannot parse the macOS SDK headers SDL3 pulls in** (`TargetConditionals.h`), so V falls back to `cc` for every SDL3 build. This costs a few seconds per build; Phase 5 can pass `-cc clang` for SDL builds.
-- **CI has no SDL3 yet.** `tools/check.vsh` skips test directories that use `volery.sys.sdl3` when `pkg-config` cannot find SDL3, and prints the skip. The Linux container and CI build SDL3 from source in T13b; Windows uses the release archive in T13c.
+- **CI has no SDL3 yet.** `tools/check.vsh` skips test directories that use `volery.pkg.sys.sdl3` when `pkg-config` cannot find SDL3, and prints the skip. The Linux container and CI build SDL3 from source in T13b; Windows uses the release archive in T13c.
 - **Linking SDL2 and SDL3 into one program is not supported** (both export `SDL_Init` and friends).
 
 ## T13a: Metal triangle through the window/render split
@@ -57,8 +57,8 @@ v run spikes/sdl3_sokol -- --frames 80 --resize-test     # resizes at frames 20 
 | File | Talks to | Does |
 |---|---|---|
 | `main.v` | neither | `SurfaceHandles` (`MetalSurface`, `D3d11Surface`, `GlSurface`), options, frame loop |
-| `window_side.v` | SDL3 only (`volery.sys.sdl3`) | Window, Metal view, events, drawable size |
-| `render_side.v` | sokol only (`volery.sys.sokol_gfx`) | Device, swapchain, depth texture, triangle pipeline, frames |
+| `window_side.v` | SDL3 only (`volery.pkg.sys.sdl3`) | Window, Metal view, events, drawable size |
+| `render_side.v` | sokol only (`volery.pkg.sys.sokol_gfx`) | Device, swapchain, depth texture, triangle pipeline, frames |
 | `sys/sokol_gfx/glue_metal.m` | Metal, QuartzCore | `MTLDevice` on the layer, `nextDrawable` per frame, depth texture resized with the window, one autorelease pool per frame |
 
 **Result (2026-11-10, Apple M4):** `--frames 120` runs on `metal_macos` at 1280×960 drawable pixels (640×480 window, 2× display) and exits 0. `--resize-test` sees the pixel-size events and resizes the depth texture: 1600×1000 and 800×600, exit 0. sokol logs no validation errors. Pixel output is checked by readback in T14a.

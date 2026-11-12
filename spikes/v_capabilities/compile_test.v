@@ -88,11 +88,18 @@ fn test_offsetof_with_comptime_field_fails() {
 	assert build('offsetof_comptime.v', []).exit_code != 0
 }
 
-fn test_module_named_like_vlib_imports_vlib() {
+fn test_module_named_like_vlib_imports_vlib() ! {
 	// testdata/layout/volery mirrors the repo: no v.mod, directory named
-	// volery, modules named math and log.
+	// volery, modules under pkg/ named math, log and ecs. It is built from a
+	// copy outside the repo: nested inside the real checkout, which also has
+	// pkg/, V resolves `volery.pkg.ecs` inconsistently (the attribute check
+	// below fails), a situation a separate checkout never meets.
+	tree := os.join_path(os.vtmp_dir(), 'vcap_layout_tree')
+	os.rmdir_all(tree) or {}
+	os.mkdir_all(tree)!
+	os.cp_all(os.join_path(data, 'layout', 'volery'), os.join_path(tree, 'volery'), true)!
 	out := os.join_path(os.vtmp_dir(), 'vcap_layout')
-	res := os.exec([@VEXE, '-o', out, os.join_path(data, 'layout', 'volery', 'examples', 'main.v')])
+	res := os.exec([@VEXE, '-o', out, os.join_path(tree, 'volery', 'examples', 'main.v')])
 	assert res.exit_code == 0, res.output
 	ran := os.exec([out])
 	// Also: an attribute schema from another module is written qualified,
@@ -114,7 +121,7 @@ fn test_embedded_generic_method_shadowing_in_generic_fn_fails() {
 }
 
 fn test_generic_call_inferred_from_interface_not_instantiated() {
-	// Pinned 2026-11-11 (found adding volery.curve, whose functions take a
+	// Pinned 2026-11-11 (found adding volery.pkg.curve, whose functions take a
 	// `Curve[T]` interface). Inside `==` and with a `!` argument, a
 	// cross-module generic call whose T comes from an interface parameter is
 	// emitted uninstantiated. When this starts passing, drop the explicit
@@ -136,7 +143,7 @@ fn test_option_of_fixed_array_of_generic_struct_or_block_fails() {
 }
 
 fn test_generic_interface_with_alias_type_argument_fails() {
-	// Pinned 2026-11-11 (found adding volery.curve's splines, whose Bevy
+	// Pinned 2026-11-11 (found adding volery.pkg.curve's splines, whose Bevy
 	// generator traits return `CubicCurve<P>`). A generic interface whose
 	// method returns a generic struct, instantiated with an alias such as
 	// `math.Vec2`, gets that struct emitted under two C names. When this
@@ -148,7 +155,7 @@ fn test_generic_interface_with_alias_type_argument_fails() {
 }
 
 fn test_generic_call_on_generic_result_with_alias_fails() {
-	// Pinned 2026-11-11 (found adding volery.curve's splines). With an alias
+	// Pinned 2026-11-11 (found adding volery.pkg.curve's splines). With an alias
 	// such as `math.Vec2` as the type argument, `seg(quad(p))` gives the
 	// variable the base type's C name and the method the alias's. When this
 	// starts passing, the notes in curve/README.md (T11a) and the non-generic

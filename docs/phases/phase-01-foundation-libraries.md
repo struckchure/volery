@@ -9,9 +9,9 @@
 
 At the end of Phase 1, Volery has the pure-V libraries every later phase uses, matching Bevy 0.20.1's behaviour and checked against Bevy's and glam's own tests:
 
-- `volery.math` mirrors glam 0.33 as Bevy configures it (f32, f64, i32, u32 and bool types; glam's 16-byte layout for its eight SIMD types) plus Bevy's own `Dir*`, `Rot2`, `Isometry*`, `Rect`, `FloatOrd` and `ops`, all in pure V with a pure-V port of musl's libm for transcendentals.
-- `volery.shape`, `volery.curve` and `volery.color` port `bevy_shape`, `bevy_curve` and `bevy_color`.
-- `volery.log`, `volery.time`, `volery.utils` and `volery.platform` provide logging, clocks and timers, and the small utilities later phases need.
+- `volery.pkg.math` mirrors glam 0.33 as Bevy configures it (f32, f64, i32, u32 and bool types; glam's 16-byte layout for its eight SIMD types) plus Bevy's own `Dir*`, `Rot2`, `Isometry*`, `Rect`, `FloatOrd` and `ops`, all in pure V with a pure-V port of musl's libm for transcendentals.
+- `volery.pkg.shape`, `volery.pkg.curve` and `volery.pkg.color` port `bevy_shape`, `bevy_curve` and `bevy_color`.
+- `volery.pkg.log`, `volery.pkg.time`, `volery.pkg.utils` and `volery.pkg.platform` provide logging, clocks and timers, and the small utilities later phases need.
 
 No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the App; Phase 6 runs the rendering math examples.
 
@@ -54,22 +54,22 @@ No ECS, App or rendering is involved. Phase 2 wires `time` and `log` into the Ap
 ### 3.1 Layout
 
 ```
-math/      volery.math     glam types, Dir, Rot2, Isometry, Rect, FloatOrd, projections
-math/libm/ volery.math.libm  pure-V port of musl's libm (f32, f64)
-math/ops/  volery.math.ops   Bevy's `ops`, routed through libm
-math/camera/ volery.math.camera  glam's `camera` / `dcamera`: view and projection matrices
-math/proj/  volery.math.proj   Bevy's `proj` (glam's `camera::rh::proj::directx`), f32
-math/dproj/ volery.math.dproj  Bevy's `dproj` (glam's `dcamera::rh::proj::directx`), f64
-shape/     volery.shape    primitives, bounding, ray casts, sampling
-curve/     volery.curve    Curve, adaptors, easing, splines, sample curves
-color/     volery.color    colour spaces, palettes
-log/       volery.log
-time/      volery.time
-platform/  volery.platform
-utils/     volery.utils
+pkg/math/      volery.pkg.math     glam types, Dir, Rot2, Isometry, Rect, FloatOrd, projections
+pkg/math/libm/ volery.pkg.math.libm  pure-V port of musl's libm (f32, f64)
+pkg/math/ops/  volery.pkg.math.ops   Bevy's `ops`, routed through libm
+pkg/math/camera/ volery.pkg.math.camera  glam's `camera` / `dcamera`: view and projection matrices
+pkg/math/proj/  volery.pkg.math.proj   Bevy's `proj` (glam's `camera::rh::proj::directx`), f32
+pkg/math/dproj/ volery.pkg.math.dproj  Bevy's `dproj` (glam's `dcamera::rh::proj::directx`), f64
+pkg/shape/     volery.pkg.shape    primitives, bounding, ray casts, sampling
+pkg/curve/     volery.pkg.curve    Curve, adaptors, easing, splines, sample curves
+pkg/color/     volery.pkg.color    colour spaces, palettes
+pkg/log/       volery.pkg.log
+pkg/time/      volery.pkg.time
+pkg/platform/  volery.pkg.platform
+pkg/utils/     volery.pkg.utils
 ```
 
-Each module has a `README.md` with its parity notes and divergences, `_test.v` files next to the code, and benchmarks under `<module>/bench/` run by `tools/bench.vsh <module>`. Module names that match vlib (`math`, `log`, `time`) work as verified in Phase 0: inside the repo, `import math` is vlib's and `import volery.math` is ours.
+Each module lives under `pkg/` (D4, amended 2026-11-12) and has a `README.md` with its parity notes and divergences, `_test.v` files next to the code, and benchmarks under `pkg/<module>/bench/` run by `tools/bench.vsh <module>`. Module names that match vlib (`math`, `log`, `time`) work as verified in Phase 0: inside the repo, `import math` is vlib's and `import volery.pkg.math` is ours.
 
 ### 3.2 `math`: types
 
@@ -151,7 +151,7 @@ Per-operation assembly is slower because each `asm` block is an optimisation bar
 
 **Integer arithmetic** wraps on overflow in every build, matching glam in Rust release builds (Rust debug builds panic). glam's `wrapping_*`, `saturating_*` and `checked_*` methods are provided.
 
-**Transcendentals** are a pure-V port of musl's libm, through Rust's `libm` crate 0.2.16 (MIT; `~/.cargo/registry/src/*/libm-0.2.16`), the crate Bevy's `libm` feature uses: `volery.math.libm` has the f32 and f64 functions glam and Bevy need (`sinf`/`sin`, `cosf`, `expf`, `powf`, `atan2f`, `acosf`, …). `volery.math.ops` routes Bevy's `ops` through it, as `bevy_math::ops` does. Results are identical on every platform and match Bevy built with `libm`; against Bevy's default build (the platform's libm) they differ by at most an ulp or two, which glam's test tolerances cover.
+**Transcendentals** are a pure-V port of musl's libm, through Rust's `libm` crate 0.2.16 (MIT; `~/.cargo/registry/src/*/libm-0.2.16`), the crate Bevy's `libm` feature uses: `volery.pkg.math.libm` has the f32 and f64 functions glam and Bevy need (`sinf`/`sin`, `cosf`, `expf`, `powf`, `atan2f`, `acosf`, …). `volery.pkg.math.ops` routes Bevy's `ops` through it, as `bevy_math::ops` does. Results are identical on every platform and match Bevy built with `libm`; against Bevy's default build (the platform's libm) they differ by at most an ulp or two, which glam's test tolerances cover.
 
 ### 3.3 `math`: Bevy additions
 
@@ -177,12 +177,12 @@ Thirteen structs (`Srgba`, `LinearRgba`, `Hsla`, `Hsva`, `Hwba`, `Laba`, `Lcha`,
 
 ### 3.7 `log`
 
-A process-global logger with a compiled filter (`[](target prefix, level)`) and a list of sinks (`interface LogSink { write(rec &LogRecord) }`). Default level INFO; `RUST_LOG`, then `VOLERY_LOG`, extend the filter with Bevy's directive syntax (`"info,volery.render=warn"`); a bad value is reported on stderr and ignored. The default sink writes to stderr and honours `NO_COLOR`.
+A process-global logger with a compiled filter (`[](target prefix, level)`) and a list of sinks (`interface LogSink { write(rec &LogRecord) }`). Default level INFO; `RUST_LOG`, then `VOLERY_LOG`, extend the filter with Bevy's directive syntax (`"info,volery.pkg.render=warn"`); a bad value is reported on stderr and ignored. The default sink writes to stderr and honours `NO_COLOR`.
 
-**Targets are explicit.** V evaluates default arguments such as `@MOD` where the function is defined, not where it is called (verified 2026-11-11), so a call cannot discover its module the way Rust's macros do; and `@MOD` is only the last part of the module path (`render` for `volery.render`, checked 2026-11-11), so targets are written out in full. Each module declares its target once:
+**Targets are explicit.** V evaluates default arguments such as `@MOD` where the function is defined, not where it is called (verified 2026-11-11), so a call cannot discover its module the way Rust's macros do; and `@MOD` is only the last part of the module path (`render` for `volery.pkg.render`, checked 2026-11-11), so targets are written out in full. Each module declares its target once:
 
 ```v
-const log = vlog.target('volery.render') // `vlog` aliases volery.log
+const log = vlog.target('volery.pkg.render') // `vlog` aliases volery.pkg.log
 
 fn load() {
 	log.info('loading ${path}')
@@ -267,10 +267,10 @@ Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and
 
 **Gate results (T17, 2026-11-12):**
 
-- [x] **A1 — math parity.** glam's tests for every enabled type, `bevy_math`'s 82 and libm's pass with and without assembly on macOS arm64, Linux arm64 and Linux amd64. Evidence: [`math/README.md`, Checkpoint A and Checkpoint B](../../math/README.md#checkpoint-b-math-done-gate-a1); libm's accuracy and cross-architecture results in [`math/libm/README.md`](../../math/libm/README.md).
-- [x] **A2 — shape, curve, color parity.** `bevy_shape` 152 of 152, `bevy_curve` 50 of 50, `bevy_color` 54 of 54 plus the `test_colors.rs` fixture, on macOS and Linux arm64 (`shape` with and without assembly). Evidence: [`shape`](../../shape/README.md), [`curve`](../../curve/README.md), [`color`](../../color/README.md) READMEs.
-- [x] **A3 — log, time, platform, utils.** Ported and own tests pass on macOS and Linux arm64; 27 of `bevy_time`'s 28 tests (the 28th only checks a panic) and one test per §3.8 behaviour row (`time/behaviour_test.v`). Evidence: [`log`](../../log/README.md), [`time`](../../time/README.md), [`platform`](../../platform/README.md), [`utils`](../../utils/README.md) READMEs.
-- [x] **A4 — performance.** Every assembly path beats its pure-V fallback (2–24×; none removed); generic families equal concrete code (T1); under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where it does. One miss, explained with a plan: the `Aabb3d` slab test is scalar (5.8 ns per box). Evidence: [`math/README.md`, T1, T5a and T5b](../../math/README.md#t5b-benchmarks-forwarding-and-the-module-cache), [`shape/README.md`, Benchmark](../../shape/README.md#benchmark-t17).
+- [x] **A1 — math parity.** glam's tests for every enabled type, `bevy_math`'s 82 and libm's pass with and without assembly on macOS arm64, Linux arm64 and Linux amd64. Evidence: [`math/README.md`, Checkpoint A and Checkpoint B](../../pkg/math/README.md#checkpoint-b-math-done-gate-a1); libm's accuracy and cross-architecture results in [`math/libm/README.md`](../../pkg/math/libm/README.md).
+- [x] **A2 — shape, curve, color parity.** `bevy_shape` 152 of 152, `bevy_curve` 50 of 50, `bevy_color` 54 of 54 plus the `test_colors.rs` fixture, on macOS and Linux arm64 (`shape` with and without assembly). Evidence: [`shape`](../../pkg/shape/README.md), [`curve`](../../pkg/curve/README.md), [`color`](../../pkg/color/README.md) READMEs.
+- [x] **A3 — log, time, platform, utils.** Ported and own tests pass on macOS and Linux arm64; 27 of `bevy_time`'s 28 tests (the 28th only checks a panic) and one test per §3.8 behaviour row (`time/behaviour_test.v`). Evidence: [`log`](../../pkg/log/README.md), [`time`](../../pkg/time/README.md), [`platform`](../../pkg/platform/README.md), [`utils`](../../pkg/utils/README.md) READMEs.
+- [x] **A4 — performance.** Every assembly path beats its pure-V fallback (2–24×; none removed); generic families equal concrete code (T1); under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where it does. One miss, explained with a plan: the `Aabb3d` slab test is scalar (5.8 ns per box). Evidence: [`math/README.md`, T1, T5a and T5b](../../pkg/math/README.md#t5b-benchmarks-forwarding-and-the-module-cache), [`shape/README.md`, Benchmark](../../pkg/shape/README.md#benchmark-t17).
 - [ ] **A5 — checks.** `tools/check.vsh` (with the no-assembly step for `math` and `shape`) is green on macOS; Linux arm64 and amd64 container runs and CI pending.
 
 Benchmark set (`-prod -nocache`, 1M elements unless noted; `v run tools/bench.vsh math` and `shape`): `Vec3A` add / dot / normalize, `Vec4` lerp, `Quat` mul and `mul_vec3`, `Mat4` × `Mat4`, `Mat4.mul_vec4`, `Mat4.inverse`, `Affine3A.transform_point3`, `Aabb3d` ray slab test. Comparison with glam itself waits, as Bevy's ECS benchmarks did, until a Rust toolchain is approved.

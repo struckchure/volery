@@ -8,7 +8,7 @@
 
 ## 0. Headline findings
 
-1. **`bevy_extract` is a real 0.20 crate and the spec does not list it.** Main→sub-world sync and extraction are now generic over `AppLabel` (`SubEntity<L>`, `SyncToSubWorld<L>`, `ExtractPlugin<L>`). One component can be extracted into several sub-apps. `bevy_render` keeps the old names only as aliases with `L = RenderApp` (`crates/bevy_render/src/lib.rs:45-111`). Volery needs a `volery.extract` module that sits below `render`.
+1. **`bevy_extract` is a real 0.20 crate and the spec does not list it.** Main→sub-world sync and extraction are now generic over `AppLabel` (`SubEntity<L>`, `SyncToSubWorld<L>`, `ExtractPlugin<L>`). One component can be extracted into several sub-apps. `bevy_render` keeps the old names only as aliases with `L = RenderApp` (`crates/bevy_render/src/lib.rs:45-111`). Volery needs a `volery.pkg.extract` module that sits below `render`.
 2. **The spec's schedule list is incomplete.**
    - `StateTransition` also runs **once before `PreStartup`** (`crates/bevy_state/src/app.rs:335-336`).
    - `message_update_system` runs in `First` (`crates/bevy_app/src/sub_app.rs:93-100`).
@@ -222,7 +222,7 @@ The cost that matters is schedule lookup by interned label (`Schedules` is a `Ha
 | `error_panic_hook` | on (via unification) | dropped | No panic hooks in V |
 | `sysinfo_plugin` | on | `-d volery_no_sysinfo` | |
 | `bevy_state`, `bevy_log` | on | always compiled into `volery.defaults` | V compiles only imported modules, so a user who skips `DefaultPlugins` pays nothing |
-| `bevy_settings` | off | none (opt-in by importing `volery.settings`) | |
+| `bevy_settings` | off | none (opt-in by importing `volery.pkg.settings`) | |
 | `bevy_window` (switches ScheduleRunner on/off in DefaultPlugins) | on | `-d volery_headless` | Lets `app/headless` use DefaultPlugins with the schedule runner |
 | `hotpatching` | off | V `-live` | |
 | `reflect_auto_register` | on | D13 | |
@@ -632,7 +632,7 @@ The cost that matters is schedule lookup by interned label (`Schedules` is a `Ha
 | Macro | Generates | V replacement |
 |---|---|---|
 | `#[derive(Deref, DerefMut)]` + `#[deref]` (`crates/bevy_derive/src/lib.rs:99,187`) | `Deref`/`DerefMut` to the single or marked field | Embedded structs (field promotion) or an explicit `.0` field. No deref in V |
-| `#[bevy_main]` (`bevy_main.rs`) | An Android `android_main` that stores `AndroidApp` and calls `main` | A platform entry stub in `volery.window` (Phase 12) |
+| `#[bevy_main]` (`bevy_main.rs`) | An Android `android_main` that stores `AndroidApp` and calls `main` | A platform entry stub in `volery.pkg.window` (Phase 12) |
 | `#[derive(EnumVariantMeta)]` (`enum_variant_meta.rs`) | `enum_variant_index()`, `enum_variant_name()` | `int(e)` and `e.str()` are built in for V enums |
 | `#[derive(AppLabel)]` (`lib.rs:228`; `bevy_macro_utils/src/label.rs:58`) | `dyn_clone` with `'static+Send+Sync+Clone+Eq+Hash+Debug` bounds, interned through `Interned<dyn Label>` (`crates/bevy_ecs/src/intern.rs:54-140`) | Labels as strings or typed ints. Interning is a `map[string]int` |
 | `plugin_group!` (`crates/bevy_app/src/plugin_group.rs:120`) | Group struct, `build()`, per-entry cfg, `Default` check, generated docs | A hand-written `build()` with `$if` |
@@ -648,14 +648,14 @@ The cost that matters is schedule lookup by interned label (`Schedules` is a `Ha
 
 ### D4: module layout
 - One V module per Bevy crate, keeping Bevy's DAG:
-  - `volery.app` (with `TaskPoolPlugin`, `ScheduleRunnerPlugin`, Ctrl+C, hierarchy validation and propagation, as in Bevy)
-  - `volery.tasks`, `volery.time`, `volery.state`, `volery.transform`, `volery.diagnostic` (with `FrameCount`), `volery.log`, `volery.settings`
-  - **`volery.extract`** (new; depends on `ecs` and `app`, not on `render` or `camera`; the visibility filter is a parameter)
-  - `volery.platform`: merge `bevy_platform` + `bevy_utils`, since most of their surface disappears in V
-- **`bevy_internal` → `volery.defaults`** holds `DefaultPlugins`/`MinimalPlugins` with `$if` gates. V compiles only imported modules, so a headless user who imports `volery.app` and `volery.ecs` never compiles render.
+  - `volery.pkg.app` (with `TaskPoolPlugin`, `ScheduleRunnerPlugin`, Ctrl+C, hierarchy validation and propagation, as in Bevy)
+  - `volery.pkg.tasks`, `volery.pkg.time`, `volery.pkg.state`, `volery.pkg.transform`, `volery.pkg.diagnostic` (with `FrameCount`), `volery.pkg.log`, `volery.pkg.settings`
+  - **`volery.pkg.extract`** (new; depends on `ecs` and `app`, not on `render` or `camera`; the visibility filter is a parameter)
+  - `volery.pkg.platform`: merge `bevy_platform` + `bevy_utils`, since most of their surface disappears in V
+- **`bevy_internal` → `volery.defaults`** holds `DefaultPlugins`/`MinimalPlugins` with `$if` gates. V compiles only imported modules, so a headless user who imports `volery.pkg.app` and `volery.pkg.ecs` never compiles render.
 - **Do not lean on V tolerating cycles.** V 0.5.2 compiled a two-module import cycle with cross-module struct fields (verified), so the compiler will not enforce layering. Add a CI check that mirrors Bevy's Cargo DAG.
 - **Prelude:** V has no `pub use`. `pub type X = mod.X` re-exports a type together with its methods, and `pub const f = mod.f` re-exports non-generic fns (both verified). Generic functions need wrappers, so a `volery.prelude` can carry types but not `add_systems[T]`-style generics.
-- `TransformGizmoRenderStep`, `AnimationSystems` and `SceneSpawnerSystems` live in `bevy_app` only so other crates can order against them. Keep them in `volery.app` for the same reason.
+- `TransformGizmoRenderStep`, `AnimationSystems` and `SceneSpawnerSystems` live in `bevy_app` only so other crates can order against them. Keep them in `volery.pkg.app` for the same reason.
 
 ### D8: errors and panics
 - Bevy has three kinds of failure here:
@@ -680,14 +680,14 @@ The cost that matters is schedule lookup by interned label (`Schedules` is a `Ha
 
 | # | Where | Issue | Fix |
 |---|---|---|---|
-| 1 | spec crate map | `bevy_extract` missing; `bevy_shape`, `bevy_curve` missing (0.20 splits) | Add `volery.extract` (sync + extract generic over sub-app label); add shape/curve rows or fold them into `math` explicitly |
+| 1 | spec crate map | `bevy_extract` missing; `bevy_shape`, `bevy_curve` missing (0.20 splits) | Add `volery.pkg.extract` (sync + extract generic over sub-app label); add shape/curve rows or fold them into `math` explicitly |
 | 2 | spec "Schedules" | Omits: `StateTransition` before `PreStartup` (startup list) and after `PreUpdate` (only with `StatesPlugin`); `Main`/`FixedMain`/`RunFixedMainLoop` are schedules themselves; editable `MainScheduleOrder`/`FixedMainScheduleOrder`; `RunFixedMainLoopSystems::{Before,FixedMainLoop,After}`; message swap in `First`; time update in `First` | Rewrite the list as the startup list plus the per-frame list, and name both order resources |
 | 3 | spec "ExtractSchedule moves data into the render sub-app" | Extraction is generic; sub-apps update in hash-map order; main `clear_trackers` happens after extract | Describe sub-app update and extract per label |
 | 4 | spec ECS "Errors" | Promises panic→error (0.20 does it) via per-thread recovery | V cannot; D8 = panics fatal. Record as a permanent divergence |
 | 5 | spec Tasks "work-stealing pool" | Bevy uses smol `async-executor` (global + local queues); ECS main thread does not run compute tasks | Persistent pool + atomic batch claim (D12) |
 | 6 | spec Settings "loaded at startup and saved on change" | Loaded at **plugin build**; **no autosave**; debounced or explicit save commands; TOML; opt-in | Correct the text; settings needs explicit registration (D13) |
 | 7 | roadmap Phase 2 "Time wired in" | `TimePlugin` changes message-update policy (`Waiting` until FixedUpdate ran) | Include in Phase 2 scope and tests (`lib.rs:310`) |
-| 8 | roadmap Phase 3 "delayed commands" under ECS | They live in `bevy_time` (`delayed_commands.rs`) | Put in `volery.time`, or keep in ECS and pass the clock in |
+| 8 | roadmap Phase 3 "delayed commands" under ECS | They live in `bevy_time` (`delayed_commands.rs`) | Put in `volery.pkg.time`, or keep in ECS and pass the clock in |
 | 9 | roadmap Phase 2 "`Plugin` (a V interface, satisfied implicitly by any type with `build`)" | Plugins also need optional `ready/finish/cleanup/name/is_unique` | Interface for `build` + comptime method detection (verified) |
 | 10 | roadmap Phase 2 "schedule runner for headless apps" | Default `RunMode::Loop{wait: None}` busy-spins; `DefaultPlugins` includes it only without `bevy_window` | Add `-d volery_headless`; tests use `run_once`/`run_loop` |
 | 11 | spec log/diagnostic | Logging is process-global; `LogDiagnostics` output order is unspecified in Bevy | One global logger with a reset for tests; registration order in V |

@@ -43,7 +43,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | Indexing a `&string` pointer (`p[i]`) | — | **Broken**: generates invalid C. Wrap the string in a struct | `compile_test.v` |
 | Partial `C.` struct declarations, nested fixed arrays | D3 sokol bindings, D2 SDL3 | Works; undeclared fields are zero-initialised, layout comes from the header | `cinterop_test.v` |
 | C enum constants (`C.NAME`) | T10 enum checks | Works without declarations | `cinterop_test.v` |
-| A module named like a vlib module (`volery.math`) importing that vlib module | D4 layout | Works, with or without an alias | `compile_test.v` |
+| A module named like a vlib module (`volery.pkg.math`) importing that vlib module | D4 layout | Works, with or without an alias | `compile_test.v` |
 | Closures capturing `mut` values | D1 `each(fn)` | **Captures are copies**: ints and arrays do not write back; captured references (`&T`, heap structs) do | `closures_test.v` |
 
 ## Findings that affect the designs

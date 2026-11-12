@@ -13,9 +13,9 @@ winit and gilrs are the Rust ecosystem's window and gamepad crates; raw-window-h
 ## V design
 
 - **SDL3 replaces winit and gilrs.** sokol_app covers 22 of Bevy's 62 window and input features and has no gamepads, IME, monitors or multiple windows (`docs/bevy/08-math-media-platform.md` §15). SDL3 covers windows, input, gamepads, clipboard and audio output (D21).
-- **The split stays.** The window side (future `volery.sdl`) owns SDL3 and hands the render side (future `volery.render`) plain native handles, `SurfaceHandles = MetalSurface | D3d11Surface | GlSurface`, the role raw-window-handle plays in Bevy. Only the window side calls SDL3; only the render side calls sokol.
+- **The split stays.** The window side (future `volery.pkg.sdl`) owns SDL3 and hands the render side (future `volery.pkg.render`) plain native handles, `SurfaceHandles = MetalSurface | D3d11Surface | GlSurface`, the role raw-window-handle plays in Bevy. Only the window side calls SDL3; only the render side calls sokol.
 - **We write the glue sokol_app would have provided.** Metal: the render side creates the `MTLDevice` on SDL's `CAMetalLayer`, takes a drawable per frame and owns the depth texture. D3D11: a device (WARP when there is no hardware device), a flip-model swapchain on the HWND, render-target and depth views. GL: SDL creates the context (4.1 core on macOS, 4.3 core elsewhere); the render side draws to framebuffer 0 and calls the window side's `swap`.
-- **Binding: our own `volery.sys.sdl3`.** It is thin, and every C `int` is declared as `i32`. Only `volery.sdl` and `volery.audio` may import it.
+- **Binding: our own `volery.pkg.sys.sdl3`.** It is thin, and every C `int` is declared as `i32`. Only `volery.pkg.sdl` and `volery.pkg.audio` may import it.
 
 ## Spike evidence
 
@@ -35,4 +35,4 @@ winit and gilrs are the Rust ecosystem's window and gamepad crates; raw-window-h
 - **One surface per process for now.** ARC forbids object pointers in C structs, so the Metal glue keeps its objects in file statics; D3D11 follows suit. Multiple windows (Phase 5) key them by window.
 - **Event loop:** SDL is polled once per frame by the window side; there is no SDL main callback. Pixel-size-change events drive swapchain resizes.
 - **Toolchain notes:** tcc cannot parse the macOS SDK headers SDL3 pulls in, so SDL builds fall back to `cc`. On Windows, mingw-w64 gcc with SDL3's mingw archive is the verified path. Linking SDL2 and SDL3 into one program is not supported.
-- **A sokol_app fallback** for tiny or web builds stays possible behind `volery.window`'s backend interface; nothing in Phase 0 needs it.
+- **A sokol_app fallback** for tiny or web builds stays possible behind `volery.pkg.window`'s backend interface; nothing in Phase 0 needs it.

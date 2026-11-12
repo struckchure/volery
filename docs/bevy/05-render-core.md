@@ -139,7 +139,7 @@ Main app (PostUpdate)                                            Render sub-app
 | `Arc<Mutex<ShaderCache>>`, `Mutex<Vec<CachedPipeline>>` for `new_pipelines` | Shared mutation across async tasks | Single-owner cache on the render thread, plus an MPSC channel from compile workers |
 | Pipelined rendering by shipping the `SubApp` across a channel | Ownership transfer of `World` between threads | V can share pointers. Keep the extract barrier, but invert the threads (§2.6) |
 | `MainWorld` swap via `mem::replace` in `extract` (`bevy_extract/src/extract_plugin.rs:136-147`) | A system needs `&World` (main) while holding `&mut World` (render). The borrow checker forces the "world as a resource" trick | Extract systems get `main &World` as a parameter directly. No swap and no scratch world. The scheduler makes main-world access read-only for the duration of extract |
-| `Deref`/`DerefMut` newtypes over `wgpu::*` | Ergonomic wrappers | Opaque handle structs over `sg_*` ids (`u32`), owned only by `volery.render` |
+| `Deref`/`DerefMut` newtypes over `wgpu::*` | Ergonomic wrappers | Opaque handle structs over `sg_*` ids (`u32`), owned only by `volery.pkg.render` |
 | `Drop` frees GPU resources (`wgpu` RAII) | RAII | Explicit `destroy()` in `unload_asset` and resource cleanup systems. `TextureCache` already sweeps by frame age, so keep that pattern for transient resources |
 
 ### 2.5 wgpu → sokol_gfx mapping
@@ -363,7 +363,7 @@ Main app (PostUpdate)                                            Render sub-app
 3. **Hot paths.** `ViewFrustum` half-space tests, used by culling.
 4. **Rust-shaped.** Trait-per-capability (`Bounded3d`, `Measured3d`) over each primitive → V interfaces satisfied implicitly, or plain functions per type. Sum type `Primitive3d` for dynamic use.
 5. **sokol.** None.
-6. **V-way.** Keep it in `volery.math` or a separate `volery.shape` (D4). Plain structs, no heap.
+6. **V-way.** Keep it in `volery.pkg.math` or a separate `volery.pkg.shape` (D4). Plain structs, no heap.
 7. **Tests.** `bounding/*`, `raycast2d/3d`, `polygon`, `sampling` tests. Run `math/render_primitives` and `math/custom_primitives` as visual checks.
 
 ---
@@ -404,7 +404,7 @@ No indirect-draw entry was found anywhere in the CHANGELOG **(unverified against
 
 **Implication.** Every Phase 11 item (GPU preprocessing, mip generation, OIT, occlusion culling, bloom mips) and much of Phase 7 (mip-chain render targets, depth-only views) need upstream. Even Phase 5 benefits: `sg_draw_ex` lets batching match Bevy's `first_instance` model, and the cleaned-up bindings fit a flat slot model.
 
-**Recommendation.** **Vendor upstream** sokol_gfx under `volery/render/thirdparty`. Write Volery's own thin C bindings (`fn C.sg_*`) inside `volery.render` only. Pin a matching sokol-shdc. Port the V readback patch (`sg_v_read_image`/`sg_v_flush`, about 100 lines per backend) for the screenshot CI harness.
+**Recommendation.** **Vendor upstream** sokol_gfx under `volery/render/thirdparty`. Write Volery's own thin C bindings (`fn C.sg_*`) inside `volery.pkg.render` only. Pin a matching sokol-shdc. Port the V readback patch (`sg_v_read_image`/`sg_v_flush`, about 100 lines per backend) for the screenshot CI harness.
 
 **Risks.**
 - A program that imports both `gg`/`vlib/sokol` and Volery will link two `sg_*` symbol sets. Prefix the vendored copy through `SOKOL_API_DECL` macro renaming, or forbid importing `gg` **(unverified: symbol clash not tested)**.
@@ -469,7 +469,7 @@ struct CustomMaterial {
 | Foundation table: compute, storage images, views "Use directly" | True upstream only. vlib lacks all three (§10.1) | D3 → vendor upstream |
 | Indirect draws "Not confirmed" | Upstream CHANGELOG has none (unverified in header). Bevy's default `GpuPreprocessingMode::Culling` needs them | Keep in gap register. Plan for `PreprocessingOnly` |
 | "Multiple cameras per window" | Also needs `CameraOutputMode::Write{blend_state}`, a shared main texture per target, and compositing-space resolution (`view/composition.rs`) | Add to Phase 5 camera scope |
-| Crate map has no `bevy_shape` | New crate split from `bevy_math` | Add a row (`volery.shape` or inside `volery.math`, D4) |
+| Crate map has no `bevy_shape` | New crate split from `bevy_math` | Add a row (`volery.pkg.shape` or inside `volery.pkg.math`, D4) |
 | Crate map has no `bevy_extract` | Generic extraction crate (`extract-extract.md`) | Add a row (pure V, Low risk) |
 | Roadmap Phase 5 acceptance "`3d/3d_shapes` with an unlit material" | `3d_shapes` uses `StandardMaterial` + `PointLight` | Use `shader/shader_material` or `3d/vertex_colors`-style unlit for Phase 5. Run `3d_shapes` in Phase 7 |
 | Roadmap "`camera/` multi-camera and render-to-texture examples" | Those live in `3d/` (`split_screen`, `render_to_texture`, `camera_sub_view`, `two_passes`); `camera/` holds controllers and projections | Fix names |

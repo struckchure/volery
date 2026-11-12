@@ -5,11 +5,11 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (spikes/ecs/bench), math (math/bench/math.v, T5b: the spec §6
+// Suites: ecs (spikes/ecs/bench), math (pkg/math/bench/math.v, T5b: the spec §6
 // set, SIMD-layout types against the generic f32 types), math-spike
-// (math/bench, T1), math-asm
-// (math/bench/asm.v, T5a: built twice, with assembly and with
-// `-d volery_scalar_math`), shape (shape/bench/raycast.v, T17: the `Aabb3d`
+// (pkg/math/bench, T1), math-asm
+// (pkg/math/bench/asm.v, T5a: built twice, with assembly and with
+// `-d volery_scalar_math`), shape (pkg/shape/bench/raycast.v, T17: the `Aabb3d`
 // ray slab test, built with and without assembly). Every suite builds with `-prod -nocache`. The
 // binaries go to .cache/bench/.
 import os
@@ -18,10 +18,10 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
 const suites = {
 	'ecs':        'spikes/ecs/bench/main.v'
-	'math-spike': 'math/bench/generic_spike.v'
-	'math-asm':   'math/bench/asm.v'
-	'math':       'math/bench/math.v'
-	'shape':      'shape/bench/raycast.v'
+	'math-spike': 'pkg/math/bench/generic_spike.v'
+	'math-asm':   'pkg/math/bench/asm.v'
+	'math':       'pkg/math/bench/math.v'
+	'shape':      'pkg/shape/bench/raycast.v'
 }
 
 // Suites built and run once per flag set.
@@ -44,7 +44,7 @@ fn main() {
 	for i, flags in flag_sets {
 		bin := os.join_path(out_dir, if i == 0 { suite } else { '${suite}-${i}' })
 		// -nocache: V's module cache compiles imported modules to separate
-		// objects, so nothing from `volery.math` (except generic instances)
+		// objects, so nothing from `volery.pkg.math` (except generic instances)
 		// or `libm` can be inlined into the benchmark; see math/README.md.
 		mut cmd := [@VEXE, '-prod', '-nocache']
 		cmd << flags

@@ -1,6 +1,6 @@
 // SDL3 + sokol_gfx spike (T13, T14). The window side (window_side.v, future
-// `volery.sdl`) owns SDL3; the render side (render_side.v, future
-// `volery.render`) owns sokol. They meet only at `SurfaceHandles` (spec §3.8).
+// `volery.pkg.sdl`) owns SDL3; the render side (render_side.v, future
+// `volery.pkg.render`) owns sokol. They meet only at `SurfaceHandles` (spec §3.8).
 //
 //   v run tools/shaders.vsh                               # once: shaders/gen/
 //   v run spikes/sdl3_sokol -- --frames 120               # Metal on macOS
