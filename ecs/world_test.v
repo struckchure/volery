@@ -482,7 +482,7 @@ fn test_unmarked_bundle_warns_once() {
 	world.spawn(Mover{})
 	world.spawn(Mover{})
 	assert world.warnings.len == 1
-	assert world.warnings[0].contains('did you forget @[ecs.Bundle]')
+	assert world.warnings[0].contains('did you forget @[volery.ecs.Bundle]')
 }
 
 // Despawned ids come back with a new generation after the allocator's

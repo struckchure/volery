@@ -3,7 +3,7 @@ module ecs
 // SparseSetMap is Bevy's typed `SparseSet<I, V>` (storage/sparse_set.rs):
 // values packed densely, plus a sparse array from index to dense position.
 // Keys are `u32` indices (an entity's `index_u32()`, a `ComponentId`, …).
-// Named `SparseSetMap` because `SparseSet` is the `@[ecs.SparseSet]`
+// Named `SparseSetMap` because `SparseSet` is the `@[volery.ecs.SparseSet]`
 // attribute.
 pub struct SparseSetMap[J] {
 mut:
@@ -92,7 +92,7 @@ pub fn (s &SparseSetMap[J]) indices() []u32 {
 	return s.indices
 }
 
-// ComponentSparseSet stores one `@[ecs.SparseSet]` component for every
+// ComponentSparseSet stores one `@[volery.ecs.SparseSet]` component for every
 // entity that has it (Bevy's `ComponentSparseSet`): values and ticks in a
 // dense `Column`, the owning entities alongside, and a sparse array from
 // entity index to dense row. The sparse array is noscan memory (D7).
@@ -204,7 +204,7 @@ pub fn (mut s ComponentSparseSet) clear() {
 	s.sparse.clear()
 }
 
-// SparseSets holds the sparse set of every `@[ecs.SparseSet]` component,
+// SparseSets holds the sparse set of every `@[volery.ecs.SparseSet]` component,
 // indexed by component id.
 pub struct SparseSets {
 mut:

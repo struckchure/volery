@@ -2,13 +2,13 @@ module ecs
 
 import log
 
-// Bundles (D10). A bundle is a struct marked `@[ecs.Bundle]`; its fields
+// Bundles (D10). A bundle is a struct marked `@[volery.ecs.Bundle]`; its fields
 // are components or nested bundles (named or embedded), flattened by
 // comptime recursion into a list of (component id, byte offset, size). A
-// field marked `@[ecs.Ignore]` is left out. The list is built once per
+// field marked `@[volery.ecs.Ignore]` is left out. The list is built once per
 // bundle type and cached; the archetype a bundle leads to is cached as an
 // archetype edge, so a repeated spawn is a lookup plus one copy per
-// component. A struct without `@[ecs.Bundle]` is one component, and gets a
+// component. A struct without `@[volery.ecs.Bundle]` is one component, and gets a
 // one-part bundle of its own so it uses the same edges.
 
 // BundlePart is one component inside a bundle value.
@@ -51,10 +51,18 @@ pub fn (bs &Bundles) len() int {
 	return bs.infos.len
 }
 
-// is_bundle reports whether `T` is marked `@[ecs.Bundle]`.
+// Attributes are matched by schema type (`$if a is Bundle`, which works
+// inside this module) and by name: in user code V wants the schema written
+// with its full path, `@[volery.ecs.Bundle]`, and parses that as two
+// attributes, `volery.ecs` and `Bundle`, so the type check never matches
+// there (pinned in spikes/v_capabilities/README.md).
+
+// is_bundle reports whether `T` is marked `@[volery.ecs.Bundle]`.
 pub fn is_bundle[K]() bool {
 	$for a in K.attributes {
 		$if a is Bundle {
+			return true
+		} $else $if a.name == 'Bundle' {
 			return true
 		}
 	}
@@ -78,6 +86,9 @@ fn bundle_parts[K](mut w World, b &K, base u64, mut parts []BundlePart) {
 fn bundle_field[K](mut w World, v &K, base u64, mut parts []BundlePart) {
 	$for a in K.attributes {
 		$if a is Bundle {
+			bundle_parts(mut w, v, base, mut parts)
+			return
+		} $else $if a.name == 'Bundle' {
 			bundle_parts(mut w, v, base, mut parts)
 			return
 		}
@@ -138,7 +149,7 @@ fn (mut w World) register_bundle(name string, type_idx int, parts []BundlePart) 
 
 // warn_unmarked_bundle warns once per type, in debug and test builds only,
 // when a struct spawned as one component looks like a bundle: two or more
-// fields, all registered component types. A forgotten `@[ecs.Bundle]`
+// fields, all registered component types. A forgotten `@[volery.ecs.Bundle]`
 // otherwise fails silently (D10).
 fn (mut w World) warn_unmarked_bundle[K](v &K) {
 	$if debug || test {
@@ -156,7 +167,7 @@ fn (mut w World) warn_unmarked_bundle[K](v &K) {
 			}
 		}
 		if fields >= 2 && registered == fields {
-			msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[ecs.Bundle]?'
+			msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[volery.ecs.Bundle]?'
 			w.warnings << msg
 			log.warn(msg)
 		}

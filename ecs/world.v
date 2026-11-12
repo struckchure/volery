@@ -104,7 +104,7 @@ pub fn (w &World) location(e Entity) !EntityLocation {
 	return w.entities.get_spawned(e)
 }
 
-// spawn creates an entity from one component or an `@[ecs.Bundle]` struct,
+// spawn creates an entity from one component or an `@[volery.ecs.Bundle]` struct,
 // with one archetype move. A bundle with a duplicate component panics at
 // its first use, as Bevy panics at bundle registration.
 pub fn (mut w World) spawn[K](b K) Entity {
@@ -376,7 +376,7 @@ fn (w &World) resource_marker(e Entity, ids []ComponentId) ?IsResource {
 
 // take removes every component of `T` from `e` and returns them as a `T`;
 // if `e` lacks any of them, it removes nothing and returns none. Fields
-// marked `@[ecs.Ignore]` keep their defaults.
+// marked `@[volery.ecs.Ignore]` keep their defaults.
 pub fn (mut w World) take[K](e Entity) ?K {
 	mut out := K{}
 	info := w.bundle_info(&out) or { return none }

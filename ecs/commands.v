@@ -220,7 +220,7 @@ fn (mut c Commands) reserve() Entity {
 }
 
 // spawn reserves an entity and queues its components (one component or an
-// `@[ecs.Bundle]` struct).
+// `@[volery.ecs.Bundle]` struct).
 pub fn (mut c Commands) spawn[K](b K) EntityCommands {
 	mut w := unsafe { c.world }
 	info := w.bundle_info(&b) or { panic(err) }
@@ -230,6 +230,14 @@ pub fn (mut c Commands) spawn[K](b K) EntityCommands {
 		queue:  c.queue
 		world:  c.world
 		entity: e
+	}
+}
+
+// spawn_batch spawns one entity per bundle (Bevy's
+// `Commands::spawn_batch`); the entities are reserved now, in order.
+pub fn (mut c Commands) spawn_batch[K](bundles []K) {
+	for b in bundles {
+		c.spawn(b)
 	}
 }
 

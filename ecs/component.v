@@ -8,25 +8,25 @@ pub type ComponentId = u32
 // StorageType says where a component's values live.
 pub enum StorageType {
 	table      // in its archetype's table, one column per component (default)
-	sparse_set // in a per-component sparse set (`@[ecs.SparseSet]`)
+	sparse_set // in a per-component sparse set (`@[volery.ecs.SparseSet]`)
 }
 
-// SparseSet marks a component for sparse-set storage: `@[ecs.SparseSet]`.
+// SparseSet marks a component for sparse-set storage: `@[volery.ecs.SparseSet]`.
 // Adding and removing it is cheap; iterating it is slower.
 @[attribute]
 pub struct SparseSet {}
 
 // Immutable marks a component that queries may not write:
-// `@[ecs.Immutable]`. Phase 2 records the flag; enforcement is Phase 3.
+// `@[volery.ecs.Immutable]`. Phase 2 records the flag; enforcement is Phase 3.
 @[attribute]
 pub struct Immutable {}
 
 // Bundle marks a struct whose fields are components or nested bundles:
-// `@[ecs.Bundle]` (D10).
+// `@[volery.ecs.Bundle]` (D10).
 @[attribute]
 pub struct Bundle {}
 
-// Ignore leaves a bundle field out of the bundle: `@[ecs.Ignore]` (Bevy's
+// Ignore leaves a bundle field out of the bundle: `@[volery.ecs.Ignore]` (Bevy's
 // `#[bundle(ignore)]`). On `take`, the field gets its default.
 @[attribute]
 pub struct Ignore {}
@@ -71,10 +71,15 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 	mut storage := StorageType.table
 	mut immutable := false
 	$for a in K.attributes {
+		// Matched by type and by name; see is_bundle.
 		$if a is SparseSet {
+			storage = .sparse_set
+		} $else $if a.name == 'SparseSet' {
 			storage = .sparse_set
 		}
 		$if a is Immutable {
+			immutable = true
+		} $else $if a.name == 'Immutable' {
 			immutable = true
 		}
 	}

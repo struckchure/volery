@@ -412,10 +412,10 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The three larger examples.
 
 **Acceptance criteria:**
-- [ ] `examples/ecs/ecs_guide.v` (sets, `chain`, `after`, resources, commands, local state, `AppExit` from a writer), `examples/ecs/change_detection.v`, `examples/ecs/message.v`, with `.out` files; randomness seeded and time manual, the changes listed in `ecs/README.md`
+- [x] `examples/ecs/ecs_guide.v` (sets, `chain`, `after`, resources, commands, local state, `AppExit` from a writer), `examples/ecs/change_detection.v`, `examples/ecs/message.v`, with `.out` files; randomness seeded and time manual, the changes listed in `ecs/README.md`
 
 **Verification:**
-- [ ] `v run tools/check.vsh`
+- [x] `v run tools/check.vsh`
 
 **Dependencies:** T13a
 **Files:** three examples and `.out` files, `ecs/README.md`

@@ -407,6 +407,22 @@ pub fn (mut mm MessageMutator[M]) read() []&M {
 	return out
 }
 
+// write sends a message and returns its id; this mutator reads it on its
+// next `read` (Bevy's `MessageMutator::write`).
+pub fn (mut mm MessageMutator[M]) write(message M) int {
+	return mm.msgs.write(message)
+}
+
+// write_batch sends several messages and returns their ids.
+pub fn (mut mm MessageMutator[M]) write_batch(messages []M) []int {
+	return mm.msgs.write_batch(messages)
+}
+
+// write_default sends `M{}`.
+pub fn (mut mm MessageMutator[M]) write_default() int {
+	return mm.msgs.write_default()
+}
+
 // message_update_system returns `MessageUpdateSystem` as a system config,
 // for `First` (Bevy's `message_update_system`).
 pub fn message_update_system() SystemConfig {

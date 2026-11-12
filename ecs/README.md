@@ -34,7 +34,7 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 | `system_test.v`: `test_param_group_and_field_defaults`, `test_optional_and_missing_resources`, `test_single_skips_when_not_exactly_one`, `test_conflicting_queries_rejected_disjoint_allowed` | T7a |
 | `system_test.v`: `test_world_access_exclusive_and_startup`, `test_world_access_read_only`, `test_exclusive_system_with_other_params_is_rejected` | T7b |
 | `system_test.v`: `test_spec_example_runs_and_keeps_local_state` | T7c |
-- **Components** (T3a): registration is one generic function (`component_descriptor[T]`) feeding a non-generic registry. A struct with no fields is zero-sized, as in Rust (C would give it one byte). Bevy's field-ignore attribute is spelled `@[ecs.Ignore]`, since V attribute schemas are structs.
+- **Components** (T3a): registration is one generic function (`component_descriptor[T]`) feeding a non-generic registry. A struct with no fields is zero-sized, as in Rust (C would give it one byte). Bevy's field-ignore attribute is spelled `@[volery.ecs.Ignore]`, since V attribute schemas are structs.
 - **Tables** (T3a): columns hold raw bytes, sorted by component id; reference-holding components are in GC-scanned memory and everything else, ticks included, in `malloc_noscan` memory (D7). Capacity grows like Rust's `Vec` (4, then doubling), as Bevy's does. Tables are heap objects so references to them survive new tables being added. Old column blocks are left to the GC rather than freed, because a caller may still hold a pointer into them.
 - **Sparse sets** (T3b): `ComponentSparseSet` keeps values and ticks in a dense column with a sparse index array (noscan). Bevy's typed `SparseSet<I, V>` is `SparseSetMap[V]`, keyed by `u32`, because `SparseSet` names the `@[ecs.SparseSet]` attribute.
 - **Archetypes** (T3b): archetypes that differ only in sparse components share a table, as in Bevy. Insert and remove edges are cached per bundle id. Archetypes and tables are found by their sorted component list.
@@ -85,3 +85,16 @@ Phase 0's cursor was 7.8× (20.8 µs at 10k). T6 added two rows at 10k: `no_mark
 The rule that came out of it: the cursor's address must never escape the caller's loop (no `mut it.field` passed to a function, no slow path with a `&cursor` receiver), and nothing but the row may be carried from one row to the next. Then clang keeps the cursor in registers. `next`, `finish_row` and `fill_item` are the only per-query generic functions on the path; table entry and the general path (sparse components, row filters) are shared, non-generic code.
 
 **Compile cost** (`v run ecs/bench/compile_cost.vsh`: 100 systems of two queries each, 20 components): with real struct systems (T7c) debug **8.97 s**, `-prod` 13.46 s; queries only (T5c) debug 7.52 s, `-prod` 15.69 s (Phase 0: 15.8 s debug for the same shape with systems; target ≤ 10 s). Making the cold iterator path and item filling non-generic took it from 14.4 s to 7.5 s; V's monomorphisation and C generation scale with generic functions per query type.
+
+## Examples (T13b)
+
+`examples/ecs/ecs_guide.v`, `examples/ecs/change_detection.v` and `examples/ecs/message.v` are Bevy's examples ported, each with a `.out` file that `tools/check.vsh` compares (step `examples-run`; see `app/README.md`). Changes from Bevy, also noted in each file's header:
+
+- **Randomness** (`ecs_guide`, `change_detection`): vlib's `rand` with a fixed seed, so the game is the same on every run (Bevy's output differs on every run, and the port's rolls differ from any run of Bevy's).
+- **Time** (`change_detection`, `message`): a fixed 1/60 s per frame (`TimeUpdateStrategy`) instead of the wall clock. `ecs_guide` updates without Bevy's 5 s wait between rounds; its output is unchanged.
+- **Endless loops** (`change_detection`, `message`): the apps exit after 120 and 200 frames.
+- **`ecs_guide`**: Bevy's `PlayerStreak` enum with data is a sum type held in a struct component (`PlayerStreak{streak}`), so a system can replace it through a query without `unsafe`; the bundle is an `@[volery.ecs.Bundle]` struct; `Local<u32>` is a plain struct field.
+- **`change_detection`**: `changed_by()` needs Bevy's `track_location` feature, which Volery does not have; Bevy prints nothing there without it, and so does the port.
+- **Added for the examples**: `Commands.spawn_batch`, and `write` / `write_batch` / `write_default` on `MessageMutator` (Bevy's).
+- **Attributes in user code** are written with their full path, `@[volery.ecs.Bundle]`, `@[volery.ecs.SparseSet]`: under the pinned V, `@[ecs.Bundle]` is an unknown-attribute warning (an error under `-W`). V parses the full path as two attributes, so the ECS matches attributes by name as well as by schema type.
+

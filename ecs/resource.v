@@ -24,7 +24,7 @@ pub fn (r IsResource) resource_component_id() ComponentId {
 // ResourceBundle is what a new resource entity is spawned with. V does not
 // see struct attributes on instances of a generic struct (pinned in
 // spikes/v_capabilities), so its bundle info is built by hand in
-// `resource_bundle_info` instead of through `@[ecs.Bundle]`.
+// `resource_bundle_info` instead of through `@[volery.ecs.Bundle]`.
 struct ResourceBundle[H] {
 	value H
 	is    IsResource

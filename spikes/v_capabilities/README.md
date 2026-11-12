@@ -17,7 +17,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | `f.attrs` on fields (`@[optional]`) | D1 optional params | Works; field attributes need no schema and pass `-W` | `comptime_test.v` |
 | `T.attributes` with `@[attribute]` schemas, `$if a is Schema` | D1 component options, D10 `@[Bundle]` | Works, no warning under `-W` | `comptime_test.v` |
 | Undeclared struct attribute | spec errata | Warning ("unknown attribute"), an error under `-W` | `compile_test.v` |
-| Attribute schema from another module | D10 `@[Bundle]` in user code | Works when qualified: users write `@[ecs.Bundle]`; bare `@[Bundle]` is an unknown attribute. `$if a is Bundle` inside `ecs` matches | `compile_test.v` (layout fixture) |
+| Attribute schema from another module | D10 `@[Bundle]` in user code | In the fixture layout, users write `@[ecs.Bundle]`. **In the repo (Phase 2 T13b)** V wants the full path, `@[volery.ecs.Bundle]` (`@[ecs.Bundle]` is an "unknown attribute" warning, an error under `-W`), and parses it as two attributes, `volery.ecs` and `Bundle`, so `$if a is Bundle` never matches. `ecs` also matches attributes by name (`$if a.name == 'Bundle'`) | `compile_test.v` (layout fixture), examples |
 | `T.methods` and `t.$method()` | D1 hooks | Works | `comptime_test.v` |
 | `isreftype(T)` | D7 column kinds | Works: false for plain-value structs, true for `string`, `&T`, arrays | `comptime_test.v` |
 | `typeof[T]().idx` | D13 registration | Works; a stable but sparse int, so registries map it to dense ids | `comptime_test.v` |
