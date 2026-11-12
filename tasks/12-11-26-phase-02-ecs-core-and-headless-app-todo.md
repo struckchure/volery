@@ -85,12 +85,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** `World` with the immediate API and D10 bundles.
 
 **Acceptance criteria:**
-- [ ] `spawn`, `spawn_empty`, `spawn_batch`, `insert`, `remove`, `take` (components and whole bundles), `get`, `get_mut`, `get_many`, `despawn`, `contains`, `entities().len()`, `clear_entities` (resources too), `increment_change_tick`, `flush`; errors name the entity that is not spawned
-- [ ] `@[ecs.Bundle]` flattening (flat, embedded, named nested, empty), field defaults, `@[ecs.Ignore]` fields, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
-- [ ] 25 tests (`lib.rs` 14, `world/entity_access/mod.rs` 7, `world/mod.rs` 2, `world/spawn_batch.rs` 1, `system/mod.rs` 1); spike: `test_spawn_get_and_insert`, `test_despawn_keeps_other_rows_intact`, `test_remove_and_clear_entities` and the D10 bundle tests
+- [x] `spawn`, `spawn_empty`, `spawn_batch`, `insert`, `remove`, `take` (components and whole bundles), `get`, `get_mut`, `get_many`, `despawn`, `contains`, `entities().len()`, `clear_entities` (resources join in T4b), `increment_change_tick`; errors name the entity that is not spawned
+- [x] `@[ecs.Bundle]` flattening (flat, embedded, named nested, empty), field defaults, `@[ecs.Ignore]` fields, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
+- [x] 23 tests (`lib.rs` 13, `world/entity_access/mod.rs` 7, `world/mod.rs` 2, `world/spawn_batch.rs` 1; `clear_entities` moved to T4b, `world_collections_system` to T7b); spike: `test_spawn_get_and_insert`, `test_despawn_keeps_other_rows_intact`, `test_remove_and_clear_entities` and the D10 bundle tests
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T3b
 **Files:** `ecs/world.v`, `ecs/bundle.v`, `ecs/world_test.v`, `ecs/bundle_test.v`
@@ -104,7 +104,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 - [ ] Resources stored on singleton entities; `insert_resource`, `init_resource` (`from_world` method, else `T.default()`, else the zero value), `remove_resource` (keeps the entity; re-inserting reuses it and its `ComponentId`), `resource[T]()` (panics with Bevy's message), `get_resource[T]() ?&T`, `resource_mut[T]()`, `contains_resource[T]()`, `resource_entity[T]()`, `is_resource_added[T]()` / `is_resource_changed[T]()` (ticks land in T6)
 - [ ] A new `World` holds the same resource entities Bevy's does; resource entities appear in unfiltered `Query[Entity]` scans
 - [ ] `Disabled`, `DefaultQueryFilters`, `register_disabling_component[T]`; `despawn_all[F]()` with a filter struct
-- [ ] 9 tests (`world/mod.rs` 4, `entity_disabling.rs` 2, `resource.rs` 2, `lib.rs` 1)
+- [ ] 10 tests (`world/mod.rs` 4, `entity_disabling.rs` 2, `resource.rs` 2, `lib.rs` 2)
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -232,7 +232,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Acceptance criteria:**
 - [ ] System access is none / shared / exclusive; `ecs.WorldAccess` in `mut:` is exclusive and rejects every other param (including `@[optional]` and empty queries) and a second `WorldAccess`; read-only `WorldAccess` is shared read-all and may sit next to `Commands`
 - [ ] `ecs.SystemState[P]`: a param struct's state kept across fetches on one world (panics on another world), so `Changed` works between fetches
-- [ ] 12 tests (`system/access.rs` 11, `system/mod.rs` 1)
+- [ ] 13 tests (`system/access.rs` 11, `system/mod.rs` 2)
 
 **Verification:**
 - [ ] `v -W test ecs`

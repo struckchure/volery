@@ -1,0 +1,437 @@
+module ecs
+
+import log
+
+// World holds every entity, component and resource (Bevy's world/mod.rs).
+// Phase 2 has one thread, so the world is used through `mut` references.
+// Generic methods are thin shims that resolve component ids and bundle
+// infos, then call the non-generic methods below them.
+@[heap]
+pub struct World {
+mut:
+	entities    Entities
+	allocator   EntityAllocator
+	components  Components
+	tables      Tables
+	sparse_sets SparseSets
+	archetypes  Archetypes
+	bundles     Bundles
+	warned      map[int]bool
+	// change_tick is the world's clock for change detection (D9). It starts
+	// at 1, as Bevy's does; `last_change_tick` at 0.
+	change_tick      u32 = 1
+	last_change_tick u32
+pub mut:
+	// warnings collects warnings raised by the world (e.g. a struct that
+	// looks like a forgotten bundle), for tests.
+	warnings []string
+}
+
+// World.new creates an empty world.
+pub fn World.new() &World {
+	return &World{
+		allocator:  EntityAllocator.new()
+		tables:     Tables.new()
+		archetypes: Archetypes.new()
+	}
+}
+
+// entities returns the entity meta records.
+pub fn (w &World) entities() &Entities {
+	return &w.entities
+}
+
+// entity_allocator returns the allocator, for spawning at chosen ids.
+pub fn (mut w World) entity_allocator() &EntityAllocator {
+	return &w.allocator
+}
+
+// components returns the component registry.
+pub fn (w &World) components() &Components {
+	return &w.components
+}
+
+// archetypes returns every archetype.
+pub fn (w &World) archetypes() &Archetypes {
+	return &w.archetypes
+}
+
+// tables returns every table.
+pub fn (w &World) tables() &Tables {
+	return &w.tables
+}
+
+// bundles returns the cached bundle infos.
+pub fn (w &World) bundles() &Bundles {
+	return &w.bundles
+}
+
+// change_tick returns the world's current change tick.
+pub fn (w &World) change_tick() u32 {
+	return w.change_tick
+}
+
+// register_component returns the id of `T`, registering it on first use.
+pub fn (mut w World) register_component[T]() ComponentId {
+	return w.components.register_component[T]()
+}
+
+// component_id returns the id of `T` if it is registered.
+pub fn (w &World) component_id[T]() ?ComponentId {
+	return w.components.component_id[T]()
+}
+
+// contains reports whether `e` is spawned.
+pub fn (w &World) contains(e Entity) bool {
+	return w.entities.contains_spawned(e)
+}
+
+// location returns where spawned `e` lives.
+pub fn (w &World) location(e Entity) !EntityLocation {
+	return w.entities.get_spawned(e)
+}
+
+// spawn creates an entity from one component or an `@[ecs.Bundle]` struct,
+// with one archetype move. A bundle with a duplicate component panics at
+// its first use, as Bevy panics at bundle registration.
+pub fn (mut w World) spawn[T](b T) Entity {
+	info := w.bundle_info(&b) or { panic(err) }
+	e := w.allocator.alloc()
+	w.spawn_at_parts(e, info, &b)
+	return e
+}
+
+// spawn_empty creates an entity with no components.
+pub fn (mut w World) spawn_empty() Entity {
+	e := w.allocator.alloc()
+	w.place(e, archetype_id_empty)
+	return e
+}
+
+// spawn_batch spawns one entity per value and returns them in order.
+pub fn (mut w World) spawn_batch[T](items []T) []Entity {
+	mut out := []Entity{cap: items.len}
+	if items.len == 0 {
+		return out
+	}
+	info := w.bundle_info(&items[0]) or { panic(err) }
+	for i in 0 .. items.len {
+		e := w.allocator.alloc()
+		w.spawn_at_parts(e, info, &items[i])
+		out << e
+	}
+	return out
+}
+
+// spawn_at_parts places allocated entity `e` in the archetype of `info` and
+// writes the bundle's values from `src`.
+fn (mut w World) spawn_at_parts(e Entity, info &BundleInfo, src voidptr) {
+	to := w.insert_target(archetype_id_empty, info)
+	w.place(e, to)
+	w.write_parts(e, info.parts, src, []bool{len: info.parts.len, init: true})
+}
+
+// place puts allocated, unspawned entity `e` into archetype `arch_id` with
+// uninitialised component values.
+fn (mut w World) place(e Entity, arch_id ArchetypeId) {
+	mut arch := w.archetypes.get_mut(arch_id)
+	mut table := w.tables.get_mut(arch.table_id)
+	table_row := table.allocate(e)
+	arch_row := arch.allocate(e, table_row)
+	w.entities.set_location(e.index(), EntityLocation{
+		archetype_id:  arch_id
+		archetype_row: arch_row
+		table_id:      arch.table_id
+		table_row:     table_row
+	})
+}
+
+// insert_target returns the archetype `from` moves to when the components
+// of `info` are added, cached as an edge.
+fn (mut w World) insert_target(from ArchetypeId, info &BundleInfo) ArchetypeId {
+	arch := w.archetypes.get(from)
+	if to := arch.insert_edge(info.id) {
+		return to
+	}
+	ids := sorted_union(arch.components, info.sorted)
+	to := if ids.len == arch.components.len {
+		from
+	} else {
+		w.archetypes.get_id_or_insert(ids, &w.components, mut w.tables)
+	}
+	w.archetypes.get_mut(from).set_insert_edge(info.id, to)
+	return to
+}
+
+// remove_target returns the archetype `from` moves to when the components
+// of `info` are removed, cached as an edge.
+fn (mut w World) remove_target(from ArchetypeId, info &BundleInfo) ArchetypeId {
+	arch := w.archetypes.get(from)
+	if to := arch.remove_edge(info.id) {
+		return to
+	}
+	mut ids := arch.components.clone()
+	sorted_remove(mut ids, info.sorted)
+	to := if ids.len == arch.components.len {
+		from
+	} else {
+		w.archetypes.get_id_or_insert(ids, &w.components, mut w.tables)
+	}
+	w.archetypes.get_mut(from).set_remove_edge(info.id, to)
+	return to
+}
+
+// write_parts copies each part from `src` into `e`'s storage. A part marked
+// fresh is initialised (added and changed at the current tick); the others
+// replace an existing value and are marked changed.
+fn (mut w World) write_parts(e Entity, parts []BundlePart, src voidptr, fresh []bool) {
+	loc := w.entities.get_spawned(e) or { panic(err) }
+	mut table := w.tables.get_mut(loc.table_id)
+	for i, p in parts {
+		value := unsafe { &u8(src) + p.offset }
+		col := table.column_index(p.id)
+		if col >= 0 {
+			if fresh[i] {
+				table.columns[col].initialize(loc.table_row, value, w.change_tick)
+			} else {
+				table.columns[col].replace(loc.table_row, value, w.change_tick)
+			}
+		} else {
+			mut set := w.sparse_sets.get_or_insert(w.components.info(p.id))
+			set.insert(e, value, w.change_tick)
+		}
+	}
+}
+
+// move_entity moves spawned `e` from its archetype to `to`. Table columns
+// both tables share move with their ticks; table columns `to` lacks are
+// dropped; sparse components `to` lacks are removed from their sets. It
+// returns the new location.
+fn (mut w World) move_entity(e Entity, to ArchetypeId) EntityLocation {
+	old := w.entities.get_spawned(e) or { panic(err) }
+	if old.archetype_id == to {
+		return old
+	}
+	mut from_arch := w.archetypes.get_mut(old.archetype_id)
+	mut to_arch := w.archetypes.get_mut(to)
+	for id in from_arch.sparse_components {
+		if !sorted_contains(to_arch.sparse_components, id) {
+			if mut set := w.sparse_sets.get(id) {
+				set.remove(e)
+			}
+		}
+	}
+	res := from_arch.swap_remove(old.archetype_row)
+	if swapped := res.swapped_entity {
+		w.set_archetype_row(swapped, old.archetype_row)
+	}
+	mut new_table_row := old.table_row
+	if from_arch.table_id != to_arch.table_id {
+		mut from_table, mut to_table := w.tables.two_mut(from_arch.table_id, to_arch.table_id)
+		mv := from_table.move_to(old.table_row, mut to_table)
+		if mv.has_swapped {
+			w.set_table_row(mv.swapped_in, old.table_row)
+		}
+		new_table_row = mv.new_row
+	}
+	new_arch_row := to_arch.allocate(e, new_table_row)
+	loc := EntityLocation{
+		archetype_id:  to
+		archetype_row: new_arch_row
+		table_id:      to_arch.table_id
+		table_row:     new_table_row
+	}
+	w.entities.update_existing_location(e.index(), loc)
+	return loc
+}
+
+// set_archetype_row records that `e` now sits at archetype row `row`.
+fn (mut w World) set_archetype_row(e Entity, row u32) {
+	loc := w.entities.get_spawned(e) or { panic(err) }
+	w.entities.update_existing_location(e.index(), EntityLocation{
+		...loc
+		archetype_row: row
+	})
+}
+
+// set_table_row records that `e` now sits at table row `row`, in its meta
+// record and in its archetype's entity list.
+fn (mut w World) set_table_row(e Entity, row u32) {
+	loc := w.entities.get_spawned(e) or { panic(err) }
+	w.entities.update_existing_location(e.index(), EntityLocation{
+		...loc
+		table_row: row
+	})
+	mut arch := w.archetypes.get_mut(loc.archetype_id)
+	arch.set_entity_table_row(loc.archetype_row, row)
+}
+
+// insert adds or replaces one component or a bundle on `e`: at most one
+// archetype move, and an in-place write for components `e` already has
+// (marked changed, not added). It fails when `e` is not spawned or the
+// bundle has a duplicate component.
+pub fn (mut w World) insert[T](e Entity, b T) ! {
+	info := w.bundle_info(&b)!
+	w.insert_parts(e, info, &b)!
+}
+
+// insert_parts is the non-generic body of `insert`.
+fn (mut w World) insert_parts(e Entity, info &BundleInfo, src voidptr) ! {
+	loc := w.entities.get_spawned(e)!
+	from := w.archetypes.get(loc.archetype_id)
+	fresh := info.parts.map(!from.contains(it.id))
+	to := w.insert_target(loc.archetype_id, info)
+	w.move_entity(e, to)
+	w.write_parts(e, info.parts, src, fresh)
+}
+
+// remove removes the components of `T` (one component or a bundle) that
+// `e` has, ignoring the others, with one archetype move. It fails when `e`
+// is not spawned.
+pub fn (mut w World) remove[T](e Entity) ! {
+	b := T{}
+	info := w.bundle_info(&b)!
+	w.remove_parts(e, info)!
+}
+
+fn (mut w World) remove_parts(e Entity, info &BundleInfo) ! {
+	loc := w.entities.get_spawned(e)!
+	to := w.remove_target(loc.archetype_id, info)
+	w.move_entity(e, to)
+}
+
+// take removes every component of `T` from `e` and returns them as a `T`;
+// if `e` lacks any of them, it removes nothing and returns none. Fields
+// marked `@[ecs.Ignore]` keep their defaults.
+pub fn (mut w World) take[T](e Entity) ?T {
+	mut out := T{}
+	info := w.bundle_info(&out) or { return none }
+	loc := w.entities.get_spawned(e) or { return none }
+	arch := w.archetypes.get(loc.archetype_id)
+	for p in info.parts {
+		if !arch.contains(p.id) {
+			return none
+		}
+	}
+	for p in info.parts {
+		src := w.get_by_id(e, p.id) or { return none }
+		unsafe { vmemcpy(&u8(&out) + p.offset, src, p.size) }
+	}
+	w.remove_parts(e, info) or { return none }
+	return out
+}
+
+// get returns a pointer to `e`'s `T`, or none when `e` is not spawned or
+// lacks `T`. The pointer is valid until the next structural change.
+pub fn (w &World) get[T](e Entity) ?&T {
+	id := w.components.component_id[T]()?
+	p := w.get_by_id(e, id)?
+	return unsafe { &T(p) }
+}
+
+// get_mut is `get` for writing; it marks the component changed (Bevy marks
+// on the first write through `Mut`; V cannot see the write, D9).
+pub fn (mut w World) get_mut[T](e Entity) ?&T {
+	id := w.components.component_id[T]()?
+	p := w.get_mut_by_id(e, id)?
+	return unsafe { &T(p) }
+}
+
+// get_by_id returns a pointer to `e`'s component `id`.
+pub fn (w &World) get_by_id(e Entity, id ComponentId) ?voidptr {
+	loc := w.entities.get_spawned(e) or { return none }
+	if !w.archetypes.get(loc.archetype_id).contains(id) {
+		return none
+	}
+	if col := w.tables.get(loc.table_id).get_column(id) {
+		return col.ptr(loc.table_row)
+	}
+	set := w.sparse_sets.get(id)?
+	return set.get(e)
+}
+
+// get_mut_by_id is `get_by_id` for writing; it marks the component changed.
+pub fn (mut w World) get_mut_by_id(e Entity, id ComponentId) ?voidptr {
+	loc := w.entities.get_spawned(e) or { return none }
+	if !w.archetypes.get(loc.archetype_id).contains(id) {
+		return none
+	}
+	mut table := w.tables.get_mut(loc.table_id)
+	col := table.column_index(id)
+	if col >= 0 {
+		unsafe {
+			table.columns[col].changed[loc.table_row] = w.change_tick
+		}
+		return table.columns[col].ptr(loc.table_row)
+	}
+	mut set := w.sparse_sets.get(id)?
+	row := set.dense_row(e)?
+	unsafe {
+		set.dense.changed[row] = w.change_tick
+	}
+	return set.dense.ptr(row)
+}
+
+// despawn removes `e` and all its components, returning false (with a
+// warning, as Bevy) when `e` is not spawned.
+pub fn (mut w World) despawn(e Entity) bool {
+	w.try_despawn(e) or {
+		log.warn('error[B0003]: Could not despawn entity: ${err.msg()}')
+		return false
+	}
+	return true
+}
+
+// try_despawn removes `e` and all its components, or returns
+// `EntityDespawnError` when `e` is not spawned.
+pub fn (mut w World) try_despawn(e Entity) ! {
+	w.try_despawn_no_free(e)!
+	next := w.entities.mark_free(e.index(), 1)
+	w.allocator.free_entity(next)
+}
+
+// try_despawn_no_free removes `e`'s components and location without freeing
+// its id, so it can be spawned again with `spawn_at`.
+pub fn (mut w World) try_despawn_no_free(e Entity) ! {
+	loc := w.entities.get_spawned(e) or {
+		return EntityDespawnError{
+			cause: err
+		}
+	}
+	mut arch := w.archetypes.get_mut(loc.archetype_id)
+	for id in arch.sparse_components {
+		if mut set := w.sparse_sets.get(id) {
+			set.remove(e)
+		}
+	}
+	res := arch.swap_remove(loc.archetype_row)
+	if swapped := res.swapped_entity {
+		w.set_archetype_row(swapped, loc.archetype_row)
+	}
+	mut table := w.tables.get_mut(loc.table_id)
+	if moved := table.swap_remove(loc.table_row) {
+		w.set_table_row(moved, loc.table_row)
+	}
+	w.entities.update_existing_location(e.index(), none)
+}
+
+// clear_entities despawns every entity.
+pub fn (mut w World) clear_entities() {
+	w.tables.clear()
+	w.sparse_sets.clear_entities()
+	w.archetypes.clear_entities()
+	w.entities.clear()
+	w.allocator = EntityAllocator.new()
+}
+
+// EntityDespawnError: `try_despawn` was given an entity that is not spawned.
+pub struct EntityDespawnError {
+	Error
+pub:
+	cause IError
+}
+
+// msg is the cause's message.
+pub fn (e EntityDespawnError) msg() string {
+	return e.cause.msg()
+}

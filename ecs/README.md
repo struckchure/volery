@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 (test inventory), T2 (entities) T3a (registry, tables) and T3b (sparse sets, archetypes) done.
+Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes) and T4a (world, bundles) done.
 
 ## Parity notes and divergences
 
@@ -38,3 +38,4 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 - **Tables** (T3a): columns hold raw bytes, sorted by component id; reference-holding components are in GC-scanned memory and everything else, ticks included, in `malloc_noscan` memory (D7). Capacity grows like Rust's `Vec` (4, then doubling), as Bevy's does. Tables are heap objects so references to them survive new tables being added. Old column blocks are left to the GC rather than freed, because a caller may still hold a pointer into them.
 - **Sparse sets** (T3b): `ComponentSparseSet` keeps values and ticks in a dense column with a sparse index array (noscan). Bevy's typed `SparseSet<I, V>` is `SparseSetMap[V]`, keyed by `u32`, because `SparseSet` names the `@[ecs.SparseSet]` attribute.
 - **Archetypes** (T3b): archetypes that differ only in sparse components share a table, as in Bevy. Insert and remove edges are cached per bundle id. Archetypes and tables are found by their sorted component list.
+- **World and bundles** (T4a): `spawn`, `insert`, `remove`, `take`, `get` and `get_mut` take one component or an `@[ecs.Bundle]` struct; Rust tuples become declared bundle structs (D10). `spawn` returns the `Entity` (Bevy returns an `EntityWorldMut`); entity-scoped calls are `World` methods taking the entity (`world.insert(e, A{})!`, `world.take[A](e)`). `insert` and `remove` return an error for an entity that is not spawned, where Bevy panics (D8). `get_mut` marks the component changed when called (Bevy marks on the first write through `Mut`; V cannot see the write, D9). A duplicate component in a bundle panics in `spawn` and is an error from `insert`, at the bundle's first use. `spawn_batch` takes an array and allocates exactly one id per value.

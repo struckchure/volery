@@ -339,11 +339,11 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `random_access` | 219 | 2 | T4a | [ ] |  |
-| `bundle_derive` | 241 | 2 | T4a | [ ] | needs take[Bundle] and a bundle field-ignore attribute (spec gap) |
+| `random_access` | 219 | 2 | T4a | [x] |  |
+| `bundle_derive` | 241 | 2 | T4a | [x] | needs take[Bundle] and a bundle field-ignore attribute (spec gap) |
 | `spawning_with_manual_entity_allocation` | 373 | 2 | T4c | [ ] | spec gap: spawn_at, despawn_no_free, allocator alloc/free on World |
-| `despawn_table_storage` | 406 | 2 | T4a | [ ] |  |
-| `despawn_mixed_storage` | 420 | 2 | T4a | [ ] |  |
+| `despawn_table_storage` | 406 | 2 | T4a | [x] |  |
+| `despawn_mixed_storage` | 420 | 2 | T4a | [x] |  |
 | `query_all` | 435 | 2 | T5a | [ ] |  |
 | `query_all_for_each` | 455 | 2 | T5c | [ ] | adapted: for_each closure via each() |
 | `query_single_component` | 475 | 2 | T5a | [ ] |  |
@@ -361,11 +361,11 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `query_optional_component_table` | 650 | 2 | T5a | [ ] |  |
 | `query_optional_component_sparse` | 666 | 2 | T5a | [ ] |  |
 | `query_optional_component_sparse_no_match` | 689 | 2 | T5a | [ ] |  |
-| `add_remove_components` | 705 | 2 | T4a | [ ] |  |
-| `table_add_remove_many` | 762 | 2 | T4a | [ ] |  |
-| `sparse_set_add_remove_many` | 789 | 2 | T4a | [ ] |  |
-| `remove_missing` | 810 | 2 | T4a | [ ] | take of absent component returns none |
-| `spawn_batch` | 817 | 2 | T4a | [ ] |  |
+| `add_remove_components` | 705 | 2 | T4a | [x] |  |
+| `table_add_remove_many` | 762 | 2 | T4a | [x] |  |
+| `sparse_set_add_remove_many` | 789 | 2 | T4a | [x] |  |
+| `remove_missing` | 810 | 2 | T4a | [x] | take of absent component returns none |
+| `spawn_batch` | 817 | 2 | T4a | [x] |  |
 | `query_get` | 830 | 2 | T5a | [ ] |  |
 | `query_get_works_across_sparse_removal` | 848 | 2 | T5a | [ ] | regression: get after sparse removal |
 | `remove_tracking` | 871 | 3 |  |  | removal detection (world.removed, RemovedComponents) |
@@ -373,16 +373,16 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `added_queries` | 992 | 2 | T6 | [ ] | needs clear_trackers; Added filters combined |
 | `changed_trackers` | 1022 | 2 | T6 | [ ] | needs clear_trackers; re-insert keeps Added, sets Changed |
 | `changed_trackers_sparse` | 1127 | 2 | T6 | [ ] | sparse-set ticks move with archetype; needs clear_trackers |
-| `empty_spawn` | 1223 | 2 | T4a | [ ] |  |
+| `empty_spawn` | 1223 | 2 | T4a | [x] |  |
 | `changed_query` | 1232 | 2 | T6 | [ ] | needs clear_trackers |
 | `resource` | 1250 | 2 | T4b | [ ] | needs World.is_resource_added/changed; resource id stable on remove |
-| `remove` | 1327 | 2 | T4a | [ ] | remove with a bundle containing absent components |
-| `take` | 1365 | 2 | T4a | [ ] | take[Bundle] returns the values |
+| `remove` | 1327 | 2 | T4a | [x] | remove with a bundle containing absent components |
+| `take` | 1365 | 2 | T4a | [x] | take[Bundle] returns the values |
 | `non_send` | 1418 | n/a |  |  | NonSend; replaced by Phase 3 main-thread flag |
 | `non_send_points_to_distinct_data` | 1427 | n/a |  |  | NonSend; replaced by Phase 3 main-thread flag |
 | `non_send_panic` | 1437 | n/a |  |  | NonSend thread check; replaced by main-thread flag |
 | `exact_size_query` | 1448 | 2 | T5a | [ ] | adapted: ExactSizeIterator len() -> count() |
-| `duplicate_components_panic` | 1461 | 2 | T4a | [ ] | panics: duplicate component check at bundle first use |
+| `duplicate_components_panic` | 1461 | 2 | T4a | [x] | panics: duplicate component check at bundle first use |
 | `ref_and_mut_query_panic` | 1468 | 2 | T5a | [ ] | panics: B0001 conflict within one query |
 | `entity_ref_and_mut_query_panic` | 1475 | 3 |  |  | EntityRef query term |
 | `mut_and_ref_query_panic` | 1482 | 2 | T5a | [ ] | panics: B0001 conflict within one query |
@@ -403,7 +403,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `non_send_drop_from_same_thread` | 1644 | n/a |  |  | NonSend and Drop counting |
 | `insert_overwrite_drop` | 1662 | n/a |  |  | Drop counting; GC frees values |
 | `insert_overwrite_drop_sparse` | 1675 | n/a |  |  | Drop counting; GC frees values |
-| `clear_entities` | 1691 | 2 | T4a | [ ] | clear_entities also removes resources (resource entities) |
+| `clear_entities` | 1691 | 2 | T4b | [ ] | clear_entities also removes resources (resource entities) |
 | `test_is_archetypal_size_hints` | 1724 | n/a |  |  | Iterator::size_hint; V has no size_hint |
 | `insert_batch` | 1758 | 2 | T4c | [ ] | spec gap: World.insert_batch |
 | `insert_batch_same_archetype` | 1790 | 2 | T4c | [ ] | spec gap: insert_batch, Query.get_many |
@@ -1176,7 +1176,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `non_send_option_system` | 1034 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
 | `non_send_system` | 1064 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
 | `removal_tracking` | 1087 | 3 |  |  | RemovedComponents removal detection |
-| `world_collections_system` | 1161 | 2 | T4a | [ ] | adapted: read-only WorldAccess for archetype/bundle metadata |
+| `world_collections_system` | 1161 | 2 | T7b | [ ] | adapted: read-only WorldAccess for archetype/bundle metadata |
 | `get_system_conflicts` | 1205 | 2 | T7a | [ ] | access get_conflicts between two systems |
 | `query_is_empty` | 1223 | 2 | T5b | [ ] | is_empty with and without filters |
 | `can_have_16_parameters` | 1247 | n/a |  |  | function arity limit; struct fields unlimited |
@@ -1349,15 +1349,15 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `entity_mut_resource_scope_panic` | 137 | n/a |  |  | cached EntityWorldMut location under unwinding |
 | `entity_mut_world_scope_panic` | 160 | n/a |  |  | cached EntityWorldMut location under unwinding |
 | `entity_mut_reborrow_scope_panic` | 183 | n/a |  |  | reborrow_scope and unwinding; Rust-only |
-| `removing_sparse_updates_archetype_row` | 206 | 2 | T4a | [ ] | adapted: World methods; sparse remove |
-| `removing_dense_updates_table_row` | 224 | 2 | T4a | [ ] | adapted: World methods; dense remove with sparse present |
+| `removing_sparse_updates_archetype_row` | 206 | 2 | T4a | [x] | adapted: World methods; sparse remove |
+| `removing_dense_updates_table_row` | 224 | 2 | T4a | [x] | adapted: World methods; dense remove with sparse present |
 | `retain_nothing` | 242 | 3 |  |  | retain[B] and archetype().components() not in Phase 2 |
 | `retain_some_components` | 255 | 3 |  |  | retain[B] not in Phase 2 World API |
-| `inserting_sparse_updates_archetype_row` | 271 | 2 | T4a | [ ] | adapted: World methods |
-| `inserting_dense_updates_archetype_row` | 289 | 2 | T4a | [ ] | adapted: World methods; archetype vs table row order |
-| `inserting_dense_updates_table_row` | 315 | 2 | T4a | [ ] | adapted: World methods; archetype vs table row order |
-| `despawning_entity_updates_archetype_row` | 342 | 2 | T4a | [ ] | adapted: World methods |
-| `despawning_entity_updates_table_row` | 366 | 2 | T4a | [ ] | adapted: World methods |
+| `inserting_sparse_updates_archetype_row` | 271 | 2 | T4a | [x] | adapted: World methods |
+| `inserting_dense_updates_archetype_row` | 289 | 2 | T4a | [x] | adapted: World methods; archetype vs table row order |
+| `inserting_dense_updates_table_row` | 315 | 2 | T4a | [x] | adapted: World methods; archetype vs table row order |
+| `despawning_entity_updates_archetype_row` | 342 | 2 | T4a | [x] | adapted: World methods |
+| `despawning_entity_updates_table_row` | 366 | 2 | T4a | [x] | adapted: World methods |
 | `entity_mut_insert_by_id` | 389 | 4 |  |  | dynamic insert_by_id/insert_by_ids with OwningPtr |
 | `entity_mut_insert_bundle_by_id` | 417 | 4 |  |  | dynamic insert_by_ids bundle path |
 | `entity_mut_remove_by_id` | 457 | 4 |  |  | dynamic remove_by_id |
@@ -1439,8 +1439,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `init_non_send_does_not_overwrite` | 4428 | n/a |  |  | NonSend replaced by per-system main-thread flag |
 | `inspect_entity_components` | 4450 | 3 |  |  | inspect_entity (ComponentInfo per entity) not in Phase 2 API |
 | `iterate_entities` | 4511 | 2 | T4b | [ ] | adapted: Query[Entity] for iter_entities; counts resource entity |
-| `spawn_empty_bundle` | 4580 | 2 | T4a | [ ] | adapted: empty @[ecs.Bundle] struct |
-| `get_entity` | 4586 | 2 | T4a | [ ] | adapted: World methods (contains); multi-entity forms dropped |
+| `spawn_empty_bundle` | 4580 | 2 | T4a | [x] | adapted: empty @[ecs.Bundle] struct |
+| `get_entity` | 4586 | 2 | T4a | [x] | adapted: World methods (contains); multi-entity forms dropped |
 | `get_entity_mut` | 4639 | n/a |  |  | EntityMut multi-fetch aliasing check; V uses World methods |
 | `entity_spawn_despawn_tracking` | 4702 | 3 |  |  | spawn/despawn location+tick tracking, despawn_no_free, spawn_empty_at |
 | `new_world_has_disabling` | 4747 | 2 | T4b | [ ] |  |
@@ -1461,7 +1461,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `spawn_batch_does_not_leak_entities` | 137 | 2 | T4a | [ ] | needs allocator flush_freed and index count |
+| `spawn_batch_does_not_leak_entities` | 137 | 2 | T4a | [x] | needs allocator flush_freed and index count |
 
 ## `world/unsafe_world_cell.rs`
 
