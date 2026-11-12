@@ -1,7 +1,7 @@
 module sdl3
 
-// Real windows: macOS only for now (Linux runs these in the Docker
-// container, T13b; Windows in CI, T13c). Windows are hidden.
+// Real windows: macOS only for now (Linux and Windows run the spike in
+// CI, T13b and T13c). Windows are hidden.
 
 fn test_metal_window_properties_and_view() {
 	$if !macos {

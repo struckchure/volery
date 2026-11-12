@@ -54,7 +54,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 ### Checkpoint B: `math` done (gate A1)
 - [x] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 (macOS, Linux) and amd64 (Linux)
 - [x] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
-- [ ] Review with you
+- [x] Review with you (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ### Part C: `log`, `time`, `platform`, `utils` (Phase 2 needs these)
 - [x] T14: `log`
@@ -63,7 +63,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 
 ### Checkpoint C: Phase 2 prerequisites (gates A1, A3)
 - [x] Tests pass; `Time` behaviour rows from spec §3.8 each have a test
-- [ ] Review with you; Phase 2's spec can start from here
+- [x] Review with you; Phase 2's spec can start from here (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ### Part D: `shape`, `curve`, `color`
 - [x] T7a: `shape` 2D primitives, measurements, polygon simplicity, inset
@@ -82,14 +82,14 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 
 ### Checkpoint D: gate A2
 - [x] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass (macOS; Linux arm64 with and without assembly)
-- [ ] Review with you
+- [x] Review with you (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ### Part E: report
-- [ ] T17: Checks and report
+- [x] T17: Checks and report
 
 ### Phase 1 exit
-- [ ] Gates A1–A5 ticked in the spec with links to results
-- [ ] Roadmap and `docs/modules.md` updated; review with you
+- [x] Gates A1–A5 ticked in the spec with links to results
+- [x] Roadmap and `docs/modules.md` updated; review with you (Phase 1 closed 2026-11-12)
 
 ## Dependency graph
 

@@ -24,7 +24,7 @@ winit and gilrs are the Rust ecosystem's window and gamepad crates; raw-window-h
 | `vlang/sdl` (branch `3.4.0`, `d4f8898`) does not compile on the pinned V: 5 errors from 64-bit `int` in C callbacks (`audio.c.v`), 179 more under `-W` (`usize`) | `spikes/sdl3_sokol/README.md` § T12 |
 | Our binding covers window properties and native handles, Metal view, GL context, events, gamepads, clipboard and audio streams | `sys/sdl3/window_test.v`, `headless_test.v` |
 | Metal triangle through the split: `--frames 120` exits 0; resizing works | README § T13a |
-| GL 4.1 core on macOS and GL 4.3 core in the Linux container (Mesa llvmpipe) draw, resize and exit 0 | README § T13b; `tools/linux.vsh` |
+| GL 4.1 core on macOS and GL 4.3 core in the Linux container (Mesa llvmpipe) draw, resize and exit 0 | README § T13b (the Docker container used then was replaced by CI's Linux GL job, 2026-11-12) |
 | Readback through native handles gives identical pixels on Metal, macOS GL and Linux GL; a wrong pattern fails | README § T14a |
 | D3D11 and Windows GL builds cross-compile and link with mingw-w64 | README § T13c and T14b |
 | D3D11 draws, resizes its swapchain and reads back the same pixels as Metal; Windows GL on Mesa llvmpipe too | `windows-graphics` CI job, run 42997698997 (2026-11-11). The runner provided a D3D11 device directly, so the WARP fallback has not run yet |

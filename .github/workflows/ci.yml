@@ -10,6 +10,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # V's `make` bootstraps from the latest vlang/vc, which stopped compiling
+  # on x86-64 glibc after our V pin (`struct pollfd` redefinition). Linux
+  # builds use the last vc snapshot before the pin instead.
+  VC_COMMIT: aaf7a08c4a3186b43bb827c01d7acb370d6539fd
+
 jobs:
   checks:
     name: Checks (Linux)
@@ -27,14 +33,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/v
-          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}
+          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}-vc-${{ env.VC_COMMIT }}
 
+      # `make latest_tcc` fetches V's prebuilt tcc; `make local=1` then builds
+      # from the pinned vc instead of pulling the latest.
       - name: Build V at the pinned commit
         if: steps.cache-v.outputs.cache-hit != 'true'
         run: |
           git clone https://github.com/vlang/v ~/v
           git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
-          make -C ~/v
+          git init -q ~/v/vc
+          git -C ~/v/vc fetch -q --depth 1 https://github.com/vlang/vc "$VC_COMMIT"
+          git -C ~/v/vc checkout -q FETCH_HEAD
+          make -C ~/v latest_tcc
+          make -C ~/v local=1
 
       - name: Add V to PATH
         run: echo "$HOME/v" >> "$GITHUB_PATH"
@@ -43,6 +55,118 @@ jobs:
         run: |
           v version
           v run tools/check.vsh
+
+  # Graphics on Linux: the SDL3 binding's tests and the SDL3 + sokol spike
+  # on GL 4.3 core, under Xvfb with Mesa's llvmpipe (no GPU on the runner).
+  # Replaces the local Docker container of Phase 0 (T13b). SDL3 has no
+  # Ubuntu 24.04 package, so it is built from source (X11 only) and cached.
+  # Runs on main pushes and manual dispatch only.
+  linux-graphics:
+    name: Graphics (Linux, GL)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SDL3_TAG: release-3.4.20
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned V commit
+        id: pin
+        run: echo "sha=$(tr -d '[:space:]' < .v-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache V build
+        id: cache-v
+        uses: actions/cache@v4
+        with:
+          path: ~/v
+          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}-vc-${{ env.VC_COMMIT }}
+
+      # `make latest_tcc` fetches V's prebuilt tcc; `make local=1` then builds
+      # from the pinned vc instead of pulling the latest.
+      - name: Build V at the pinned commit
+        if: steps.cache-v.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/vlang/v ~/v
+          git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
+          git init -q ~/v/vc
+          git -C ~/v/vc fetch -q --depth 1 https://github.com/vlang/vc "$VC_COMMIT"
+          git -C ~/v/vc checkout -q FETCH_HEAD
+          make -C ~/v latest_tcc
+          make -C ~/v local=1
+
+      - name: Add V to PATH
+        run: echo "$HOME/v" >> "$GITHUB_PATH"
+
+      - name: Install GL, X11 and Xvfb packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config \
+            libgl-dev libegl-dev libgl1-mesa-dri libglx-mesa0 mesa-utils \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            xvfb xauth
+
+      - name: Cache SDL3 build
+        id: cache-sdl3
+        uses: actions/cache@v4
+        with:
+          path: ~/sdl3
+          key: sdl3-${{ runner.os }}-${{ env.SDL3_TAG }}-x11
+
+      - name: Build SDL3 (X11 video only)
+        if: steps.cache-sdl3.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL3_TAG" https://github.com/libsdl-org/SDL.git /tmp/SDL
+          cmake -S /tmp/SDL -B /tmp/SDL/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$HOME/sdl3" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DSDL_WAYLAND=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build /tmp/SDL/build
+          cmake --install /tmp/SDL/build
+
+      - name: Point pkg-config and the loader at SDL3
+        run: |
+          echo "PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$HOME/sdl3/lib" >> "$GITHUB_ENV"
+
+      - name: Show tool versions
+        run: |
+          v version
+          pkg-config --modversion sdl3
+          xvfb-run -a -s '-screen 0 1280x1024x24' glxinfo -B | grep -E 'renderer|version'
+
+      - name: Compile shaders
+        run: |
+          v run tools/deps.vsh
+          v run tools/shaders.vsh
+
+      - name: SDL3 binding tests
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' v -W test sys/sdl3
+
+      - name: Build the spike (GL)
+        run: |
+          mkdir -p build/gl
+          v -d volery_gl -o build/gl/spike spikes/sdl3_sokol
+
+      - name: GL 4.3 core (Mesa llvmpipe)
+        run: |
+          x() { xvfb-run -a -s '-screen 0 1280x1024x24' "$@"; }
+          x build/gl/spike --frames 120
+          x build/gl/spike --frames 80 --resize-test
+          x build/gl/spike --frames 3 --readback readback-gl-linux.png
+          if x build/gl/spike --frames 3 --readback broken-gl.png --break-pattern; then
+            echo "the broken pattern passed the readback check"; exit 1
+          fi
+
+      - name: Upload readback images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readback-linux
+          path: readback-*.png
+          if-no-files-found: warn
 
   # Graphics on Windows (T13c, T14b): the SDL3 + sokol spike on D3D11 and GL.
   # GitHub's Windows runners have no GPU: D3D11 falls back to WARP inside

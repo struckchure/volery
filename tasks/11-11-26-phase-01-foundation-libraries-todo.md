@@ -212,7 +212,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Verification:**
 - [x] `v -W test math`; `v -W -d volery_scalar_math test math`; `v run tools/linux.vsh -- v -W test math`; `v run tools/linux.vsh --amd64 -- v -W test math`
 
-**amd64 container (2026-11-11):** OrbStack's DNS fails inside `docker build`, so the `-amd64` image was built by hand: the Dockerfile's steps in a container started with `--dns 1.1.1.1`, committed under the tag `tools/linux.vsh --amd64` expects. V's `make` fetches the latest `vlang/vc`, which no longer compiles on x86-64 glibc (`struct pollfd` redefinition), so V was bootstrapped from vc `aaf7a08c` (the last before the pin) instead; the Dockerfile should pin that commit too. The run found one test fault: `explog_test.v`'s checksum hashed NaN bits, whose sign is the hardware's; it now canonicalises NaNs, and every non-NaN result matches across architectures.
+**amd64 container (2026-11-11):** OrbStack's DNS fails inside `docker build`, so the `-amd64` image was built by hand: the Dockerfile's steps in a container started with `--dns 1.1.1.1`, committed under the tag `tools/linux.vsh --amd64` expects. V's `make` fetches the latest `vlang/vc`, which no longer compiles on x86-64 glibc (`struct pollfd` redefinition), so V was bootstrapped from vc `aaf7a08c` (the last before the pin) instead; CI's Linux V build now pins that commit (`VC_COMMIT` in `ci.yml`, Phase 1 wrap-up; the same steps built V in an arm64 `docker build` that day). The Docker container itself was removed on 2026-11-12: Linux runs in CI only. The run found one test fault: `explog_test.v`'s checksum hashed NaN bits, whose sign is the hardware's; it now canonicalises NaNs, and every non-NaN result matches across architectures.
 
 **Dependencies:** T4c
 **Files:** `math/libm/asm_arm64.v`, `math/libm/asm_amd64.v`, `tools/linux.vsh`, `math/README.md`
@@ -254,7 +254,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Verification:**
 - [x] `v -W test math`; `-d volery_scalar_math`; `tools/linux.vsh` arm64
-- [ ] `tools/linux.vsh --amd64` (blocked locally by OrbStack DNS, see T5a; CI's Linux job is amd64)
+- [x] `tools/linux.vsh --amd64` (2026-11-12, in the hand-built amd64 image, see T5a; CI's Linux job is amd64 too)
 
 **Dependencies:** T6a
 **Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/affine3_ext.v`, `math/proj/proj.v`, `math/dproj/dproj.v` (submodules over `volery.math.camera`, which imports `math`), tests
@@ -264,7 +264,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 - [x] glam's, `bevy_math`'s and libm's tests pass with and without assembly, on arm64 (macOS, Linux) and amd64 (Linux)
 - [x] Benchmark table in `math/README.md`; every assembly path faster than its pure-V fallback, or removed
-- [ ] Review with you
+- [x] Review with you (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ---
 
@@ -318,7 +318,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ## Checkpoint C: Phase 2 prerequisites (gates A1, A3)
 
 - [x] Tests pass; every `Time` behaviour row in spec §3.8 has a test
-- [ ] Review with you; Phase 2's spec can start from here
+- [x] Review with you; Phase 2's spec can start from here (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ---
 
@@ -498,7 +498,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ## Checkpoint D: gate A2
 
 - [x] All in-scope `bevy_shape` (152), `bevy_curve` (50) and `bevy_color` (54 + fixture) tests pass (macOS; Linux arm64 with and without assembly)
-- [ ] Review with you
+- [x] Review with you (closed at the Phase 1 wrap-up, 2026-11-12)
 
 ---
 
@@ -507,12 +507,12 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T17: Checks and report
 
 **Acceptance criteria:**
-- [ ] `check.vsh` runs `math` and `shape` tests without assembly too; green locally, in the Linux container (arm64, amd64) and in CI (all green 2026-11-12 except CI, which runs on the next push)
+- [x] `check.vsh` runs `math` and `shape` tests without assembly too; green locally, in the Linux container (arm64, amd64) and in CI ([CI run 43179380253](https://github.com/struckchure/volery/actions/runs/43179380253) on `033d993`)
 - [x] Each module's README carries its parity notes, divergences and (for `math`) benchmark table
-- [x] Spec §6 gates A1–A4 ticked with links (A5 waits for CI); roadmap Phase 1 notes and `docs/modules.md` updated
+- [x] Spec §6 gates A1–A5 ticked with links; roadmap Phase 1 notes and `docs/modules.md` updated
 
 **Verification:**
-- [ ] Review with you
+- [x] Review with you (closed at the Phase 1 wrap-up, 2026-11-12)
 
 **Dependencies:** all
 **Files:** `tools/check.vsh`, module READMEs, `docs/phases/phase-01-foundation-libraries.md`, `roadmap.md`, `docs/modules.md`
@@ -520,5 +520,5 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Phase 1 exit
 
-- [ ] Gates A1–A5 ticked in the spec with links to results
-- [ ] Roadmap and `docs/modules.md` updated; review with you
+- [x] Gates A1–A5 ticked in the spec with links to results
+- [x] Roadmap and `docs/modules.md` updated; review with you (Phase 1 closed 2026-11-12)

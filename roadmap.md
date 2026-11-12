@@ -110,7 +110,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples:** `math/` examples that do not render (render-dependent ones are re-run in Phase 6).
 
-**Status (2026-11-12): built; awaiting review and CI.** Spec, plan and results: [docs/phases/phase-01-foundation-libraries.md](docs/phases/phase-01-foundation-libraries.md) (gates in §6). In short:
+**Status: complete (2026-11-12).** All five gates pass, CI included. Spec, plan and results: [docs/phases/phase-01-foundation-libraries.md](docs/phases/phase-01-foundation-libraries.md) (gates in §6). In short:
 - `math`: glam 0.33's f32, f64, i32, u32 and bool types as V generics with glam's names as aliases; the eight SIMD-layout types as 16-byte-aligned structs forwarding to them; a pure-V port of musl's libm (bit-identical on arm64 and amd64 except NaN signs); hardware sqrt and arm64 fma in inline assembly, each faster than its pure-V fallback; glam's tests and all 82 of `bevy_math`'s pass with and without assembly.
 - `shape` (152 Bevy tests), `curve` (50), `color` (54 and the fixture): every in-scope Bevy test passes.
 - `log`, `time`, `platform`, `utils`: what Phase 2 needs; 27 of `bevy_time`'s 28 tests (the 28th checks a panic) and one test per `Time` behaviour row.

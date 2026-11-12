@@ -5,7 +5,7 @@
 // vendored sokol (thirdparty/sokol/PIN).
 //
 //   v run tools/deps.vsh            # the binary for this machine
-//   v run tools/deps.vsh --all      # every platform (CI, Docker, Windows)
+//   v run tools/deps.vsh --all      # every platform (CI, Windows)
 //   v run tools/deps.vsh --path     # fetch if needed, print the host binary's path
 //
 // A file already present with the right hash is not downloaded again.

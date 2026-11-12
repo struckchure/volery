@@ -5,7 +5,6 @@ glam 0.33's types as Bevy 0.20 configures them (f32, f64, i32, u32, bool; D20), 
 ```sh
 V_MACOS_V3_NO_FALLBACK=1 v -W test math
 V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test math   # without assembly
-v run tools/linux.vsh --amd64 -- v -W test math                 # amd64, emulated
 v run tools/bench.vsh math-spike           # T1: generic vs concrete run time
 v run tools/bench.vsh math-asm             # T5a: hardware sqrt/fma vs pure V
 v run tools/bench.vsh math                 # T5b: spec §6 set, SIMD-layout vs generic
@@ -332,8 +331,8 @@ Evidence for gate A1, 2026-11-11:
 
 - **Tests with and without assembly.** glam's tests for every enabled type (Checkpoint A above, plus the SIMD-layout types in T4a–T4c), all 82 of `bevy_math`'s tests (below) and libm's tests (`libm/README.md`: bit-exact and correctly rounded functions, the platform comparisons, `asm_test.v`) pass with `v -W -cc cc test math` and with `-d volery_scalar_math`. `tools/check.vsh` runs both (`tests` and `tests-no-asm`).
   - **macOS arm64** (Apple M4): both pass.
-  - **Linux arm64** (the Phase 0 container, `tools/linux.vsh`): both pass.
-  - **amd64:** `asm_test.v` passes as an x86-64 build under Rosetta (bit-identical `sqrtss` / `sqrtsd`). The full suite passes in the amd64 Linux container (`tools/linux.vsh --amd64`) with and without assembly, 2026-11-11.
+  - **Linux arm64** (the Phase 0 Docker container, since removed): both pass.
+  - **amd64:** `asm_test.v` passes as an x86-64 build under Rosetta (bit-identical `sqrtss` / `sqrtsd`). The full suite passes in the amd64 Linux container (since removed) with and without assembly, 2026-11-11, and in CI's Linux job (amd64), whose `check.vsh` runs both.
 - **`bevy_math`'s 82 tests**, ported with Bevy's names and values:
 
   | Bevy file | Tests | V file |

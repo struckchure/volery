@@ -1,6 +1,6 @@
 # Phase 1 — Foundation libraries
 
-> **Status:** approved 2026-11-11 · revised 2026-11-11 for Principle 7 (pure V, assembly where measured) · Mohammed
+> **Status:** approved 2026-11-11 · revised 2026-11-11 for Principle 7 (pure V, assembly where measured) · **complete 2026-11-12** (gates in §6) · Mohammed
 > **Roadmap:** [Phase 1](../../roadmap.md#phase-1--foundation-libraries) · **Decisions exercised:** D4 (module layout), D7 (memory), D8 (errors), D20 (maths types and SIMD)
 > **Bevy reference:** `docs/bevy/08` §1–4 (math, shape, curve, color), `docs/bevy/03` §4 (time), §9 (log), §11 (platform, utils)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy`; glam 0.33.12 at `~/.cargo/registry/src/*/glam-0.33.12` (Bevy requires `^0.33.2`)
@@ -209,11 +209,9 @@ v run tools/check.vsh                         # every commit: fmt, vet, examples
 v -W test math                                # one module
 v -W -d volery_scalar_math test math          # no inline assembly
 v run tools/bench.vsh math                    # assembly vs pure-V tables
-v run tools/linux.vsh -- v -W test math       # arm64 Linux
-v run tools/linux.vsh --amd64 -- v -W test math   # amd64 (assembly paths for x86)
 ```
 
-`tools/check.vsh` gains one step: `math` (and `shape`) are tested a second time with `-d volery_scalar_math`, so every assembly path and its pure-V fallback agree. The Linux CI job covers amd64, the Mac and the Linux container cover arm64.
+`tools/check.vsh` gains one step: `math` (and `shape`) are tested a second time with `-d volery_scalar_math`, so every assembly path and its pure-V fallback agree. The Linux CI job covers amd64, the Mac covers arm64. (Phase 1 also ran a local Linux container on arm64 and amd64; it was removed on 2026-11-12, and Linux runs in CI only.)
 
 ### 3.11 Code style
 
@@ -251,7 +249,7 @@ Ordered by dependency. `math` comes first; `shape`, `curve` and `color` depend o
 - [x] **T14 — `log`**: logger, filter parsing, sinks, spans, `*_once`, `NO_COLOR`, reset for tests; our own tests for the filter and sink rules.
 - [x] **T15 — `time`**: `Time[T]`, contexts, `Timer`, `Stopwatch`, `TimeUpdateStrategy` logic; `bevy_time`'s tests that need no App.
 - [x] **T16 — `platform` and `utils`**: `Instant`, `preferences_dir`, `Hashed`, `fixed_hash`, `once`, `AtomicId`; their tests.
-- [ ] **T17 — Checks and report**: scalar-math step in `check.vsh`; module READMEs with parity notes and divergences; benchmark tables; roadmap and `docs/modules.md` updated.
+- [x] **T17 — Checks and report**: scalar-math step in `check.vsh`; module READMEs with parity notes and divergences; benchmark tables; roadmap and `docs/modules.md` updated.
 
 Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and at the end.
 
@@ -271,7 +269,7 @@ Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and
 - [x] **A2 — shape, curve, color parity.** `bevy_shape` 152 of 152, `bevy_curve` 50 of 50, `bevy_color` 54 of 54 plus the `test_colors.rs` fixture, on macOS and Linux arm64 (`shape` with and without assembly). Evidence: [`shape`](../../shape/README.md), [`curve`](../../curve/README.md), [`color`](../../color/README.md) READMEs.
 - [x] **A3 — log, time, platform, utils.** Ported and own tests pass on macOS and Linux arm64; 27 of `bevy_time`'s 28 tests (the 28th only checks a panic) and one test per §3.8 behaviour row (`time/behaviour_test.v`). Evidence: [`log`](../../log/README.md), [`time`](../../time/README.md), [`platform`](../../platform/README.md), [`utils`](../../utils/README.md) READMEs.
 - [x] **A4 — performance.** Every assembly path beats its pure-V fallback (2–24×; none removed); generic families equal concrete code (T1); under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where it does. One miss, explained with a plan: the `Aabb3d` slab test is scalar (5.8 ns per box). Evidence: [`math/README.md`, T1, T5a and T5b](../../math/README.md#t5b-benchmarks-forwarding-and-the-module-cache), [`shape/README.md`, Benchmark](../../shape/README.md#benchmark-t17).
-- [ ] **A5 — checks.** `tools/check.vsh` (with the no-assembly step for `math` and `shape`) is green on macOS arm64, in the Linux arm64 container and in the Linux amd64 container (2026-11-12, 258 V files). CI pending the next push.
+- [x] **A5 — checks.** `tools/check.vsh` (with the no-assembly step for `math` and `shape`) is green on macOS arm64, in the Linux arm64 container and in the Linux amd64 container (2026-11-12, 258 V files), and in CI: [CI run 43179380253](https://github.com/struckchure/volery/actions/runs/43179380253) on `033d993` (Linux checks on amd64, and the Windows D3D11 + GL graphics job).
 
 Benchmark set (`-prod -nocache`, 1M elements unless noted; `v run tools/bench.vsh math` and `shape`): `Vec3A` add / dot / normalize, `Vec4` lerp, `Quat` mul and `mul_vec3`, `Mat4` × `Mat4`, `Mat4.mul_vec4`, `Mat4.inverse`, `Affine3A.transform_point3`, `Aabb3d` ray slab test. Comparison with glam itself waits, as Bevy's ECS benchmarks did, until a Rust toolchain is approved.
 

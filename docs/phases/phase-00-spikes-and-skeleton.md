@@ -69,8 +69,7 @@ volery/                       repo root; also the `volery` module root (no v.mod
 │   ├── v_capabilities/       T2
 │   ├── ecs/                  T3–T8
 │   └── sdl3_sokol/           T12–T14
-├── tools/                    .vsh scripts: check, deps, shaders, bench, linux
-│   └── docker/linux-gl/      Dockerfile: Linux + Mesa llvmpipe + Xvfb + SDL3 for local Linux GL runs
+├── tools/                    .vsh scripts: check, deps, shaders, bench (linux.vsh and docker/linux-gl/ removed 2026-11-12; CI's Linux GL job replaces them)
 ├── docs/
 │   ├── bevy/                 reference notes (exists)
 │   ├── phases/               phase specs (this file)
@@ -173,8 +172,7 @@ v run spikes/sdl3_sokol -- --frames 120                        # Metal on macOS,
 v -d volery_gl run spikes/sdl3_sokol -- --frames 120           # GL
 v run spikes/sdl3_sokol -- --frames 3 --readback out.png       # readback test pattern
 
-# Linux GL, locally in Docker (software rendering)
-v run tools/linux.vsh -- v -d volery_gl run spikes/sdl3_sokol -- --frames 120
+# Linux GL: CI's "Graphics (Linux, GL)" job (Xvfb, Mesa llvmpipe); the local Docker container was removed 2026-11-12
 ```
 
 ### 3.6 Code style
@@ -385,7 +383,7 @@ Ordered by dependency. Each task is one PR with its own test. T3–T8 depend on 
   - Files: `sys/sokol_gfx/readback_{metal.m,d3d11.c,gl.c}`, `sys/sokol_gfx/readback.c.v`, spike code.
 
 - [x] **T15 — CI definition**
-  - Result: closed with a narrower scope, accepted at sign-off. Built: the Linux checks job (T15a, green) and the Windows job running T13 and T14 on D3D11 and GL (green). Not built: the macOS job (`check.vsh` and dummy-backend tests) and running T13 and T14 on Linux in CI; Linux GL is verified in the local Docker container (`tools/linux.vsh`).
+  - Result: closed with a narrower scope, accepted at sign-off. Built: the Linux checks job (T15a, green) and the Windows job running T13 and T14 on D3D11 and GL (green). Not built: the macOS job (`check.vsh` and dummy-backend tests) and running T13 and T14 on Linux in CI; Linux GL is verified in the local Docker container (`tools/linux.vsh`). Since 2026-11-12 the container is removed and CI's "Graphics (Linux, GL)" job runs T13 and T14 on Linux.
   - Acceptance: `.github/workflows/ci.yml` for macOS, Linux and Windows: build V at `.v-version`, run `tools/check.vsh`, fetch deps, build SDL3 on Linux (cached), run T13 and T14 on Linux (Mesa llvmpipe under Xvfb) and Windows (WARP, GL). Metal runs in CI only if hosted macOS runners expose it; otherwise Metal is verified locally and the README says so.
   - Verify: the workflow runs on the private repo `struckchure/volery`. Windows jobs (D3D11 with WARP, GL) are the priority, since Windows has no local route. macOS and Linux jobs mirror the local runs. To save Actions minutes, the macOS job runs only `tools/check.vsh` and the dummy-backend tests.
   - Files: `.github/workflows/ci.yml`.
