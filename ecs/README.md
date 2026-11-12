@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 (test inventory) and T2 (entities) done.
+Status: T1 (test inventory), T2 (entities) and T3a (registry, tables) done.
 
 ## Parity notes and divergences
 
@@ -34,3 +34,5 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 | `system_test.v`: `test_param_group_and_field_defaults`, `test_optional_and_missing_resources`, `test_single_skips_when_not_exactly_one`, `test_conflicting_queries_rejected_disjoint_allowed` | T7a |
 | `system_test.v`: `test_world_access_exclusive_and_startup`, `test_world_access_read_only`, `test_exclusive_system_with_other_params_is_rejected` | T7b |
 | `system_test.v`: `test_spec_example_runs_and_keeps_local_state` | T7c |
+- **Components** (T3a): registration is one generic function (`component_descriptor[T]`) feeding a non-generic registry. A struct with no fields is zero-sized, as in Rust (C would give it one byte). Bevy's field-ignore attribute is spelled `@[ecs.Ignore]`, since V attribute schemas are structs.
+- **Tables** (T3a): columns hold raw bytes, sorted by component id; reference-holding components are in GC-scanned memory and everything else, ticks included, in `malloc_noscan` memory (D7). Capacity grows like Rust's `Vec` (4, then doubling), as Bevy's does. Tables are heap objects so references to them survive new tables being added. Old column blocks are left to the GC rather than freed, because a caller may still hold a pointer into them.

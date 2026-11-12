@@ -1033,8 +1033,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `only_one_empty_table` | 871 | 2 | T3a | [ ] | only one empty table, id 0 |
-| `table` | 883 | 2 | T3a | [ ] | needs power-of-two capacity growth (256 for 200) |
+| `only_one_empty_table` | 871 | 2 | T3a | [x] | only one empty table, id 0 |
+| `table` | 883 | 2 | T3a | [x] | needs power-of-two capacity growth (256 for 200) |
 
 ## `system/access.rs`
 

@@ -50,14 +50,14 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** First-use registration (D13) as a thin generic shim over non-generic code, the component descriptor from comptime, and tables with D7 column memory.
 
 **Acceptance criteria:**
-- [ ] `register_component[T]()` is the only generic step: it builds a `ComponentInfo` (name, size, alignment, scanned or not, storage kind, immutability flag) and hands it to non-generic code; dense `ComponentId` per world
-- [ ] Attribute schemas `@[ecs.SparseSet]`, `@[ecs.Immutable]`, `@[ecs.Bundle]`, `@[ecs.ignore]` declared under `-W`
-- [ ] Columns: `malloc_noscan` when `!isreftype(T)`, GC-scanned otherwise; `added` / `changed` tick arrays noscan; swap-remove keeps rows dense; capacity grows to powers of two (256 rows for 200 entities, as Bevy)
-- [ ] Tables: struct-of-arrays rows with an `entities` array; move a row between tables
-- [ ] 2 tests (`storage/table/mod.rs`); spike: `test_component_ids_are_dense_and_stable`, `test_descriptor_from_comptime`, `test_columns_grow_past_initial_capacity`, `test_reference_components_survive_gc`
+- [x] `register_component[T]()` is the only generic step: it builds a `ComponentInfo` (name, size, scanned or not, storage kind, immutability flag; V has no `alignof`, and V's allocators align to 16 bytes) and hands it to non-generic code; dense `ComponentId` per world
+- [x] Attribute schemas `@[ecs.SparseSet]`, `@[ecs.Immutable]`, `@[ecs.Bundle]`, `@[ecs.Ignore]` declared under `-W`
+- [x] Columns: `malloc_noscan` when `!isreftype(T)`, GC-scanned otherwise; `added` / `changed` tick arrays noscan; swap-remove keeps rows dense; capacity grows to powers of two (256 rows for 200 entities, as Bevy)
+- [x] Tables: struct-of-arrays rows with an `entities` array; move a row between tables
+- [x] 2 tests (`storage/table/mod.rs`); spike: `test_component_ids_are_dense_and_stable`, `test_descriptor_from_comptime`, `test_columns_grow_past_initial_capacity`, `test_reference_components_survive_gc`
 
 **Verification:**
-- [ ] `v -W test ecs`; a GC stress test (`gc_collect` between inserts) keeps string components intact
+- [x] `v -W test ecs`; a GC stress test (`gc_collect` between inserts) keeps string components intact
 
 **Dependencies:** T2
 **Files:** `ecs/component.v`, `ecs/column.v`, `ecs/table.v`, `ecs/storage_test.v`
@@ -86,7 +86,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 
 **Acceptance criteria:**
 - [ ] `spawn`, `spawn_empty`, `spawn_batch`, `insert`, `remove`, `take` (components and whole bundles), `get`, `get_mut`, `get_many`, `despawn`, `contains`, `entities().len()`, `clear_entities` (resources too), `increment_change_tick`, `flush`; errors name the entity that is not spawned
-- [ ] `@[ecs.Bundle]` flattening (flat, embedded, named nested, empty), field defaults, `@[ecs.ignore]` fields, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
+- [ ] `@[ecs.Bundle]` flattening (flat, embedded, named nested, empty), field defaults, `@[ecs.Ignore]` fields, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
 - [ ] 25 tests (`lib.rs` 14, `world/entity_access/mod.rs` 7, `world/mod.rs` 2, `world/spawn_batch.rs` 1, `system/mod.rs` 1); spike: `test_spawn_get_and_insert`, `test_despawn_keeps_other_rows_intact`, `test_remove_and_clear_entities` and the D10 bundle tests
 
 **Verification:**
