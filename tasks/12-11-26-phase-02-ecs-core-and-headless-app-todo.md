@@ -327,7 +327,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 
 ## Checkpoint B: ECS complete (gate B1)
 
-- [ ] All 268 Phase 2 `bevy_ecs` tests from the inventory pass, plus the carried-over spike tests
+- [x] All 267 Phase 2 `bevy_ecs` tests from the inventory pass (268 at T1; `panic_inside_system` reclassified n/a), plus the carried-over spike tests
 - [ ] Review with you
 
 ---

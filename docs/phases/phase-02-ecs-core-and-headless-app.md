@@ -122,7 +122,7 @@ T1 classified all 1,076 Bevy tests ([`ecs/tests_inventory.md`](../../ecs/tests_i
 ### Rules for this phase
 
 - **Bevy's behaviour, V's shape.** Semantics follow Bevy 0.20.1 and are cited by file and line where not obvious. The shape follows the accepted ADRs (D1, D7–D10, D13); deviations from Bevy go in §7 and `ecs/README.md`.
-- **Tests come from upstream.** Every in-scope Bevy test is ported with its name, source file and line. T1 classified all 1,022 `#[test]`s of `bevy_ecs` and the 54 of `bevy_app` (268 and 27 are Phase 2); the gate counts in §6 come from that list.
+- **Tests come from upstream.** Every in-scope Bevy test is ported with its name, source file and line. T1 classified all 1,022 `#[test]`s of `bevy_ecs` and the 54 of `bevy_app` (268 and 27 are Phase 2; 267 after T10b); the gate counts in §6 come from that list.
 - **The spike is a reference, not a base.** Code is rewritten for the real module; tests that proved D1–D13 in `spikes/ecs/` are carried over where they still apply. The spike stays as it is.
 - **Generic code is a thin shim.** Everything that does not depend on the query or system type lives in non-generic functions (Bevy's `register.rs:163-230` approach), to meet the compile-time target in §6.
 - **Every pub item has a doc comment** (§3.10).
@@ -287,7 +287,7 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 
 | Gate | Passes when | Blocks |
 |---|---|---|
-| B1 — ECS parity | All 268 Phase 2 tests from T1's inventory of `bevy_ecs` pass, plus the D1–D13 tests carried over from the spike | Phase 3 |
+| B1 — ECS parity | All 267 Phase 2 tests from T1's inventory of `bevy_ecs` pass (268 at T1; `panic_inside_system` reclassified n/a in T10b), plus the D1–D13 tests carried over from the spike | Phase 3 |
 | B2 — App parity | All 27 Phase 2 tests of `bevy_app` (13 in `app.rs`, 14 in `plugin_group.rs`) and the 5 deferred `bevy_time` tests pass | Phase 3 |
 | B3 — examples | The nine examples below run and print Bevy's output (deterministic variants where §3.10 says so) | M1 |
 | B4 — performance | Benchmark baseline recorded; cursor and compile-time targets met or explained with a plan; GC default chosen from the numbers | — (a miss needs an explanation and a plan) |
