@@ -153,12 +153,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The access model the scheduler and the B0001 check rely on, with Bevy's `Or` handling.
 
 **Acceptance criteria:**
-- [ ] Access sets: component reads and writes, plus filter clauses kept in disjunctive form, so `Or` queries can be proved disjoint; `?&A` is not `With[A]`, `&B` is; `Changed[A]` inside `Or` is a read of `A`
-- [ ] Conflict checks return the conflicting ids (for B0001 messages naming both fields); two fields of one component in one query struct, one in `mut:`, rejected; two read fields allowed
-- [ ] 22 tests (`query/access.rs` 11, `query/access_iter.rs` 4, `system/mod.rs` 6, `entity_disabling.rs` 1)
+- [x] Access sets: component reads and writes, plus filter clauses kept in disjunctive form, so `Or` queries can be proved disjoint; `?&A` is not `With[A]`, `&B` is; `Changed[A]` inside `Or` is a read of `A`
+- [x] Conflict checks return the conflicting ids (for B0001 messages naming both fields); two fields of one component in one query struct, one in `mut:`, rejected; two read fields allowed
+- [x] 16 tests (`query/access.rs` 11, `query/access_iter.rs` 4, `entity_disabling.rs` 1; the six `system/mod.rs` tests need systems and moved to T7a and T7b)
 
 **Verification:**
-- [ ] `v -W test ecs`; writing a read-only field is a compile error (fixture as in the spike)
+- [x] `v -W test ecs`; writing a read-only field is a compile error (fixture as in the spike)
 
 **Dependencies:** T5a
 **Files:** `ecs/access.v`, `ecs/access_test.v`
@@ -217,7 +217,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 - [ ] `SystemParam` (`init_param`, `fetch_param`, access reporting); field classification once per system type into a non-generic `SystemMeta`
 - [ ] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `WorldId`, param groups, local-state fields (initialised with `from_world` when the type has it), `@[optional]` params; a missing resource is a validation failure with Bevy's message
 - [ ] Conflicts between params rejected at init with both field names (B0001, from T5b's conflict lists)
-- [ ] 37 tests (`system/mod.rs` 26, `system/system_param.rs` 9, `world/identifier.rs` 2); spike: the D1 system tests
+- [ ] 42 tests (`system/mod.rs` 31, `system/system_param.rs` 9, `world/identifier.rs` 2); spike: the D1 system tests
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -233,7 +233,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Acceptance criteria:**
 - [ ] System access is none / shared / exclusive; `ecs.WorldAccess` in `mut:` is exclusive and rejects every other param (including `@[optional]` and empty queries) and a second `WorldAccess`; read-only `WorldAccess` is shared read-all and may sit next to `Commands`
 - [ ] `ecs.SystemState[P]`: a param struct's state kept across fetches on one world (panics on another world), so `Changed` works between fetches
-- [ ] 13 tests (`system/access.rs` 11, `system/mod.rs` 2)
+- [ ] 14 tests (`system/access.rs` 11, `system/mod.rs` 3)
 
 **Verification:**
 - [ ] `v -W test ecs`

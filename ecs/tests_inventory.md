@@ -249,7 +249,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `filters_modify_access` | 255 | 2 | T5b | [ ] | needs DefaultQueryFilters.modify_access over FilteredAccess with/without sets |
+| `filters_modify_access` | 255 | 2 | T5b | [x] | needs DefaultQueryFilters.modify_access over FilteredAccess with/without sets |
 | `multiple_disabling_components` | 322 | 2 | T5a | [x] | adapted: drop EntityRef/EntityMut lines; needs register_disabling_component; ?&Disabled not a mention |
 
 ## `error/bevy_error.rs`
@@ -517,32 +517,32 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `test_access_filters_clone_from` | 1481 | n/a |  |  | Rust clone_from impl; V copies structs by value |
 | `test_filtered_access_set_clone` | 1503 | n/a |  |  | Rust Clone impl; V copies structs by value |
 | `test_filtered_access_set_from` | 1519 | n/a |  |  | Rust clone_from impl; V copies structs by value |
-| `read_all_access_conflicts` | 1543 | 2 | T5b | [ ] | read-all from WorldAccess default section |
-| `access_get_conflicts` | 1567 | 2 | T5b | [ ] | conflict ids reported for B0001 message |
-| `filtered_combined_access` | 1598 | 2 | T5b | [ ] |  |
-| `filtered_access_extend` | 1617 | 2 | T5b | [ ] | with/without merged when query plan combines terms |
-| `filtered_access_extend_or` | 1648 | 2 | T5b | [ ] | Or filter sets in access; spec lists only with/without |
-| `try_iter_component_access_simple` | 1701 | 2 | T5b | [ ] | adapted: list plan's read/write/archetypal (Has) ids |
+| `read_all_access_conflicts` | 1543 | 2 | T5b | [x] | read-all from WorldAccess default section |
+| `access_get_conflicts` | 1567 | 2 | T5b | [x] | conflict ids reported for B0001 message |
+| `filtered_combined_access` | 1598 | 2 | T5b | [x] |  |
+| `filtered_access_extend` | 1617 | 2 | T5b | [x] | with/without merged when query plan combines terms |
+| `filtered_access_extend_or` | 1648 | 2 | T5b | [x] | Or filter sets in access; spec lists only with/without |
+| `try_iter_component_access_simple` | 1701 | 2 | T5b | [x] | adapted: list plan's read/write/archetypal (Has) ids |
 | `try_iter_component_access_unbounded_write_all` | 1729 | n/a |  |  | inverted-bitset internals; Volery uses read-all/write-all flags |
 | `try_iter_component_access_unbounded_read_all` | 1752 | n/a |  |  | inverted-bitset internals; Volery uses read-all/write-all flags |
 | `invertible_union_tests` | 1783 | n/a |  |  | inverted-bitset internals, no Volery counterpart |
 | `invertible_union_with_different_lengths` | 1826 | n/a |  |  | inverted-bitset internals, no Volery counterpart |
 | `invertible_difference_tests` | 1843 | n/a |  |  | inverted-bitset internals, no Volery counterpart |
 | `invertible_intersection_tests` | 1886 | n/a |  |  | inverted-bitset internals, no Volery counterpart |
-| `component_id_set_insert_remove_clear` | 1929 | 2 | T5b | [ ] | adapted: Volery's component id set behind access sets |
-| `component_id_set_remove_out_of_range` | 1965 | 2 | T5b | [ ] | adapted: Volery's component id set behind access sets |
-| `component_id_set_is_subset_is_disjoint` | 1979 | 2 | T5b | [ ] | adapted: Volery's component id set behind access sets |
-| `component_id_set_union_intersection_difference` | 1999 | 2 | T5b | [ ] | adapted: Volery's component id set behind access sets |
-| `component_id_set_union_intersection_difference_with` | 2017 | 2 | T5b | [ ] | adapted: Volery's component id set behind access sets |
+| `component_id_set_insert_remove_clear` | 1929 | 2 | T5b | [x] | adapted: Volery's component id set behind access sets |
+| `component_id_set_remove_out_of_range` | 1965 | 2 | T5b | [x] | adapted: Volery's component id set behind access sets |
+| `component_id_set_is_subset_is_disjoint` | 1979 | 2 | T5b | [x] | adapted: Volery's component id set behind access sets |
+| `component_id_set_union_intersection_difference` | 1999 | 2 | T5b | [x] | adapted: Volery's component id set behind access sets |
+| `component_id_set_union_intersection_difference_with` | 2017 | 2 | T5b | [x] | adapted: Volery's component id set behind access sets |
 
 ## `query/access_iter.rs`
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `simple_compatible` | 357 | 2 | T5b | [ ] | intra-query: two read fields of one component allowed |
-| `conflict_component_read_conflicts_write` | 365 | 2 | T5b | [ ] | panics; intra-query conflict check (spec silent) |
-| `conflict_component_write_conflicts_read` | 371 | 2 | T5b | [ ] | panics; intra-query conflict check (spec silent) |
-| `conflict_component_write_conflicts_write` | 377 | 2 | T5b | [ ] | panics; intra-query conflict check (spec silent) |
+| `simple_compatible` | 357 | 2 | T5b | [x] | intra-query: two read fields of one component allowed |
+| `conflict_component_read_conflicts_write` | 365 | 2 | T5b | [x] | panics; intra-query conflict check (spec silent) |
+| `conflict_component_write_conflicts_read` | 371 | 2 | T5b | [x] | panics; intra-query conflict check (spec silent) |
+| `conflict_component_write_conflicts_write` | 377 | 2 | T5b | [x] | panics; intra-query conflict check (spec silent) |
 | `entity_ref_compatible` | 382 | 3 |  |  | EntityRef query term |
 | `entity_ref_conflicts_component_write` | 390 | 3 |  |  | EntityRef query term |
 | `component_write_conflicts_entity_ref` | 396 | 3 |  |  | EntityRef query term |
@@ -1127,7 +1127,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `simple_system` | 472 | 2 | T7c | [ ] | spec gap: run a built system directly (initialize/run) |
-| `get_many_is_ordered` | 497 | 2 | T5b | [ ] | get_many / get_many_mut ordered; get_many not listed |
+| `get_many_is_ordered` | 497 | 2 | T7a | [ ] | get_many / get_many_mut ordered; get_many not listed |
 | `or_param_set_system` | 550 | 2 | T6 | [ ] | adapted: two read-only queries instead of ParamSet |
 | `changed_resource_system` | 578 | 2 | T6 | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
 | `option_has_no_filter_with` | 629 | 2 | T7a | [ ] | panics B0001; ?&A adds no With<A> |
@@ -1178,20 +1178,20 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `removal_tracking` | 1087 | 3 |  |  | RemovedComponents removal detection |
 | `world_collections_system` | 1161 | 2 | T7b | [ ] | adapted: read-only WorldAccess for archetype/bundle metadata |
 | `get_system_conflicts` | 1205 | 2 | T7a | [ ] | access get_conflicts between two systems |
-| `query_is_empty` | 1223 | 2 | T5b | [ ] | is_empty with and without filters |
+| `query_is_empty` | 1223 | 2 | T7a | [ ] | is_empty with and without filters |
 | `can_have_16_parameters` | 1247 | n/a |  |  | function arity limit; struct fields unlimited |
 | `read_system_state` | 1294 | 2 | T7c | [ ] | adapted: param fetch outside schedule; ParamSet dropped; SystemState gap |
 | `write_system_state` | 1320 | 2 | T7c | [ ] | adapted: SystemState-style fetch with ResMut, @[optional] Single |
 | `system_state_change_detection` | 1347 | 2 | T7b | [ ] | spec gap: persistent SystemState across fetches for Changed |
 | `system_state_spawned` | 1374 | 3 |  |  | Spawned filter / SpawnDetails |
 | `system_state_invalid_world` | 1394 | 2 | T7c | [ ] | panics; state used with a different World (WorldId check) |
-| `system_state_archetype_update` | 1402 | 2 | T5b | [ ] | query sees archetypes created after init |
+| `system_state_archetype_update` | 1402 | 2 | T7b | [ ] | query sees archetypes created after init |
 | `long_life_test` | 1438 | n/a |  |  | lifetimes ('w data outliving state) |
-| `immutable_mut_test` | 1476 | 2 | T5b | [ ] | iter and iter_mut on a mut query |
+| `immutable_mut_test` | 1476 | 2 | T7a | [ ] | iter and iter_mut on a mut query |
 | `convert_mut_to_immut` | 1501 | n/a |  |  | as_readonly type conversion; mut: section decides access |
 | `commands_param_set` | 1639 | 2 | T8 | [ ] | adapted: two Commands fields instead of ParamSet |
-| `into_iter_impl` | 1658 | 2 | T5b | [ ] | iter_mut writes then iter reads |
-| `assert_system_does_not_conflict` | 1674 | 2 | T5b | [ ] | panics B0001; same component written twice in one query |
+| `into_iter_impl` | 1658 | 2 | T7a | [ ] | iter_mut writes then iter reads |
+| `assert_system_does_not_conflict` | 1674 | 2 | T7a | [ ] | panics B0001; same component written twice in one query |
 | `assert_world_and_entity_mut_system_does_conflict_first` | 1681 | 3 |  |  | EntityMut query term |
 | `assert_world_and_entity_mut_system_does_conflict_second` | 1688 | 3 |  |  | EntityMut query term |
 | `assert_entity_ref_and_entity_mut_system_does_conflict` | 1695 | 3 |  |  | EntityRef / EntityMut query terms |

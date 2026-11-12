@@ -440,9 +440,7 @@ fn test_filtered_query_access() {
 	b_id := world.component_id[B]()?
 	expected.add_write(a_id)
 	expected.access.add_read(b_id)
-	assert query.plan.access.access.reads.sorted() == expected.access.reads.sorted()
-	assert query.plan.access.access.writes == expected.access.writes
-	assert query.plan.access.filter_sets == expected.filter_sets
+	assert query.plan.access == expected, 'ComponentId access from query fetch and query filter should be combined'
 }
 
 struct NotPresent {}
