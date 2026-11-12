@@ -84,7 +84,31 @@ Phase 0's cursor was 7.8× (20.8 µs at 10k). T6 added two rows at 10k: `no_mark
 
 The rule that came out of it: the cursor's address must never escape the caller's loop (no `mut it.field` passed to a function, no slow path with a `&cursor` receiver), and nothing but the row may be carried from one row to the next. Then clang keeps the cursor in registers. `next`, `finish_row` and `fill_item` are the only per-query generic functions on the path; table entry and the general path (sparse components, row filters) are shared, non-generic code.
 
-**Compile cost** (`v run ecs/bench/compile_cost.vsh`: 100 systems of two queries each, 20 components): with real struct systems (T7c) debug **8.97 s**, `-prod` 13.46 s; queries only (T5c) debug 7.52 s, `-prod` 15.69 s (Phase 0: 15.8 s debug for the same shape with systems; target ≤ 10 s). Making the cold iterator path and item filling non-generic took it from 14.4 s to 7.5 s; V's monomorphisation and C generation scale with generic functions per query type.
+**Baseline ports (T14a)**, same run conditions, 2026-11-12. Bevy's data and sizes; the spec sets no targets for these, they are the baseline later phases are measured against. There is no Bevy column: Bevy's numbers need a Rust toolchain (Phase 0 decision).
+
+| Benchmark (Bevy file) | Work per iteration | Median |
+|---|---|---|
+| `iter_frag` (`iteration/iter_frag.rs`) | 26 archetypes × 20 entities, `data *= 2` | 757 ns |
+| `spawn_many` (`bundles/spawn_many.rs`) | spawn 2,000 entities of 15 components, then `clear_entities` | 238 µs |
+| `add_remove_table` (`components/add_remove_table.rs`) | insert then remove `B` on 10,000 entities | 798 µs |
+| `add_remove_sparse_set` (`components/add_remove_sparse_set.rs`) | the same with a sparse `B` | 617 µs |
+| `insert_simple` (`components/insert_simple.rs`) | new world, `spawn_batch` of 10,000 `Body` | 544 µs |
+| `world_get_table` (`world/world_get.rs`) | `get` of 50,000 entities | 285 µs |
+| `world_get_sparse` | the same, sparse storage | 306 µs |
+| `all_added_detection` (`change_detection.rs`) | count 50,000 `Added` entities with a new query state | 1.12 ms |
+| `all_changed_detection` | count 50,000 `Changed` entities | 1.12 ms |
+| `empty_systems` (`scheduling/running_systems.rs`) | run a schedule of 100 empty systems | 449 ns |
+| `spawn_commands` (`world/commands.rs`) | 10,000 `spawn_empty` with three `insert_if`, every fifth despawned, applied | 7.61 ms |
+| `insert_commands` | insert `(Matrix, Vec3)` on 10,000 entities through commands, applied | 1.40 ms |
+| `despawn_commands` | new world of 10,000, despawn each through commands (setup included) | 2.70 ms |
+| `messages_write` (`events/write.rs`) | write 10,000 4-byte messages, `update` | 34.4 µs |
+| `messages_iter` (`events/iter.rs`) | read 10,000 messages with a new cursor | 28.1 µs |
+
+Notes: `spawn_commands` is the slowest per entity (760 ns): every `insert_if` takes a closure, as Bevy's does, and V allocates each closure context on the heap; the three commands per entity then merge into one archetype move. Change-detection counting is 22 ns per entity because `Added` / `Changed` are row filters, which take the general cursor path rather than the dense fast path; the row-filter path is a candidate for a later optimisation pass. No measure passed a trigger.
+
+**GC mode (T14b)**: `v run tools/bench.vsh ecs-gc` builds `gc_stress.v` (10,000 entities, plain and reference-holding components, 5% churn per frame, 2,000 frames) with each collector mode. `boehm_full_opt` (V's default): frame p50 62 µs, p99 221–269 µs, max 1.1–2.0 ms; `boehm_incr_opt`: p50 81 µs, p99 741–767 µs, max 2.1–2.3 ms (three runs). The default stays `boehm_full_opt`; see `docs/features.md`.
+
+**Compile cost** (`v run ecs/bench/compile_cost.vsh`: 100 systems of two queries each, 20 components): with real struct systems (T7c) debug **8.97 s**, `-prod` 13.46 s; T14a (final, all of Phase 2) debug **8.38 s**, `-prod` 12.14 s; queries only (T5c) debug 7.52 s, `-prod` 15.69 s (Phase 0: 15.8 s debug for the same shape with systems; target ≤ 10 s). Making the cold iterator path and item filling non-generic took it from 14.4 s to 7.5 s; V's monomorphisation and C generation scale with generic functions per query type.
 
 ## Examples (T13b)
 

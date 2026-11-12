@@ -5,7 +5,8 @@
 //   v run tools/bench.vsh ecs                # default sizes
 //   v run tools/bench.vsh ecs 10000          # iter_simple at 10k entities only
 //
-// Suites: ecs (ecs/bench, Phase 2), ecs-spike (spikes/ecs/bench, Phase 0), math (math/bench/math.v, T5b: the spec §6
+// Suites: ecs (ecs/bench, Phase 2), ecs-gc (ecs/bench/gc_stress.v, T14b:
+// built with each `-gc` mode), ecs-spike (spikes/ecs/bench, Phase 0), math (math/bench/math.v, T5b: the spec §6
 // set, SIMD-layout types against the generic f32 types), math-spike
 // (math/bench, T1), math-asm
 // (math/bench/asm.v, T5a: built twice, with assembly and with
@@ -18,6 +19,7 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
 const suites = {
 	'ecs':        'ecs/bench/main.v'
+	'ecs-gc':     'ecs/bench/gc_stress.v'
 	'ecs-spike':  'spikes/ecs/bench/main.v'
 	'math-spike': 'math/bench/generic_spike.v'
 	'math-asm':   'math/bench/asm.v'
@@ -27,6 +29,7 @@ const suites = {
 
 // Suites built and run once per flag set.
 const variants = {
+	'ecs-gc':   [['-gc', 'boehm_full_opt'], ['-gc', 'boehm_incr_opt']]
 	'math-asm': [[]string{}, ['-d', 'volery_scalar_math']]
 	'shape':    [[]string{}, ['-d', 'volery_scalar_math']]
 }
@@ -55,7 +58,7 @@ fn main() {
 			eprintln(build.output)
 			exit(1)
 		}
-		if flags.len > 0 {
+		if flags.len > 0 || i > 0 {
 			println('--- ${flags.join(' ')}')
 		}
 		mut args := [bin]

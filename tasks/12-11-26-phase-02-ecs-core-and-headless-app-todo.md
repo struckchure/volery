@@ -426,12 +426,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** The baseline the spec asks for.
 
 **Acceptance criteria:**
-- [ ] Ports with Bevy's data and names: `iteration` (`iter_simple`, `iter_frag`), `bundles/spawn_many`, `components/add_remove_table` and `_sparse_set`, `components/insert_simple`, `world` get, `change_detection` added / changed, `scheduling` (empty systems), commands spawn / insert / despawn, `events` send / iter (messages)
-- [ ] Table in `ecs/README.md` (Apple M4, `-prod -nocache`, median of 11) against spec §6 targets; compile cost final number
-- [ ] A miss past its trigger has an explanation and a plan
+- [x] Ports with Bevy's data and names: `iteration` (`iter_simple`, `iter_frag`), `bundles/spawn_many`, `components/add_remove_table` and `_sparse_set`, `components/insert_simple`, `world` get, `change_detection` added / changed, `scheduling` (empty systems), commands spawn / insert / despawn, `events` send / iter (messages)
+- [x] Table in `ecs/README.md` (Apple M4, `-prod -nocache`, median of 11) against spec §6 targets; compile cost final number
+- [x] A miss past its trigger has an explanation and a plan
 
 **Verification:**
-- [ ] `v run tools/bench.vsh ecs`; `v run ecs/bench/compile_cost.vsh`
+- [x] `v run tools/bench.vsh ecs`; `v run ecs/bench/compile_cost.vsh`
 
 **Dependencies:** T10b (iteration parts can start after T6)
 **Files:** `ecs/bench/*.v`, `ecs/README.md`
@@ -442,11 +442,11 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** D7's open measurement.
 
 **Acceptance criteria:**
-- [ ] Stress test: 10k entities with plain and reference-holding components, spawning and despawning a share each frame, 2,000 frames; frame time p50 / p99 / max under `-gc boehm_full_opt` and `-gc boehm_incr_opt`
-- [ ] Default chosen from the numbers (`boehm_full_opt` if inconclusive, resolved question 5) and documented in `ecs/README.md` and `docs/features.md`
+- [x] Stress test: 10k entities with plain and reference-holding components, spawning and despawning a share each frame, 2,000 frames; frame time p50 / p99 / max under `-gc boehm_full_opt` and `-gc boehm_incr_opt`
+- [x] Default chosen from the numbers (`boehm_full_opt` if inconclusive, resolved question 5) and documented in `ecs/README.md` and `docs/features.md`
 
 **Verification:**
-- [ ] `v run tools/bench.vsh ecs-gc`
+- [x] `v run tools/bench.vsh ecs-gc`
 
 **Dependencies:** T14a
 **Files:** `ecs/bench/gc_stress.v`, `tools/bench.vsh`, `ecs/README.md`, `docs/features.md`

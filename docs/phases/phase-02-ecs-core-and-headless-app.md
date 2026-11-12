@@ -278,7 +278,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T11 — App**: `App`, `Plugin`, `PluginGroup`, `Main` / `FixedMain` order resources, `ScheduleRunnerPlugin`, `AppExit`, `FrameCountPlugin`, `PanicHandlerPlugin`, `TerminalCtrlCHandlerPlugin`; `app.rs`, `plugin_group.rs` tests.
 - [x] **T12 — Time and log plugins**: `TimePlugin`, fixed-main loop, message gating, `LogPlugin` in `volery.log.plugin`, `volery.minimal_plugins()` / `default_plugins()`; the 3 deferred `bevy_time` tests of `lib.rs` (the other 2 need Phase 3's run conditions and delayed commands).
 - [x] **T13 — Acceptance examples**: the nine examples of §6 with `.out` files; the `examples-run` check step.
-- [ ] **T14 — Benchmarks and GC mode**: `bevy_ecs` benchmark ports, compile cost, GC mode comparison; default GC mode chosen and documented.
+- [x] **T14 — Benchmarks and GC mode**: `bevy_ecs` benchmark ports, compile cost, GC mode comparison; default GC mode chosen and documented.
 - [ ] **T15 — Report**: `ecs/README.md`, `app/README.md` (parity notes, divergences, benchmark tables), gates ticked, roadmap and `docs/modules.md` updated.
 
 Checkpoints: after T6 (data model and queries), after T10 (systems, commands, messages, schedules), and at the end.
