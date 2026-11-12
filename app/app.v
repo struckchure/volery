@@ -63,6 +63,12 @@ pub fn App.empty() &App {
 			world: w
 		}
 	}
+	// A V bug drops the C types of a struct's generic-instance fields when
+	// the code that instantiates them is unused, but still emits the struct
+	// (pinned in spikes/v_capabilities/README.md). Building this module's
+	// system configs here, in code every app runs, keeps them.
+	_ = ecs.system(UpdateFrameCount{})
+	_ = ecs.system(ExitOnCtrlC{})
 	// Bevy's `SubApp::default` swaps the message buffers in `First`.
 	a.add_systems(first, ecs.message_update_system())
 	return a

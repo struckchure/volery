@@ -21,3 +21,15 @@ Status: T1 (test inventory), T11a (`App`, plugins, plugin groups) and T11b (`Mai
 ## Bevy tests
 
 [`tests_inventory.md`](tests_inventory.md) classifies all 54 `#[test]`s of `bevy_app`: 27 are ported in Phase 2 (13 of `app.rs`, 14 of `plugin_group.rs`), 20 wait for Phase 3, 2 for Phase 5, and 5 test Rust-only mechanisms.
+
+## Examples (T13a)
+
+`examples/hello_world.v`, `examples/ecs/startup_system.v`, `examples/ecs/system_param.v`, `examples/app/headless.v`, `examples/app/plugin.v` and `examples/app/plugin_group.v` are Bevy's examples ported, each with a `.out` file. `tools/check.vsh` runs them (step `examples-run`) and compares stdout and stderr, with log timestamps removed, `NO_COLOR` set and `RUST_LOG` / `VOLERY_LOG` unset. Changes from Bevy, also noted in each file's header:
+
+- `hello_world` prints nothing, as Bevy's does: it has no `LogPlugin`.
+- `headless`: the looping app stops when its count reaches 180 (Bevy's loops forever); Bevy's `bevy_window` feature check is left out.
+- `plugin`: time advances 1/60 s per frame (`TimeUpdateStrategy`), and the app exits after the third message.
+- `plugin_group`: the app exits after three frames.
+
+**V limits met while porting** (see `spikes/v_capabilities/README.md`): a system struct that a program declares but never adds can fail to compile (its param types are left undeclared), so remove unused systems; and a user type named like an ECS type (`Tick`) clashes inside `ecs.system`.
+

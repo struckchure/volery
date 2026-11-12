@@ -5,6 +5,7 @@
 //   v run tools/check.vsh
 //
 // Steps: V version pin, layout rules, formatting, vet, compile examples,
+// run the examples that have a `.out` file and compare their output,
 // `v -W test` on every directory that has tests, and a second test run with
 // `-d volery_scalar_math` (no assembly) for the directories listed in
 // `no_asm_test_dirs`. It exits non-zero on the first failing step and prints
@@ -199,18 +200,68 @@ fn check_vet(files []string) bool {
 	return ok
 }
 
+// examples_dir holds the example binaries the `examples` step builds and
+// the `examples-run` step runs.
+const examples_dir = os.join_path(os.temp_dir(), 'volery_check_examples')
+
+fn example_binary(f string) string {
+	return os.join_path(examples_dir, rel(f).replace('/', '_').trim_string_right('.v'))
+}
+
 fn check_examples(files []string) bool {
-	out := os.join_path(os.temp_dir(), 'volery_check_example')
+	os.rmdir_all(examples_dir) or {}
+	os.mkdir_all(examples_dir) or {}
 	mut ok := true
 	for f in files {
 		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {
 			continue
 		}
-		ok = run('build ${rel(f)}', ['-W', '-o', out, f])
-			&& ok
+		ok = run('build ${rel(f)}', ['-W', '-o', example_binary(f), f]) && ok
 	}
-	os.rm(out) or {}
 	return ok
+}
+
+// check_examples_run runs every example that has a `.out` file next to it
+// and compares what it prints (stdout and stderr) with that file. Log
+// lines lose their timestamp first, and colours and log filters from the
+// environment are turned off, so the output is the same on every run.
+fn check_examples_run(files []string) bool {
+	os.setenv('NO_COLOR', '1', true)
+	os.unsetenv('RUST_LOG')
+	os.unsetenv('VOLERY_LOG')
+	mut ok := true
+	for f in files {
+		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {
+			continue
+		}
+		expected_file := f.trim_string_right('.v') + '.out'
+		if !os.is_file(expected_file) {
+			continue
+		}
+		expected := os.read_file(expected_file) or { '' }
+		res := os.execute('${os.quoted_path(example_binary(f))} 2>&1')
+		got := normalize_example_output(res.output)
+		if res.exit_code != 0 || got != expected.trim_space() {
+			eprintln('FAIL run ${rel(f)} (exit ${res.exit_code})\n--- expected (${rel(expected_file)})\n${expected.trim_space()}\n--- got\n${got}')
+			ok = false
+		}
+	}
+	return ok
+}
+
+// normalize_example_output drops the RFC 3339 timestamp that starts a log
+// line (`2026-11-12T15:40:25.439411Z  INFO …` becomes `INFO …`) and trailing
+// space.
+fn normalize_example_output(out string) string {
+	mut lines := []string{}
+	for line in out.trim_space().split_into_lines() {
+		if line.len > 28 && line[4] == `-` && line[10] == `T` && line.index('Z ') or { -1 } > 0 {
+			lines << line.all_after('Z ').trim_left(' ')
+		} else {
+			lines << line.trim_right(' ')
+		}
+	}
+	return lines.join('\n')
 }
 
 fn check_tests(files []string) bool {
@@ -326,6 +377,7 @@ fn main() {
 		'format',
 		'vet',
 		'examples',
+		'examples-run',
 		'tests',
 		'tests-no-asm',
 	]
@@ -337,6 +389,7 @@ fn main() {
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }
 			'examples' { check_examples(files) }
+			'examples-run' { check_examples_run(files) }
 			'tests' { check_tests(files) }
 			'tests-no-asm' { check_no_asm_tests(files) }
 			else { false }

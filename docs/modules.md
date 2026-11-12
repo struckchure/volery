@@ -62,8 +62,9 @@ If T12 adopts `vlang/sdl`, whose module is also named `sdl`, T12 checks that our
 | Module | Holds |
 |---|---|
 | `volery.log.plugin` | `LogPlugin`. `volery.log` cannot import `volery.app` (`app` imports `ecs`, which logs through `log`) |
+| `volery.internal` | Bevy's `bevy_internal`: `MinimalPlugins` and `DefaultPlugins`, which the root module wraps |
 
-`TimePlugin` stays in `volery.time`, as in Bevy: `time` imports `app` and `ecs`, and neither imports `time`. The root module `volery` imports `app`, `time` and `log.plugin` for `MinimalPlugins` and `DefaultPlugins`.
+`TimePlugin` stays in `volery.time`, as in Bevy: `time` imports `app` and `ecs`, and neither imports `time`. The plugin groups are built in `volery.internal`, not in the root's `volery.v`: V gives a dotted import such as `volery.time` the identity of its last part (`time`) when a plain `import time` made beside the importing file would find the same directory. From the repository root `time/` is beside `volery.v`, so there `volery.time` would collide with vlib's `time` and programs would fail to compile. **Rule:** files at the repository root never import `volery.time`, `volery.log` or `volery.math`.
 
 Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../math/README.md) (and [`libm`](../math/libm/README.md)), [`shape`](../shape/README.md), [`curve`](../curve/README.md), [`color`](../color/README.md), [`log`](../log/README.md), [`time`](../time/README.md), [`platform`](../platform/README.md), [`utils`](../utils/README.md).
 

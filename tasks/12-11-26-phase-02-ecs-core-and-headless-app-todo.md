@@ -396,12 +396,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Port six examples and make `check.vsh` run them.
 
 **Acceptance criteria:**
-- [ ] `examples/hello_world.v`, `examples/ecs/startup_system.v`, `examples/ecs/system_param.v`, `examples/app/headless.v`, `examples/app/plugin.v`, `examples/app/plugin_group.v`, each with a `.out` file holding Bevy's output (deterministic where needed, noted in a header comment)
-- [ ] `check.vsh` `examples-run` step: runs every example with a `.out` next to it and diffs the output
-- [ ] `examples/app/skeleton.v` (Phase 0) kept or replaced by the real App
+- [x] `examples/hello_world.v`, `examples/ecs/startup_system.v`, `examples/ecs/system_param.v`, `examples/app/headless.v`, `examples/app/plugin.v`, `examples/app/plugin_group.v`, each with a `.out` file holding Bevy's output (deterministic where needed, noted in a header comment)
+- [x] `check.vsh` `examples-run` step: runs every example with a `.out` next to it and diffs the output
+- [x] `examples/app/skeleton.v` (Phase 0) kept: it checks the module layout
 
 **Verification:**
-- [ ] `v run tools/check.vsh`
+- [x] `v run tools/check.vsh`
 
 **Dependencies:** T12
 **Files:** the six examples and `.out` files, `tools/check.vsh`
