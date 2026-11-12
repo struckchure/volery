@@ -507,9 +507,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 ### T17: Checks and report
 
 **Acceptance criteria:**
-- [ ] `check.vsh` runs `math` and `shape` tests without assembly too; green locally, in the Linux container (arm64, amd64) and in CI
-- [ ] Each module's README carries its parity notes, divergences and (for `math`) benchmark table
-- [ ] Spec §6 gates A1–A5 ticked with links; roadmap Phase 1 notes and `docs/modules.md` updated
+- [ ] `check.vsh` runs `math` and `shape` tests without assembly too; green locally, in the Linux container (arm64, amd64) and in CI (all green 2026-11-12 except CI, which runs on the next push)
+- [x] Each module's README carries its parity notes, divergences and (for `math`) benchmark table
+- [x] Spec §6 gates A1–A4 ticked with links (A5 waits for CI); roadmap Phase 1 notes and `docs/modules.md` updated
 
 **Verification:**
 - [ ] Review with you
