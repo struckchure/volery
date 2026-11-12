@@ -40,7 +40,7 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [x] T5a: Query plans, terms, `get` / `single` / `iter`
 - [x] T5b: Access sets and conflicts
 - [x] T5c: Two-level cursor, `iter_many`, `each`, chunks; early `iter_simple` and compile-cost numbers
-- [ ] T6: Change detection
+- [x] T6: Change detection
 
 ### Checkpoint A: data model and queries (after T6)
 - [ ] World, storage, query and change-detection tests from T1's list pass

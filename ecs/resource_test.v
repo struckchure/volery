@@ -40,7 +40,8 @@ fn test_resource() {
 	world.insert_resource(BigNum{789})
 	assert world.resource[BigNum]().v == 789
 	{
-		mut value := world.resource_mut[BigNum]()
+		mut valuem := world.resource_mut[BigNum]()
+		mut value := valuem.get_mut()
 		assert value.v == 789
 		value.v = 10
 	}

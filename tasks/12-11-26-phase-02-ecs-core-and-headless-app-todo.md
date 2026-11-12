@@ -187,13 +187,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** D9 on the real storage, plus Bevy's tick clamping.
 
 **Acceptance criteria:**
-- [ ] `Tick`, wrapping `is_newer_than`, world tick advanced per system run (and by `increment_change_tick`), `last_change_tick`, `clear_trackers`; `check_change_ticks` clamps ticks older than `CHECK_TICK_THRESHOLD` (518,400,000) as Bevy does
-- [ ] `Added`, `Changed`, `Ref[T]`, `Mut[T]` (`get`, `get_mut`, `set_changed`, `set_if_neq`, `bypass`); plain `mut:` fields mark every yielded row; `iter` never marks; `each` and `chunks_mut` mark in bulk
-- [ ] Resource ticks (`Res.is_changed()`, `is_added()`, `World.is_resource_added` / `is_resource_changed`) through the resource entity's column
-- [ ] 13 tests (`lib.rs` 5, `change_detection/mod.rs` 5, `system/mod.rs` 3); spike: the D9 tests and the `change_detection` port
+- [x] `Tick`, wrapping `is_newer_than`, world tick advanced per system run (and by `increment_change_tick`), `last_change_tick`, `clear_trackers`; `check_change_ticks` clamps ticks older than `CHECK_TICK_THRESHOLD` (518,400,000) as Bevy does
+- [x] `Added`, `Changed`, `Ref[T]`, `Mut[T]` (`get`, `get_mut`, `set_changed`, `set_if_neq`, `bypass`); plain `mut:` fields mark every yielded row; `iter` never marks; `each` and `chunks_mut` mark in bulk
+- [x] Resource ticks (`Res.is_changed()`, `is_added()`, `World.is_resource_added` / `is_resource_changed`) through the resource entity's column
+- [x] 9 tests (`lib.rs` 5, `change_detection/mod.rs` 4; the three that run as systems moved to T7a); spike: the D9 tests (the `change_detection` example port is T13b)
 
 **Verification:**
-- [ ] `v -W test ecs`; per-row marking cost in `ecs/README.md`
+- [x] `v -W test ecs`; per-row marking cost in `ecs/README.md` (1.29×)
 
 **Dependencies:** T5c
 **Files:** `ecs/ticks.v`, `ecs/change_detection.v`, `ecs/change_test.v`
@@ -201,8 +201,8 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 
 ## Checkpoint A: data model and queries
 
-- [ ] The Phase 2 tests of T2–T6 pass (135 from the inventory) plus their spike tests
-- [ ] Cursor and compile-cost numbers from T5c against spec §6; a plan if either is past its trigger
+- [x] The Phase 2 tests of T2–T6 pass (127 from the inventory after moves to later tasks) plus their spike tests
+- [x] Cursor and compile-cost numbers from T5c against spec §6: cursor 2.75× (target ≤ 3×), chunks 1.14×, marking 1.29×, compile 7.5 s debug (queries only); none past its trigger
 - [ ] Review with you
 
 ---
@@ -217,7 +217,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 - [ ] `SystemParam` (`init_param`, `fetch_param`, access reporting); field classification once per system type into a non-generic `SystemMeta`
 - [ ] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `WorldId`, param groups, local-state fields (initialised with `from_world` when the type has it), `@[optional]` params; a missing resource is a validation failure with Bevy's message
 - [ ] Conflicts between params rejected at init with both field names (B0001, from T5b's conflict lists)
-- [ ] 42 tests (`system/mod.rs` 31, `system/system_param.rs` 9, `world/identifier.rs` 2); spike: the D1 system tests
+- [ ] 45 tests (`system/mod.rs` 33, `system/system_param.rs` 9, `world/identifier.rs` 2, `change_detection/mod.rs` 1); spike: the D1 system tests
 
 **Verification:**
 - [ ] `v -W test ecs`

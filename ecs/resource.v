@@ -129,16 +129,17 @@ pub fn (w &World) resource[H]() &H {
 	return w.get_resource[H]() or { panic(missing_resource_message(H.name)) }
 }
 
-// get_resource_mut returns resource `R` for writing and marks it changed.
-pub fn (mut w World) get_resource_mut[H]() ?&H {
+// get_resource_mut returns resource `H` as a `Mut`, which marks it
+// changed only when written through (`get_mut`, `set_changed`,
+// `set_if_neq`).
+pub fn (mut w World) get_resource_mut[H]() ?Mut[H] {
 	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
 	return w.get_mut[H](e)
 }
 
-// resource_mut returns resource `R` for writing and marks it changed; it
-// panics when `R` is missing.
-pub fn (mut w World) resource_mut[H]() &H {
+// resource_mut is `get_resource_mut` that panics when `H` is missing.
+pub fn (mut w World) resource_mut[H]() Mut[H] {
 	return w.get_resource_mut[H]() or { panic(missing_resource_message(H.name)) }
 }
 
@@ -158,13 +159,6 @@ pub fn (w &World) is_resource_added[H]() bool {
 pub fn (w &World) is_resource_changed[H]() bool {
 	ticks := w.resource_ticks[H]() or { return false }
 	return tick_is_newer(ticks.changed, w.last_change_tick, w.change_tick)
-}
-
-// ComponentTicks are a value's added and changed ticks.
-pub struct ComponentTicks {
-pub:
-	added   u32
-	changed u32
 }
 
 fn (w &World) resource_ticks[H]() ?ComponentTicks {
@@ -251,14 +245,6 @@ pub fn (f &DefaultQueryFilters) disabling_ids() []ComponentId {
 pub fn (mut w World) register_disabling_component[K]() {
 	id := w.register_component[K]()
 	mut f := w.resource_mut[DefaultQueryFilters]()
-	f.register_disabling_component(id)
-}
-
-// tick_is_newer is Bevy's `Tick::is_newer_than` (change_detection): wrapping
-// arithmetic, so it survives u32 wraparound as long as ticks are clamped
-// (T6).
-pub fn tick_is_newer(tick u32, last_run u32, this_run u32) bool {
-	ticks_since_insert := this_run - tick
-	ticks_since_system := this_run - last_run
-	return ticks_since_system > ticks_since_insert
+	mut filters := f.get_mut()
+	filters.register_disabling_component(id)
 }

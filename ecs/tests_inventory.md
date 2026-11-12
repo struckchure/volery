@@ -121,14 +121,14 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `change_expiration` | 70 | 2 | T6 | [ ] | adapted: struct system with @[optional] Single[Ref[C]]; MAX_CHANGE_AGE |
-| `change_tick_wraparound` | 105 | 2 | T6 | [ ] | needs settable world last_change_tick |
-| `change_tick_scan` | 122 | 2 | T6 | [ ] | check_change_ticks clamps to MAX_CHANGE_AGE |
+| `change_expiration` | 70 | 2 | T7a | [ ] | adapted: struct system with @[optional] Single[Ref[C]]; MAX_CHANGE_AGE |
+| `change_tick_wraparound` | 105 | 2 | T6 | [x] | needs settable world last_change_tick |
+| `change_tick_scan` | 122 | 2 | T6 | [x] | check_change_ticks clamps to MAX_CHANGE_AGE |
 | `mut_from_res_mut` | 152 | n/a |  |  | From<ResMut> for Mut conversion; trait impl |
-| `mut_new` | 182 | 2 | T6 | [ ] | Mut constructed from ticks; is_added/is_changed |
+| `mut_new` | 182 | 2 | T6 | [x] | Mut constructed from ticks; is_added/is_changed |
 | `mut_from_non_send_mut` | 206 | n/a |  |  | NonSendMut conversion |
 | `map_mut` | 236 | n/a |  |  | map_unchanged reference projection; V uses Mut.get_mut |
-| `set_if_neq` | 277 | 2 | T6 | [ ] | needs clear_trackers |
+| `set_if_neq` | 277 | 2 | T6 | [x] | needs clear_trackers |
 | `as_deref_mut` | 303 | n/a |  |  | DerefMut as_deref_mut; V has no deref |
 | `mut_untyped_to_reflect` | 329 | 4 |  |  | reflection (ReflectFromPtr) |
 | `mut_untyped_from_mut` | 369 | n/a |  |  | From<Mut> for MutUntyped conversion |
@@ -369,12 +369,12 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `query_get` | 830 | 2 | T5a | [x] |  |
 | `query_get_works_across_sparse_removal` | 848 | 2 | T5a | [x] | regression: get after sparse removal |
 | `remove_tracking` | 871 | 3 |  |  | removal detection (world.removed, RemovedComponents) |
-| `added_tracking` | 942 | 2 | T6 | [ ] | needs World.clear_trackers / last_change_tick (spec gap) |
-| `added_queries` | 992 | 2 | T6 | [ ] | needs clear_trackers; Added filters combined |
-| `changed_trackers` | 1022 | 2 | T6 | [ ] | needs clear_trackers; re-insert keeps Added, sets Changed |
-| `changed_trackers_sparse` | 1127 | 2 | T6 | [ ] | sparse-set ticks move with archetype; needs clear_trackers |
+| `added_tracking` | 942 | 2 | T6 | [x] | needs World.clear_trackers / last_change_tick (spec gap) |
+| `added_queries` | 992 | 2 | T6 | [x] | needs clear_trackers; Added filters combined |
+| `changed_trackers` | 1022 | 2 | T6 | [x] | needs clear_trackers; re-insert keeps Added, sets Changed |
+| `changed_trackers_sparse` | 1127 | 2 | T6 | [x] | sparse-set ticks move with archetype; needs clear_trackers |
 | `empty_spawn` | 1223 | 2 | T4a | [x] |  |
-| `changed_query` | 1232 | 2 | T6 | [ ] | needs clear_trackers |
+| `changed_query` | 1232 | 2 | T6 | [x] | needs clear_trackers |
 | `resource` | 1250 | 2 | T4b | [x] | needs World.is_resource_added/changed; resource id stable on remove |
 | `remove` | 1327 | 2 | T4a | [x] | remove with a bundle containing absent components |
 | `take` | 1365 | 2 | T4a | [x] | take[Bundle] returns the values |
@@ -1128,8 +1128,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 |---|---|---|---|---|---|
 | `simple_system` | 472 | 2 | T7c | [ ] | spec gap: run a built system directly (initialize/run) |
 | `get_many_is_ordered` | 497 | 2 | T7a | [ ] | get_many / get_many_mut ordered; get_many not listed |
-| `or_param_set_system` | 550 | 2 | T6 | [ ] | adapted: two read-only queries instead of ParamSet |
-| `changed_resource_system` | 578 | 2 | T6 | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
+| `or_param_set_system` | 550 | 2 | T7a | [ ] | adapted: two read-only queries instead of ParamSet |
+| `changed_resource_system` | 578 | 2 | T7a | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
 | `option_has_no_filter_with` | 629 | 2 | T7a | [ ] | panics B0001; ?&A adds no With<A> |
 | `option_doesnt_remove_unrelated_filter_with` | 636 | 2 | T7a | [ ] | &A field keeps With<A> despite ?&A |
 | `any_of_working` | 643 | 3 |  |  | AnyOf query term |

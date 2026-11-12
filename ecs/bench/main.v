@@ -54,6 +54,16 @@ mut:
 	pos &Position
 }
 
+struct PosVelRead {
+	vel &Velocity
+	pos &Position
+}
+
+struct PosVelMut {
+	vel &Velocity
+	pos ecs.Mut[Position]
+}
+
 struct Result {
 	name    string
 	n       int
@@ -128,6 +138,30 @@ fn bench_iter_simple(n int) []Result {
 			m.pos.y += m.vel.y
 			m.pos.z += m.vel.z
 		})
+	})
+
+	mut w3 := body_world(n)
+	mut q3 := w3.query[PosVelMut]().query(w3)
+	out << measure('iter_simple/no_detection', n, fn [mut q3] () {
+		for mut m in q3.iter_mut() {
+			mut p := m.pos.bypass()
+			p.x += m.vel.x
+			p.y += m.vel.y
+			p.z += m.vel.z
+		}
+	})
+
+	mut w5 := body_world(n)
+	mut q5 := w5.query[PosVelRead]().query(w5)
+	out << measure('iter_simple/no_marking', n, fn [mut q5] () {
+		// `iter` never marks; read-only fields are shallow, so writing
+		// through a copied pointer measures the cursor without marking.
+		for m in q5.iter() {
+			mut p := m.pos
+			p.x += m.vel.x
+			p.y += m.vel.y
+			p.z += m.vel.z
+		}
 	})
 
 	mut w4 := body_world(n)

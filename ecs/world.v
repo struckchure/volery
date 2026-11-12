@@ -25,6 +25,7 @@ mut:
 	// at 1, as Bevy's does; `last_change_tick` at 0.
 	change_tick      u32 = 1
 	last_change_tick u32
+	last_check_tick  u32
 pub mut:
 	// warnings collects warnings raised by the world (e.g. a struct that
 	// looks like a forgotten bundle), for tests.
@@ -396,12 +397,26 @@ pub fn (w &World) get[K](e Entity) ?&K {
 	return unsafe { &K(p) }
 }
 
-// get_mut is `get` for writing; it marks the component changed (Bevy marks
-// on the first write through `Mut`; V cannot see the write, D9).
-pub fn (mut w World) get_mut[K](e Entity) ?&K {
+// get_mut returns `e`'s `K` as a `Mut`, which marks it changed only when
+// written through (`get_mut`, `set_changed`, `set_if_neq`), as Bevy's
+// `Mut` marks on `DerefMut`. Changes count from the world's last change
+// tick.
+pub fn (mut w World) get_mut[K](e Entity) ?Mut[K] {
 	id := w.components.component_id[K]()?
-	p := w.get_mut_by_id(e, id)?
-	return unsafe { &K(p) }
+	p := w.get_by_id(e, id)?
+	added, changed := w.tick_ptrs(e, id)?
+	return Mut.new[K](unsafe { &K(p) }, added, changed, w.last_change_tick, w.change_tick)
+}
+
+// tick_ptrs returns pointers to `e`'s ticks for component `id`.
+fn (w &World) tick_ptrs(e Entity, id ComponentId) ?(&u32, &u32) {
+	loc := w.entities.get_spawned(e) or { return none }
+	if col := w.tables.get(loc.table_id).get_column(id) {
+		return unsafe { &col.added[loc.table_row] }, unsafe { &col.changed[loc.table_row] }
+	}
+	set := w.sparse_sets.get(id)?
+	row := set.dense_row(e)?
+	return unsafe { &set.dense.added[row] }, unsafe { &set.dense.changed[row] }
 }
 
 // get_by_id returns a pointer to `e`'s component `id`.

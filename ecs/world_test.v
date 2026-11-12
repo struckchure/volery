@@ -74,11 +74,13 @@ fn test_random_access() {
 	assert world.get[TableStored](f)?.s == 'def'
 	assert world.get[SparseStored](f)?.v == 456
 	// test archetype get_mut()
-	mut ts := world.get_mut[TableStored](e)?
+	mut tsm := world.get_mut[TableStored](e)?
+	mut ts := tsm.get_mut()
 	ts.s = 'xyz'
 	assert world.get[TableStored](e)?.s == 'xyz'
 	// test sparse set get_mut()
-	mut ss := world.get_mut[SparseStored](f)?
+	mut ssm := world.get_mut[SparseStored](f)?
+	mut ss := ssm.get_mut()
 	ss.v = 42
 	assert world.get[SparseStored](f)?.v == 42
 }
@@ -116,10 +118,12 @@ fn test_bundle_derive() {
 	assert world.get[SparseStored](e1)?.v == 123
 	assert world.get[TableStored](e2)?.s == 'def'
 	assert world.get[SparseStored](e2)?.v == 456
-	mut ts := world.get_mut[TableStored](e1)?
+	mut tsm := world.get_mut[TableStored](e1)?
+	mut ts := tsm.get_mut()
 	ts.s = 'xyz'
 	assert world.get[TableStored](e1)?.s == 'xyz'
-	mut ss := world.get_mut[SparseStored](e2)?
+	mut ssm := world.get_mut[SparseStored](e2)?
+	mut ss := ssm.get_mut()
 	ss.v = 42
 	assert world.get[SparseStored](e2)?.v == 42
 	assert world.take[FooBundle](e1)? == FooBundle{TableStored{'xyz'}, SparseStored{123}}

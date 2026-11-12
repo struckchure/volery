@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes), T4a (world, bundles), T4b (resources), T4c (batch inserts, manual allocation, `WorldId`) T5a (queries), T5b (access sets) and T5c (iteration tiers, first numbers) done.
+Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes), T4a (world, bundles), T4b (resources), T4c (batch inserts, manual allocation, `WorldId`) T5a (queries), T5b (access sets) and T5c (iteration tiers, first numbers) and T6 (change detection) done.
 
 ## Parity notes and divergences
 
@@ -47,6 +47,8 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 - **Access sets** (T5b): `Access` and the filter clauses use a `ComponentIdSet` bitset, as Bevy, so they iterate in id order. `FilteredAccess` keeps filters in disjunctive normal form, so two queries with `Or` filters can be proved disjoint; conflict checks return the conflicting ids (or "all", for world access). `FilteredAccessSet` is a system's combined access (T7a uses it for B0001). V copies structs shallowly, so the clause operations copy bitsets where Bevy's `clone` would.
 - **Iteration tiers** (T5c): the cursor (`for mut m in q.iter_mut()`), `each` (Bevy's `for_each`) and chunks (Bevy's `contiguous_iter`, as `chunks()` / `chunks_mut()` returning per-table array views). Chunks need a dense query without `Added` / `Changed` and return an error otherwise (Bevy's `QueryNotDenseError`); a `?&T` field gives an empty column where the table lacks `T`. `iter_many` yields a `QueryManyItem` per listed entity (Bevy 0.20 yields `Result`s); `.matched()` keeps the items.
 
+- **Change detection** (T6): D9 on the real storage, with Bevy's `Tick` rules (wrapping comparison clamped to `max_change_age`, `check_change_ticks` clamping old ticks, `clear_trackers`). `World.get_mut` and `World.resource_mut` return a `Mut[T]`, which marks the value changed only when written through (`get_mut()`, `set_changed()`, `set_if_neq()`), as Bevy's `Mut` marks on `DerefMut`; `bypass()` writes without marking. In queries, a plain `mut:` field marks every row the cursor yields (D9), so Bevy tests that write some rows through `&mut T` use `Mut[T]` fields. Bevy's constants are module constants (`max_change_age`, `check_tick_threshold`).
+
 ## Benchmarks (T5c)
 
 `v run tools/bench.vsh ecs` (`-prod -nocache`, clang `-O3 -flto`), Apple M4, 2026-11-12. Bevy's `iter_simple` data (Transform `Mat4`, Position, Rotation, Velocity; `pos += vel`), median of 11 samples.
@@ -58,7 +60,7 @@ The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these test
 | `each` | 7.02 µs | 2.74× | 726 µs | 2.79× |
 | chunks (`chunks_mut`) | 2.93 µs | 1.14× | 343 µs | 1.32× |
 
-Phase 0's cursor was 7.8× (20.8 µs at 10k). Spec §6 targets: cursor ≤ 3× (met), chunks ≤ 1.3× (met at 10k, 1.32× at 1M, within noise of the target), trigger > 6× / > 2×.
+Phase 0's cursor was 7.8× (20.8 µs at 10k). T6 added two rows at 10k: `no_marking` (read-only `iter`, writing through a copied pointer, so no tick stores) 5.56 µs, which puts per-row marking at **1.29×** (target ≤ 1.3×); and Bevy's `no_detection` (`Mut[Position]` with `bypass()`) 18.4 µs, 7.1× a hand loop: a `Mut` field carries three pointers and two ticks per row and is not yet on the fast path (revisited in T14a; the spec sets no target for it). `@[inline]` on `Mut.advance_by` made no difference and was left off. Spec §6 targets: cursor ≤ 3× (met), chunks ≤ 1.3× (met at 10k, 1.32× at 1M, within noise of the target), trigger > 6× / > 2×.
 
 **What made the cursor fast.** The cursor is two-level (spec §3.5). Measured on the way, at 10k rows:
 
