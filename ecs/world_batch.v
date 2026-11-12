@@ -11,7 +11,7 @@ pub enum InsertMode {
 
 // insert_if_new adds the components of `b` that `e` does not have yet and
 // leaves the others untouched.
-pub fn (mut w World) insert_if_new[T](e Entity, b T) ! {
+pub fn (mut w World) insert_if_new[K](e Entity, b K) ! {
 	info := w.bundle_info(&b)!
 	w.insert_parts_mode(e, info, &b, .keep)!
 }
@@ -19,28 +19,28 @@ pub fn (mut w World) insert_if_new[T](e Entity, b T) ! {
 // insert_batch inserts `values[i]` on `entities[i]`. It panics, as Bevy
 // does, when an entity is not spawned; `try_insert_batch` returns an error
 // instead.
-pub fn (mut w World) insert_batch[T](entities []Entity, values []T) {
+pub fn (mut w World) insert_batch[K](entities []Entity, values []K) {
 	w.insert_batch_mode(entities, values, .replace) or { panic(err) }
 }
 
 // insert_batch_if_new is `insert_batch` that keeps existing components.
-pub fn (mut w World) insert_batch_if_new[T](entities []Entity, values []T) {
+pub fn (mut w World) insert_batch_if_new[K](entities []Entity, values []K) {
 	w.insert_batch_mode(entities, values, .keep) or { panic(err) }
 }
 
 // try_insert_batch inserts `values[i]` on `entities[i]`, skipping entities
 // that are not spawned and listing them in a `TryInsertBatchError`.
-pub fn (mut w World) try_insert_batch[T](entities []Entity, values []T) ! {
+pub fn (mut w World) try_insert_batch[K](entities []Entity, values []K) ! {
 	w.try_insert_batch_mode(entities, values, .replace)!
 }
 
 // try_insert_batch_if_new is `try_insert_batch` that keeps existing
 // components.
-pub fn (mut w World) try_insert_batch_if_new[T](entities []Entity, values []T) ! {
+pub fn (mut w World) try_insert_batch_if_new[K](entities []Entity, values []K) ! {
 	w.try_insert_batch_mode(entities, values, .keep)!
 }
 
-fn (mut w World) insert_batch_mode[T](entities []Entity, values []T, mode InsertMode) ! {
+fn (mut w World) insert_batch_mode[K](entities []Entity, values []K, mode InsertMode) ! {
 	if entities.len != values.len {
 		panic('ecs: insert_batch needs one value per entity')
 	}
@@ -50,12 +50,12 @@ fn (mut w World) insert_batch_mode[T](entities []Entity, values []T, mode Insert
 	info := w.bundle_info(&values[0]) or { panic(err) }
 	for i, e in entities {
 		w.insert_parts_mode(e, info, &values[i], mode) or {
-			return error('error[B0003]: Could not insert a bundle (of type `${T.name}`) for entity ${e} because: ${err.msg()}. See: https://bevyengine.org/learn/errors/b0003')
+			return error('error[B0003]: Could not insert a bundle (of type `${K.name}`) for entity ${e} because: ${err.msg()}. See: https://bevyengine.org/learn/errors/b0003')
 		}
 	}
 }
 
-fn (mut w World) try_insert_batch_mode[T](entities []Entity, values []T, mode InsertMode) ! {
+fn (mut w World) try_insert_batch_mode[K](entities []Entity, values []K, mode InsertMode) ! {
 	if entities.len != values.len {
 		panic('ecs: try_insert_batch needs one value per entity')
 	}
@@ -69,7 +69,7 @@ fn (mut w World) try_insert_batch_mode[T](entities []Entity, values []T, mode In
 	}
 	if missing.len > 0 {
 		return TryInsertBatchError{
-			bundle_type: T.name
+			bundle_type: K.name
 			entities:    missing
 		}
 	}
@@ -92,7 +92,7 @@ pub fn (e TryInsertBatchError) msg() string {
 // spawn_at spawns `b` on entity `e`, which must be valid and not spawned
 // (allocated with `entity_allocator().alloc()`, or left by
 // `despawn_no_free`).
-pub fn (mut w World) spawn_at[T](e Entity, b T) !Entity {
+pub fn (mut w World) spawn_at[K](e Entity, b K) !Entity {
 	w.entities.check_can_spawn_at(e)!
 	info := w.bundle_info(&b)!
 	w.spawn_at_parts(e, info, &b)

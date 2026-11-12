@@ -52,8 +52,8 @@ pub fn (bs &Bundles) len() int {
 }
 
 // is_bundle reports whether `T` is marked `@[ecs.Bundle]`.
-pub fn is_bundle[T]() bool {
-	$for a in T.attributes {
+pub fn is_bundle[K]() bool {
+	$for a in K.attributes {
 		$if a is Bundle {
 			return true
 		}
@@ -61,8 +61,8 @@ pub fn is_bundle[T]() bool {
 	return false
 }
 
-fn bundle_parts[T](mut w World, b &T, base u64, mut parts []BundlePart) {
-	$for f in T.fields {
+fn bundle_parts[K](mut w World, b &K, base u64, mut parts []BundlePart) {
+	$for f in K.fields {
 		mut ignored := false
 		for attr in f.attrs {
 			if attr == 'ecs.Ignore' || attr == 'Ignore' {
@@ -75,14 +75,14 @@ fn bundle_parts[T](mut w World, b &T, base u64, mut parts []BundlePart) {
 	}
 }
 
-fn bundle_field[T](mut w World, v &T, base u64, mut parts []BundlePart) {
-	$for a in T.attributes {
+fn bundle_field[K](mut w World, v &K, base u64, mut parts []BundlePart) {
+	$for a in K.attributes {
 		$if a is Bundle {
 			bundle_parts(mut w, v, base, mut parts)
 			return
 		}
 	}
-	id := w.components.register_component[T]()
+	id := w.components.register_component[K]()
 	parts << BundlePart{
 		id:     id
 		offset: int(u64(voidptr(v)) - base)
@@ -94,23 +94,23 @@ fn bundle_field[T](mut w World, v &T, base u64, mut parts []BundlePart) {
 // component), building it on first use from the value `b`. A component that
 // appears twice is an error here: V cannot compare two field types at
 // compile time, so the check runs once per bundle type, at its first use.
-pub fn (mut w World) bundle_info[T](b &T) !&BundleInfo {
-	idx := typeof[T]().idx
+pub fn (mut w World) bundle_info[K](b &K) !&BundleInfo {
+	idx := typeof[K]().idx
 	if id := w.bundles.by_type[idx] {
 		return &w.bundles.infos[id]
 	}
 	mut parts := []BundlePart{}
-	if is_bundle[T]() {
+	if is_bundle[K]() {
 		bundle_parts(mut w, b, u64(voidptr(b)), mut parts)
 	} else {
 		w.warn_unmarked_bundle(b)
-		id := w.components.register_component[T]()
+		id := w.components.register_component[K]()
 		parts << BundlePart{
 			id:   id
 			size: w.components.info(id).size
 		}
 	}
-	return w.register_bundle(T.name, idx, parts)
+	return w.register_bundle(K.name, idx, parts)
 }
 
 // register_bundle caches a flattened bundle (the non-generic part of
@@ -140,29 +140,29 @@ fn (mut w World) register_bundle(name string, type_idx int, parts []BundlePart) 
 // when a struct spawned as one component looks like a bundle: two or more
 // fields, all registered component types. A forgotten `@[ecs.Bundle]`
 // otherwise fails silently (D10).
-fn (mut w World) warn_unmarked_bundle[T](v &T) {
+fn (mut w World) warn_unmarked_bundle[K](v &K) {
 	$if debug || test {
-		idx := typeof[T]().idx
+		idx := typeof[K]().idx
 		if idx in w.warned {
 			return
 		}
 		w.warned[idx] = true
 		mut fields := 0
 		mut registered := 0
-		$for f in T.fields {
+		$for f in K.fields {
 			fields++
 			if field_type_idx(unsafe { &v.$(f.name) }) in w.components.by_type {
 				registered++
 			}
 		}
 		if fields >= 2 && registered == fields {
-			msg := '${T.name} is spawned as one component, but all its fields are components; did you forget @[ecs.Bundle]?'
+			msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[ecs.Bundle]?'
 			w.warnings << msg
 			log.warn(msg)
 		}
 	}
 }
 
-fn field_type_idx[T](_ &T) int {
-	return typeof[T]().idx
+fn field_type_idx[K](_ &K) int {
+	return typeof[K]().idx
 }

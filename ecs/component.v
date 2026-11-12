@@ -1,7 +1,7 @@
 module ecs
 
 // ComponentId is a dense per-world index (0, 1, 2, …), assigned when a
-// component type is first registered (D13). `typeof[T]().idx` is stable
+// component type is first registered (D13). `typeof[K]().idx` is stable
 // but sparse, so it is only the lookup key.
 pub type ComponentId = u32
 
@@ -39,7 +39,7 @@ pub:
 	id        ComponentId
 	name      string // V's module-qualified type name, e.g. `main.Position`
 	size      int
-	type_idx  int  // typeof[T]().idx
+	type_idx  int  // typeof[K]().idx
 	scanned   bool // holds references, so its memory is GC-scanned (D7)
 	storage   StorageType
 	immutable bool
@@ -67,10 +67,10 @@ mut:
 // component_descriptor builds the descriptor of `T` at compile time. It is
 // the only generic step of registration (Bevy keeps its generic entry
 // points as thin shims, component/register.rs:163-230).
-pub fn component_descriptor[T]() ComponentDescriptor {
+pub fn component_descriptor[K]() ComponentDescriptor {
 	mut storage := StorageType.table
 	mut immutable := false
-	$for a in T.attributes {
+	$for a in K.attributes {
 		$if a is SparseSet {
 			storage = .sparse_set
 		}
@@ -79,10 +79,10 @@ pub fn component_descriptor[T]() ComponentDescriptor {
 		}
 	}
 	// A struct without fields is zero-sized, as in Rust; C gives it one byte.
-	mut size := int(sizeof(T))
-	$if T is $struct {
+	mut size := int(sizeof(K))
+	$if K is $struct {
 		mut fields := 0
-		$for f in T.fields {
+		$for f in K.fields {
 			_ = f
 			fields++
 		}
@@ -91,26 +91,26 @@ pub fn component_descriptor[T]() ComponentDescriptor {
 		}
 	}
 	return ComponentDescriptor{
-		name:      T.name
+		name:      K.name
 		size:      size
-		type_idx:  typeof[T]().idx
-		scanned:   isreftype(T)
+		type_idx:  typeof[K]().idx
+		scanned:   isreftype(K)
 		storage:   storage
 		immutable: immutable
 	}
 }
 
 // register_component returns the id of `T`, registering it on first use.
-pub fn (mut c Components) register_component[T]() ComponentId {
-	if id := c.by_type[typeof[T]().idx] {
+pub fn (mut c Components) register_component[K]() ComponentId {
+	if id := c.by_type[typeof[K]().idx] {
 		return id
 	}
-	return c.register_descriptor(component_descriptor[T]())
+	return c.register_descriptor(component_descriptor[K]())
 }
 
 // component_id returns the id of `T` if it is registered.
-pub fn (c &Components) component_id[T]() ?ComponentId {
-	return c.by_type[typeof[T]().idx] or { return none }
+pub fn (c &Components) component_id[K]() ?ComponentId {
+	return c.by_type[typeof[K]().idx] or { return none }
 }
 
 // register_descriptor registers a component from its descriptor; calling it

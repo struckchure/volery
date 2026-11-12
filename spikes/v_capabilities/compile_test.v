@@ -170,3 +170,16 @@ fn test_aligned_struct_method_call_for_tcc_is_miscompiled() {
 	c := os.read_file(out) or { panic(err) }
 	assert c.contains('A16__first(*(*a))'), 'V now emits the tcc call correctly'
 }
+
+fn test_type_argument_named_like_the_generic_parameter_is_miscompiled() {
+	// Known bug (Phase 2 T5a): a user type `D` passed to a generic parameter
+	// also named `D` in another module makes `for item in iter` (over
+	// `next() ?D`) type `item` as `int`, and the C compile fails. Volery's
+	// generic parameters use letters Bevy's tests and examples never use as
+	// type names (K, Q, H, J, N), so ported code does not hit it.
+	out := os.join_path(os.vtmp_dir(), 'vcap_genclash')
+	res := os.exec([@VEXE, '-o', out, os.join_path(data, 'layout', 'volery', 'examples',
+		'genclash_main.v')])
+	assert res.exit_code != 0
+	assert res.output.contains("incompatible type 'main__D'") || res.output.contains('main__D'), res.output
+}

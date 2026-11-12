@@ -82,13 +82,13 @@ pub fn (w &World) change_tick() u32 {
 }
 
 // register_component returns the id of `T`, registering it on first use.
-pub fn (mut w World) register_component[T]() ComponentId {
-	return w.components.register_component[T]()
+pub fn (mut w World) register_component[K]() ComponentId {
+	return w.components.register_component[K]()
 }
 
 // component_id returns the id of `T` if it is registered.
-pub fn (w &World) component_id[T]() ?ComponentId {
-	return w.components.component_id[T]()
+pub fn (w &World) component_id[K]() ?ComponentId {
+	return w.components.component_id[K]()
 }
 
 // contains reports whether `e` is spawned.
@@ -104,7 +104,7 @@ pub fn (w &World) location(e Entity) !EntityLocation {
 // spawn creates an entity from one component or an `@[ecs.Bundle]` struct,
 // with one archetype move. A bundle with a duplicate component panics at
 // its first use, as Bevy panics at bundle registration.
-pub fn (mut w World) spawn[T](b T) Entity {
+pub fn (mut w World) spawn[K](b K) Entity {
 	info := w.bundle_info(&b) or { panic(err) }
 	e := w.allocator.alloc()
 	w.spawn_at_parts(e, info, &b)
@@ -119,7 +119,7 @@ pub fn (mut w World) spawn_empty() Entity {
 }
 
 // spawn_batch spawns one entity per value and returns them in order.
-pub fn (mut w World) spawn_batch[T](items []T) []Entity {
+pub fn (mut w World) spawn_batch[K](items []K) []Entity {
 	mut out := []Entity{cap: items.len}
 	if items.len == 0 {
 		return out
@@ -291,7 +291,7 @@ fn (mut w World) set_table_row(e Entity, row u32) {
 // archetype move, and an in-place write for components `e` already has
 // (marked changed, not added). It fails when `e` is not spawned or the
 // bundle has a duplicate component.
-pub fn (mut w World) insert[T](e Entity, b T) ! {
+pub fn (mut w World) insert[K](e Entity, b K) ! {
 	info := w.bundle_info(&b)!
 	w.insert_parts(e, info, &b)!
 }
@@ -326,8 +326,8 @@ fn (mut w World) insert_parts_mode(e Entity, info &BundleInfo, src voidptr, mode
 // remove removes the components of `T` (one component or a bundle) that
 // `e` has, ignoring the others, with one archetype move. It fails when `e`
 // is not spawned.
-pub fn (mut w World) remove[T](e Entity) ! {
-	b := T{}
+pub fn (mut w World) remove[K](e Entity) ! {
+	b := K{}
 	info := w.bundle_info(&b)!
 	w.remove_parts(e, info)!
 }
@@ -370,8 +370,8 @@ fn (w &World) resource_marker(e Entity, ids []ComponentId) ?IsResource {
 // take removes every component of `T` from `e` and returns them as a `T`;
 // if `e` lacks any of them, it removes nothing and returns none. Fields
 // marked `@[ecs.Ignore]` keep their defaults.
-pub fn (mut w World) take[T](e Entity) ?T {
-	mut out := T{}
+pub fn (mut w World) take[K](e Entity) ?K {
+	mut out := K{}
 	info := w.bundle_info(&out) or { return none }
 	loc := w.entities.get_spawned(e) or { return none }
 	arch := w.archetypes.get(loc.archetype_id)
@@ -390,18 +390,18 @@ pub fn (mut w World) take[T](e Entity) ?T {
 
 // get returns a pointer to `e`'s `T`, or none when `e` is not spawned or
 // lacks `T`. The pointer is valid until the next structural change.
-pub fn (w &World) get[T](e Entity) ?&T {
-	id := w.components.component_id[T]()?
+pub fn (w &World) get[K](e Entity) ?&K {
+	id := w.components.component_id[K]()?
 	p := w.get_by_id(e, id)?
-	return unsafe { &T(p) }
+	return unsafe { &K(p) }
 }
 
 // get_mut is `get` for writing; it marks the component changed (Bevy marks
 // on the first write through `Mut`; V cannot see the write, D9).
-pub fn (mut w World) get_mut[T](e Entity) ?&T {
-	id := w.components.component_id[T]()?
+pub fn (mut w World) get_mut[K](e Entity) ?&K {
+	id := w.components.component_id[K]()?
 	p := w.get_mut_by_id(e, id)?
-	return unsafe { &T(p) }
+	return unsafe { &K(p) }
 }
 
 // get_by_id returns a pointer to `e`'s component `id`.

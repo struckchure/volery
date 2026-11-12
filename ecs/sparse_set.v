@@ -5,15 +5,15 @@ module ecs
 // Keys are `u32` indices (an entity's `index_u32()`, a `ComponentId`, …).
 // Named `SparseSetMap` because `SparseSet` is the `@[ecs.SparseSet]`
 // attribute.
-pub struct SparseSetMap[V] {
+pub struct SparseSetMap[J] {
 mut:
-	dense   []V
+	dense   []J
 	indices []u32
 	sparse  []u32 // index → dense position + 1 (0 = absent)
 }
 
 // insert sets the value for `index`, replacing any previous one.
-pub fn (mut s SparseSetMap[V]) insert(index u32, value V) {
+pub fn (mut s SparseSetMap[J]) insert(index u32, value J) {
 	i := int(index)
 	if i < s.sparse.len && s.sparse[i] != 0 {
 		s.dense[s.sparse[i] - 1] = value
@@ -28,13 +28,13 @@ pub fn (mut s SparseSetMap[V]) insert(index u32, value V) {
 }
 
 // contains reports whether `index` has a value.
-pub fn (s &SparseSetMap[V]) contains(index u32) bool {
+pub fn (s &SparseSetMap[J]) contains(index u32) bool {
 	i := int(index)
 	return i < s.sparse.len && s.sparse[i] != 0
 }
 
 // get returns the value for `index`, if any.
-pub fn (s &SparseSetMap[V]) get(index u32) ?V {
+pub fn (s &SparseSetMap[J]) get(index u32) ?J {
 	i := int(index)
 	if i < s.sparse.len && s.sparse[i] != 0 {
 		return s.dense[s.sparse[i] - 1]
@@ -43,7 +43,7 @@ pub fn (s &SparseSetMap[V]) get(index u32) ?V {
 }
 
 // get_mut returns a pointer to the value for `index`, if any.
-pub fn (mut s SparseSetMap[V]) get_mut(index u32) ?&V {
+pub fn (mut s SparseSetMap[J]) get_mut(index u32) ?&J {
 	i := int(index)
 	if i < s.sparse.len && s.sparse[i] != 0 {
 		return &s.dense[s.sparse[i] - 1]
@@ -53,7 +53,7 @@ pub fn (mut s SparseSetMap[V]) get_mut(index u32) ?&V {
 
 // remove deletes the value for `index` (swap-removing it from the dense
 // array) and returns it.
-pub fn (mut s SparseSetMap[V]) remove(index u32) ?V {
+pub fn (mut s SparseSetMap[J]) remove(index u32) ?J {
 	i := int(index)
 	if i >= s.sparse.len || s.sparse[i] == 0 {
 		return none
@@ -73,22 +73,22 @@ pub fn (mut s SparseSetMap[V]) remove(index u32) ?V {
 }
 
 // len returns the number of values.
-pub fn (s &SparseSetMap[V]) len() int {
+pub fn (s &SparseSetMap[J]) len() int {
 	return s.dense.len
 }
 
 // is_empty reports whether there are no values.
-pub fn (s &SparseSetMap[V]) is_empty() bool {
+pub fn (s &SparseSetMap[J]) is_empty() bool {
 	return s.dense.len == 0
 }
 
 // values returns the values in dense (insertion, then swap) order.
-pub fn (s &SparseSetMap[V]) values() []V {
+pub fn (s &SparseSetMap[J]) values() []J {
 	return s.dense
 }
 
 // indices returns the keys in dense order.
-pub fn (s &SparseSetMap[V]) indices() []u32 {
+pub fn (s &SparseSetMap[J]) indices() []u32 {
 	return s.indices
 }
 

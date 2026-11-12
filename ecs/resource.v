@@ -25,13 +25,13 @@ pub fn (r IsResource) resource_component_id() ComponentId {
 // see struct attributes on instances of a generic struct (pinned in
 // spikes/v_capabilities), so its bundle info is built by hand in
 // `resource_bundle_info` instead of through `@[ecs.Bundle]`.
-struct ResourceBundle[R] {
-	value R
+struct ResourceBundle[H] {
+	value H
 	is    IsResource
 }
 
-fn (mut w World) resource_bundle_info[R](b &ResourceBundle[R]) &BundleInfo {
-	idx := typeof[ResourceBundle[R]]().idx
+fn (mut w World) resource_bundle_info[H](b &ResourceBundle[H]) &BundleInfo {
+	idx := typeof[ResourceBundle[H]]().idx
 	if id := w.bundles.by_type[idx] {
 		return &w.bundles.infos[id]
 	}
@@ -48,7 +48,7 @@ fn (mut w World) resource_bundle_info[R](b &ResourceBundle[R]) &BundleInfo {
 			size:   w.components.info(w.is_resource).size
 		},
 	]
-	return w.register_bundle(typeof[ResourceBundle[R]]().name, idx, parts) or { panic(err) }
+	return w.register_bundle(typeof[ResourceBundle[H]]().name, idx, parts) or { panic(err) }
 }
 
 // is_resource_id returns the component id of `IsResource` (registered
@@ -58,13 +58,13 @@ pub fn (w &World) is_resource_id() ComponentId {
 }
 
 // insert_resource inserts or replaces resource `R`.
-pub fn (mut w World) insert_resource[R](value R) {
-	id := w.components.register_component[R]()
+pub fn (mut w World) insert_resource[H](value H) {
+	id := w.components.register_component[H]()
 	if e := w.resource_entities[id] {
-		w.insert(e, value) or { panic('ecs: resource entity of ${R.name} is gone: ${err}') }
+		w.insert(e, value) or { panic('ecs: resource entity of ${H.name} is gone: ${err}') }
 		return
 	}
-	b := ResourceBundle[R]{
+	b := ResourceBundle[H]{
 		value: value
 		is:    IsResource{id}
 	}
@@ -77,13 +77,13 @@ pub fn (mut w World) insert_resource[R](value R) {
 // `R` is not already present, and returns its component id. When `R` has a
 // method `from_world(mut w World)`, it is called on the new value first
 // (Bevy's `FromWorld`).
-pub fn (mut w World) init_resource[R]() ComponentId {
-	id := w.components.register_component[R]()
+pub fn (mut w World) init_resource[H]() ComponentId {
+	id := w.components.register_component[H]()
 	if w.contains_resource_id(id) {
 		return id
 	}
-	mut value := R{}
-	$for m in R.methods {
+	mut value := H{}
+	$for m in H.methods {
 		$if m.name == 'from_world' {
 			value.from_world(mut w)
 		}
@@ -93,15 +93,15 @@ pub fn (mut w World) init_resource[R]() ComponentId {
 }
 
 // remove_resource removes resource `R` and returns it; its entity stays.
-pub fn (mut w World) remove_resource[R]() ?R {
-	id := w.components.component_id[R]()?
+pub fn (mut w World) remove_resource[H]() ?H {
+	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
-	return w.take[R](e)
+	return w.take[H](e)
 }
 
 // contains_resource reports whether resource `R` is present.
-pub fn (w &World) contains_resource[R]() bool {
-	id := w.components.component_id[R]() or { return false }
+pub fn (w &World) contains_resource[H]() bool {
+	id := w.components.component_id[H]() or { return false }
 	return w.contains_resource_id(id)
 }
 
@@ -111,35 +111,35 @@ fn (w &World) contains_resource_id(id ComponentId) bool {
 }
 
 // resource_entity returns the entity holding resource `R`'s slot.
-pub fn (w &World) resource_entity[R]() ?Entity {
-	id := w.components.component_id[R]()?
+pub fn (w &World) resource_entity[H]() ?Entity {
+	id := w.components.component_id[H]()?
 	return w.resource_entities[id] or { return none }
 }
 
 // get_resource returns resource `R`, if present.
-pub fn (w &World) get_resource[R]() ?&R {
-	id := w.components.component_id[R]()?
+pub fn (w &World) get_resource[H]() ?&H {
+	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
-	return w.get[R](e)
+	return w.get[H](e)
 }
 
 // resource returns resource `R`; it panics when `R` is missing, with
 // Bevy's message.
-pub fn (w &World) resource[R]() &R {
-	return w.get_resource[R]() or { panic(missing_resource_message(R.name)) }
+pub fn (w &World) resource[H]() &H {
+	return w.get_resource[H]() or { panic(missing_resource_message(H.name)) }
 }
 
 // get_resource_mut returns resource `R` for writing and marks it changed.
-pub fn (mut w World) get_resource_mut[R]() ?&R {
-	id := w.components.component_id[R]()?
+pub fn (mut w World) get_resource_mut[H]() ?&H {
+	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
-	return w.get_mut[R](e)
+	return w.get_mut[H](e)
 }
 
 // resource_mut returns resource `R` for writing and marks it changed; it
 // panics when `R` is missing.
-pub fn (mut w World) resource_mut[R]() &R {
-	return w.get_resource_mut[R]() or { panic(missing_resource_message(R.name)) }
+pub fn (mut w World) resource_mut[H]() &H {
+	return w.get_resource_mut[H]() or { panic(missing_resource_message(H.name)) }
 }
 
 fn missing_resource_message(name string) string {
@@ -148,15 +148,15 @@ fn missing_resource_message(name string) string {
 
 // is_resource_added reports whether resource `R` was added since the
 // world's last change tick.
-pub fn (w &World) is_resource_added[R]() bool {
-	ticks := w.resource_ticks[R]() or { return false }
+pub fn (w &World) is_resource_added[H]() bool {
+	ticks := w.resource_ticks[H]() or { return false }
 	return tick_is_newer(ticks.added, w.last_change_tick, w.change_tick)
 }
 
 // is_resource_changed reports whether resource `R` changed since the
 // world's last change tick.
-pub fn (w &World) is_resource_changed[R]() bool {
-	ticks := w.resource_ticks[R]() or { return false }
+pub fn (w &World) is_resource_changed[H]() bool {
+	ticks := w.resource_ticks[H]() or { return false }
 	return tick_is_newer(ticks.changed, w.last_change_tick, w.change_tick)
 }
 
@@ -167,8 +167,8 @@ pub:
 	changed u32
 }
 
-fn (w &World) resource_ticks[R]() ?ComponentTicks {
-	id := w.components.component_id[R]()?
+fn (w &World) resource_ticks[H]() ?ComponentTicks {
+	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
 	return w.ticks_by_id(e, id)
 }
@@ -248,8 +248,8 @@ pub fn (f &DefaultQueryFilters) disabling_ids() []ComponentId {
 
 // register_disabling_component makes queries skip entities with `C`
 // unless they mention it.
-pub fn (mut w World) register_disabling_component[C]() {
-	id := w.register_component[C]()
+pub fn (mut w World) register_disabling_component[K]() {
+	id := w.register_component[K]()
 	mut f := w.resource_mut[DefaultQueryFilters]()
 	f.register_disabling_component(id)
 }

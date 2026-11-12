@@ -240,8 +240,8 @@ fn sorted_union(a []ComponentId, b []ComponentId) []ComponentId {
 
 // sorted_remove removes from sorted `source` every value in sorted `remove`
 // (bundle/remove.rs:484).
-fn sorted_remove[T](mut source []T, remove []T) {
-	mut out := []T{cap: source.len}
+fn sorted_remove[K](mut source []K, remove []K) {
+	mut out := []K{cap: source.len}
 	mut ri := 0
 	for v in source {
 		for ri < remove.len && v > remove[ri] {

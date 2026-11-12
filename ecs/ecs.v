@@ -8,3 +8,10 @@ module ecs
 import volery.log as vlog
 
 const log = vlog.target('volery.ecs')
+
+// Generic parameter names. A V bug (pinned in spikes/v_capabilities)
+// miscompiles a type argument named like its generic parameter (a user type
+// `D` passed to `[D]`). The ECS's generic parameters therefore use letters
+// Bevy's tests and examples never use as type names: `K` for a component or
+// bundle, `Q` for a query struct, `H` for a resource, `J` for a container's
+// value and `N` for an `Or` alternatives struct.

@@ -1,0 +1,192 @@
+module ecs
+
+// Query terms (D1). Every query field that is not a plain `&K`, an
+// optional `?&K` or an `Entity` is one of these types. They implement
+// `QueryTerm`, which is how `Query[D]` recognises them: `$if f.typ is
+// QueryTerm` matches generic structs, while `$if f.typ is With` would never
+// match `With[K]` (Phase 0).
+//
+// Terms that carry data (`Has`, and `Ref` / `Mut` in change_detection.v)
+// fill themselves from a `ColumnView` (`reset`) and step to the next row
+// (`advance`).
+
+// TermKind says how a query field takes part in matching and iteration.
+pub enum TermKind {
+	data    // `&K`: required, pointer per row
+	opt     // `?&K`: optional, pointer per row or none
+	has     // `Has[K]`: bool per archetype
+	ref     // `Ref[K]`: required, pointer per row, tick-aware read
+	mut_    // `Mut[K]`: required, pointer per row, explicit change marking
+	with    // `With[K]`: required, no data
+	without // `Without[K]`: excluded
+	added   // `Added[K]`: required, row filter on ticks
+	changed // `Changed[K]`: required, row filter on ticks
+	or_     // `Or[N]`: any of the alternatives
+}
+
+// Term is one query field after classification.
+pub struct Term {
+pub:
+	kind  TermKind
+	id    ComponentId
+	write bool
+	alts  []Term
+}
+
+// QueryTerm is implemented by every wrapper and filter type. `reset` points
+// a wrapper at a row, `advance` moves it to the next one; filters do
+// nothing.
+pub interface QueryTerm {
+	term(mut w World, write bool) Term
+mut:
+	advance()
+	reset(c ColumnView)
+}
+
+// ColumnView is one component of one entity, for `reset`: its value and
+// tick pointers (nil when absent) and the ticks of the run.
+pub struct ColumnView {
+pub:
+	data     voidptr
+	added    &u32 = unsafe { nil }
+	changed  &u32 = unsafe { nil }
+	present  bool
+	last_run u32
+	this_run u32
+}
+
+// With matches entities that have `T`.
+pub struct With[K] {}
+
+// advance does nothing: filters hold no per-row data.
+pub fn (mut _ With[K]) advance() {}
+
+// reset does nothing: filters hold no per-row data.
+pub fn (mut _ With[K]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ With[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .with
+		id:   w.register_component[K]()
+	}
+}
+
+// Without matches entities that do not have `T`.
+pub struct Without[K] {}
+
+// advance does nothing: filters hold no per-row data.
+pub fn (mut _ Without[K]) advance() {}
+
+// reset does nothing: filters hold no per-row data.
+pub fn (mut _ Without[K]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Without[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .without
+		id:   w.register_component[K]()
+	}
+}
+
+// Added matches rows whose `T` was added since the system last ran.
+pub struct Added[K] {}
+
+// advance does nothing: the row filter reads ticks separately.
+pub fn (mut _ Added[K]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+pub fn (mut _ Added[K]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Added[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .added
+		id:   w.register_component[K]()
+	}
+}
+
+// Changed matches rows whose `T` changed (or was added) since the system
+// last ran.
+pub struct Changed[K] {}
+
+// advance does nothing: the row filter reads ticks separately.
+pub fn (mut _ Changed[K]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+pub fn (mut _ Changed[K]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Changed[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .changed
+		id:   w.register_component[K]()
+	}
+}
+
+// Or matches when any field of `S` matches. `S` is a struct whose fields are
+// filters (`With`, `Without`, `Added`, `Changed`, nested `Or`):
+//
+//	struct AOrB {
+//		a ecs.With[A]
+//		b ecs.With[B]
+//	}
+//
+//	struct Q {
+//		either ecs.Or[AOrB]
+//	}
+pub struct Or[N] {}
+
+// advance does nothing: the row filter reads ticks separately.
+pub fn (mut _ Or[N]) advance() {}
+
+// reset does nothing: the row filter reads ticks separately.
+pub fn (mut _ Or[N]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Or[N]) term(mut w World, write bool) Term {
+	s := N{}
+	mut alts := []Term{}
+	$for f in N.fields {
+		$if f.typ is QueryTerm {
+			alts << s.$(f.name).term(mut w, false)
+		}
+	}
+	return Term{
+		kind: .or_
+		alts: alts
+	}
+}
+
+// Has reports whether the entity has `T`, without accessing it. Read it as
+// `m.flag.value`.
+pub struct Has[K] {
+pub:
+	value bool
+}
+
+// advance does nothing: `Has` is constant per archetype.
+pub fn (mut _ Has[K]) advance() {}
+
+// reset records whether the entity has `T`.
+pub fn (mut h Has[K]) reset(c ColumnView) {
+	h.value = c.present
+}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Has[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .has
+		id:   w.register_component[K]()
+	}
+}
+
+// term_matches reports whether archetype `a` satisfies term `t`.
+fn term_matches(a &Archetype, t Term) bool {
+	return match t.kind {
+		.data, .ref, .mut_, .with, .added, .changed { a.contains(t.id) }
+		.without { !a.contains(t.id) }
+		.opt, .has { true }
+		.or_ { t.alts.any(term_matches(a, it)) }
+	}
+}

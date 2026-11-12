@@ -250,7 +250,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
 | `filters_modify_access` | 255 | 2 | T5b | [ ] | needs DefaultQueryFilters.modify_access over FilteredAccess with/without sets |
-| `multiple_disabling_components` | 322 | 2 | T5a | [ ] | adapted: drop EntityRef/EntityMut lines; needs register_disabling_component; ?&Disabled not a mention |
+| `multiple_disabling_components` | 322 | 2 | T5a | [x] | adapted: drop EntityRef/EntityMut lines; needs register_disabling_component; ?&Disabled not a mention |
 
 ## `error/bevy_error.rs`
 
@@ -344,30 +344,30 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `spawning_with_manual_entity_allocation` | 373 | 2 | T4c | [x] | spec gap: spawn_at, despawn_no_free, allocator alloc/free on World |
 | `despawn_table_storage` | 406 | 2 | T4a | [x] |  |
 | `despawn_mixed_storage` | 420 | 2 | T4a | [x] |  |
-| `query_all` | 435 | 2 | T5a | [ ] |  |
+| `query_all` | 435 | 2 | T5a | [x] |  |
 | `query_all_for_each` | 455 | 2 | T5c | [ ] | adapted: for_each closure via each() |
-| `query_single_component` | 475 | 2 | T5a | [ ] |  |
-| `stateful_query_handles_new_archetype` | 489 | 2 | T5a | [ ] | query state picks up archetypes created after it |
+| `query_single_component` | 475 | 2 | T5a | [x] |  |
+| `stateful_query_handles_new_archetype` | 489 | 2 | T5a | [x] | query state picks up archetypes created after it |
 | `query_single_component_for_each` | 503 | 2 | T5c | [ ] | adapted: for_each via each() |
 | `par_for_each_dense` | 519 | 3 |  |  | par_iter (multi-threaded) |
 | `par_for_each_sparse` | 541 | 3 |  |  | par_iter (multi-threaded) |
-| `query_missing_component` | 561 | 2 | T5a | [ ] |  |
-| `query_sparse_component` | 569 | 2 | T5a | [ ] |  |
-| `query_filter_with` | 582 | 2 | T5a | [ ] |  |
+| `query_missing_component` | 561 | 2 | T5a | [x] |  |
+| `query_sparse_component` | 569 | 2 | T5a | [x] |  |
+| `query_filter_with` | 582 | 2 | T5a | [x] |  |
 | `query_filter_with_for_each` | 595 | 2 | T5c | [ ] | adapted: for_each via each() |
-| `query_filter_with_sparse` | 609 | 2 | T5a | [ ] |  |
+| `query_filter_with_sparse` | 609 | 2 | T5a | [x] |  |
 | `query_filter_with_sparse_for_each` | 623 | 2 | T5c | [ ] | adapted: for_each via each() |
-| `query_filter_without` | 637 | 2 | T5a | [ ] |  |
-| `query_optional_component_table` | 650 | 2 | T5a | [ ] |  |
-| `query_optional_component_sparse` | 666 | 2 | T5a | [ ] |  |
-| `query_optional_component_sparse_no_match` | 689 | 2 | T5a | [ ] |  |
+| `query_filter_without` | 637 | 2 | T5a | [x] |  |
+| `query_optional_component_table` | 650 | 2 | T5a | [x] |  |
+| `query_optional_component_sparse` | 666 | 2 | T5a | [x] |  |
+| `query_optional_component_sparse_no_match` | 689 | 2 | T5a | [x] |  |
 | `add_remove_components` | 705 | 2 | T4a | [x] |  |
 | `table_add_remove_many` | 762 | 2 | T4a | [x] |  |
 | `sparse_set_add_remove_many` | 789 | 2 | T4a | [x] |  |
 | `remove_missing` | 810 | 2 | T4a | [x] | take of absent component returns none |
 | `spawn_batch` | 817 | 2 | T4a | [x] |  |
-| `query_get` | 830 | 2 | T5a | [ ] |  |
-| `query_get_works_across_sparse_removal` | 848 | 2 | T5a | [ ] | regression: get after sparse removal |
+| `query_get` | 830 | 2 | T5a | [x] |  |
+| `query_get_works_across_sparse_removal` | 848 | 2 | T5a | [x] | regression: get after sparse removal |
 | `remove_tracking` | 871 | 3 |  |  | removal detection (world.removed, RemovedComponents) |
 | `added_tracking` | 942 | 2 | T6 | [ ] | needs World.clear_trackers / last_change_tick (spec gap) |
 | `added_queries` | 992 | 2 | T6 | [ ] | needs clear_trackers; Added filters combined |
@@ -381,20 +381,20 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `non_send` | 1418 | n/a |  |  | NonSend; replaced by Phase 3 main-thread flag |
 | `non_send_points_to_distinct_data` | 1427 | n/a |  |  | NonSend; replaced by Phase 3 main-thread flag |
 | `non_send_panic` | 1437 | n/a |  |  | NonSend thread check; replaced by main-thread flag |
-| `exact_size_query` | 1448 | 2 | T5a | [ ] | adapted: ExactSizeIterator len() -> count() |
+| `exact_size_query` | 1448 | 2 | T5a | [x] | adapted: ExactSizeIterator len() -> count() |
 | `duplicate_components_panic` | 1461 | 2 | T4a | [x] | panics: duplicate component check at bundle first use |
-| `ref_and_mut_query_panic` | 1468 | 2 | T5a | [ ] | panics: B0001 conflict within one query |
+| `ref_and_mut_query_panic` | 1468 | 2 | T5a | [x] | panics: B0001 conflict within one query |
 | `entity_ref_and_mut_query_panic` | 1475 | 3 |  |  | EntityRef query term |
-| `mut_and_ref_query_panic` | 1482 | 2 | T5a | [ ] | panics: B0001 conflict within one query |
+| `mut_and_ref_query_panic` | 1482 | 2 | T5a | [x] | panics: B0001 conflict within one query |
 | `mut_and_entity_ref_query_panic` | 1489 | 3 |  |  | EntityRef query term |
 | `entity_ref_and_entity_mut_query_panic` | 1496 | 3 |  |  | EntityRef/EntityMut query terms |
 | `entity_mut_and_entity_mut_query_panic` | 1503 | 3 |  |  | EntityMut query term |
 | `entity_ref_and_entity_ref_query_no_panic` | 1509 | 3 |  |  | EntityRef query term |
-| `mut_and_mut_query_panic` | 1516 | 2 | T5a | [ ] | panics: B0001 conflict within one query |
-| `multiple_worlds_same_query_iter` | 1523 | 2 | T5a | [ ] | panics: query state used with another world (needs WorldId) |
-| `query_filters_dont_collide_with_fetches` | 1532 | 2 | T5a | [ ] | Changed[A] filter does not conflict with mut A |
-| `filtered_query_access` | 1538 | 2 | T5a | [ ] | needs comparable FilteredAccess; filter reads join access |
-| `multiple_worlds_same_query_get` | 1557 | 2 | T5a | [ ] | panics: query state used with another world (needs WorldId) |
+| `mut_and_mut_query_panic` | 1516 | 2 | T5a | [x] | panics: B0001 conflict within one query |
+| `multiple_worlds_same_query_iter` | 1523 | 2 | T5a | [x] | panics: query state used with another world (needs WorldId) |
+| `query_filters_dont_collide_with_fetches` | 1532 | 2 | T5a | [x] | Changed[A] filter does not conflict with mut A |
+| `filtered_query_access` | 1538 | 2 | T5a | [x] | needs comparable FilteredAccess; filter reads join access |
+| `multiple_worlds_same_query_get` | 1557 | 2 | T5a | [x] | panics: query state used with another world (needs WorldId) |
 | `multiple_worlds_same_query_for_each` | 1567 | 2 | T5c | [ ] | panics: other world; adapted: for_each via each() |
 | `resource_scope` | 1576 | n/a |  |  | resource_scope splits borrows; V holds resource_mut and world together |
 | `resource_scope_unwind` | 1589 | n/a |  |  | resource_scope with catch_unwind; borrow-splitting, no unwinding in V |
@@ -579,7 +579,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `query_does_not_match` | 51 | 2 | T5a | [ ] | QueryDoesNotMatch carries entity and archetype id |
+| `query_does_not_match` | 51 | 2 | T5a | [x] | QueryDoesNotMatch carries entity and archetype id |
 
 ## `query/fetch.rs`
 
@@ -618,16 +618,16 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `query` | 145 | 2 | T5a | [ ] |  |
+| `query` | 145 | 2 | T5a | [x] |  |
 | `query_filtered_exactsizeiterator_len` | 162 | 2 | T5c | [ ] | adapted: drop iter_combinations; check len/count with nested Or |
 | `query_iter_combinations` | 312 | 3 |  |  | iter_combinations |
 | `query_filtered_iter_combinations` | 355 | 3 |  |  | iter_combinations |
 | `query_iter_combinations_sparse` | 430 | 3 |  |  | iter_combinations |
-| `get_many_only_mut_checks_duplicates` | 449 | 2 | T5a | [ ] | needs read-only get_many (spec lists only get_many_mut) |
-| `multi_storage_query` | 461 | 2 | T5a | [ ] | sparse and table components in one query |
+| `get_many_only_mut_checks_duplicates` | 449 | 2 | T5a | [x] | needs read-only get_many (spec lists only get_many_mut) |
+| `multi_storage_query` | 461 | 2 | T5a | [x] | sparse and table components in one query |
 | `any_query` | 483 | 3 |  |  | AnyOf |
-| `has_query` | 500 | 2 | T5a | [ ] |  |
-| `self_conflicting_worldquery` | 518 | 2 | T5a | [ ] | panics; two mut fields of one component (spec silent) |
+| `has_query` | 500 | 2 | T5a | [x] |  |
+| `self_conflicting_worldquery` | 518 | 2 | T5a | [x] | panics; two mut fields of one component (spec silent) |
 | `derived_worldqueries` | 531 | n/a |  |  | derive vs tuple equivalence; V has only struct queries |
 | `many_entities` | 715 | 2 | T5c | [ ] | iter_many yields Results in 0.20; spec says matches only |
 | `mut_to_immut_query_methods_have_immut_item` | 757 | n/a |  |  | ReadOnly item type proof; D1 has one item struct |
@@ -647,9 +647,9 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `right_world_get` | 2119 | 2 | T5a | [ ] | panics; query state checks world id (spec silent) |
-| `right_world_get_many` | 2129 | 2 | T5a | [ ] | panics; query state checks world id (spec silent) |
-| `right_world_get_many_mut` | 2139 | 2 | T5a | [ ] | panics; query state checks world id (spec silent) |
+| `right_world_get` | 2119 | 2 | T5a | [x] | panics; query state checks world id (spec silent) |
+| `right_world_get_many` | 2129 | 2 | T5a | [x] | panics; query state checks world id (spec silent) |
+| `right_world_get_many_mut` | 2139 | 2 | T5a | [x] | panics; query state checks world id (spec silent) |
 | `can_transmute_to_more_general` | 2160 | 3 |  |  | transmute |
 | `cannot_get_data_not_in_original_query` | 2173 | 3 |  |  | transmute |
 | `can_transmute_empty_tuple` | 2187 | 3 |  |  | transmute |
@@ -677,8 +677,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `cannot_join_wrong_filter` | 2521 | 3 |  |  | join; panics |
 | `cannot_join_mutable_after_readonly` | 2530 | 3 |  |  | join; panics |
 | `join_to_filtered_entity_mut` | 2544 | 3 |  |  | join, FilteredEntityMut |
-| `query_respects_default_filters` | 2558 | 2 | T5a | [ ] | adapted: drop Allow case; needs custom disabling components |
-| `query_default_filters_updates_is_dense` | 2598 | 2 | T5a | [ ] | dense flag with custom disabling component (spec silent) |
+| `query_respects_default_filters` | 2558 | 2 | T5a | [x] | adapted: drop Allow case; needs custom disabling components |
+| `query_default_filters_updates_is_dense` | 2598 | 2 | T5a | [x] | dense flag with custom disabling component (spec silent) |
 
 ## `reflect/entity_commands.rs`
 
@@ -1221,7 +1221,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `get_many_uniqueness` | 3098 | 2 | T5a | [ ] | get_many_mut AliasedMutability |
+| `get_many_uniqueness` | 3098 | 2 | T5a | [x] | get_many_mut AliasedMutability |
 
 ## `system/system.rs`
 
@@ -1390,8 +1390,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `filtered_entity_ref_missing` | 791 | 3 |  |  | FilteredEntityRef |
 | `filtered_entity_mut_normal` | 805 | 3 |  |  | FilteredEntityMut |
 | `filtered_entity_mut_missing` | 821 | 3 |  |  | FilteredEntityMut |
-| `get_components` | 843 | 2 | T5a | [ ] | adapted: world.query[D]().get(e); QueryDoesNotMatch error |
-| `get_components_mut` | 864 | 2 | T5a | [ ] | adapted: world.query[D]().get_mut(e) |
+| `get_components` | 843 | 2 | T5a | [x] | adapted: world.query[D]().get(e); QueryDoesNotMatch error |
+| `get_components_mut` | 864 | 2 | T5a | [x] | adapted: world.query[D]().get_mut(e) |
 | `get_by_id_array` | 882 | 4 |  |  | dynamic multi get_by_id; EntityComponentError |
 | `get_by_id_vec` | 924 | 4 |  |  | dynamic multi get_by_id; EntityComponentError |
 | `get_mut_by_id_array` | 978 | 4 |  |  | dynamic multi get_mut_by_id; MissingComponent/AliasedMutability |
@@ -1438,12 +1438,12 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `init_resource_does_not_overwrite` | 4415 | 2 | T4b | [x] | adapted: T.default() init instead of FromWorld |
 | `init_non_send_does_not_overwrite` | 4428 | n/a |  |  | NonSend replaced by per-system main-thread flag |
 | `inspect_entity_components` | 4450 | 3 |  |  | inspect_entity (ComponentInfo per entity) not in Phase 2 API |
-| `iterate_entities` | 4511 | 2 | T5a | [ ] | adapted: Query[Entity] for iter_entities; counts resource entity |
+| `iterate_entities` | 4511 | 2 | T5a | [x] | adapted: Query[Entity] for iter_entities; counts resource entity |
 | `spawn_empty_bundle` | 4580 | 2 | T4a | [x] | adapted: empty @[ecs.Bundle] struct |
 | `get_entity` | 4586 | 2 | T4a | [x] | adapted: World methods (contains); multi-entity forms dropped |
 | `get_entity_mut` | 4639 | n/a |  |  | EntityMut multi-fetch aliasing check; V uses World methods |
 | `entity_spawn_despawn_tracking` | 4702 | 3 |  |  | spawn/despawn location+tick tracking, despawn_no_free, spawn_empty_at |
-| `new_world_has_disabling` | 4747 | 2 | T5a | [ ] |  |
+| `new_world_has_disabling` | 4747 | 2 | T5a | [x] |  |
 | `entities_and_commands` | 4759 | n/a |  |  | borrow split of fetcher and Commands; V reads World directly |
 | `resource_query_after_resource_scope` | 4778 | 3 |  |  | observers, triggers, resource_scope |
 | `entities_and_commands_deferred` | 4796 | 3 |  |  | DeferredWorld (hook/observer world view) |

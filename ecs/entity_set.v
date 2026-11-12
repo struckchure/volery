@@ -2,13 +2,13 @@ module ecs
 
 // EntityHashMap maps entities to values (Bevy's `EntityHashMap`, a hash map
 // keyed by `Entity` with an identity-like hasher). Keys are `to_bits()`.
-pub struct EntityHashMap[V] {
+pub struct EntityHashMap[J] {
 mut:
-	m map[u64]V
+	m map[u64]J
 }
 
 // insert sets the value for `e`, returning the previous value if any.
-pub fn (mut h EntityHashMap[V]) insert(e Entity, value V) ?V {
+pub fn (mut h EntityHashMap[J]) insert(e Entity, value J) ?J {
 	key := e.to_bits()
 	if key in h.m {
 		prev := h.m[key]
@@ -20,7 +20,7 @@ pub fn (mut h EntityHashMap[V]) insert(e Entity, value V) ?V {
 }
 
 // get returns the value for `e`, if any.
-pub fn (h &EntityHashMap[V]) get(e Entity) ?V {
+pub fn (h &EntityHashMap[J]) get(e Entity) ?J {
 	key := e.to_bits()
 	if key in h.m {
 		return h.m[key]
@@ -29,12 +29,12 @@ pub fn (h &EntityHashMap[V]) get(e Entity) ?V {
 }
 
 // contains_key reports whether `e` has a value.
-pub fn (h &EntityHashMap[V]) contains_key(e Entity) bool {
+pub fn (h &EntityHashMap[J]) contains_key(e Entity) bool {
 	return e.to_bits() in h.m
 }
 
 // remove deletes the value for `e`, returning it if there was one.
-pub fn (mut h EntityHashMap[V]) remove(e Entity) ?V {
+pub fn (mut h EntityHashMap[J]) remove(e Entity) ?J {
 	key := e.to_bits()
 	if key in h.m {
 		prev := h.m[key]
@@ -45,22 +45,22 @@ pub fn (mut h EntityHashMap[V]) remove(e Entity) ?V {
 }
 
 // len returns the number of entries.
-pub fn (h &EntityHashMap[V]) len() int {
+pub fn (h &EntityHashMap[J]) len() int {
 	return h.m.len
 }
 
 // is_empty reports whether the map has no entries.
-pub fn (h &EntityHashMap[V]) is_empty() bool {
+pub fn (h &EntityHashMap[J]) is_empty() bool {
 	return h.m.len == 0
 }
 
 // clear removes every entry.
-pub fn (mut h EntityHashMap[V]) clear() {
+pub fn (mut h EntityHashMap[J]) clear() {
 	h.m.clear()
 }
 
 // keys returns the entities with values, in insertion order.
-pub fn (h &EntityHashMap[V]) keys() []Entity {
+pub fn (h &EntityHashMap[J]) keys() []Entity {
 	return h.m.keys().map(Entity.from_bits(it))
 }
 

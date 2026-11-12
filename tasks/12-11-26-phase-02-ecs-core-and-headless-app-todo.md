@@ -135,14 +135,14 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** D1 queries over a non-generic `QueryPlan`.
 
 **Acceptance criteria:**
-- [ ] `Query[D]` classifies `D`'s fields once into a `QueryPlan` (component ids, term kinds, field offsets); archetype matching and filter resolution are non-generic; a query remembers its `WorldId` and panics on another world
-- [ ] Terms: `&T`, `?&T`, `Entity`, `With`, `Without`, `Or`, `Has` (`Added`, `Changed`, `Ref`, `Mut` arrive in T6); default query filters applied unless `D` mentions the filtered component (an optional `?&Disabled` does not count)
-- [ ] `get`, `get_mut`, `get_many`, `get_many_mut` (`AliasedMutability`), `single`, `single_mut` (`QuerySingleError`), `iter`, `is_empty`, `contains`, `count`; new archetypes picked up after creation
-- [ ] `despawn_all[F]()` with a filter struct (from T4b)
-- [ ] 38 tests (`lib.rs` 21, `query/mod.rs` 5, `query/state.rs` 5, `world/mod.rs` 2, `world/entity_access/mod.rs` 2, `entity_disabling.rs` 1, `query/error.rs` 1, `system/query.rs` 1); spike: the D1 query tests; replace the `values` test helper (`ecs/testing.v`) with queries
+- [x] `Query[D]` classifies `D`'s fields once into a `QueryPlan` (component ids, term kinds, field offsets); archetype matching and filter resolution are non-generic; a query remembers its `WorldId` and panics on another world
+- [x] Terms: `&T`, `?&T`, `Entity`, `With`, `Without`, `Or`, `Has` (`Added`, `Changed`, `Ref`, `Mut` arrive in T6); default query filters applied unless `D` mentions the filtered component (an optional `?&Disabled` does not count)
+- [x] `get`, `get_mut`, `get_many`, `get_many_mut` (`AliasedMutability`), `single`, `single_mut` (`QuerySingleError`), `iter`, `is_empty`, `contains`, `count`; new archetypes picked up after creation
+- [x] `despawn_all[F]()` with a filter struct (from T4b)
+- [x] 38 tests (`lib.rs` 21, `query/mod.rs` 5, `query/state.rs` 5, `world/mod.rs` 2, `world/entity_access/mod.rs` 2, `entity_disabling.rs` 1, `query/error.rs` 1, `system/query.rs` 1); spike: the D1 query tests (covered by the Bevy ports, plus `test_or_filter`); the `values` test helper stays an archetype walk, because V cannot use a generic struct as a query (noted in `ecs/README.md`)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T4c
 **Files:** `ecs/query.v`, `ecs/query_plan.v`, `ecs/filters.v`, `ecs/query_test.v`

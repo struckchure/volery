@@ -45,6 +45,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | C enum constants (`C.NAME`) | T10 enum checks | Works without declarations | `cinterop_test.v` |
 | A module named like a vlib module (`volery.math`) importing that vlib module | D4 layout | Works, with or without an alias | `compile_test.v` |
 | `$for a in T.attributes` on an instance of a generic struct (`Gen[int]`) | Phase 2 `ResourceBundle[R]` | **Fails silently**: the struct's attributes are not seen (they are on a plain struct). Build such bundle infos by hand | `comptime_test.v` |
+| A type argument named like the generic parameter (`make[D]()` where both are `D`, across modules) | Phase 2 generic parameter names | **Miscompiled**: `for item in iter` over `next() ?D` types `item` as `int`. Volery's generic parameters use letters Bevy's tests and examples never use as type names (K, Q, H, J, N) | `compile_test.v` |
 | Closures capturing `mut` values | D1 `each(fn)` | **Captures are copies**: ints and arrays do not write back; captured references (`&T`, heap structs) do | `closures_test.v` |
 
 ## Findings that affect the designs
