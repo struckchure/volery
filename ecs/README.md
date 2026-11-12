@@ -2,7 +2,7 @@
 
 Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
 
-Status: T1 (test inventory), T2 (entities) T3a (registry, tables), T3b (sparse sets, archetypes), T4a (world, bundles), T4b (resources), T4c (batch inserts, manual allocation, `WorldId`) T5a (queries), T5b (access sets) and T5c (iteration tiers, first numbers) T6 (change detection) T7 (systems and params) T8 (commands) T9 (messages) and T10 (schedules) done: the ECS is complete for Phase 2.
+Status: Phase 2 complete on macOS (T1–T14): all 267 Phase 2 tests of `bevy_ecs` pass, the benchmark baseline and GC choice are recorded, and the three ECS examples run. CI (gate B5) and the review are pending.
 
 ## Parity notes and divergences
 

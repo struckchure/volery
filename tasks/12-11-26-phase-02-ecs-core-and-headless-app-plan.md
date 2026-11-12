@@ -70,7 +70,7 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [x] T13b: `ecs_guide`, `change_detection`, `message`
 - [x] T14a: Benchmark ports and compile cost
 - [x] T14b: GC mode comparison and default
-- [ ] T15: Report
+- [x] T15: Report (review with you pending)
 
 ### Phase 2 exit
 - [ ] Gates B1–B5 ticked in the spec with links to results

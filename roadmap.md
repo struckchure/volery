@@ -135,6 +135,12 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** ECS test suite modelled on `bevy_ecs` unit tests; benchmark baseline recorded.
 
+**Status: done on macOS, CI and review pending (2026-11-12).** Gates B1–B4 pass; B5 is green locally and waits for CI on the next push. Spec, plan and results: [docs/phases/phase-02-ecs-core-and-headless-app.md](docs/phases/phase-02-ecs-core-and-headless-app.md) (gates in §6). In short:
+- `ecs`: all 267 Phase 2 tests of `bevy_ecs`; cursor 2.75× a hand loop, chunks 1.14×, compile cost 8.38 s for 100 systems; 15 Bevy benchmarks recorded as the baseline.
+- `app`, `time` (`TimePlugin`), `log.plugin` (`LogPlugin`), `internal` (`DefaultPlugins`, `MinimalPlugins`): all 27 Phase 2 tests of `bevy_app` and the 3 `bevy_time` App tests; the nine acceptance examples run and are checked against `.out` files.
+- GC default stays `boehm_full_opt`, measured against `boehm_incr_opt`.
+- Carried forward: the pinned V compiler is fragile with generics across modules in `module main` programs (seven more compiler bugs found in T11–T13, recorded in `spikes/v_capabilities/README.md`); the ECS works around each, and a few limits reach user code: system structs a program declares but never adds can fail to compile, a user type named like an ECS type clashes inside `ecs.system`, and the bundle attribute's spelling (`@[volery.ecs.Bundle]` or `@[ecs.Bundle]`) depends on where the program lives.
+
 **Spec (approved 2026-11-12):** [docs/phases/phase-02-ecs-core-and-headless-app.md](docs/phases/phase-02-ecs-core-and-headless-app.md). It moves part of Phase 3's scheduling forward (`before` / `after`, `chain`, system sets, automatic sync points on the single-threaded executor) and the fixed-main loop, because the acceptance examples need them; systems are structs only.
 
 **Acceptance examples (indicative):** `hello_world`, `app/headless`, `app/plugin`, `app/plugin_group`, `ecs/ecs_guide`, `ecs/change_detection`, `ecs/message`, `ecs/startup_system`, `ecs/system_param`.

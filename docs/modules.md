@@ -14,7 +14,7 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | Phase | Modules |
 |---|---|
 | 1 | `math`, `shape`, `curve`, `color`, `utils`, `platform`, `log`, `time` |
-| 2 | `ecs`, `app`; submodule `log.plugin` |
+| 2 | `ecs`, `app`, `internal`; submodule `log.plugin` |
 | 3 | `tasks`, `state`, `transform`, `diagnostic` |
 | 4 | `reflect`, `asset`, `image`, `world_serialization`, `settings` |
 | 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader`, `mesh`, `camera`, `material`, `core_pipeline` |

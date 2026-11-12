@@ -455,8 +455,8 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 ### T15: Report
 
 **Acceptance criteria:**
-- [ ] `ecs/README.md` and `app/README.md`: parity notes, divergences, inventory with done marks, benchmark tables
-- [ ] Spec §6 gates B1–B5 ticked with links (B5 after CI on your push); roadmap Phase 2 status and `docs/modules.md` updated
+- [x] `ecs/README.md` and `app/README.md`: parity notes, divergences, inventory with done marks, benchmark tables
+- [x] Spec §6 gates B1–B4 ticked with links (B5 after CI on your push); roadmap Phase 2 status and `docs/modules.md` updated
 
 **Verification:**
 - [ ] Review with you
