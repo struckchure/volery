@@ -331,3 +331,31 @@ fn test_comparing_two_field_types_is_silently_false_in_generics() {
 	// first use instead (spike T6).
 	assert count_same_type_pairs[Twins]() == 0
 }
+
+@[attribute]
+struct EcsMark {}
+
+@[EcsMark]
+struct PlainMarked {}
+
+@[EcsMark]
+struct GenericMarkedSchema[T] {
+	v T
+}
+
+fn has_ecs_mark[T]() bool {
+	$for a in T.attributes {
+		$if a is EcsMark {
+			return true
+		}
+	}
+	return false
+}
+
+fn test_attributes_of_generic_struct_instances_are_not_visible() {
+	// Known bug (Phase 2 T4b): `$for a in T.attributes` sees a struct
+	// attribute on a plain struct but not on an instance of a generic
+	// struct. Volery's `ResourceBundle[R]` builds its bundle info by hand.
+	assert has_ecs_mark[PlainMarked]()
+	assert !has_ecs_mark[GenericMarkedSchema[int]]()
+}

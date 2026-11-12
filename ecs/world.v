@@ -17,6 +17,9 @@ mut:
 	archetypes  Archetypes
 	bundles     Bundles
 	warned      map[int]bool
+	// resource_entities maps a resource's component id to its entity.
+	resource_entities map[ComponentId]Entity
+	is_resource       ComponentId
 	// change_tick is the world's clock for change detection (D9). It starts
 	// at 1, as Bevy's does; `last_change_tick` at 0.
 	change_tick      u32 = 1
@@ -27,13 +30,18 @@ pub mut:
 	warnings []string
 }
 
-// World.new creates an empty world.
+// World.new creates a world. Like Bevy's, it starts with `IsResource`
+// registered and one entity: the `DefaultQueryFilters` resource, which
+// registers `Disabled`.
 pub fn World.new() &World {
-	return &World{
+	mut w := &World{
 		allocator:  EntityAllocator.new()
 		tables:     Tables.new()
 		archetypes: Archetypes.new()
 	}
+	w.is_resource = w.components.register_component[IsResource]()
+	w.init_resource[DefaultQueryFilters]()
+	return w
 }
 
 // entities returns the entity meta records.
@@ -129,6 +137,17 @@ fn (mut w World) spawn_at_parts(e Entity, info &BundleInfo, src voidptr) {
 	to := w.insert_target(archetype_id_empty, info)
 	w.place(e, to)
 	w.write_parts(e, info.parts, src, []bool{len: info.parts.len, init: true})
+	w.after_insert(e, info)
+}
+
+// after_insert applies the `IsResource` rules when a bundle carried it.
+fn (mut w World) after_insert(e Entity, info &BundleInfo) {
+	if sorted_contains(info.sorted, w.is_resource) {
+		if p := w.get_by_id(e, w.is_resource) {
+			marker := unsafe { *&IsResource(p) }
+			w.apply_is_resource_rules(e, true, marker)
+		}
+	}
 }
 
 // place puts allocated, unspawned entity `e` into archetype `arch_id` with
@@ -283,6 +302,7 @@ fn (mut w World) insert_parts(e Entity, info &BundleInfo, src voidptr) ! {
 	to := w.insert_target(loc.archetype_id, info)
 	w.move_entity(e, to)
 	w.write_parts(e, info.parts, src, fresh)
+	w.after_insert(e, info)
 }
 
 // remove removes the components of `T` (one component or a bundle) that
@@ -296,8 +316,37 @@ pub fn (mut w World) remove[T](e Entity) ! {
 
 fn (mut w World) remove_parts(e Entity, info &BundleInfo) ! {
 	loc := w.entities.get_spawned(e)!
+	marker := w.resource_marker(e, info.sorted)
 	to := w.remove_target(loc.archetype_id, info)
 	w.move_entity(e, to)
+	if m := marker {
+		w.apply_is_resource_rules(e, false, m)
+	}
+}
+
+// remove_ids removes components `ids` from `e` (any order), without an
+// edge cache.
+fn (mut w World) remove_ids(e Entity, ids []ComponentId) ! {
+	loc := w.entities.get_spawned(e)!
+	mut sorted := ids.clone()
+	sorted.sort()
+	marker := w.resource_marker(e, sorted)
+	mut keep := w.archetypes.get(loc.archetype_id).components.clone()
+	sorted_remove(mut keep, sorted)
+	to := w.archetypes.get_id_or_insert(keep, &w.components, mut w.tables)
+	w.move_entity(e, to)
+	if m := marker {
+		w.apply_is_resource_rules(e, false, m)
+	}
+}
+
+// resource_marker returns `e`'s `IsResource` when `ids` would remove it.
+fn (w &World) resource_marker(e Entity, ids []ComponentId) ?IsResource {
+	if !sorted_contains(ids, w.is_resource) {
+		return none
+	}
+	p := w.get_by_id(e, w.is_resource)?
+	return unsafe { *&IsResource(p) }
 }
 
 // take removes every component of `T` from `e` and returns them as a `T`;
@@ -398,6 +447,12 @@ pub fn (mut w World) try_despawn_no_free(e Entity) ! {
 			cause: err
 		}
 	}
+	if marker := w.resource_marker(e, [w.is_resource]) {
+		log.warn('Resource entities are not supposed to be despawned.')
+		if w.resource_entities[marker.component_id] or { entity_placeholder } == e {
+			w.resource_entities.delete(marker.component_id)
+		}
+	}
 	mut arch := w.archetypes.get_mut(loc.archetype_id)
 	for id in arch.sparse_components {
 		if mut set := w.sparse_sets.get(id) {
@@ -415,8 +470,10 @@ pub fn (mut w World) try_despawn_no_free(e Entity) ! {
 	w.entities.update_existing_location(e.index(), none)
 }
 
-// clear_entities despawns every entity.
+// clear_entities despawns every entity, resource entities included (so
+// resources, `DefaultQueryFilters` among them, are gone afterwards).
 pub fn (mut w World) clear_entities() {
+	w.resource_entities.clear()
 	w.tables.clear()
 	w.sparse_sets.clear_entities()
 	w.archetypes.clear_entities()

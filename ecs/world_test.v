@@ -64,22 +64,6 @@ struct BTable {
 	t TableStored
 }
 
-// values collects every `T` in the world, archetype by archetype (a
-// stand-in for `world.query::<&T>()` until queries land in T5a).
-fn values[T](w &World) []T {
-	id := w.component_id[T]() or { return []T{} }
-	mut out := []T{}
-	for arch in w.archetypes.all() {
-		if !arch.contains(id) {
-			continue
-		}
-		for ae in arch.entities() {
-			out << *(w.get[T](ae.entity) or { panic('missing') })
-		}
-	}
-	return out
-}
-
 // lib.rs:219
 fn test_random_access() {
 	mut world := World.new()
@@ -447,8 +431,9 @@ fn test_spawn_batch_does_not_leak_entities() {
 	mut world := World.new()
 	items := []A{len: 25, init: A{index}}
 	world.spawn_batch(items)
+	// One index is the `DefaultQueryFilters` resource entity.
 	total := world.allocator.total_entity_indices()
-	assert total == 25
+	assert total == 26
 	world.allocator.flush_freed()
 	assert world.allocator.num_free() == 0
 }

@@ -101,13 +101,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Bevy 0.19+'s resource model and default query filters.
 
 **Acceptance criteria:**
-- [ ] Resources stored on singleton entities; `insert_resource`, `init_resource` (`from_world` method, else `T.default()`, else the zero value), `remove_resource` (keeps the entity; re-inserting reuses it and its `ComponentId`), `resource[T]()` (panics with Bevy's message), `get_resource[T]() ?&T`, `resource_mut[T]()`, `contains_resource[T]()`, `resource_entity[T]()`, `is_resource_added[T]()` / `is_resource_changed[T]()` (ticks land in T6)
-- [ ] A new `World` holds the same resource entities Bevy's does; resource entities appear in unfiltered `Query[Entity]` scans
-- [ ] `Disabled`, `DefaultQueryFilters`, `register_disabling_component[T]`; `despawn_all[F]()` with a filter struct
-- [ ] 10 tests (`world/mod.rs` 4, `entity_disabling.rs` 2, `resource.rs` 2, `lib.rs` 2)
+- [x] Resources stored on singleton entities; `insert_resource`, `init_resource` (`from_world` method, else `T.default()`, else the zero value), `remove_resource` (keeps the entity; re-inserting reuses it and its `ComponentId`), `resource[T]()` (panics with Bevy's message), `get_resource[T]() ?&T`, `resource_mut[T]()`, `contains_resource[T]()`, `resource_entity[T]()`, `is_resource_added[T]()` / `is_resource_changed[T]()` (ticks land in T6)
+- [x] A new `World` holds the same resource entities Bevy's does; resource entities appear in unfiltered `Query[Entity]` scans
+- [x] `Disabled`, `DefaultQueryFilters`, `register_disabling_component[T]` (`despawn_all[F]()` moved to T5a, where filters exist)
+- [x] 6 tests (`resource.rs` 2, `lib.rs` 2, `world/mod.rs` 2; the four that need queries moved to T5a and T5b)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T4a
 **Files:** `ecs/resource.v`, `ecs/disabling.v`, `ecs/resource_test.v`
@@ -138,7 +138,8 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 - [ ] `Query[D]` classifies `D`'s fields once into a `QueryPlan` (component ids, term kinds, field offsets); archetype matching and filter resolution are non-generic; a query remembers its `WorldId` and panics on another world
 - [ ] Terms: `&T`, `?&T`, `Entity`, `With`, `Without`, `Or`, `Has` (`Added`, `Changed`, `Ref`, `Mut` arrive in T6); default query filters applied unless `D` mentions the filtered component (an optional `?&Disabled` does not count)
 - [ ] `get`, `get_mut`, `get_many`, `get_many_mut` (`AliasedMutability`), `single`, `single_mut` (`QuerySingleError`), `iter`, `is_empty`, `contains`, `count`; new archetypes picked up after creation
-- [ ] 35 tests (`lib.rs` 21, `query/mod.rs` 5, `query/state.rs` 5, `world/entity_access/mod.rs` 2, `query/error.rs` 1, `system/query.rs` 1); spike: the D1 query tests
+- [ ] `despawn_all[F]()` with a filter struct (from T4b)
+- [ ] 38 tests (`lib.rs` 21, `query/mod.rs` 5, `query/state.rs` 5, `world/mod.rs` 2, `world/entity_access/mod.rs` 2, `entity_disabling.rs` 1, `query/error.rs` 1, `system/query.rs` 1); spike: the D1 query tests; replace the `values` test helper (`ecs/testing.v`) with queries
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -154,7 +155,7 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Acceptance criteria:**
 - [ ] Access sets: component reads and writes, plus filter clauses kept in disjunctive form, so `Or` queries can be proved disjoint; `?&A` is not `With[A]`, `&B` is; `Changed[A]` inside `Or` is a read of `A`
 - [ ] Conflict checks return the conflicting ids (for B0001 messages naming both fields); two fields of one component in one query struct, one in `mut:`, rejected; two read fields allowed
-- [ ] 21 tests (`query/access.rs` 11, `query/access_iter.rs` 4, `system/mod.rs` 6)
+- [ ] 22 tests (`query/access.rs` 11, `query/access_iter.rs` 4, `system/mod.rs` 6, `entity_disabling.rs` 1)
 
 **Verification:**
 - [ ] `v -W test ecs`; writing a read-only field is a compile error (fixture as in the spike)

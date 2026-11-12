@@ -249,8 +249,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `filters_modify_access` | 255 | 2 | T4b | [ ] | needs DefaultQueryFilters.modify_access over FilteredAccess with/without sets |
-| `multiple_disabling_components` | 322 | 2 | T4b | [ ] | adapted: drop EntityRef/EntityMut lines; needs register_disabling_component; ?&Disabled not a mention |
+| `filters_modify_access` | 255 | 2 | T5b | [ ] | needs DefaultQueryFilters.modify_access over FilteredAccess with/without sets |
+| `multiple_disabling_components` | 322 | 2 | T5a | [ ] | adapted: drop EntityRef/EntityMut lines; needs register_disabling_component; ?&Disabled not a mention |
 
 ## `error/bevy_error.rs`
 
@@ -375,7 +375,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `changed_trackers_sparse` | 1127 | 2 | T6 | [ ] | sparse-set ticks move with archetype; needs clear_trackers |
 | `empty_spawn` | 1223 | 2 | T4a | [x] |  |
 | `changed_query` | 1232 | 2 | T6 | [ ] | needs clear_trackers |
-| `resource` | 1250 | 2 | T4b | [ ] | needs World.is_resource_added/changed; resource id stable on remove |
+| `resource` | 1250 | 2 | T4b | [x] | needs World.is_resource_added/changed; resource id stable on remove |
 | `remove` | 1327 | 2 | T4a | [x] | remove with a bundle containing absent components |
 | `take` | 1365 | 2 | T4a | [x] | take[Bundle] returns the values |
 | `non_send` | 1418 | n/a |  |  | NonSend; replaced by Phase 3 main-thread flag |
@@ -403,7 +403,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `non_send_drop_from_same_thread` | 1644 | n/a |  |  | NonSend and Drop counting |
 | `insert_overwrite_drop` | 1662 | n/a |  |  | Drop counting; GC frees values |
 | `insert_overwrite_drop_sparse` | 1675 | n/a |  |  | Drop counting; GC frees values |
-| `clear_entities` | 1691 | 2 | T4b | [ ] | clear_entities also removes resources (resource entities) |
+| `clear_entities` | 1691 | 2 | T4b | [x] | clear_entities also removes resources (resource entities) |
 | `test_is_archetypal_size_hints` | 1724 | n/a |  |  | Iterator::size_hint; V has no size_hint |
 | `insert_batch` | 1758 | 2 | T4c | [ ] | spec gap: World.insert_batch |
 | `insert_batch_same_archetype` | 1790 | 2 | T4c | [ ] | spec gap: insert_batch, Query.get_many |
@@ -743,8 +743,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `unique_resource_entities` | 235 | 2 | T4b | [ ] | adapted: typed insert/remove for *_by_id; resource entity stable |
-| `is_resource_presence` | 287 | 2 | T4b | [ ] | IsResource marker; removal and duplicate cleanup (hooks in Bevy) |
+| `unique_resource_entities` | 235 | 2 | T4b | [x] | adapted: typed insert/remove for *_by_id; resource entity stable |
+| `is_resource_presence` | 287 | 2 | T4b | [x] | IsResource marker; removal and duplicate cleanup (hooks in Bevy) |
 | `derive_resource_component_features` | 338 | 3 |  |  | component hooks, immutable components on resources |
 | `derive_resource_require_features` | 358 | 3 |  |  | required components on resources |
 | `get_multiple_dynamic_resources` | 379 | 3 |  |  | SystemParamBuilder, FilteredEntityRef |
@@ -1435,20 +1435,20 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `iter_resources` | 4284 | 4 |  |  | type-erased resource iteration (id, info, Ptr) |
 | `iter_resources_mut` | 4317 | 4 |  |  | type-erased mutable resource iteration |
 | `custom_non_send_with_layout` | 4358 | n/a |  |  | NonSend + raw layout/drop fn; main-thread queue replaces NonSend |
-| `init_resource_does_not_overwrite` | 4415 | 2 | T4b | [ ] | adapted: T.default() init instead of FromWorld |
+| `init_resource_does_not_overwrite` | 4415 | 2 | T4b | [x] | adapted: T.default() init instead of FromWorld |
 | `init_non_send_does_not_overwrite` | 4428 | n/a |  |  | NonSend replaced by per-system main-thread flag |
 | `inspect_entity_components` | 4450 | 3 |  |  | inspect_entity (ComponentInfo per entity) not in Phase 2 API |
-| `iterate_entities` | 4511 | 2 | T4b | [ ] | adapted: Query[Entity] for iter_entities; counts resource entity |
+| `iterate_entities` | 4511 | 2 | T5a | [ ] | adapted: Query[Entity] for iter_entities; counts resource entity |
 | `spawn_empty_bundle` | 4580 | 2 | T4a | [x] | adapted: empty @[ecs.Bundle] struct |
 | `get_entity` | 4586 | 2 | T4a | [x] | adapted: World methods (contains); multi-entity forms dropped |
 | `get_entity_mut` | 4639 | n/a |  |  | EntityMut multi-fetch aliasing check; V uses World methods |
 | `entity_spawn_despawn_tracking` | 4702 | 3 |  |  | spawn/despawn location+tick tracking, despawn_no_free, spawn_empty_at |
-| `new_world_has_disabling` | 4747 | 2 | T4b | [ ] |  |
+| `new_world_has_disabling` | 4747 | 2 | T5a | [ ] |  |
 | `entities_and_commands` | 4759 | n/a |  |  | borrow split of fetcher and Commands; V reads World directly |
 | `resource_query_after_resource_scope` | 4778 | 3 |  |  | observers, triggers, resource_scope |
 | `entities_and_commands_deferred` | 4796 | 3 |  |  | DeferredWorld (hook/observer world view) |
 | `resource_scope_ticks` | 4817 | n/a |  |  | resource_scope is a borrow workaround; V needs no scope |
-| `world_resource_entity` | 4836 | 2 | T4b | [ ] | resource_entity[T]() lookup; API not named in spec |
+| `world_resource_entity` | 4836 | 2 | T4b | [x] | resource_entity[T]() lookup; API not named in spec |
 
 ## `world/reflect.rs`
 
