@@ -53,8 +53,8 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [x] T7c: System configs, `run_system_once`, errors and the default handler
 - [x] T8: Commands
 - [x] T9: Messages
-- [ ] T10a: Labels, sets and the schedule graph
-- [ ] T10b: Single-threaded executor, sync points, `Schedules`
+- [x] T10a: Labels, sets and the schedule graph
+- [x] T10b: Single-threaded executor, sync points, `Schedules`
 
 ### Checkpoint B: ECS complete (after T10b)
 - [ ] Gate B1 tests pass (all Phase 2 `bevy_ecs` tests from T1, plus the carried-over spike tests)

@@ -26,10 +26,14 @@ pub fn (s &BoxedSystem) name() string {
 	return s.meta.name
 }
 
-// SystemConfig is a system plus its scheduling options (T10a).
+// SystemConfig is a system plus its scheduling options: the sets it is in
+// and the sets it runs before and after (schedule.v).
 pub struct SystemConfig {
 pub mut:
-	system &BoxedSystem
+	system  &BoxedSystem
+	in_sets []SystemSet
+	before  []SystemSet
+	after   []SystemSet
 }
 
 // system turns a struct system into a `SystemConfig`. The struct's fields
@@ -82,6 +86,17 @@ pub fn (mut s BoxedSystem) run(mut w World) ! {
 	s.meta.this_run = w.increment_change_tick().tick
 	defer {
 		s.meta.last_run = s.meta.this_run
+	}
+	if s.meta.access.is_exclusive() {
+		// An exclusive system sees world-level changes since its own last
+		// run (Bevy's `last_change_tick_scope`).
+		saved := w.last_change_tick
+		w.last_change_tick = s.meta.last_run
+		defer {
+			w.last_change_tick = saved
+		}
+		s.run_fn(mut w, &s.meta)!
+		return
 	}
 	s.run_fn(mut w, &s.meta)!
 }

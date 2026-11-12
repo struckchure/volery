@@ -297,13 +297,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Ordering for the single-threaded executor (resolved question 1).
 
 **Acceptance criteria:**
-- [ ] `schedule_label(name)` (interned), `set[E](e E)`, `system_set[T]()`
-- [ ] `SystemConfig` `before`, `after`, `in_set`; `chain([...])`, `group([...])` (unordered, usable inside `chain`); `configure_sets` with `before` / `after` / `in_set` (nested sets) / `chain_sets`
-- [ ] Graph build: deterministic topological sort (Kahn, ties by insertion order); cycles found with Tarjan's SCC and reported with names; hierarchy and dependency cycle errors; `SystemTypeSetAmbiguity`, `CrossDependency`, `SetsHaveOrderButIntersect`; configuring a system type set panics; `systems_in_set`
-- [ ] 29 tests (`schedule/mod.rs` 13, `schedule/graph/dag.rs` 7, `schedule/schedule.rs` 3, `schedule/set.rs` 2, `schedule/graph/graph_map.rs` 2, `schedule/node.rs` 1, `schedule/graph/tarjan_scc.rs` 1)
+- [x] `schedule_label(name)` (interned), `set[E](e E)`, `system_set[T]()`
+- [x] `SystemConfig` `before`, `after`, `in_set`; `chain([...])`, `group([...])` (unordered, usable inside `chain`); `configure_sets` with `before` / `after` / `in_set` (nested sets) / `chain_sets`
+- [x] Graph build: deterministic topological sort (Kahn, ties by insertion order); cycles found with Tarjan's SCC and reported with names; hierarchy and dependency cycle errors; `SystemTypeSetAmbiguity`, `CrossDependency`, `SetsHaveOrderButIntersect`; configuring a system type set is a build error (Bevy panics in `configure_sets`); `systems_in_set`
+- [x] 29 tests (`schedule/mod.rs` 13, `schedule/graph/dag.rs` 7, `schedule/schedule.rs` 3, `schedule/set.rs` 2, `schedule/graph/graph_map.rs` 2, `schedule/node.rs` 1, `schedule/graph/tarjan_scc.rs` 1)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T9
 **Files:** `ecs/label.v`, `ecs/schedule_graph.v`, `ecs/schedule_test.v`
@@ -314,12 +314,12 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Running schedules with Bevy's deferred-apply rules.
 
 **Acceptance criteria:**
-- [ ] `Schedule` (systems, configs, rebuilt when changed, `auto_insert_apply_deferred` setting), `Schedules` resource, `World.run_schedule(label)`, `add_systems` on a schedule
-- [ ] Single-threaded executor: runs in sorted order, advances ticks, sends errors to the handler, applies commands at automatic sync points (ordering edge after a system with deferred params), at explicit `ecs.apply_deferred()` systems and at the end of each run
-- [ ] 20 tests (`schedule/schedule.rs` 9, `schedule/executor/mod.rs` 6, `schedule/mod.rs` 3, `schedule/set.rs` 1, `system/mod.rs` 1)
+- [x] `Schedule` (systems, configs, rebuilt when changed, `auto_insert_apply_deferred` setting), `Schedules` resource, `World.run_schedule(label)`, `add_systems` on a schedule
+- [x] Single-threaded executor: runs in sorted order, advances ticks, sends errors to the handler, applies commands at automatic sync points (ordering edge after a system with deferred params), at explicit `ecs.apply_deferred()` systems and at the end of each run
+- [x] 20 tests (`schedule/schedule.rs` 9, `schedule/executor/mod.rs` 6, `schedule/mod.rs` 3, `schedule/set.rs` 1, `system/mod.rs` 1; `panic_inside_system` reclassified n/a: a panic ends the process)
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T10a
 **Files:** `ecs/schedule.v`, `ecs/executor.v`, `ecs/executor_test.v`

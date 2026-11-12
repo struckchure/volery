@@ -8,7 +8,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 "adapted" means the port changes how the test is written (for example a struct system instead of a function system) without changing what it checks. "spec gap" marks APIs added to the spec after this inventory (spec §2, "Added after the T1 inventory"). The task that ports a test ticks its **Done** cell (`[x]`); a test that turns out to need a later task's API moves to that task.
 
-**Totals:** Phase 2: 268 · Phase 3: 596 · Phase 4: 32 · Phase 5: 0 · n/a: 126
+**Totals:** Phase 2: 267 · Phase 3: 596 · Phase 4: 32 · Phase 5: 0 · n/a: 127
 
 **Phase 2 tests by task:** T2: 7 · T3a: 2 · T3b: 3 · T4a: 25 · T4b: 9 · T4c: 9 · T5a: 35 · T5b: 21 · T5c: 11 · T6: 12 · T7a: 37 · T7b: 12 · T7c: 20 · T8: 13 · T9: 3 · T10a: 29 · T10b: 20
 
@@ -765,10 +765,10 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `single_and_populated_skipped_and_run_singlethreaded` | 361 | 2 | T10b | [ ] | Single/Populated skip in executor |
-| `single_and_populated_skipped_and_run_multithreaded` | 368 | 2 | T10b | [ ] | adapted: run on single-threaded executor |
-| `missing_resource_panics_single_threaded` | 400 | 2 | T10b | [ ] | panics via default error handler |
-| `missing_resource_panics_multi_threaded` | 411 | 2 | T10b | [ ] | adapted: single-threaded executor; panics |
+| `single_and_populated_skipped_and_run_singlethreaded` | 361 | 2 | T10b | [x] | Single/Populated skip in executor |
+| `single_and_populated_skipped_and_run_multithreaded` | 368 | 2 | T10b | [x] | adapted: run on single-threaded executor |
+| `missing_resource_panics_single_threaded` | 400 | 2 | T10b | [x] | panics via default error handler |
+| `missing_resource_panics_multi_threaded` | 411 | 2 | T10b | [x] | adapted: single-threaded executor; panics |
 | `piped_systems_first_system_skipped` | 421 | 3 |  |  | piping and In |
 | `piped_system_second_system_skipped` | 443 | 3 |  |  | piping and In |
 | `piped_system_first_system_panics` | 467 | 3 |  |  | piping and In |
@@ -793,8 +793,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `dyn_system_param_validation_success` | 809 | 3 |  |  | DynSystemParam, SystemParamBuilder |
 | `exclusive_system_validation_failure` | 823 | n/a |  |  | exclusive param besides World; Volery allows only WorldAccess |
 | `exclusive_system_validation_success` | 835 | 2 | T7c | [x] | Local becomes struct field beside WorldAccess |
-| `validation_skips_system_in_schedule_singlethreaded` | 847 | 2 | T10b | [ ] | Skipped system body not run |
-| `validation_skips_system_in_schedule_multithreaded` | 854 | 2 | T10b | [ ] | adapted: run on single-threaded executor |
+| `validation_skips_system_in_schedule_singlethreaded` | 847 | 2 | T10b | [x] | Skipped system body not run |
+| `validation_skips_system_in_schedule_multithreaded` | 854 | 2 | T10b | [x] | adapted: run on single-threaded executor |
 | `param_set_validation_skip` | 882 | n/a |  |  | ParamSet left out in V |
 | `param_set_validation_failure` | 896 | n/a |  |  | ParamSet left out in V |
 | `param_set_validation_success` | 910 | n/a |  |  | ParamSet left out in V |
@@ -812,41 +812,41 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `mark_dirty` | 746 | 2 | T10a | [ ] | internal DAG dirty flag |
-| `toposort` | 770 | 2 | T10a | [ ] | internal DAG toposort |
-| `analyze` | 787 | 2 | T10a | [ ] | reachability, redundant edges, cross dependencies |
-| `group_by_key` | 911 | 2 | T10a | [ ] | set-to-systems grouping |
-| `flatten` | 933 | 2 | T10a | [ ] | flatten sets into system edges |
+| `mark_dirty` | 746 | 2 | T10a | [x] | internal DAG dirty flag |
+| `toposort` | 770 | 2 | T10a | [x] | internal DAG toposort |
+| `analyze` | 787 | 2 | T10a | [x] | reachability, redundant edges, cross dependencies |
+| `group_by_key` | 911 | 2 | T10a | [x] | set-to-systems grouping |
+| `flatten` | 933 | 2 | T10a | [x] | flatten sets into system edges |
 | `flatten_undirected` | 959 | 3 |  |  | undirected flatten serves ambiguity detection |
-| `overlapping_groups` | 988 | 2 | T10a | [ ] | backs sets_have_order_but_intersect error |
-| `disjoint_groups` | 1004 | 2 | T10a | [ ] | backs sets_have_order_but_intersect error |
+| `overlapping_groups` | 988 | 2 | T10a | [x] | backs sets_have_order_but_intersect error |
+| `disjoint_groups` | 1004 | 2 | T10a | [x] | backs sets_have_order_but_intersect error |
 
 ## `schedule/graph/graph_map.rs`
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `node_order_preservation` | 563 | 2 | T10a | [ ] | insertion order; swap-remove only matters for removal |
-| `strongly_connected_components` | 611 | 2 | T10a | [ ] | Tarjan SCC order; spec says Kahn |
+| `node_order_preservation` | 563 | 2 | T10a | [x] | insertion order; swap-remove only matters for removal |
+| `strongly_connected_components` | 611 | 2 | T10a | [x] | Tarjan SCC order; spec says Kahn |
 
 ## `schedule/graph/tarjan_scc.rs`
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `a_b_c_a` | 264 | 2 | T10a | [ ] | Tarjan SCC for cycle reporting |
+| `a_b_c_a` | 264 | 2 | T10a | [x] | Tarjan SCC for cycle reporting |
 
 ## `schedule/mod.rs`
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `run_system` | 97 | 2 | T10b | [ ] | closure system becomes struct with tag field |
-| `run_exclusive_system` | 110 | 2 | T10b | [ ] | exclusive system via WorldAccess field |
-| `exclusive_system_change_detection` | 123 | 2 | T10b | [ ] | exclusive system sees resource change ticks |
+| `run_system` | 97 | 2 | T10b | [x] | closure system becomes struct with tag field |
+| `run_exclusive_system` | 110 | 2 | T10b | [x] | exclusive system via WorldAccess field |
+| `exclusive_system_change_detection` | 123 | 2 | T10b | [x] | exclusive system sees resource change ticks |
 | `failed_systems_should_update_change_ticks` | 149 | 2 | T7c | [x] | ticks advance even when run() returns error |
 | `parallel_execution` | 173 | 3 |  |  | multi-threaded executor, task pool barrier |
-| `order_systems` | 199 | 2 | T10a | [ ] | before/after, in_set, configure_sets after first run |
-| `order_exclusive_systems` | 237 | 2 | T10a | [ ] | ordering exclusive systems |
-| `add_systems_correct_order` | 254 | 2 | T10a | [ ] | chain mixing exclusive systems |
-| `add_systems_correct_order_nested` | 275 | 2 | T10a | [ ] | needs nested unchained groups inside chain |
+| `order_systems` | 199 | 2 | T10a | [x] | before/after, in_set, configure_sets after first run |
+| `order_exclusive_systems` | 237 | 2 | T10a | [x] | ordering exclusive systems |
+| `add_systems_correct_order` | 254 | 2 | T10a | [x] | chain mixing exclusive systems |
+| `add_systems_correct_order_nested` | 275 | 2 | T10a | [x] | needs nested unchained groups inside chain |
 | `system_with_condition_bool` | 329 | 3 |  |  | run conditions |
 | `system_with_condition_result_bool` | 349 | 3 |  |  | run conditions returning Result; FallbackErrorHandler |
 | `systems_with_distributive_condition` | 371 | 3 |  |  | distributive_run_if |
@@ -857,16 +857,16 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `system_conditions_and_change_detection` | 475 | 3 |  |  | run conditions with change detection |
 | `system_set_conditions_and_change_detection` | 523 | 3 |  |  | set run conditions with change detection |
 | `mixed_conditions_and_change_detection` | 573 | 3 |  |  | run conditions |
-| `dependency_loop` | 629 | 2 | T10a | [ ] | self-edge loop error from configure_sets |
-| `dependency_loop_from_chain` | 643 | 2 | T10a | [ ] | chain_sets with same set twice gives loop error |
-| `dependency_cycle` | 657 | 2 | T10a | [ ] | cycle errors for sets and flattened systems |
-| `hierarchy_loop` | 689 | 2 | T10a | [ ] | set in_set itself; needs set nesting |
-| `hierarchy_cycle` | 703 | 2 | T10a | [ ] | set hierarchy cycle error; needs set nesting |
-| `system_type_set_ambiguity` | 720 | 2 | T10a | [ ] | adapted: drop ambiguous_with half; type-set ordering error |
-| `configure_system_type_set` | 762 | 2 | T10a | [ ] | panics: configuring a system type set |
+| `dependency_loop` | 629 | 2 | T10a | [x] | self-edge loop error from configure_sets |
+| `dependency_loop_from_chain` | 643 | 2 | T10a | [x] | chain_sets with same set twice gives loop error |
+| `dependency_cycle` | 657 | 2 | T10a | [x] | cycle errors for sets and flattened systems |
+| `hierarchy_loop` | 689 | 2 | T10a | [x] | set in_set itself; needs set nesting |
+| `hierarchy_cycle` | 703 | 2 | T10a | [x] | set hierarchy cycle error; needs set nesting |
+| `system_type_set_ambiguity` | 720 | 2 | T10a | [x] | adapted: drop ambiguous_with half; type-set ordering error |
+| `configure_system_type_set` | 762 | 2 | T10a | [x] | panics: configuring a system type set |
 | `hierarchy_redundancy` | 769 | 3 |  |  | build settings hierarchy_detection LogLevel |
-| `cross_dependency` | 798 | 2 | T10a | [ ] | error: set both in_set and after same set |
-| `sets_have_order_but_intersect` | 813 | 2 | T10a | [ ] | error: system in two ordered sets |
+| `cross_dependency` | 798 | 2 | T10a | [x] | error: set both in_set and after same set |
+| `sets_have_order_but_intersect` | 813 | 2 | T10a | [x] | error: system in two ordered sets |
 | `ambiguity` | 838 | 3 |  |  | ambiguity detection |
 | `one_of_everything` | 903 | 3 |  |  | ambiguity detection |
 | `read_only` | 920 | 3 |  |  | ambiguity detection |
@@ -895,7 +895,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `systems` | 927 | 2 | T10a | [ ] | internal Systems store; run conditions list stays empty |
+| `systems` | 927 | 2 | T10a | [x] | internal Systems store; run conditions list stays empty |
 | `system_sets` | 952 | 3 |  |  | internal SystemSets store with run conditions |
 
 ## `schedule/schedule.rs`
@@ -904,17 +904,17 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 |---|---|---|---|---|---|
 | `unchanged_auto_insert_apply_deferred_has_no_effect` | 1971 | 3 |  |  | chain_ignore_deferred |
 | `ambiguous_with_not_breaking_run_conditions` | 2012 | 3 |  |  | ambiguous_with and set run_if |
-| `inserts_a_sync_point` | 2029 | 2 | T10b | [ ] | counts sync point node in executable |
-| `explicit_sync_point_used_as_auto_sync_point` | 2046 | 2 | T10b | [ ] | needs explicit ApplyDeferred system reused as sync |
+| `inserts_a_sync_point` | 2029 | 2 | T10b | [x] | counts sync point node in executable |
+| `explicit_sync_point_used_as_auto_sync_point` | 2046 | 2 | T10b | [x] | needs explicit ApplyDeferred system reused as sync |
 | `conditional_explicit_sync_point_not_used_as_auto_sync_point` | 2064 | 3 |  |  | run_if on ApplyDeferred |
 | `conditional_explicit_sync_point_not_used_as_auto_sync_point_condition_on_chain` | 2082 | 3 |  |  | run_if on chain |
 | `conditional_explicit_sync_point_not_used_as_auto_sync_point_condition_on_system_set` | 2100 | 3 |  |  | run_if on set |
 | `conditional_explicit_sync_point_not_used_as_auto_sync_point_condition_on_nested_system_set` | 2122 | 3 |  |  | run_if on nested set |
-| `merges_sync_points_into_one` | 2148 | 2 | T10b | [ ] | parallel group shares one sync point; nested groups |
-| `adds_multiple_consecutive_syncs` | 2182 | 2 | T10b | [ ] | one sync point per deferred edge |
+| `merges_sync_points_into_one` | 2148 | 2 | T10b | [x] | parallel group shares one sync point; nested groups |
+| `adds_multiple_consecutive_syncs` | 2182 | 2 | T10b | [x] | one sync point per deferred edge |
 | `do_not_consider_ignore_deferred_before_exclusive_system` | 2200 | 3 |  |  | chain_ignore_deferred |
 | `bubble_sync_point_through_ignore_deferred_node` | 2224 | 3 |  |  | chain_ignore_deferred |
-| `disable_auto_sync_points` | 2257 | 2 | T10b | [ ] | needs auto_insert_apply_deferred=false build setting |
+| `disable_auto_sync_points` | 2257 | 2 | T10b | [x] | needs auto_insert_apply_deferred=false build setting |
 | `system_to_system_after` | 2304 | 3 |  |  | after_ignore_deferred |
 | `system_to_system_before` | 2314 | 3 |  |  | before_ignore_deferred |
 | `set_to_system_after` | 2324 | 3 |  |  | after_ignore_deferred |
@@ -925,14 +925,14 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `chain_first` | 2436 | 3 |  |  | second half chain_ignore_deferred; first half Phase 2 |
 | `chain_second` | 2491 | 3 |  |  | second half chain_ignore_deferred; first half Phase 2 |
 | `chain_all` | 2552 | 3 |  |  | second half chain_ignore_deferred; first half Phase 2 |
-| `add_systems_to_existing_schedule` | 2628 | 2 | T10b | [ ] | Schedules.add_systems, world.run_schedule |
-| `add_systems_to_non_existing_schedule` | 2648 | 2 | T10b | [ ] | Schedules.add_systems creates missing schedule |
-| `configure_set_on_existing_schedule` | 2672 | 2 | T10b | [ ] | Schedules.configure_sets with chained sets |
-| `configure_set_on_new_schedule` | 2710 | 2 | T10b | [ ] | Schedules.configure_sets creates schedule |
+| `add_systems_to_existing_schedule` | 2628 | 2 | T10b | [x] | Schedules.add_systems, world.run_schedule |
+| `add_systems_to_non_existing_schedule` | 2648 | 2 | T10b | [x] | Schedules.add_systems creates missing schedule |
+| `configure_set_on_existing_schedule` | 2672 | 2 | T10b | [x] | Schedules.configure_sets with chained sets |
+| `configure_set_on_new_schedule` | 2710 | 2 | T10b | [x] | Schedules.configure_sets creates schedule |
 | `test_default_error_handler` | 2745 | 3 |  |  | FallbackErrorHandler resource |
-| `get_a_system_key` | 2773 | 2 | T10a | [ ] | needs graph systems_in_set query for type set |
-| `get_system_keys_in_set` | 2789 | 2 | T10a | [ ] | needs graph systems_in_set query |
-| `get_system_keys_with_same_name` | 2806 | 2 | T10a | [ ] | type set holds both instances |
+| `get_a_system_key` | 2773 | 2 | T10a | [x] | needs graph systems_in_set query for type set |
+| `get_system_keys_in_set` | 2789 | 2 | T10a | [x] | needs graph systems_in_set query |
+| `get_system_keys_with_same_name` | 2806 | 2 | T10a | [x] | type set holds both instances |
 | `remove_a_system` | 2822 | 3 |  |  | remove_systems_in_set, ScheduleCleanupPolicy |
 | `remove_multiple_systems` | 2842 | 3 |  |  | remove_systems_in_set |
 | `remove_a_system_with_dependencies` | 2862 | 3 |  |  | remove_systems_in_set |
@@ -968,11 +968,11 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `test_schedule_label` | 308 | 2 | T10b | [ ] | interned labels distinct; world.add_schedule/run_schedule |
+| `test_schedule_label` | 308 | 2 | T10b | [x] | interned labels distinct; world.add_schedule/run_schedule |
 | `test_derive_schedule_label` | 340 | n/a |  |  | derive/DynEq; interned schedule_label values replace |
 | `test_derive_system_set` | 448 | n/a |  |  | derive/DynEq; ecs.set(enum value) replaces |
-| `system_set_matches_default_system_set` | 547 | 2 | T10a | [ ] | system_set[T]() equals system's default set |
-| `system_set_matches_default_system_set_exclusive` | 556 | 2 | T10a | [ ] | same for exclusive (WorldAccess) system |
+| `system_set_matches_default_system_set` | 547 | 2 | T10a | [x] | system_set[T]() equals system's default set |
+| `system_set_matches_default_system_set_exclusive` | 556 | 2 | T10a | [x] | same for exclusive (WorldAccess) system |
 
 ## `schedule/stepping.rs`
 
@@ -1129,7 +1129,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `simple_system` | 472 | 2 | T7c | [x] | spec gap: run a built system directly (initialize/run) |
 | `get_many_is_ordered` | 497 | 2 | T7a | [x] | get_many / get_many_mut ordered; get_many not listed |
 | `or_param_set_system` | 550 | 2 | T7a | [x] | adapted: two read-only queries instead of ParamSet |
-| `changed_resource_system` | 578 | 2 | T10b | [ ] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
+| `changed_resource_system` | 578 | 2 | T10b | [x] | adapted: struct systems; explicit ApplyDeferred, clear_trackers system |
 | `option_has_no_filter_with` | 629 | 2 | T7a | [x] | panics B0001; ?&A adds no With<A> |
 | `option_doesnt_remove_unrelated_filter_with` | 636 | 2 | T7a | [x] | &A field keeps With<A> despite ?&A |
 | `any_of_working` | 643 | 3 |  |  | AnyOf query term |
@@ -1200,7 +1200,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `assert_deferred_world_and_entity_ref_system_does_conflict_second` | 1716 | 3 |  |  | DeferredWorld param, EntityRef term |
 | `assert_deferred_world_and_empty_query_does_not_conflict_first` | 1722 | 3 |  |  | DeferredWorld param |
 | `assert_deferred_world_and_empty_query_does_not_conflict_second` | 1728 | 3 |  |  | DeferredWorld param |
-| `panic_inside_system` | 1735 | 2 | T10b | [ ] | panics inside system end the process |
+| `panic_inside_system` | 1735 | n/a |  |  | a panic ends the process (D8); V tests cannot catch it |
 | `assert_systems` | 1744 | n/a |  |  | compile check of map/pipe/IntoSystem impls |
 | `pipe_change_detection` | 1796 | 3 |  |  | piping and In inputs |
 | `test_combinator_clone` | 1872 | 3 |  |  | run conditions (distributive_run_if, or_eager) |
