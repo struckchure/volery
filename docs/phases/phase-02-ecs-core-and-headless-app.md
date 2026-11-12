@@ -1,6 +1,6 @@
 # Phase 2 — ECS core and headless App
 
-> **Status:** draft 2026-11-12 · awaiting review · Mohammed
+> **Status:** approved 2026-11-12 · Mohammed
 > **Roadmap:** [Phase 2](../../roadmap.md#phase-2--ecs-core-and-headless-app--m1) · **Milestone:** M1 Headless ECS · **Decisions exercised:** D1 (query and system encoding), D4 (layout), D7 (memory), D8 (errors), D9 (change detection), D10 (bundles), D13 (registration)
 > **Bevy reference:** `docs/bevy/01-ecs-data-model.md`, `02-ecs-systems-scheduling.md`, `03-app-runtime.md`
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_ecs`, `crates/bevy_app`, `crates/bevy_time/src/lib.rs`, `examples/`, `benches/benches/bevy_ecs`)
@@ -73,7 +73,7 @@ The multi-threaded executor, run conditions, observers, hooks, relationships, st
 | Queries | D1 struct queries: `&T`, `?&T`, `Entity`, `With`, `Without`, `Added`, `Changed`, `Or`, `Has`, `Ref`, `Mut` (D9); `iter`, `iter_mut`, `iter_many`, `get`, `get_mut`, `single`, `single_mut`, `is_empty`, `contains`, `count`; `each`; per-archetype `chunks` / `chunks_mut`; access sets and B0001 conflict check; **two-level cursor** (§3.5) | `query/` | in-scope tests of `query/state.rs`, `query/mod.rs`, `query/fetch.rs`, `query/iter.rs`, `query/access.rs` |
 | Change detection | D9 per column `added` / `changed` u32 arrays, wrapping `is_newer`, world tick per system run, **periodic tick clamping** (`CHECK_TICK_THRESHOLD`), `Res.is_changed()` / `is_added()` | `change_detection/` | `change_detection/mod.rs` |
 | System params | `Query`, `Single`, `Populated`, `Res`, `ResMut`, `Commands`, `MessageReader`, `MessageWriter`, `MessageMutator`, `ecs.WorldAccess` (exclusive in `mut:`, read-all in the default section), param groups, local state, `@[optional]` | `system/system_param.rs`, `system/function_system.rs` | in-scope tests of `system/system_param.rs`, `system/mod.rs` |
-| Systems | A system is a struct with a `run() !` method (D1) or a plain `fn () !` with no params; `ecs.system[T](s)` turns either into a `SystemConfig`; `World.run_system_once` | `system/` | as above |
+| Systems | A system is a struct with a `run() !` method (D1), and only that; `ecs.system[T](s)` turns it into a `SystemConfig`; `World.run_system_once` | `system/` | as above |
 | Commands | `Commands` / `EntityCommands`: spawn, insert, remove, despawn, `insert_resource`, `remove_resource`, `queue(fn (mut w World))`; merged chains (one archetype move); scanned command memory (D7); applied at sync points and at the end of each schedule | `system/commands/`, `world/command_queue.rs` | `system/commands/mod.rs`, `world/command_queue.rs` |
 | Messages | `Messages[T]` double buffer, `MessageReader` / `MessageWriter` / `MessageMutator`, `add_message[T]`, `message_update_system` in `First`; unread messages dropped after two updates; with `TimePlugin`, swaps wait until `FixedMain` has run | `message/` | `message/*.rs` |
 | Schedules | `Schedule`, `Schedules` resource, schedule labels as values (§3.7), single-threaded executor, `before` / `after` between systems and sets, `chain`, `in_set`, `configure_sets`, automatic sync points on ordering edges with deferred params, final apply at schedule end, cycle detection with a readable error | `schedule/` | in-scope tests of `schedule/schedule.rs`, `schedule/mod.rs`, `schedule/graph/dag.rs` |
@@ -168,7 +168,7 @@ D1 as accepted, with two Phase 2 changes:
 
 ### 3.6 Systems and params
 
-As in D1. `ecs.system[T](s T) SystemConfig` is the generic entry: it classifies `T`'s fields once, builds the access set, rejects conflicts (B0001, naming both fields) and returns a type-erased system. A plain `fn () !` is also a system (hello_world). Exclusive systems: an `ecs.WorldAccess` field in `mut:` and no other params.
+As in D1. `ecs.system[T](s T) SystemConfig` is the generic entry: it classifies `T`'s fields once, builds the access set, rejects conflicts (B0001, naming both fields) and returns a type-erased system. Struct systems are the only kind (resolved question 3). Exclusive systems: an `ecs.WorldAccess` field in `mut:` and no other params.
 
 ### 3.7 Schedules and labels
 
@@ -252,7 +252,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [ ] **T4 — World, bundles, resources**: spawn / insert / remove / take / despawn / `despawn_all[F]`, `@[ecs.Bundle]` flattening, resources as entities, `Disabled` and `DefaultQueryFilters`; `bundle/tests.rs`, `resource.rs`, `entity_disabling.rs`, world tests.
 - [ ] **T5 — Queries**: `QueryPlan`, terms, access sets and conflicts, `get`, `single`, `iter`, `iter_many`, chunks, `each`, two-level cursor; query tests.
 - [ ] **T6 — Change detection**: ticks, `Ref`, `Mut`, `Added`, `Changed`, tick clamping, resource ticks; `change_detection/mod.rs` tests and the spike's D9 tests.
-- [ ] **T7 — Systems and params**: `SystemParam`, `ecs.system[T]`, fn systems, `Res`, `ResMut`, `Single`, `Populated`, `WorldAccess`, param groups, `@[optional]`, `run_system_once`, `EcsError` / `Skipped` and the default handler; param and system tests.
+- [ ] **T7 — Systems and params**: `SystemParam`, `ecs.system[T]`, `Res`, `ResMut`, `Single`, `Populated`, `WorldAccess`, param groups, `@[optional]`, `run_system_once`, `EcsError` / `Skipped` and the default handler; param and system tests.
 - [ ] **T8 — Commands**: command queue in scanned memory, merged chains, entity commands, `queue`; `system/commands/mod.rs`, `world/command_queue.rs` tests.
 - [ ] **T9 — Messages**: `Messages[T]`, reader, writer, mutator, update system; `message/*.rs` tests.
 - [ ] **T10 — Schedules**: labels, sets, `before` / `after` / `chain` / `configure_sets`, topological sort, sync points, cycle errors, single-threaded executor, `Schedules`; schedule tests.
@@ -278,7 +278,7 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 
 | Example | Exercises |
 |---|---|
-| `hello_world` | `App`, `Startup`, fn system |
+| `hello_world` | `App`, `Startup`, a param-less struct system |
 | `app/headless` | `ScheduleRunnerPlugin` `run_once` and `run_loop`, local state, plugin group `set` |
 | `app/plugin` | custom `Plugin` with config, `Res[Time]`, `ResMut` |
 | `app/plugin_group` | custom `PluginGroup`, `disable`, ordering |
@@ -304,7 +304,7 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 |---|---|---|
 | Schedule and set labels as types (`#[derive(ScheduleLabel)] struct Update;`, `#[derive(SystemSet)] enum MySet`) | Labels need `Hash + Eq + Debug + DynEq` trait impls | Labels are interned values (`ecs.schedule_label('Update')`); any enum value becomes a set through `ecs.set(e)`; `ecs.system_set[T]()` for a system's type set |
 | `add_systems(Update, (a, b).chain())` with tuples of systems | Variadic tuples, `IntoScheduleConfigs` impls | `ecs.system(A{})` returns a `SystemConfig`; `ecs.chain([...])` takes an array; `add_systems` is variadic over configs |
-| Function systems with any arity, `IntoSystem` | Trait impls over every function arity | System = struct with param fields and `run() !` (D1); a param-less `fn () !` is also accepted |
+| Function systems with any arity, `IntoSystem` | Trait impls over every function arity | System = struct with param fields and `run() !` (D1), even for a system with no params, so every system has its own type for ordering |
 | `Local<T>` | A function has no fields | A non-param field of the system struct |
 | `#[derive(SystemParam)]` | Derive macro | A struct whose fields are params (param group) |
 | Plugin tuples, `plugin_group!` macro | Variadic tuples, macros | `[]Plugin` arrays; `PluginGroup` builder keyed by plugin type |
@@ -325,8 +325,6 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 **Resolved questions** (2026-11-12)
 1. **Ordering in Phase 2:** yes. `before` / `after`, `chain`, `in_set`, `configure_sets` and automatic sync points land on the single-threaded executor (§3.7), because `ecs_guide` and `message` need them. Weak edges, run conditions, ambiguity detection and the rest of scheduling stay in Phase 3.
 2. **`FixedMain` in Phase 2:** yes. Message gating with `TimePlugin` depends on it, so the fixed-main loop lands in T12; the `ecs/fixed_timestep` example stays in Phase 3.
+3. **Struct systems only.** Plain `fn () !` systems were rejected: they cannot take params (V cannot read a function's parameter types at compile time), every `fn () !` has the same type so `before` / `after` cannot tell two apart, and closure captures are copies. A param-less system is a small struct.
 4. **`LogPlugin`** lives in `volery.log.plugin` (§3.1).
 5. **GC default:** if the numbers do not separate the two modes, keep V's default, `boehm_full_opt`.
-
-**Open questions**
-3. **Plain `fn () !` systems** next to struct systems: pending (pros and cons sent 2026-11-12).

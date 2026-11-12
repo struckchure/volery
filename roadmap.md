@@ -135,6 +135,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** ECS test suite modelled on `bevy_ecs` unit tests; benchmark baseline recorded.
 
+**Spec (approved 2026-11-12):** [docs/phases/phase-02-ecs-core-and-headless-app.md](docs/phases/phase-02-ecs-core-and-headless-app.md). It moves part of Phase 3's scheduling forward (`before` / `after`, `chain`, system sets, automatic sync points on the single-threaded executor) and the fixed-main loop, because the acceptance examples need them; systems are structs only.
+
 **Acceptance examples (indicative):** `hello_world`, `app/headless`, `app/plugin`, `app/plugin_group`, `ecs/ecs_guide`, `ecs/change_detection`, `ecs/message`, `ecs/startup_system`, `ecs/system_param`.
 
 ## Phase 3 — ECS parity and scheduling
