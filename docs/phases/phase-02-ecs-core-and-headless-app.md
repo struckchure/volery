@@ -83,6 +83,25 @@ The multi-threaded executor, run conditions, observers, hooks, relationships, st
 | GC mode (D7) | Frame-time spikes under `-gc boehm_full_opt` and `-gc boehm_incr_opt` on an ECS stress test; the default is chosen from the numbers and documented | — | benchmark |
 | Benchmarks | Ports of `benches/benches/bevy_ecs` cases (§6) and the compile-cost benchmark from Phase 0 | `benches/benches/bevy_ecs` | baseline recorded |
 
+### Added after the T1 inventory (2026-11-12)
+
+T1 classified all 1,076 Bevy tests ([`ecs/tests_inventory.md`](../../ecs/tests_inventory.md), [`app/tests_inventory.md`](../../app/tests_inventory.md)). The Phase 2 tests use these Bevy APIs and rules, which the scope above did not list. They are part of Phase 2:
+
+| Area | Added | Bevy tests |
+|---|---|---|
+| World | `clear_trackers`, `last_change_tick`, `is_resource_added[T]` / `is_resource_changed[T]`, `resource_entity[T]`, `get_many` (read-only, duplicates allowed), `insert_batch` / `insert_batch_if_new` and `try_` forms (errors list the bad entities), `insert_if_new`, `spawn_at` / `despawn_no_free` with manual allocation, `EntityGeneration` `cmp_approx` / `after_versions`; `WorldId`, unique per world, with queries and system states panicking when used on another world | `lib.rs`, `bundle/tests.rs`, `entity/mod.rs`, `world/identifier.rs`, `query/state.rs` |
+| Resources | `init_resource` uses a `from_world(mut w World) T` method when the type has one (Bevy's `FromWorld`), else `T.default()` or the zero value; removing a resource keeps its entity and re-inserting reuses it and its `ComponentId`; `clear_entities` removes resources too | `resource.rs`, `lib.rs`, `world/mod.rs` |
+| Disabling | `register_disabling_component[T]` (several disabling components); an optional `?&Disabled` field does not count as mentioning it | `entity_disabling.rs`, `query/state.rs` |
+| Bundles | Empty bundles; `take[B]` returns a whole bundle; `@[ecs.ignore]` on a bundle field leaves it out (filled with its default on `take`) | `lib.rs`, `world/mod.rs` |
+| Queries | `iter_many` yields `!Item` per listed entity and `.matched()` keeps the hits (Bevy 0.20); two fields of one component in one query struct, at least one in `mut:`, are rejected; access sets keep `Or` filters as clause lists, so `Or` queries can be proved disjoint; `?&A` is not `With[A]`, `&B` is; `Changed[A]` inside `Or` is a read of `A`; conflict checks return the conflicting ids; `chunks()` over a sparse-set field is an error, and a `?&T` field yields an empty column for archetypes without `T` | `query/*.rs`, `system/mod.rs` |
+| Systems | System access is none / shared / exclusive: mutable `WorldAccess` rejects every other param (including `@[optional]` and empty queries) and another `WorldAccess`; read-only `WorldAccess` with `Commands` is allowed. `ecs.SystemState[P]` keeps a param struct's state across fetches on a world (Bevy's `SystemState`); a built system can be initialised and run directly. A non-param field whose type has `from_world` is initialised from the world. `run_system_once` tells a validation failure (`Failed`, e.g. "Resource does not exist") from `Skipped`; in a schedule a validation failure goes to the handler with Bevy's message. `EcsError` displays its context chain as Bevy does; the default severity is `.panic`; the default handler's panic message is Bevy's | `system/*.rs`, `error/bevy_error.rs`, `schedule/executor/mod.rs` |
+| Commands | `entry[T]()` with `or_insert`, `or_default`, `and_modify`, `or_from_world`; `insert_if`, `insert_if_new`, `insert_if_new_and`, `insert_if_neq`, `insert_resource_if_neq` and `try_` forms; `remove_by_id`; `Commands.despawn_all[F]`, `despawn_all_where`; a standalone `CommandQueue` (`apply`, `append`) and `Commands` over it; despawning a missing entity warns (D8: an error at warn severity) | `system/commands/mod.rs`, `world/command_queue.rs` |
+| Messages | `PopulatedMessageReader` (skips the system when empty), `iter_current_update_messages`, `World.write_message`, `write_batch` returning message ids | `message/*.rs`, `app.rs` |
+| Schedules | Sets nested in sets (`configure_sets` with `in_set`), with hierarchy and dependency cycle errors; build errors `SystemTypeSetAmbiguity`, `CrossDependency`, `SetsHaveOrderButIntersect`; configuring a system type set panics; `ecs.group([...])` (an unordered group, usable inside `chain`); an explicit `ecs.apply_deferred()` system; the `auto_insert_apply_deferred` build setting; `systems_in_set` on the schedule graph; cycles found with Tarjan's SCC as Bevy reports them | `schedule/*.rs` |
+| App | `PluginGroup` `contains[T]`, `enabled[T]`, `try_add_before` / `try_add_after` (errors) and `_overwrite` forms, re-adding a plugin moves it, `add_group` merging; a plain `fn (mut a App)` is a plugin (Bevy accepts functions as plugins); `is_plugin_added` / `get_added_plugins` work in `finish` and `cleanup`; a plugin may add plugins in `finish`; a plugin is not "added" during its own `build`; `run()` inside `build` panics; generic plugins with different type arguments are different plugins; when several `AppExit` messages are written, the first error wins | `app.rs`, `plugin_group.rs` |
+
+**Kept as divergences** (listed in §7): an exclusive system cannot take other params (Bevy allows `&mut World` next to some params; D1 keeps the Phase 0 rule); a panicking command ends the process (D8), so Bevy's two command-queue panic-safety tests become Phase 3 tests of commands that return errors.
+
 ### Out of scope
 
 | Item | Where it goes |
@@ -103,7 +122,7 @@ The multi-threaded executor, run conditions, observers, hooks, relationships, st
 ### Rules for this phase
 
 - **Bevy's behaviour, V's shape.** Semantics follow Bevy 0.20.1 and are cited by file and line where not obvious. The shape follows the accepted ADRs (D1, D7–D10, D13); deviations from Bevy go in §7 and `ecs/README.md`.
-- **Tests come from upstream.** Every in-scope Bevy test is ported with its name, source file and line. T1 classifies all 1,023 `#[test]`s of `bevy_ecs` and the 54 of `bevy_app` as Phase 2, Phase 3 or not applicable (Rust-only mechanics such as lifetimes and `ParamSet`), and the gate counts in §6 come from that list.
+- **Tests come from upstream.** Every in-scope Bevy test is ported with its name, source file and line. T1 classified all 1,022 `#[test]`s of `bevy_ecs` and the 54 of `bevy_app` (268 and 27 are Phase 2); the gate counts in §6 come from that list.
 - **The spike is a reference, not a base.** Code is rewritten for the real module; tests that proved D1–D13 in `spikes/ecs/` are carried over where they still apply. The spike stays as it is.
 - **Generic code is a thin shim.** Everything that does not depend on the query or system type lives in non-generic functions (Bevy's `register.rs:163-230` approach), to meet the compile-time target in §6.
 - **Every pub item has a doc comment** (§3.10).
@@ -164,7 +183,7 @@ D1 as accepted, with two Phase 2 changes:
 - **Two-level cursor.** `iter_mut()` returns a cursor whose `next()` handles one row from locals: the outer step (next matching archetype, rebasing column pointers) runs only when the row range is exhausted, out of line. Target and trigger in §6. If the cursor still misses, the chunk tier remains the documented fast path (decided at Phase 0 Checkpoint C).
 - **Thin generic shims.** Field classification, access sets, archetype matching and filter resolution are computed once per query type into a non-generic `QueryPlan` (arrays of component ids, offsets and term kinds). The generic part fills items (`item.$(f.name) = …`) and nothing else.
 
-`iter_many(entities)` yields results for the listed entities that match; `get` / `get_mut` return `!Item` with Bevy's `QueryEntityError` cases (`QueryDoesNotMatch`, `NotSpawned`, `AliasedMutability` for `get_many_mut`). `single` returns `!Item` with `QuerySingleError` (`NoEntities`, `MultipleEntities`).
+`iter_many(entities)` yields `!Item` for each listed entity, and `.matched()` keeps only the hits (Bevy 0.20); `get` / `get_mut` return `!Item` with Bevy's `QueryEntityError` cases (`QueryDoesNotMatch`, `NotSpawned`, `AliasedMutability` for `get_many_mut`). `single` returns `!Item` with `QuerySingleError` (`NoEntities`, `MultipleEntities`).
 
 ### 3.6 Systems and params
 
@@ -196,7 +215,7 @@ a.add_systems(app.update, ecs.system(Report{}).after(ecs.system_set[Score]()))
 
 - `schedule_label(name)` interns the name; two labels with the same name are the same schedule.
 - `ecs.set[E](e E)` makes a set from any enum value (type index plus value); `ecs.system_set[T]()` is the set holding every system of type `T` (Bevy's system type set).
-- The single-threaded executor topologically sorts each schedule when it changes (Kahn's algorithm, ties broken by insertion order so runs are deterministic), inserts sync points, and reports cycles with the system and set names on the cycle.
+- The single-threaded executor topologically sorts each schedule when it changes (Kahn's algorithm, ties broken by insertion order so runs are deterministic; Bevy's tests accept any order the constraints allow), inserts sync points, and reports cycles, found with Tarjan's SCC as Bevy does, with the system and set names on the cycle.
 
 ### 3.8 Messages
 
@@ -212,7 +231,7 @@ pub interface Plugin {
 ```
 
 - `app.new()` is Bevy's `App::new()`: it adds the `Main` schedule, `MainScheduleOrder`, `FixedMainScheduleOrder`, `AppExit` messages, `message_update_system` and the default runner (run `update()` once).
-- `add_plugins` accepts a plugin or a `PluginGroup`; a unique plugin added twice is an error with Bevy's message. Plugin tuples become arrays (`[]Plugin`) or repeated calls.
+- `add_plugins` accepts a plugin or a `PluginGroup`; a unique plugin added twice panics with Bevy's message (a startup programming error, as in Bevy). Plugin tuples become arrays (`[]Plugin`) or repeated calls.
 - `PluginGroup` is a builder: `set[T](plugin)`, `disable[T]()`, `add_before[T]` / `add_after[T]`, keyed by plugin type.
 - `run()` calls `finish` and `cleanup` on all plugins, then the runner, and returns `AppExit` (`success` or `error(code)`).
 - `ScheduleRunnerPlugin.run_once()` runs one update; `run_loop(wait)` updates until an `AppExit` message, sleeping to keep `wait` per frame.
@@ -246,7 +265,7 @@ None outside the repository. `volery.ecs` and `volery.app` use `volery.log`, `vo
 
 Ordered; each lands with its tests. Parts too big for one session get letter suffixes in the plan.
 
-- [ ] **T1 — Test inventory**: classify every `#[test]` in `bevy_ecs` and `bevy_app` (Phase 2 / Phase 3 / not applicable, with a reason); list the in-scope tests per file in `ecs/README.md` and `app/README.md`; fix the gate counts in §6.
+- [x] **T1 — Test inventory**: classify every `#[test]` in `bevy_ecs` and `bevy_app` (Phase 2 / Phase 3 / not applicable, with a reason); list them per file in `ecs/tests_inventory.md` and `app/tests_inventory.md`; fix the gate counts in §6.
 - [ ] **T2 — Entities**: `Entity`, allocator with the 128-free reuse rule, ordering, `EntityHashMap` / `Set`, reservation; `entity/mod.rs` tests.
 - [ ] **T3 — Storage and registration**: component registry (thin generic shim), tables with D7 column memory, sparse sets, archetypes and cached edges; storage tests.
 - [ ] **T4 — World, bundles, resources**: spawn / insert / remove / take / despawn / `despawn_all[F]`, `@[ecs.Bundle]` flattening, resources as entities, `Disabled` and `DefaultQueryFilters`; `bundle/tests.rs`, `resource.rs`, `entity_disabling.rs`, world tests.
@@ -268,8 +287,8 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 
 | Gate | Passes when | Blocks |
 |---|---|---|
-| B1 — ECS parity | Every Phase 2 test from T1's inventory of `bevy_ecs` passes, plus the D1–D13 tests carried over from the spike | Phase 3 |
-| B2 — App parity | Every Phase 2 test of `bevy_app` (`app.rs`, `plugin_group.rs`) and the 5 deferred `bevy_time` tests pass | Phase 3 |
+| B1 — ECS parity | All 268 Phase 2 tests from T1's inventory of `bevy_ecs` pass, plus the D1–D13 tests carried over from the spike | Phase 3 |
+| B2 — App parity | All 27 Phase 2 tests of `bevy_app` (13 in `app.rs`, 14 in `plugin_group.rs`) and the 5 deferred `bevy_time` tests pass | Phase 3 |
 | B3 — examples | The nine examples below run and print Bevy's output (deterministic variants where §3.10 says so) | M1 |
 | B4 — performance | Benchmark baseline recorded; cursor and compile-time targets met or explained with a plan; GC default chosen from the numbers | — (a miss needs an explanation and a plan) |
 | B5 — checks | `tools/check.vsh` green on macOS (including `examples-run`) and in CI | Phase 3 |
@@ -312,6 +331,8 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 | `App::run() -> AppExit` through `set_runner(Box<dyn FnOnce(App) -> AppExit>)` | Ownership of `App` moves into the runner | The runner is `fn (mut a App) AppExit`; `App` is not consumed |
 | `world.resource::<T>()` panicking on a missing resource | Rust convention | Kept: `resource[T]()` panics with Bevy's message; `get_resource[T]() ?&T` returns none |
 | `Box<dyn Command>` command queue of closures | Trait objects | Typed command records in one scanned buffer (D10), plus `queue(fn (mut w World))` |
+| Exclusive systems taking `&mut World` next to other params | Rust's borrow rules allow it when the params do not alias | An exclusive system (`ecs.WorldAccess` in `mut:`) takes no other params (D1, Phase 0); it reads what it needs from the world |
+| `catch_unwind` around queued commands (`world/command_queue.rs` panic-safety tests) | Unwinding panics can be caught | Panics are fatal (D8); commands report failures as errors instead |
 
 ## 8. Risks and open questions
 
@@ -319,7 +340,7 @@ Checkpoints: after T6 (data model and queries), after T10 (systems, commands, me
 - **Cursor speed.** Phase 0 found the per-row cursor 7.8× a hand loop; the two-level loop is aimed at ~3×. If it stays above the trigger, chunks remain the documented fast path, as accepted at Phase 0 Checkpoint C.
 - **Compile time.** 2,000 generic instantiations cost 9.7 s in Phase 0. The thin-shim rule must hold across queries, params, bundles and commands, or large programs build slowly.
 - **V compiler bugs in generic and comptime code.** Phase 1 found seven; this phase leans harder on generics and `$for`. Each new one is pinned in `spikes/v_capabilities` and worked around in our code (Principle 5).
-- **Test volume.** `bevy_ecs` has 1,023 tests; T1 may find several hundred in scope. The counts in §6 come from T1, and the plan sizes the work from them.
+- **Test volume.** T1 found 295 Phase 2 tests (268 `bevy_ecs`, 27 `bevy_app`) and about 40 APIs the scope had not listed (§2, "Added after the T1 inventory"). The todo's tasks carry their counts.
 - **Determinism of examples.** `ecs_guide` and `message` use randomness and real time; their `.out` files only work with fixed seeds and manual time, which changes the program slightly (§3.10).
 
 **Resolved questions** (2026-11-12)

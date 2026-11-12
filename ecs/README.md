@@ -1,0 +1,30 @@
+# volery.ecs
+
+Bevy 0.20.1's `bevy_ecs` in V: entities, archetype tables and sparse sets, resources as entities, change detection, queries and systems as structs (D1), bundles (D10), commands, messages, schedules and a single-threaded executor. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md); the multi-threaded executor, observers, hooks, relationships and the rest of `bevy_ecs` are Phase 3.
+
+Status: T1 done (test inventory); the module code starts with T2.
+
+## Bevy tests
+
+[`tests_inventory.md`](tests_inventory.md) classifies all 1,022 `#[test]`s of `bevy_ecs`: 268 are ported in Phase 2, 596 wait for Phase 3, 32 for Phase 4, and 126 test Rust-only mechanisms. Each row names the task that ports it.
+
+## Spike tests carried over
+
+The Phase 0 prototype (`spikes/ecs/`) proved D1, D9, D10 and D13 with these tests. They are rewritten against `volery.ecs` by the listed task; the spike itself is not edited.
+
+| Spike test | Task |
+|---|---|
+| `storage_test.v`: `test_component_ids_are_dense_and_stable`, `test_descriptor_from_comptime`, `test_columns_grow_past_initial_capacity`, `test_reference_components_survive_gc` | T3a |
+| `storage_test.v`: `test_same_component_set_reuses_archetype` | T3b |
+| `storage_test.v`: `test_freed_index_reused_with_new_generation` (adapted to Bevy's 128-free rule) | T2 |
+| `storage_test.v`: `test_spawn_get_and_insert`, `test_despawn_keeps_other_rows_intact`, `test_remove_and_clear_entities` | T4a |
+| `storage_test.v`: `test_on_add_hook_found_and_called` | Phase 3 (hooks) |
+| `bundle_test.v`: `test_flat_and_embedded_bundles_with_defaults`, `test_named_nested_bundle`, `test_one_move_per_spawn_and_cached_transition`, `test_duplicate_component_in_bundle_is_an_error`, `test_insert_bundle_moves_once_and_replaces_in_place`, `test_unmarked_bundle_warns_once` | T4a |
+| `bundle_test.v`: `test_commands_merge_chains_into_one_move`, `test_despawn_command_and_reserved_ids`, `test_queued_references_survive_gc` | T8 |
+| `query_test.v`: `test_data_filter_entity_and_optional_fields`, `test_without_and_has`, `test_has_reports_per_archetype`, `test_or_filter`, `test_get_fills_optional_fields`, `test_get_and_single`, `test_archetypes_created_after_the_query_are_matched` | T5a |
+| `query_test.v`: `test_access_from_field_sections`; `system_test.v`: `test_writing_read_only_query_field_does_not_compile` | T5b |
+| `query_test.v`: `test_many_rows_across_growth`; `iter_test.v`: all five | T5c |
+| `query_test.v`: `test_ref_and_mut_wrappers`, `test_mutable_optional_field_writes_and_marks`; `change_test.v`: all nine | T6 |
+| `system_test.v`: `test_param_group_and_field_defaults`, `test_optional_and_missing_resources`, `test_single_skips_when_not_exactly_one`, `test_conflicting_queries_rejected_disjoint_allowed` | T7a |
+| `system_test.v`: `test_world_access_exclusive_and_startup`, `test_world_access_read_only`, `test_exclusive_system_with_other_params_is_rejected` | T7b |
+| `system_test.v`: `test_spec_example_runs_and_keeps_local_state` | T7c |

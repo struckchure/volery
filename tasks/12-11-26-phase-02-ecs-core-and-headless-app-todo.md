@@ -8,21 +8,24 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Part A: data model
 
+Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_inventory.md), [`app/tests_inventory.md`](../app/tests_inventory.md)), which lists each test with its task. If a test turns out to need an API from a later task, the later task ports it and its row moves. Each task ticks its rows' **Done** column.
+
 ### T1: Test inventory of `bevy_ecs` and `bevy_app`
 
-**Description:** Classify every `#[test]` in `bevy_ecs/src` (1,023) and `bevy_app/src` (54) as Phase 2, Phase 3 or not applicable, so the gates have exact counts and each later task knows which tests it ports.
+**Description:** Classify every `#[test]` in `bevy_ecs/src` and `bevy_app/src` as Phase 2, Phase 3 or not applicable, so the gates have exact counts and each later task knows which tests it ports.
 
 **Acceptance criteria:**
-- [ ] `ecs/README.md` and `app/README.md` created, each with an inventory table per upstream file: test name, line, phase (2 / 3 / n/a), reason for n/a (Rust-only mechanics such as lifetimes, `ParamSet`, `Send`, compile-fail doc tests), and the Volery task that ports it
-- [ ] Per-file and total Phase 2 counts filled into spec §6 (gates B1, B2) and the T-tasks below
-- [ ] The spike tests worth carrying over (D1, D9, D10, D13 evidence) listed with their target task
+- [x] `ecs/tests_inventory.md` and `app/tests_inventory.md`: per upstream file, each test's name, line, phase (2 / 3 / 4 / 5 / n/a), task and note (the reason for n/a or a later phase; "adapted" or "spec gap" where relevant); a summary by file. Linked from `ecs/README.md` and `app/README.md`
+- [x] Counts: `bevy_ecs` 1,022 tests: 268 Phase 2, 596 Phase 3, 32 Phase 4, 126 n/a; `bevy_app` 54: 27 Phase 2, 20 Phase 3, 2 Phase 5, 5 n/a. Filled into spec §6 (B1, B2) and the tasks below
+- [x] APIs the Phase 2 tests use that the spec had not listed added to spec §2 ("Added after the T1 inventory"); two divergences added to §7; large tasks split (T4c, T5b access sets, T7b system access)
+- [x] Spike tests to carry over listed with their target task (`ecs/README.md`)
 
 **Verification:**
-- [ ] Every `#[test]` counted once: the table totals equal `grep -c '#\[test\]'` per file
-- [ ] `v run tools/check.vsh`
+- [x] Every test counted once: 1,076 rows, matched one to one against the tests extracted from the sources; whole files of later-phase features classified by rule, the rest read test by test (five reviewers in parallel) and spot-checked
+- [x] `v run tools/check.vsh`
 
 **Dependencies:** None
-**Files:** `ecs/README.md`, `app/README.md`, `docs/phases/phase-02-ecs-core-and-headless-app.md`
+**Files:** `ecs/tests_inventory.md`, `app/tests_inventory.md`, `ecs/README.md`, `app/README.md`, `docs/phases/phase-02-ecs-core-and-headless-app.md`
 **Size:** M
 
 ### T2: Entities and the allocator
@@ -30,10 +33,10 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `Entity` (index + generation, Bevy's bit layout, ordering and display), the allocator with Bevy 0.20's reuse rule, reservation for commands, and entity hash collections.
 
 **Acceptance criteria:**
-- [ ] `Entity` with `index()`, `generation()`, `to_bits()`, `from_bits()`, `placeholder`, `str()` as Bevy (`5v0`); ordering by generation, then descending index
-- [ ] Allocator: freed indices reused only after 128 frees accumulate, last in first out; generations bump on free; `reserve` for commands, flushed before use
+- [ ] `Entity` with `index()`, `generation()`, `to_bits()`, `from_bits()`, `placeholder` (displays `PLACEHOLDER`), `str()` as Bevy (`5v0`, padding as Bevy); ordering by generation, then descending index; `EntityGeneration` `cmp_approx`, `after_versions`, `DIFF_MAX`
+- [ ] Allocator: freed indices reused only after 128 frees accumulate, last in first out; generations bump on free; `alloc_many`; `reserve` for commands, flushed before use
 - [ ] `EntityHashMap[V]` / `EntityHashSet` (wrappers over V maps keyed by `to_bits()`)
-- [ ] T1's Phase 2 tests of `entity/mod.rs` and `entity/entity_set.rs` ported
+- [ ] 7 tests (`entity/mod.rs`); spike: `test_freed_index_reused_with_new_generation` (adapted to the 128-free rule)
 
 **Verification:**
 - [ ] `V_MACOS_V3_NO_FALLBACK=1 v -W test ecs`
@@ -47,11 +50,11 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** First-use registration (D13) as a thin generic shim over non-generic code, the component descriptor from comptime, and tables with D7 column memory.
 
 **Acceptance criteria:**
-- [ ] `register_component[T]()` is the only generic step: it builds a `ComponentInfo` (name, size, alignment, scanned or not, storage kind, immutability flag, drop-free) and hands it to non-generic code; dense `ComponentId` per world
-- [ ] Attribute schemas `@[ecs.SparseSet]`, `@[ecs.Immutable]`, `@[ecs.Bundle]` declared under `-W`
-- [ ] Columns: `malloc_noscan` when `!isreftype(T)`, GC-scanned otherwise; `added` / `changed` tick arrays noscan; swap-remove keeps rows dense
+- [ ] `register_component[T]()` is the only generic step: it builds a `ComponentInfo` (name, size, alignment, scanned or not, storage kind, immutability flag) and hands it to non-generic code; dense `ComponentId` per world
+- [ ] Attribute schemas `@[ecs.SparseSet]`, `@[ecs.Immutable]`, `@[ecs.Bundle]`, `@[ecs.ignore]` declared under `-W`
+- [ ] Columns: `malloc_noscan` when `!isreftype(T)`, GC-scanned otherwise; `added` / `changed` tick arrays noscan; swap-remove keeps rows dense; capacity grows to powers of two (256 rows for 200 entities, as Bevy)
 - [ ] Tables: struct-of-arrays rows with an `entities` array; move a row between tables
-- [ ] T1's Phase 2 tests of `storage/table/mod.rs`; the spike's GC-survival test for reference columns
+- [ ] 2 tests (`storage/table/mod.rs`); spike: `test_component_ids_are_dense_and_stable`, `test_descriptor_from_comptime`, `test_columns_grow_past_initial_capacity`, `test_reference_components_survive_gc`
 
 **Verification:**
 - [ ] `v -W test ecs`; a GC stress test (`gc_collect` between inserts) keeps string components intact
@@ -68,7 +71,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [ ] `SparseSet` per component: dense values plus sparse index array (noscan), ticks alongside
 - [ ] `Archetype`: id, table id, component set (sorted ids), entity list with table rows; archetype lookup by component set
 - [ ] Edges: `insert bundle B` and `remove bundle B` from each archetype cached after first use
-- [ ] T1's Phase 2 tests of `storage/sparse_set.rs`, archetype tests from `lib.rs`
+- [ ] 3 tests (`storage/sparse_set.rs`, `bundle/remove.rs`); spike: `test_same_component_set_reuses_archetype`
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -82,9 +85,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** `World` with the immediate API and D10 bundles.
 
 **Acceptance criteria:**
-- [ ] `spawn`, `spawn_empty`, `spawn_batch`, `insert`, `remove`, `take`, `get`, `get_mut`, `despawn`, `contains`, `entities().len()`, `clear_entities`, `increment_change_tick`
-- [ ] `@[ecs.Bundle]` flattening (flat, embedded, named nested), field defaults, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
-- [ ] T1's Phase 2 tests of `bundle/tests.rs`, `world/mod.rs` and `world/entity_access/mod.rs` (insert, remove, get, despawn), plus the spike's D10 tests
+- [ ] `spawn`, `spawn_empty`, `spawn_batch`, `insert`, `remove`, `take` (components and whole bundles), `get`, `get_mut`, `get_many`, `despawn`, `contains`, `entities().len()`, `clear_entities` (resources too), `increment_change_tick`, `flush`; errors name the entity that is not spawned
+- [ ] `@[ecs.Bundle]` flattening (flat, embedded, named nested, empty), field defaults, `@[ecs.ignore]` fields, one archetype move per spawn or insert, duplicate component error at the bundle type's first use, missing-attribute warning in debug builds
+- [ ] 25 tests (`lib.rs` 14, `world/entity_access/mod.rs` 7, `world/mod.rs` 2, `world/spawn_batch.rs` 1, `system/mod.rs` 1); spike: `test_spawn_get_and_insert`, `test_despawn_keeps_other_rows_intact`, `test_remove_and_clear_entities` and the D10 bundle tests
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -98,10 +101,10 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Bevy 0.19+'s resource model and default query filters.
 
 **Acceptance criteria:**
-- [ ] Resources stored on singleton entities; `insert_resource`, `init_resource` (uses the type's zero value or `T.default()` when present), `remove_resource`, `resource[T]()` (panics with Bevy's message), `get_resource[T]() ?&T`, `resource_mut[T]()`, `contains_resource[T]()`
+- [ ] Resources stored on singleton entities; `insert_resource`, `init_resource` (`from_world` method, else `T.default()`, else the zero value), `remove_resource` (keeps the entity; re-inserting reuses it and its `ComponentId`), `resource[T]()` (panics with Bevy's message), `get_resource[T]() ?&T`, `resource_mut[T]()`, `contains_resource[T]()`, `resource_entity[T]()`, `is_resource_added[T]()` / `is_resource_changed[T]()` (ticks land in T6)
 - [ ] A new `World` holds the same resource entities Bevy's does; resource entities appear in unfiltered `Query[Entity]` scans
-- [ ] `Disabled`, `DefaultQueryFilters`; `despawn_all[F]()` with a filter struct
-- [ ] T1's Phase 2 tests of `resource.rs`, `entity_disabling.rs` and resource tests in `lib.rs`
+- [ ] `Disabled`, `DefaultQueryFilters`, `register_disabling_component[T]`; `despawn_all[F]()` with a filter struct
+- [ ] 9 tests (`world/mod.rs` 4, `entity_disabling.rs` 2, `resource.rs` 2, `lib.rs` 1)
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -110,39 +113,71 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Files:** `ecs/resource.v`, `ecs/disabling.v`, `ecs/resource_test.v`
 **Size:** M
 
-### T5a: Query plans, terms, access sets, `get` / `single` / `iter`
+### T4c: Batch inserts, `insert_if_new`, manual allocation, `WorldId`
+
+**Description:** World APIs found by T1 (spec §2, "Added after the T1 inventory").
+
+**Acceptance criteria:**
+- [ ] `insert_batch`, `insert_batch_if_new`, `try_insert_batch`, `try_insert_batch_if_new` (errors list the entities that were not spawned); `insert_if_new` for table and sparse components
+- [ ] `spawn_at` with a manually allocated entity, `despawn_no_free`, `try_despawn_no_free`
+- [ ] `WorldId`, unique per world (checked by queries and system states in T5a and T7b)
+- [ ] 9 tests (`lib.rs` 6, `bundle/tests.rs` 2, `world/identifier.rs` 1)
+
+**Verification:**
+- [ ] `v -W test ecs`
+
+**Dependencies:** T4b
+**Files:** `ecs/world_batch.v`, `ecs/world_id.v`, `ecs/world_batch_test.v`
+**Size:** S
+
+### T5a: Query plans, terms, `get` / `single` / `iter`
 
 **Description:** D1 queries over a non-generic `QueryPlan`.
 
 **Acceptance criteria:**
-- [ ] `Query[D]` classifies `D`'s fields once into a `QueryPlan` (component ids, term kinds, field offsets, read / write / with / without sets); archetype matching and filter resolution are non-generic
-- [ ] Terms: `&T`, `?&T`, `Entity`, `With`, `Without`, `Or`, `Has` (`Added`, `Changed`, `Ref`, `Mut` arrive in T6); default query filters applied unless `D` mentions the filtered component
-- [ ] B0001 conflict check naming both fields; `Without` makes queries disjoint
-- [ ] `get`, `get_mut`, `get_many_mut` (`AliasedMutability`), `single`, `single_mut` (`QuerySingleError`), `iter`, `is_empty`, `contains`, `count`; new archetypes picked up after creation
-- [ ] T1's Phase 2 tests of `query/state.rs`, `query/mod.rs`, `query/fetch.rs`, `query/access.rs`; the spike's D1 query tests
+- [ ] `Query[D]` classifies `D`'s fields once into a `QueryPlan` (component ids, term kinds, field offsets); archetype matching and filter resolution are non-generic; a query remembers its `WorldId` and panics on another world
+- [ ] Terms: `&T`, `?&T`, `Entity`, `With`, `Without`, `Or`, `Has` (`Added`, `Changed`, `Ref`, `Mut` arrive in T6); default query filters applied unless `D` mentions the filtered component (an optional `?&Disabled` does not count)
+- [ ] `get`, `get_mut`, `get_many`, `get_many_mut` (`AliasedMutability`), `single`, `single_mut` (`QuerySingleError`), `iter`, `is_empty`, `contains`, `count`; new archetypes picked up after creation
+- [ ] 35 tests (`lib.rs` 21, `query/mod.rs` 5, `query/state.rs` 5, `world/entity_access/mod.rs` 2, `query/error.rs` 1, `system/query.rs` 1); spike: the D1 query tests
+
+**Verification:**
+- [ ] `v -W test ecs`
+
+**Dependencies:** T4c
+**Files:** `ecs/query.v`, `ecs/query_plan.v`, `ecs/filters.v`, `ecs/query_test.v`
+**Size:** M
+
+### T5b: Access sets and conflicts
+
+**Description:** The access model the scheduler and the B0001 check rely on, with Bevy's `Or` handling.
+
+**Acceptance criteria:**
+- [ ] Access sets: component reads and writes, plus filter clauses kept in disjunctive form, so `Or` queries can be proved disjoint; `?&A` is not `With[A]`, `&B` is; `Changed[A]` inside `Or` is a read of `A`
+- [ ] Conflict checks return the conflicting ids (for B0001 messages naming both fields); two fields of one component in one query struct, one in `mut:`, rejected; two read fields allowed
+- [ ] 21 tests (`query/access.rs` 11, `query/access_iter.rs` 4, `system/mod.rs` 6)
 
 **Verification:**
 - [ ] `v -W test ecs`; writing a read-only field is a compile error (fixture as in the spike)
 
-**Dependencies:** T4b
-**Files:** `ecs/query.v`, `ecs/query_plan.v`, `ecs/filters.v`, `ecs/access.v`, `ecs/query_test.v`
+**Dependencies:** T5a
+**Files:** `ecs/access.v`, `ecs/access_test.v`
 **Size:** M
 
-### T5b: Two-level cursor, `iter_many`, `each`, chunks; early numbers
+### T5c: Two-level cursor, `iter_many`, `each`, chunks; early numbers
 
 **Description:** The iteration tiers, with the cursor redesigned per spec §3.5, and the first measurements of the two Phase 0 shortfalls.
 
 **Acceptance criteria:**
 - [ ] `iter_mut()` cursor: per-row step from locals, archetype step out of line; same results as the spike's tiers
-- [ ] `iter_many(entities)`, `each(fn)`, `chunks()` / `chunks_mut()` (array views, `nogrow | nofree`); chunks reject `Added` / `Changed`
+- [ ] `iter_many(entities)` yields `!Item` per entity, `.matched()` keeps hits; `each(fn)`; `chunks()` / `chunks_mut()` (array views, `nogrow | nofree`); chunks reject `Added` / `Changed` and sparse-set fields (error); a `?&T` field yields an empty column where `T` is absent
 - [ ] `ecs/bench/` with `iter_simple` (hand loop, cursor, `each`, chunks; 10k and 1M); `tools/bench.vsh ecs` points at it, the spike suite renamed `ecs-spike`
 - [ ] The compile-cost generator ported to `ecs/bench/compile_cost.vsh` against `volery.ecs`; numbers in `ecs/README.md`
-- [ ] T1's Phase 2 tests of `query/iter.rs`
+- [ ] 11 tests (`lib.rs` 5, `query/fetch.rs` 3, `query/mod.rs` 2, `query/iter.rs` 1); spike: the iteration-tier tests, `test_many_rows_across_growth`
 
 **Verification:**
 - [ ] `v -W test ecs`; `v run tools/bench.vsh ecs`; `v run ecs/bench/compile_cost.vsh`
 
-**Dependencies:** T5a
+**Dependencies:** T5b
 **Files:** `ecs/iter.v`, `ecs/chunks.v`, `ecs/bench/main.v`, `ecs/bench/compile_cost.vsh`, `tools/bench.vsh`
 **Size:** M
 
@@ -151,22 +186,22 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** D9 on the real storage, plus Bevy's tick clamping.
 
 **Acceptance criteria:**
-- [ ] `Tick`, wrapping `is_newer_than`, world tick advanced per system run (and by `increment_change_tick`); `check_change_ticks` clamps ticks older than `CHECK_TICK_THRESHOLD` (518,400,000) as Bevy does
+- [ ] `Tick`, wrapping `is_newer_than`, world tick advanced per system run (and by `increment_change_tick`), `last_change_tick`, `clear_trackers`; `check_change_ticks` clamps ticks older than `CHECK_TICK_THRESHOLD` (518,400,000) as Bevy does
 - [ ] `Added`, `Changed`, `Ref[T]`, `Mut[T]` (`get`, `get_mut`, `set_changed`, `set_if_neq`, `bypass`); plain `mut:` fields mark every yielded row; `iter` never marks; `each` and `chunks_mut` mark in bulk
-- [ ] Resource ticks (`Res.is_changed()`, `is_added()`) through the resource entity's column
-- [ ] T1's Phase 2 tests of `change_detection/mod.rs`; the spike's D9 tests and the `change_detection` port
+- [ ] Resource ticks (`Res.is_changed()`, `is_added()`, `World.is_resource_added` / `is_resource_changed`) through the resource entity's column
+- [ ] 13 tests (`lib.rs` 5, `change_detection/mod.rs` 5, `system/mod.rs` 3); spike: the D9 tests and the `change_detection` port
 
 **Verification:**
 - [ ] `v -W test ecs`; per-row marking cost in `ecs/README.md`
 
-**Dependencies:** T5b
+**Dependencies:** T5c
 **Files:** `ecs/ticks.v`, `ecs/change_detection.v`, `ecs/change_test.v`
 **Size:** M
 
 ## Checkpoint A: data model and queries
 
-- [ ] World, storage, query and change-detection tests from T1's list pass
-- [ ] Cursor and compile-cost numbers from T5b against spec §6; a plan if either is past its trigger
+- [ ] The Phase 2 tests of T2–T6 pass (135 from the inventory) plus their spike tests
+- [ ] Cursor and compile-cost numbers from T5c against spec §6; a plan if either is past its trigger
 - [ ] Review with you
 
 ---
@@ -179,9 +214,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] `SystemParam` (`init_param`, `fetch_param`, access reporting); field classification once per system type into a non-generic `SystemMeta`
-- [ ] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `ecs.WorldAccess` (exclusive in `mut:`, read-all otherwise; exclusive with other params rejected), param groups, local-state fields, `@[optional]` params
-- [ ] Conflicts between params rejected at init with both field names
-- [ ] T1's Phase 2 tests of `system/system_param.rs`; the spike's D1 system tests
+- [ ] `Query`, `Single` and `Populated` (return `Skipped`), `Res`, `ResMut`, `WorldId`, param groups, local-state fields (initialised with `from_world` when the type has it), `@[optional]` params; a missing resource is a validation failure with Bevy's message
+- [ ] Conflicts between params rejected at init with both field names (B0001, from T5b's conflict lists)
+- [ ] 37 tests (`system/mod.rs` 26, `system/system_param.rs` 9, `world/identifier.rs` 2); spike: the D1 system tests
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -190,20 +225,36 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Files:** `ecs/system_param.v`, `ecs/params.v`, `ecs/system_param_test.v`
 **Size:** M
 
-### T7b: System configs, `run_system_once`, errors and the default handler
+### T7b: System access, `WorldAccess`, `SystemState`
+
+**Description:** Exclusive and read-all world access, and running params outside a schedule.
+
+**Acceptance criteria:**
+- [ ] System access is none / shared / exclusive; `ecs.WorldAccess` in `mut:` is exclusive and rejects every other param (including `@[optional]` and empty queries) and a second `WorldAccess`; read-only `WorldAccess` is shared read-all and may sit next to `Commands`
+- [ ] `ecs.SystemState[P]`: a param struct's state kept across fetches on one world (panics on another world), so `Changed` works between fetches
+- [ ] 12 tests (`system/access.rs` 11, `system/mod.rs` 1)
+
+**Verification:**
+- [ ] `v -W test ecs`
+
+**Dependencies:** T7a
+**Files:** `ecs/system_access.v`, `ecs/system_state.v`, `ecs/system_access_test.v`
+**Size:** M
+
+### T7c: System configs, `run_system_once`, errors and the default handler
 
 **Description:** `ecs.system[T]` and the D8 baseline.
 
 **Acceptance criteria:**
-- [ ] `ecs.system[T](s T) SystemConfig` builds a type-erased system (struct systems only); `World.run_system_once[T](s)` runs one with its params
-- [ ] `EcsError` (message, context, severity, cause), `Skipped`; the default handler logs through `volery.log` and panics on `.panic` severity, ignores `Skipped`
+- [ ] `ecs.system[T](s T) SystemConfig` builds a type-erased system (struct systems only); a built system can be initialised and run on a world; `World.run_system_once[T](s)` returns `RunSystemError` telling `Failed` (validation, e.g. "Resource does not exist") from `Skipped`
+- [ ] `EcsError` (message, context chain displayed as Bevy does, severity defaulting to `.panic`, cause), `Skipped`; the default handler logs through `volery.log` and panics on `.panic` with Bevy's message ("Encountered an error in system `<name>`: …"), ignores `Skipped`
 - [ ] Compile cost rerun with systems; numbers in `ecs/README.md`
-- [ ] T1's Phase 2 tests of `system/mod.rs` and `system/system.rs`
+- [ ] 20 tests (`system/mod.rs` 6, `error/bevy_error.rs` 4, `schedule/executor/mod.rs` 4, `system/system.rs` 3, `system/system_param.rs` 2, `schedule/mod.rs` 1); spike: `test_spec_example_runs_and_keeps_local_state`
 
 **Verification:**
 - [ ] `v -W test ecs`; `v run ecs/bench/compile_cost.vsh`
 
-**Dependencies:** T7a
+**Dependencies:** T7b
 **Files:** `ecs/system.v`, `ecs/error.v`, `ecs/system_test.v`
 **Size:** M
 
@@ -212,15 +263,15 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Deferred world changes per D10, applied by the caller (sync points arrive in T10b).
 
 **Acceptance criteria:**
-- [ ] `Commands` param over one scanned queue; `spawn`, `spawn_empty`, `entity(e)`, `insert_resource`, `remove_resource`, `queue(fn (mut w World))`; `EntityCommands` `insert`, `remove`, `despawn`, `id()`
-- [ ] Consecutive commands on one entity merge (one archetype move); ids reserved at queue time; commands on a despawned entity return an `EcsError` to the handler instead of panicking (D8)
-- [ ] `World.flush()` / `apply_deferred` for a system's queue
-- [ ] T1's Phase 2 tests of `system/commands/mod.rs` and `world/command_queue.rs`; the spike's D10 command tests
+- [ ] `Commands` param over one scanned queue; `spawn`, `spawn_empty`, `entity(e)`, `insert_resource`, `insert_resource_if_neq`, `remove_resource`, `despawn_all[F]`, `despawn_all_where`, `queue(fn (mut w World))`; `EntityCommands` `insert`, `insert_if`, `insert_if_new`, `insert_if_new_and`, `insert_if_neq` and `try_` forms, `remove`, `remove_by_id`, `despawn`, `id()`, `entry[T]()` (`or_insert`, `or_default`, `and_modify`, `or_from_world`)
+- [ ] Consecutive commands on one entity merge (one archetype move); ids reserved at queue time; a command on a missing entity sends an `EcsError` to the handler (despawn of a missing entity at warn severity) instead of panicking (D8)
+- [ ] A standalone `CommandQueue` (`apply(mut w)`, `append`) and `Commands` over it; `World.flush()` / `apply_deferred` for a system's queue
+- [ ] 13 tests (`system/commands/mod.rs` 11, `world/command_queue.rs` 1, `system/mod.rs` 1); spike: the D10 command tests
 
 **Verification:**
 - [ ] `v -W test ecs`
 
-**Dependencies:** T7b
+**Dependencies:** T7c
 **Files:** `ecs/commands.v`, `ecs/command_queue.v`, `ecs/commands_test.v`
 **Size:** M
 
@@ -229,9 +280,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Bevy's double-buffered messages.
 
 **Acceptance criteria:**
-- [ ] `Messages[T]` resource (two buffers, running counter, `update()`), `MessageReader[T]` (own cursor, `read`, `len`, `is_empty`, `clear`), `MessageWriter[T]` (`write`, `write_batch`, `write_default`), `MessageMutator[T]`
-- [ ] `World.add_message[T]()`, `message_update_system`; unread messages dropped after two updates; a `ShouldUpdateMessages` hook for `TimePlugin` (T12)
-- [ ] T1's Phase 2 tests of `message/*.rs`
+- [ ] `Messages[T]` resource (two buffers, running counter, `update()`, `iter_current_update_messages`), `MessageReader[T]` (own cursor, `read`, `len`, `is_empty`, `clear`), `PopulatedMessageReader[T]` (skips the system when empty), `MessageWriter[T]` (`write`, `write_batch` returning ids, `write_default`), `MessageMutator[T]`
+- [ ] `World.add_message[T]()`, `World.write_message`, `message_update_system`; unread messages dropped after two updates; a `ShouldUpdateMessages` hook for `TimePlugin` (T12)
+- [ ] 3 tests (`message/messages.rs` 2, `message/message_reader.rs` 1)
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -246,9 +297,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 **Acceptance criteria:**
 - [ ] `schedule_label(name)` (interned), `set[E](e E)`, `system_set[T]()`
-- [ ] `SystemConfig` `before`, `after`, `in_set`; `chain([...])`; `configure_sets` with `before` / `after` / `chain_sets`
-- [ ] Graph build: deterministic topological sort (Kahn, ties by insertion order); cycles reported with the names on the cycle; sets flattened to systems
-- [ ] T1's Phase 2 tests of `schedule/graph/dag.rs`, `schedule/set.rs` and the ordering tests of `schedule/schedule.rs` and `schedule/mod.rs`
+- [ ] `SystemConfig` `before`, `after`, `in_set`; `chain([...])`, `group([...])` (unordered, usable inside `chain`); `configure_sets` with `before` / `after` / `in_set` (nested sets) / `chain_sets`
+- [ ] Graph build: deterministic topological sort (Kahn, ties by insertion order); cycles found with Tarjan's SCC and reported with names; hierarchy and dependency cycle errors; `SystemTypeSetAmbiguity`, `CrossDependency`, `SetsHaveOrderButIntersect`; configuring a system type set panics; `systems_in_set`
+- [ ] 29 tests (`schedule/mod.rs` 13, `schedule/graph/dag.rs` 7, `schedule/schedule.rs` 3, `schedule/set.rs` 2, `schedule/graph/graph_map.rs` 2, `schedule/node.rs` 1, `schedule/graph/tarjan_scc.rs` 1)
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -262,9 +313,9 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 **Description:** Running schedules with Bevy's deferred-apply rules.
 
 **Acceptance criteria:**
-- [ ] `Schedule` (systems, configs, rebuilt when changed), `Schedules` resource, `World.run_schedule(label)`, `add_systems` on a schedule
-- [ ] Single-threaded executor: runs in sorted order, advances ticks, sends errors to the handler, applies commands at automatic sync points (ordering edge after a system with deferred params) and at the end of each run
-- [ ] T1's remaining Phase 2 tests of `schedule/*.rs` and `schedule/executor/mod.rs`
+- [ ] `Schedule` (systems, configs, rebuilt when changed, `auto_insert_apply_deferred` setting), `Schedules` resource, `World.run_schedule(label)`, `add_systems` on a schedule
+- [ ] Single-threaded executor: runs in sorted order, advances ticks, sends errors to the handler, applies commands at automatic sync points (ordering edge after a system with deferred params), at explicit `ecs.apply_deferred()` systems and at the end of each run
+- [ ] 20 tests (`schedule/schedule.rs` 9, `schedule/executor/mod.rs` 6, `schedule/mod.rs` 3, `schedule/set.rs` 1, `system/mod.rs` 1)
 
 **Verification:**
 - [ ] `v -W test ecs`
@@ -275,7 +326,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ## Checkpoint B: ECS complete (gate B1)
 
-- [ ] Every Phase 2 `bevy_ecs` test from T1's list passes, plus the carried-over spike tests
+- [ ] All 268 Phase 2 `bevy_ecs` tests from the inventory pass, plus the carried-over spike tests
 - [ ] Review with you
 
 ---
@@ -290,7 +341,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [ ] `app.new()`, `add_plugins` (plugin or group), `add_systems`, `configure_sets`, `insert_resource`, `init_resource`, `add_message`, `world()`, `update()`
 - [ ] `Plugin` interface (`build`); `ready`, `finish`, `cleanup`, `name`, `is_unique` found by comptime when present; adding a unique plugin twice is an error with Bevy's message
 - [ ] `PluginGroup` builder: `add`, `set[T]`, `disable[T]`, `add_before[T]`, `add_after[T]`
-- [ ] T1's Phase 2 tests of `bevy_app/src/app.rs` and `plugin_group.rs`
+- [ ] `PluginGroup` `contains[T]`, `enabled[T]`, `try_add_before` / `try_add_after` and `_overwrite` forms, re-adding moves a plugin, `add_group` merging; a `fn (mut a App)` is a plugin; Bevy's App rules from spec §2 ("Added after the T1 inventory"); a unique plugin added twice panics with Bevy's message
+- [ ] 24 tests (`plugin_group.rs` 14, `app.rs` 10)
 
 **Verification:**
 - [ ] `v -W test app`
@@ -307,7 +359,8 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [ ] `Main` runs `PreStartup` (after the `StateTransition` slot), `Startup`, `PostStartup` once, then `First`, `PreUpdate`, `StateTransition` slot, `RunFixedMainLoop`, `Update`, `SpawnScene` slot, `PostUpdate`, `Last`; `MainScheduleOrder` and `FixedMainScheduleOrder` editable resources; `FixedMain` order (`FixedFirst` … `FixedLast`)
 - [ ] `AppExit` message (`success`, `error(code)`); `run() AppExit`; `ScheduleRunnerPlugin.run_once()` and `run_loop(wait)`
 - [ ] `FrameCountPlugin` (`FrameCount` resource, wraps), `PanicHandlerPlugin` (no-op), `TerminalCtrlCHandlerPlugin` (first Ctrl-C writes `AppExit`)
-- [ ] Remaining T1 Phase 2 tests of `bevy_app`
+- [ ] When several `AppExit` messages are written, the first error wins
+- [ ] 3 tests (`app.rs`)
 
 **Verification:**
 - [ ] `v -W test app`
