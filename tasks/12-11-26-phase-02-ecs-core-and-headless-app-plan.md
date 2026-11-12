@@ -61,7 +61,7 @@ Phase 2 builds `volery.ecs` (a single-threaded ECS with Bevy 0.20.1's data model
 - [ ] Review with you
 
 ### Part C: App and plugins
-- [ ] T11a: `App`, `Plugin`, `PluginGroup`
+- [x] T11a: `App`, `Plugin`, `PluginGroup`
 - [ ] T11b: `Main` / `FixedMain`, `ScheduleRunnerPlugin`, `AppExit`, small plugins
 - [ ] T12: `TimePlugin`, `LogPlugin`, plugin groups
 

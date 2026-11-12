@@ -359,3 +359,34 @@ fn test_attributes_of_generic_struct_instances_are_not_visible() {
 	assert has_ecs_mark[PlainMarked]()
 	assert !has_ecs_mark[GenericMarkedSchema[int]]()
 }
+
+@[heap]
+struct ChainCounter {
+mut:
+	n int
+}
+
+fn (mut c ChainCounter) bump() &ChainCounter {
+	c.n++
+	return c
+}
+
+fn (mut c ChainCounter) bump_generic[T](_ T) &ChainCounter {
+	c.n++
+	return c
+}
+
+fn test_generic_mut_method_on_a_chained_result_runs_on_a_copy() {
+	// Known bug (Phase 2 T11a): a generic method with a `mut` receiver,
+	// called on the `&T` another method returned, gets a copy of the
+	// receiver (C: `f(&((T[]){*g(a)})[0])`), so its change is lost. Plain
+	// methods chain correctly. Volery's `App` is a handle over a shared
+	// state, so a copy changes the same app.
+	mut c := &ChainCounter{}
+	c.bump().bump()
+	assert c.n == 2
+	c.bump().bump_generic(1)
+	assert c.n == 3 // 4 if the generic call changed `c`
+	c.bump_generic(1).bump()
+	assert c.n == 5
+}

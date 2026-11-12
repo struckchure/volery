@@ -2,7 +2,16 @@
 
 Bevy 0.20.1's `bevy_app` in V: `App`, plugins and plugin groups, the `Main` and `FixedMain` schedules, the schedule runner and `AppExit`. Built in [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md) (T11a, T11b); sub-apps arrive with the render world in Phase 5.
 
-Status: T1 done (test inventory); the module code starts with T11a.
+Status: T1 (test inventory) and T11a (`App`, plugins, plugin groups) done; T11b (`Main`, the runner, `AppExit`) next.
+
+## Parity notes and divergences
+
+- **`App`** (T11a) is a handle: copies share one `AppState` (world, runner, plugin registry). Its methods return the app so calls chain as in Bevy. A V bug (pinned in `spikes/v_capabilities/comptime_test.v`) runs a generic `mut` method called on a chained result on a copy of the receiver; with a handle, the copy changes the same app. `run()` does not consume the app (Rust moves it into the runner); the runner is `fn (mut a App) AppExit` and is reset to the default after `run`.
+- **`Plugin`** (T11a) is an implicit interface with `build(mut a App)`. Bevy's default methods `ready`, `finish`, `cleanup`, `name` and `is_unique` are optional: `add_plugins` finds them by comptime and stores the plugin as a type-erased entry with a closure per method. A function `fn (mut a App)` is a plugin; its identity is the function's address, as each Rust fn item is its own type. Plugin names are V type names (`app.PluginA`, `app.PluginC[int]`), so generic instances are different plugins, as in Bevy.
+- **Tuples of plugins** become chained calls: `a.add_plugins(A{}).add_plugins(B{})`. `add_plugins` also takes a `PluginGroup` (any type with `build() PluginGroupBuilder`) or a `PluginGroupBuilder`.
+- **`PluginGroupBuilder`** (T11a) is keyed by plugin type name. Its methods return a new builder (Rust consumes `self`), so earlier builders are unchanged. The `try_` forms return an error instead of Bevy's `Err((self, plugin))`; `add_before[X, P](p)` takes the target and plugin types explicitly, since V cannot infer one generic argument and take the other.
+- **Panics** (T11a): adding a unique plugin twice and adding plugins after `finish` panic with Bevy's messages; `try_add_plugins` returns the same messages as errors, and the ported `#[should_panic]` tests use it. `update` and `run` panic while a plugin builds, as in Bevy.
+- **`MainSchedulePlugin`** (T11a) only creates `Main` so far; T11b gives it Bevy's schedule order.
 
 ## Bevy tests
 

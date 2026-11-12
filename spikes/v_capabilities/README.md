@@ -31,6 +31,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 | Method call on a field value inside `$for` | D1 filters | Works | `comptime_test.v` |
 | `$if f.typ is g.typ` (two field types) | D10 duplicate detection | **Unsupported**: "unknown type" in plain code, **silently never matches** in generic code. Duplicates are checked at a bundle's first use | `comptime_test.v` |
 | Generic inference from `&param` inside `$for a in T.attributes` | D10 bundles | **Bug**: infers the pointer type (`&Mover`). Pass type arguments explicitly there | `comptime_test.v` |
+| Generic `mut` method called on a chained `&T` result (`a.f().g[T](x)`) | Phase 2 `App` chaining | **Bug**: the generic call gets a copy of the receiver, so its change is lost. Plain methods chain correctly. `App` is a handle over a shared `AppState` | `comptime_test.v` |
 | `$compile_error` inside a generic `$if` branch | D10 duplicates, immutable components | Works: fires only for the instantiation that reaches it | `compile_test.v` |
 | `$for v in E.values` | T10 enum mirrors | Works | `comptime_test.v` |
 | `$if volery_x ? {}` with `-d volery_x` | Feature flags | Works | `compile_test.v` |

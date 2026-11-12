@@ -1,0 +1,134 @@
+module app
+
+// Plugin is Bevy's `Plugin` trait as an implicit V interface: any type with
+// `build(mut a App)` is a plugin. The other methods of Bevy's trait are
+// optional; `add_plugins` finds them by comptime when the type has them:
+//
+// - `ready(a &App) bool`: whether the plugin can be finished (default true)
+// - `finish(mut a App)`: runs once every plugin is ready
+// - `cleanup(mut a App)`: runs after every plugin has finished
+// - `name() string`: the plugin's name (default: the type name)
+// - `is_unique() bool`: whether adding it twice is an error (default true)
+//
+// A function `fn (mut a App)` is a plugin too, as in Bevy.
+pub interface Plugin {
+	build(mut a App)
+}
+
+// PluginFn is a function used as a plugin.
+pub type PluginFn = fn (mut a App)
+
+// PluginsState is where an app is in the plugin lifecycle (Bevy's
+// `PluginsState`). The order matters: an app is only as far along as its
+// earliest stage.
+pub enum PluginsState {
+	adding   // plugins are being added
+	ready    // every plugin's `ready` returns true
+	finished // `finish` ran on every plugin
+	cleaned  // `cleanup` ran on every plugin
+}
+
+// PluginEntry is a type-erased plugin: its key, its value and the
+// optional methods `plugin_entry` found by comptime. Bevy keeps a
+// `Box<dyn Plugin>`; V's interfaces cannot have optional methods, so the
+// entry holds a closure per method instead.
+struct PluginEntry {
+	key        string // the plugin's type (the identity used by groups and `is_plugin_added`)
+	name       string // `name()`, or the type name
+	type_idx   int    // typeof[P]().idx; -1 for a function plugin
+	data       voidptr
+	unique     bool             = true
+	build_fn   fn (mut a App)   = unsafe { nil }
+	ready_fn   fn (a &App) bool = unsafe { nil }
+	finish_fn  fn (mut a App)   = unsafe { nil }
+	cleanup_fn fn (mut a App)   = unsafe { nil }
+}
+
+// plugin_key returns the identity of plugin type `P`; for a function, the
+// identity of the function itself (each Rust fn item is its own type).
+fn plugin_key[P](p P) string {
+	$if P is $function {
+		return 'fn@${voidptr(p)}'
+	} $else {
+		return P.name
+	}
+}
+
+// plugin_entry erases plugin `p` into an entry.
+fn plugin_entry[P](p P) PluginEntry {
+	$if P is $function {
+		f := PluginFn(p)
+		return PluginEntry{
+			key:      plugin_key(p)
+			name:     plugin_key(p)
+			type_idx: -1
+			build_fn: fn [f] (mut a App) {
+				f(mut a)
+			}
+		}
+	} $else {
+		mut state := &P{
+			...p
+		}
+		mut e := PluginEntry{
+			key:      P.name
+			name:     P.name
+			type_idx: typeof[P]().idx
+			data:     voidptr(state)
+			build_fn: fn [mut state] [P](mut a App) {
+				state.build(mut a)
+			}
+		}
+		$for m in P.methods {
+			$if m.name == 'ready' {
+				e.ready_fn = fn [mut state] [P](a &App) bool {
+					return state.ready(a)
+				}
+			} $else $if m.name == 'finish' {
+				e.finish_fn = fn [mut state] [P](mut a App) {
+					state.finish(mut a)
+				}
+			} $else $if m.name == 'cleanup' {
+				e.cleanup_fn = fn [mut state] [P](mut a App) {
+					state.cleanup(mut a)
+				}
+			} $else $if m.name == 'name' {
+				e.name = state.name()
+			} $else $if m.name == 'is_unique' {
+				e.unique = state.is_unique()
+			}
+		}
+		return e
+	}
+}
+
+// ready reports whether the plugin is ready to finish.
+fn (e &PluginEntry) ready(a &App) bool {
+	if e.ready_fn == unsafe { nil } {
+		return true
+	}
+	return e.ready_fn(a)
+}
+
+// finish runs the plugin's `finish`, if it has one.
+fn (e &PluginEntry) finish(mut a App) {
+	if e.finish_fn != unsafe { nil } {
+		e.finish_fn(mut a)
+	}
+}
+
+// cleanup runs the plugin's `cleanup`, if it has one.
+fn (e &PluginEntry) cleanup(mut a App) {
+	if e.cleanup_fn != unsafe { nil } {
+		e.cleanup_fn(mut a)
+	}
+}
+
+// downcast returns the plugin as a `P`, or none when it is another type
+// (Bevy's `Plugin::downcast_ref`).
+fn (e &PluginEntry) downcast[P]() ?&P {
+	if e.type_idx != typeof[P]().idx || e.data == unsafe { nil } {
+		return none
+	}
+	return unsafe { &P(e.data) }
+}

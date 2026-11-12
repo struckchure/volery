@@ -26,15 +26,15 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_app/src` (54), classified on 2026-
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `can_add_two_plugins` | 1693 | 2 | T11a | [ ] | plugin array instead of tuple |
-| `cant_add_twice_the_same_plugin` | 1699 | 2 | T11a | [ ] | panics (spec: error with Bevy's message) |
-| `can_add_twice_the_same_plugin_with_different_type_param` | 1704 | 2 | T11a | [ ] | generic plugin instances keyed by full type |
-| `can_add_twice_the_same_plugin_not_unique` | 1709 | 2 | T11a | [ ] | is_unique() false allows duplicates |
-| `cant_call_app_run_from_plugin_build` | 1715 | 2 | T11a | [ ] | panics: run() inside build |
-| `add_systems_should_create_schedule_if_it_does_not_exist` | 1744 | 2 | T11a | [ ] | app.add_systems creates custom schedule |
-| `test_is_plugin_added_works_during_finish` | 1754 | 2 | T11a | [ ] | panics; needs is_plugin_added during finish |
-| `test_get_added_plugins_works_during_finish_and_cleanup` | 1762 | 2 | T11a | [ ] | needs get_added_plugins |
-| `test_adding_plugin_works_during_finish` | 1770 | 2 | T11a | [ ] | registry order incl. MainSchedulePlugin; names differ |
+| `can_add_two_plugins` | 1693 | 2 | T11a | [x] | plugin array instead of tuple |
+| `cant_add_twice_the_same_plugin` | 1699 | 2 | T11a | [x] | panics (spec: error with Bevy's message) |
+| `can_add_twice_the_same_plugin_with_different_type_param` | 1704 | 2 | T11a | [x] | generic plugin instances keyed by full type |
+| `can_add_twice_the_same_plugin_not_unique` | 1709 | 2 | T11a | [x] | is_unique() false allows duplicates |
+| `cant_call_app_run_from_plugin_build` | 1715 | 2 | T11a | [x] | panics: run() inside build |
+| `add_systems_should_create_schedule_if_it_does_not_exist` | 1744 | 2 | T11a | [x] | app.add_systems creates custom schedule |
+| `test_is_plugin_added_works_during_finish` | 1754 | 2 | T11a | [x] | panics; needs is_plugin_added during finish |
+| `test_get_added_plugins_works_during_finish_and_cleanup` | 1762 | 2 | T11a | [x] | needs get_added_plugins |
+| `test_adding_plugin_works_during_finish` | 1770 | 2 | T11a | [x] | registry order incl. MainSchedulePlugin; names differ |
 | `test_derive_app_label` | 1795 | n/a |  |  | derive/DynEq AppLabel; sub-app labels Phase 5 |
 | `test_update_clears_trackers_once` | 1905 | 3 |  |  | RemovedComponents |
 | `test_extract_sees_changes` | 1934 | 5 |  |  | SubApp and extract |
@@ -42,7 +42,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_app/src` (54), classified on 2026-
 | `regression_test_10385` | 1979 | 2 | T11b | [ ] | custom set_runner owns update calls |
 | `app_exit_size` | 2009 | n/a |  |  | Rust layout check of AppExit |
 | `initializing_resources_from_world` | 2016 | n/a |  |  | init_non_send and FromWorld trait |
-| `plugin_should_not_be_added_during_build_time` | 2046 | 2 | T11a | [ ] | is_plugin_added false inside own build |
+| `plugin_should_not_be_added_during_build_time` | 2046 | 2 | T11a | [x] | is_plugin_added false inside own build |
 | `events_should_be_updated_once_per_update` | 2058 | 2 | T11b | [ ] | message swap once per update; iter_current_update_messages |
 | `auto_despawn_unused_registered_systems` | 2095 | 3 |  |  | register_tracked_system, one-shot systems |
 
@@ -50,20 +50,20 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_app/src` (54), classified on 2026-
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `contains` | 649 | 2 | T11a | [ ] | needs contains[T] and enabled[T] |
-| `basic_ordering` | 664 | 2 | T11a | [ ] | builder order |
-| `add_before` | 681 | 2 | T11a | [ ] | add_before[T] |
-| `try_add_before` | 698 | 2 | T11a | [ ] | needs try_add_before returning error |
-| `add_before_nonexistent` | 717 | 2 | T11a | [ ] | panics with Bevy's message |
-| `add_after` | 724 | 2 | T11a | [ ] | add_after[T] |
-| `try_add_after` | 741 | 2 | T11a | [ ] | needs try_add_after returning error |
-| `add_after_nonexistent` | 766 | 2 | T11a | [ ] | panics with Bevy's message |
-| `add_overwrite` | 773 | 2 | T11a | [ ] | re-add replaces; try_add_*_overwrite variants |
-| `readd` | 835 | 2 | T11a | [ ] | re-add moves plugin to end |
-| `readd_before` | 853 | 2 | T11a | [ ] | add_before on existing plugin moves it |
-| `readd_after` | 871 | 2 | T11a | [ ] | add_after on existing plugin moves it |
-| `add_basic_subgroup` | 889 | 2 | T11a | [ ] | needs add_group |
-| `add_conflicting_subgroup` | 909 | 2 | T11a | [ ] | add_group merges duplicate plugins |
+| `contains` | 649 | 2 | T11a | [x] | needs contains[T] and enabled[T] |
+| `basic_ordering` | 664 | 2 | T11a | [x] | builder order |
+| `add_before` | 681 | 2 | T11a | [x] | add_before[T] |
+| `try_add_before` | 698 | 2 | T11a | [x] | needs try_add_before returning error |
+| `add_before_nonexistent` | 717 | 2 | T11a | [x] | panics with Bevy's message |
+| `add_after` | 724 | 2 | T11a | [x] | add_after[T] |
+| `try_add_after` | 741 | 2 | T11a | [x] | needs try_add_after returning error |
+| `add_after_nonexistent` | 766 | 2 | T11a | [x] | panics with Bevy's message |
+| `add_overwrite` | 773 | 2 | T11a | [x] | re-add replaces; try_add_*_overwrite variants |
+| `readd` | 835 | 2 | T11a | [x] | re-add moves plugin to end |
+| `readd_before` | 853 | 2 | T11a | [x] | add_before on existing plugin moves it |
+| `readd_after` | 871 | 2 | T11a | [x] | add_after on existing plugin moves it |
+| `add_basic_subgroup` | 889 | 2 | T11a | [x] | needs add_group |
+| `add_conflicting_subgroup` | 909 | 2 | T11a | [x] | add_group merges duplicate plugins |
 | `construct_nested_plugin_groups` | 954 | n/a |  |  | plugin_group! macro; builder add_group replaces |
 | `construct_nested_plugin_groups_with_plugin_functions` | 985 | n/a |  |  | plugin_group! macro and fn-as-Plugin impl |
 

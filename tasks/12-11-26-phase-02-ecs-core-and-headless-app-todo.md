@@ -339,14 +339,14 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Bevy's App and plugin model in V.
 
 **Acceptance criteria:**
-- [ ] `app.new()`, `add_plugins` (plugin or group), `add_systems`, `configure_sets`, `insert_resource`, `init_resource`, `add_message`, `world()`, `update()`
-- [ ] `Plugin` interface (`build`); `ready`, `finish`, `cleanup`, `name`, `is_unique` found by comptime when present; adding a unique plugin twice is an error with Bevy's message
-- [ ] `PluginGroup` builder: `add`, `set[T]`, `disable[T]`, `add_before[T]`, `add_after[T]`
-- [ ] `PluginGroup` `contains[T]`, `enabled[T]`, `try_add_before` / `try_add_after` and `_overwrite` forms, re-adding moves a plugin, `add_group` merging; a `fn (mut a App)` is a plugin; Bevy's App rules from spec §2 ("Added after the T1 inventory"); a unique plugin added twice panics with Bevy's message
-- [ ] 24 tests (`plugin_group.rs` 14, `app.rs` 10)
+- [x] `app.new()`, `add_plugins` (plugin or group), `add_systems`, `configure_sets`, `insert_resource`, `init_resource`, `add_message`, `world()`, `update()`
+- [x] `Plugin` interface (`build`); `ready`, `finish`, `cleanup`, `name`, `is_unique` found by comptime when present; adding a unique plugin twice is an error with Bevy's message
+- [x] `PluginGroup` builder: `add`, `set[T]`, `disable[T]`, `add_before[T]`, `add_after[T]`
+- [x] `PluginGroup` `contains[T]`, `enabled[T]`, `try_add_before` / `try_add_after` and `_overwrite` forms, re-adding moves a plugin, `add_group` merging; a `fn (mut a App)` is a plugin; Bevy's App rules from spec §2 ("Added after the T1 inventory"); a unique plugin added twice panics with Bevy's message
+- [x] 24 tests (`plugin_group.rs` 14, `app.rs` 10)
 
 **Verification:**
-- [ ] `v -W test app`
+- [x] `v -W test app`
 
 **Dependencies:** T10b
 **Files:** `app/app.v`, `app/plugin.v`, `app/plugin_group.v`, `app/app_test.v`, `app/plugin_group_test.v`
