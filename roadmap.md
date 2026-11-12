@@ -104,11 +104,17 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - `log`: levels, spans, filter by module.
 - `time`: `Time`, `Real`, `Virtual`, `Fixed` clocks, `Timer`, `Stopwatch` (types only; the ECS wiring comes in Phase 2).
 
-**Design note:** V operator overloading only accepts two operands of the same type, so `Vec3 + Vec3` works but `Vec3 * f32` and `Mat4 * Vec4` become methods (`scale`, `mul_vec4`). Unary minus cannot be overloaded, so negation is `neg()`. V lets an operator return a different type (`Vec3 * Vec3 -> f32` compiles); ban that by convention. Rust enums with data become V sum types.
+**Design note:** V operator overloading only accepts two operands of the same type, so `Vec3 + Vec3` works but `Vec3 * f32` and `Mat4 * Vec4` become methods (`mul_scalar`, `mul_vec4`). Unary minus cannot be overloaded, so negation is `neg()`. V lets an operator return a different type (`Vec3 * Vec3 -> f32` compiles); ban that by convention. Rust enums with data become V sum types.
 
 **Exit criteria:** unit tests against glam and `bevy_color` reference values, run with and without inline assembly (`-d volery_scalar_math`); benchmarks showing each assembly path beats its pure-V fallback (Principle 7).
 
 **Acceptance examples:** `math/` examples that do not render (render-dependent ones are re-run in Phase 6).
+
+**Status (2026-11-12): built; awaiting review and CI.** Spec, plan and results: [docs/phases/phase-01-foundation-libraries.md](docs/phases/phase-01-foundation-libraries.md) (gates in §6). In short:
+- `math`: glam 0.33's f32, f64, i32, u32 and bool types as V generics with glam's names as aliases; the eight SIMD-layout types as 16-byte-aligned structs forwarding to them; a pure-V port of musl's libm (bit-identical on arm64 and amd64 except NaN signs); hardware sqrt and arm64 fma in inline assembly, each faster than its pure-V fallback; glam's tests and all 82 of `bevy_math`'s pass with and without assembly.
+- `shape` (152 Bevy tests), `curve` (50), `color` (54 and the fixture): every in-scope Bevy test passes.
+- `log`, `time`, `platform`, `utils`: what Phase 2 needs; 27 of `bevy_time`'s 28 tests (the 28th checks a panic) and one test per `Time` behaviour row.
+- Carried forward: release builds need `-prod -nocache` (V's module cache blocks cross-module inlining); tcc cannot compile methods of `@[aligned]` structs, so programs using the SIMD-layout types build with cc; seven V compiler bugs found in Phase 1 are pinned in `spikes/v_capabilities`, and an eighth (a module-cache link failure that only reproduces in this tree) is recorded in `math/README.md`.
 
 ## Phase 2 — ECS core and headless App · M1
 

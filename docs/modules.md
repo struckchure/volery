@@ -38,8 +38,26 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | `bevy_dylib` | none | Exists to cut Rust link times |
 | `bevy_scene` (BSN) | none | Out of scope (roadmap) |
 | `bevy_mikktspace` (external crate) | inside `mesh` | Tangent generation, Phase 7 |
+| `glam` (external crate) | `math` | Bevy re-exports glam; Volery mirrors glam 0.33 as Bevy configures it (D20) |
+| `libm` (external crate) | `math.libm` | Pure-V port of musl's libm, the crate Bevy's `libm` feature uses (Principle 7) |
+| `bevy_math::ops` | `math.ops` | Bevy's f32 transcendentals, routed through `math.libm` |
+| glam's `camera` / `dcamera` modules | `math.camera` | glam 0.33's projections and view matrices (the `Mat4` constructors they replace are deprecated) |
+| `bevy_math::proj`, `bevy_math::dproj` | `math.proj`, `math.dproj` | Bevy's re-exports of glam's camera module; submodules because `math.camera` imports `math` |
+| `bevy_color::palettes::{basic, css, tailwind}` | `color.palettes.basic`, `.css`, `.tailwind` | One directory per V module; `css` repeats `basic`'s 15 colours, as V has no re-exports |
 
 If T12 adopts `vlang/sdl`, whose module is also named `sdl`, T12 checks that our backend module can import it under that name; if not, the backend module is renamed and this table updated.
+
+## Submodules (Phase 1)
+
+| Module | Holds |
+|---|---|
+| `volery.math.libm` | f32 and f64 transcendentals, sqrt and fma (hardware instructions where measured faster, T5a) |
+| `volery.math.ops` | Bevy's `ops` |
+| `volery.math.camera` | glam's `camera` / `dcamera` |
+| `volery.math.proj`, `volery.math.dproj` | Bevy's `proj` / `dproj` |
+| `volery.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
+
+Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../math/README.md) (and [`libm`](../math/libm/README.md)), [`shape`](../shape/README.md), [`curve`](../curve/README.md), [`color`](../color/README.md), [`log`](../log/README.md), [`time`](../time/README.md), [`platform`](../platform/README.md), [`utils`](../utils/README.md).
 
 ## C binding allowlist
 

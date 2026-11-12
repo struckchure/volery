@@ -303,7 +303,7 @@ Passing on macOS (arm64) and in the Linux container (arm64), 2026-11-11. amd64 i
 | `Mat4.mul_vec4` (200k) | 0.60 | 0.31 | 1.92 | 0.31 | 0.30 | 1.03 | yes; same machine code as `Mat4T[f32]` |
 | `Mat4.inverse` (200k) | 2.26 | 2.07 | 1.09 | 2.05 | 2.04 | 1.00 | partly: both call the same out-of-line `inverse_raw`, which uses 2- and 4-lane operations |
 | `Affine3A.transform_point3` (200k) | 0.68 | 0.22 | 3.12 | 0.25 | 0.22 | 1.12 | yes |
-| `Aabb3d` ray slab test | — | — | — | — | — | — | pending: `shape` (T8b) |
+| `Aabb3d` ray slab test (1M, `shape/bench/raycast.v`, T17) | — | — | — | 5.7–7.1 | — | — | no: one out-of-line call per box (it returns `?f32`), scalar `fsub`/`fmul` and branch-free `fcmp`/`fcsel` for the NaN-ignoring min/max; 5.8 ns per test. Plan: revisit with Phase 9's picking benchmarks (an `f32` sentinel instead of the option, `fminnm`/`fmaxnm` per lane) |
 
 "Same machine code" means the linker folded the SIMD-type kernel and the generic kernel into one symbol. Run-to-run noise on this machine is up to ±50% for a single binary run (one folded function timed 0.77 and 1.67 ms in the same session), so ratios between 0.85 and 1.15 are equal.
 
@@ -349,6 +349,6 @@ Evidence for gate A1, 2026-11-11:
   | `compass.rs` | 20 | `compass_test.v` |
   | **Total** | **82** | |
 
-- **Benchmarks:** the spec §6 set is in the T5b table above. Under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where the generic code does; the `Aabb3d` slab test waits for `shape` (T8b).
+- **Benchmarks:** the spec §6 set is in the T5b table above. Under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where the generic code does; the `Aabb3d` slab test (`v run tools/bench.vsh shape`, T17) is scalar, 5.8 ns per box, with a plan in the table.
 - **Assembly:** every path (arm64 `fsqrt`, `fmadd`; amd64 `sqrtss`, `sqrtsd`) is faster than its pure-V fallback (T5a table); none was removed. No assembly kernel was needed (T5b).
 - **Open points for review:** release builds need `-prod -nocache` (T5b); test files of the `@[aligned]` types build with cc because of the pinned tcc bug, which makes the full check about 3.5 minutes; the V module-cache bug above.

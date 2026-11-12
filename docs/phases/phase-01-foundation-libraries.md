@@ -265,7 +265,15 @@ Checkpoints: after T1 (generic decision), after T6 (`math` done), after T13, and
 | A4 — performance | Every assembly path is faster than its pure-V fallback (or is removed); generic families within 5% of concrete code (T1, met); the SIMD-layout types vectorise (benchmark set) | — (a miss needs an explanation and a plan) |
 | A5 — checks | `tools/check.vsh` green, including the scalar-math step, locally, in the Linux container and in CI | Phase 2 |
 
-Benchmark set (`-prod`, 1M elements unless noted): `Vec3A` add / dot / normalize, `Vec4` lerp, `Quat` mul and `mul_vec3`, `Mat4` × `Mat4`, `Mat4.mul_vec4`, `Mat4.inverse`, `Affine3A.transform_point3`, `Aabb3d` ray slab test. Comparison with glam itself waits, as Bevy's ECS benchmarks did, until a Rust toolchain is approved.
+**Gate results (T17, 2026-11-12):**
+
+- [x] **A1 — math parity.** glam's tests for every enabled type, `bevy_math`'s 82 and libm's pass with and without assembly on macOS arm64, Linux arm64 and Linux amd64. Evidence: [`math/README.md`, Checkpoint A and Checkpoint B](../../math/README.md#checkpoint-b-math-done-gate-a1); libm's accuracy and cross-architecture results in [`math/libm/README.md`](../../math/libm/README.md).
+- [x] **A2 — shape, curve, color parity.** `bevy_shape` 152 of 152, `bevy_curve` 50 of 50, `bevy_color` 54 of 54 plus the `test_colors.rs` fixture, on macOS and Linux arm64 (`shape` with and without assembly). Evidence: [`shape`](../../shape/README.md), [`curve`](../../curve/README.md), [`color`](../../color/README.md) READMEs.
+- [x] **A3 — log, time, platform, utils.** Ported and own tests pass on macOS and Linux arm64; 27 of `bevy_time`'s 28 tests (the 28th only checks a panic) and one test per §3.8 behaviour row (`time/behaviour_test.v`). Evidence: [`log`](../../log/README.md), [`time`](../../time/README.md), [`platform`](../../platform/README.md), [`utils`](../../utils/README.md) READMEs.
+- [x] **A4 — performance.** Every assembly path beats its pure-V fallback (2–24×; none removed); generic families equal concrete code (T1); under `-prod -nocache` every SIMD-layout operation matches the generic code and vectorises where it does. One miss, explained with a plan: the `Aabb3d` slab test is scalar (5.8 ns per box). Evidence: [`math/README.md`, T1, T5a and T5b](../../math/README.md#t5b-benchmarks-forwarding-and-the-module-cache), [`shape/README.md`, Benchmark](../../shape/README.md#benchmark-t17).
+- [ ] **A5 — checks.** `tools/check.vsh` (with the no-assembly step for `math` and `shape`) is green on macOS; Linux arm64 and amd64 container runs and CI pending.
+
+Benchmark set (`-prod -nocache`, 1M elements unless noted; `v run tools/bench.vsh math` and `shape`): `Vec3A` add / dot / normalize, `Vec4` lerp, `Quat` mul and `mul_vec3`, `Mat4` × `Mat4`, `Mat4.mul_vec4`, `Mat4.inverse`, `Affine3A.transform_point3`, `Aabb3d` ray slab test. Comparison with glam itself waits, as Bevy's ECS benchmarks did, until a Rust toolchain is approved.
 
 ## 7. Rust-shaped designs replaced
 

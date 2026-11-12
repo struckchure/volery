@@ -103,3 +103,14 @@ In Bevy 0.20 this code is in `crates/bevy_shape/src/bounding/` (`bounded3d/mod.r
 - **Panics as in Bevy:** an empty range (`random_range(a..a)`, e.g. sampling an `Extrusion` of depth 0 or the arc of a `CircularSector` with half-angle 0) panics with rand's "cannot sample empty range"; an invalid probability panics with rand's `p=… is outside range [0.0, 1.0]`. Shapes without area or volume return the origin (or vertex) where Bevy does.
 - **Not provided here:** `bevy_math`'s `sampling/standard.rs` (random `Dir2`, `Dir3`, `Dir3A`, `Rot2`, `Quat` through `StandardUniform` / `FromRng`), which belongs to `volery.math` and no Phase 1 task lists.
 - **Tests (`sampling_test.v`, 27):** Bevy's `circle_interior_sampling` and `circle_boundary_sampling` with the same setup (5000 points, Bevy's boxes and wedges), each count checked against its expected value within 5 standard deviations instead of ChaCha8's exact counts (Bevy's own counts pass the same check). Our own: rand's helpers (ranges, the shrunken uniform scale, Bernoulli, sign bit, `WeightedIndex`, the alias table and its errors), then for every shape that each sample lies in or on it and that the shares a uniform sampler implies hold (inner disk a quarter, inner ball an eighth, Archimedes' uniform z, sides and faces by length and area, caps against sides, centroids as means), the interfaces, the distribution wrappers (Bevy's doc example) and `UniformMeshSampler` (Bevy's tetrahedron example, faces by area, its errors). Seeds are fixed, so runs are repeatable; all pass with and without assembly.
+
+## Benchmark (T17)
+
+`v run tools/bench.vsh shape` (`bench/raycast.v`): the `Aabb3d` ray slab test of the spec §6 set, `RayCast3d.aabb_intersection_at` with `-prod -nocache`, best of 9, Apple M4, 2026-11-12. The same with and without assembly (the test has no square root).
+
+| Operation | ms |
+|---|---|
+| 1 ray × 1M boxes | 5.7–7.1 |
+| 1M rays × 1 box (a fifth of them parallel to the y–z plane) | 5.8–7.8 |
+
+Not vectorised: each box is one out-of-line call (the function returns `?f32`), with scalar arithmetic and branch-free selects for Rust's NaN-ignoring `max`/`min`. Revisit with Phase 9's picking benchmarks.

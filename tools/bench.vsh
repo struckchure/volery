@@ -9,7 +9,8 @@
 // set, SIMD-layout types against the generic f32 types), math-spike
 // (math/bench, T1), math-asm
 // (math/bench/asm.v, T5a: built twice, with assembly and with
-// `-d volery_scalar_math`). Every suite builds with `-prod -nocache`. The
+// `-d volery_scalar_math`), shape (shape/bench/raycast.v, T17: the `Aabb3d`
+// ray slab test, built with and without assembly). Every suite builds with `-prod -nocache`. The
 // binaries go to .cache/bench/.
 import os
 
@@ -20,11 +21,13 @@ const suites = {
 	'math-spike': 'math/bench/generic_spike.v'
 	'math-asm':   'math/bench/asm.v'
 	'math':       'math/bench/math.v'
+	'shape':      'shape/bench/raycast.v'
 }
 
 // Suites built and run once per flag set.
 const variants = {
 	'math-asm': [[]string{}, ['-d', 'volery_scalar_math']]
+	'shape':    [[]string{}, ['-d', 'volery_scalar_math']]
 }
 
 fn main() {
