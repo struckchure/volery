@@ -1,7 +1,7 @@
 import math
-import volery.pkg.math as vmath
-import volery.pkg.log as vlog
-import volery.pkg.ecs
+import volery.math as vmath
+import volery.log as vlog
+import volery.ecs
 
 @[ecs.Bundle]
 struct Player {

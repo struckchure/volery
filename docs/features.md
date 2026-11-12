@@ -14,13 +14,13 @@ Bevy turns parts of the engine on and off with Cargo features. Volery does the s
 |---|---|---|
 | `-d volery_headless` | No window, input or platform layer: the `sdl` backend, clipboard and default font are left out | building without `default_platform` / `bevy_winit` |
 | `-d volery_single_threaded` | No worker threads; jobs run inline in spawn order (D12) | building without `multi_threaded` |
-| `-d volery_scalar_math` | No inline assembly in `volery.pkg.math`: pure V everywhere (D20, Principle 7). Today that switches `libm`'s `sqrtf`, `sqrt` (arm64 `fsqrt`, amd64 `sqrtss`/`sqrtsd`) and `fmaf`, `fma` (arm64 `fmadd`) to their pure-V versions, which give the same bits apart from NaN payloads (`math/libm/README.md`). tcc and msvc builds always use pure V | glam's `scalar-math` |
-| `-d volery_log_max_info` | `volery.pkg.log` drops debug and trace records at compile time: `debug`, `trace`, their `*_once` forms and `enabled(.debug)` / `enabled(.trace)` become constant no-ops, so code guarded by `if log.enabled(.debug) {}` is compiled out. Message arguments outside such a guard are still built, because V has no lazy formatting (`log/README.md`) | the `tracing` / `log` crates' `max_level_info` / `release_max_level_info` features |
+| `-d volery_scalar_math` | No inline assembly in `volery.math`: pure V everywhere (D20, Principle 7). Today that switches `libm`'s `sqrtf`, `sqrt` (arm64 `fsqrt`, amd64 `sqrtss`/`sqrtsd`) and `fmaf`, `fma` (arm64 `fmadd`) to their pure-V versions, which give the same bits apart from NaN payloads (`math/libm/README.md`). tcc and msvc builds always use pure V | glam's `scalar-math` |
+| `-d volery_log_max_info` | `volery.log` drops debug and trace records at compile time: `debug`, `trace`, their `*_once` forms and `enabled(.debug)` / `enabled(.trace)` become constant no-ops, so code guarded by `if log.enabled(.debug) {}` is compiled out. Message arguments outside such a guard are still built, because V has no lazy formatting (`log/README.md`) | the `tracing` / `log` crates' `max_level_info` / `release_max_level_info` features |
 | `-d volery_track_location` | Source locations for spawns and change detection | `track_location` |
 
 ## Release builds
 
-Build release binaries with `v -prod -nocache`. By default V compiles each imported module once into a cached object file and links it. Calls into another module's non-generic functions then cross object files, and clang cannot inline them. Those functions include every method of `volery.pkg.math`'s SIMD-layout types (`Vec3A`, `Vec4`, `Quat`, `Mat4`, …) and the `libm` functions with assembly. Measured in T5b (math/README.md), the SIMD-layout operations ran 1.1–4.1× slower that way, and at parity with the generic code under `-nocache`. `tools/bench.vsh` builds every benchmark this way. Debug builds keep the cache, for faster rebuilds.
+Build release binaries with `v -prod -nocache`. By default V compiles each imported module once into a cached object file and links it. Calls into another module's non-generic functions then cross object files, and clang cannot inline them. Those functions include every method of `volery.math`'s SIMD-layout types (`Vec3A`, `Vec4`, `Quat`, `Mat4`, …) and the `libm` functions with assembly. Measured in T5b (math/README.md), the SIMD-layout operations ran 1.1–4.1× slower that way, and at parity with the generic code under `-nocache`. `tools/bench.vsh` builds every benchmark this way. Debug builds keep the cache, for faster rebuilds.
 
 ## How a flag removes a module
 
@@ -30,7 +30,7 @@ V accepts imports inside `$if` blocks, and a module imported only under a false 
 module volery
 
 $if !volery_no_pbr ? {
-	import volery.pkg.pbr
+	import volery.pbr
 }
 ```
 
@@ -95,7 +95,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `bevy_curve` | on | `-d volery_no_curve` | Provides mathematical curve functionality |
 | `bevy_debug_stepping` | off | `-d volery_debug_stepping` | Enable stepping-based debugging of Bevy systems |
 | `bevy_dev_tools` | off | `-d volery_dev_tools` | Provides a collection of developer tools |
-| `bevy_extract` | off | with `render` | Provides the ability to extract entities from an ECS main world to a sub world; Part of `volery.pkg.render`; Bevy gates it for custom renderers |
+| `bevy_extract` | off | with `render` | Provides the ability to extract entities from an ECS main world to a sub world; Part of `volery.render`; Bevy gates it for custom renderers |
 | `bevy_feathers` | off | `-d volery_feathers` | Feathers widget collection |
 | `bevy_gilrs` | on | `-d volery_no_gamepad` | Adds gamepad support; SDL3 gamepads replace gilrs (D2) |
 | `bevy_gizmos` | on | `-d volery_no_gizmos` | Adds support for gizmos |
@@ -107,7 +107,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `bevy_log` | on | `-d volery_no_log` | Enable integration with `tracing` and `log` |
 | `bevy_material` | on | `-d volery_no_material` | Provides materials |
 | `bevy_mesh` | on | `-d volery_no_mesh` | Provides a mesh format and some primitive meshing routines |
-| `bevy_mikktspace` | on | `-d volery_no_mikktspace` | Provides vertex tangent generation for use with bevy_mesh; Tangent generation lives inside `volery.pkg.mesh` |
+| `bevy_mikktspace` | on | `-d volery_no_mikktspace` | Provides vertex tangent generation for use with bevy_mesh; Tangent generation lives inside `volery.mesh` |
 | `bevy_pbr` | on | `-d volery_no_pbr` | Adds PBR rendering |
 | `bevy_picking` | on | `-d volery_no_picking` | Provides picking functionality without any backend; Same flag as the `picking` collection |
 | `bevy_post_process` | on | `-d volery_no_post_process` | Provides post process effects such as depth of field, bloom, chromatic aberration |
@@ -126,7 +126,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `bevy_ui_render` | on | `-d volery_no_ui_render` | Provides rendering functionality for bevy_ui |
 | `bevy_ui_widgets` | on | `-d volery_no_ui_widgets` | Headless widget collection for Bevy UI |
 | `bevy_window` | on | `-d volery_no_window` | Windowing layer |
-| `bevy_winit` | on | `-d volery_headless` | winit window and input backend; The SDL3 backend (`volery.pkg.sdl`) replaces winit (D2) |
+| `bevy_winit` | on | `-d volery_headless` | winit window and input backend; The SDL3 backend (`volery.sdl`) replaces winit (D2) |
 | `bevy_world_serialization` | on | `-d volery_no_world_serialization` | Provides ECS serialization functionality |
 | `bluenoise_texture` | off | `-d volery_bluenoise_texture` | Include spatio-temporal blue noise KTX2 file used by generated environment maps, Solari and atmosphere |
 | `bmp` | off | `-d volery_bmp` | BMP image format support |
@@ -156,7 +156,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `gestures` | off | always on | Gestures support; Part of the `sdl` backend (macOS and iOS only, as in Bevy) |
 | `ghost_nodes` | off | `-d volery_ghost_nodes` | Experimental support for nodes that are ignored for UI layouting |
 | `gif` | off | `-d volery_gif` | GIF image format support |
-| `glam_assert` | off | `-d volery_math_assert` | Enable assertions to check the validity of parameters passed to glam; Parameter checks in `volery.pkg.math` |
+| `glam_assert` | off | `-d volery_math_assert` | Enable assertions to check the validity of parameters passed to glam; Parameter checks in `volery.math` |
 | `gltf_animation` | on | `-d volery_no_gltf_animation` | Enable glTF animation loading |
 | `hdr` | on | `-d volery_no_hdr` | HDR image format support |
 | `hotpatching` | off | n/a | Enable hotpatching of Bevy systems; V `-live` / `@[live]` replaces subsecond |

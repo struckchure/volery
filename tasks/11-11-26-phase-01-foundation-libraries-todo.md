@@ -1,7 +1,5 @@
 # Phase 1 tasks
 
-> **2026-11-12:** the modules moved under `pkg/` (D4 amendment): file paths below such as `math/vec2.v` are now `pkg/math/vec2.v`, and imports are `volery.pkg.<module>`.
-
 Plan: [tasks/11-11-26-phase-01-foundation-libraries-plan.md](11-11-26-phase-01-foundation-libraries-plan.md) · Spec: [docs/phases/phase-01-foundation-libraries.md](../docs/phases/phase-01-foundation-libraries.md)
 
 Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files, M = 3–5 files. Upstream paths: glam = `~/.cargo/registry/src/*/glam-0.33.12`, Bevy = `.ref/bevy/crates`.
@@ -29,7 +27,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 
 ### T1b: Pure-V libm (musl port) and `ops` on top of it
 
-**Description:** Roadmap Principle 7: no C in `volery.pkg.math`. Port the musl functions glam and Bevy use from Rust's `libm` crate 0.2.16 (MIT) to V as `volery.pkg.math.libm`, f32 and f64, then route `volery.pkg.math.ops` and the generic helpers (`scalar.c.v`) through it instead of `math.h`.
+**Description:** Roadmap Principle 7: no C in `volery.math`. Port the musl functions glam and Bevy use from Rust's `libm` crate 0.2.16 (MIT) to V as `volery.math.libm`, f32 and f64, then route `volery.math.ops` and the generic helpers (`scalar.c.v`) through it instead of `math.h`.
 
 **Acceptance criteria:**
 - [x] f32: `sqrtf`, `fabsf`, `floorf`, `ceilf`, `truncf`, `roundf`, `copysignf`, `fmodf`, `fmaf`, `sinf`, `cosf`, `sincosf`, `tanf`, `asinf`, `acosf`, `atanf`, `atan2f`, `sinhf`, `coshf`, `tanhf`, `asinhf`, `acoshf`, `atanhf`, `expf`, `exp2f`, `expm1f`, `logf`, `log2f`, `log10f`, `log1pf`, `powf`, `cbrtf`, `hypotf`; f64: the same set without the `f` suffix where glam's f64 types or Bevy need them
@@ -259,7 +257,7 @@ Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files
 - [ ] `tools/linux.vsh --amd64` (blocked locally by OrbStack DNS, see T5a; CI's Linux job is amd64)
 
 **Dependencies:** T6a
-**Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/affine3_ext.v`, `math/proj/proj.v`, `math/dproj/dproj.v` (submodules over `volery.pkg.math.camera`, which imports `math`), tests
+**Files:** `math/isometry.v`, `math/rect.v`, `math/compass.v`, `math/aspect_ratio.v`, `math/affine3_ext.v`, `math/proj/proj.v`, `math/dproj/dproj.v` (submodules over `volery.math.camera`, which imports `math`), tests
 **Size:** M
 
 ## Checkpoint B: `math` done (gate A1)

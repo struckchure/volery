@@ -4,7 +4,7 @@
 // bare `geninfer__pick` / `geninfer__at` and the C compiler rejects it
 // (V 0.5.2 fe88363). An `if x := f(…)` guard fails the same way. Explicit
 // type arguments (`geninfer.pick[f32](…)`) or assigning the result first
-// work. Found in T10a (volery.pkg.curve: `curve.sample(c, t) == none`).
+// work. Found in T10a (volery.curve: `curve.sample(c, t) == none`).
 module main
 
 import geninfer

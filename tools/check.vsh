@@ -127,17 +127,12 @@ fn allowlist() !map[string][]string {
 	return rules
 }
 
-// owner returns the top-level module a file belongs to: modules live under
-// pkg/, so `pkg/render/gpu/a.v` → `render`, `pkg/sys/sokol_gfx/a.v` →
-// `sys.sokol_gfx`; root files → `volery`; anything else outside pkg/ (tools,
-// examples) → its top directory.
+// owner returns the top-level module a file belongs to: `render/gpu/a.v` →
+// `render`, `sys/sokol_gfx/a.v` → `sys.sokol_gfx`, root files → `volery`.
 fn owner(path string) string {
-	mut parts := rel(path).split('/')
+	parts := rel(path).split('/')
 	if parts.len == 1 {
 		return 'volery'
-	}
-	if parts[0] == 'pkg' && parts.len > 2 {
-		parts = parts[1..].clone()
 	}
 	if parts[0] == 'sys' && parts.len > 2 {
 		return 'sys.' + parts[1]
@@ -164,13 +159,13 @@ fn check_imports(files []string) bool {
 				continue
 			}
 			path := t.all_after('import ').all_before(' ').trim_space()
-			if path.starts_with('volery.pkg.sys.') && path !in rules {
+			if path.starts_with('volery.sys.') && path !in rules {
 				eprintln('FAIL imports: ${r}:${i + 1}: `${path}` is not in the allowlist in docs/modules.md')
 				ok = false
 				continue
 			}
 			allowed := rules[path] or { continue }
-			if me !in allowed && 'sys.' + path.all_after('volery.pkg.sys.') != me {
+			if me !in allowed && 'sys.' + path.all_after('volery.sys.') != me {
 				eprintln('FAIL imports: ${r}:${i + 1}: `${me}` may not import `${path}` (allowed: ${allowed.join(', ')})')
 				ok = false
 			}
@@ -243,21 +238,21 @@ fn check_tests(files []string) bool {
 }
 
 // cc_test_dirs build their tests with cc rather than V's default tcc. Two
-// reasons: the assembly in volery.pkg.math.libm only builds with cc (under tcc
+// reasons: the assembly in volery.math.libm only builds with cc (under tcc
 // libm falls back to pure V), and V 0.5.2 emits C that tcc rejects for
 // method calls on `@[aligned]` structs, after which it regenerates the file
-// for cc anyway (every module that imports volery.pkg.math compiles those
+// for cc anyway (every module that imports volery.math compiles those
 // structs). Measured on the M4 with VJOBS=10 (T5b): `v -W test math`
 // 120 s by default, 72 s with `-cc cc`. A directory's subdirectories count.
-// `color`'s palette tests import `volery.pkg.color` as a cached module, and only
+// `color`'s palette tests import `volery.color` as a cached module, and only
 // a cc build links it the way programs do (T13b found a missing generic
 // instance that the default build did not).
-const cc_test_dirs = ['pkg/math', 'pkg/shape', 'pkg/curve', 'pkg/color']
+const cc_test_dirs = ['math', 'shape', 'curve', 'color']
 
 // no_asm_test_dirs run their tests a second time with
 // `-d volery_scalar_math`, so the pure-V fallbacks of every assembly path
 // are tested too (roadmap Principle 7, docs/features.md).
-const no_asm_test_dirs = ['pkg/math', 'pkg/shape']
+const no_asm_test_dirs = ['math', 'shape']
 
 fn check_no_asm_tests(files []string) bool {
 	mut dirs := map[string]bool{}
@@ -289,7 +284,7 @@ fn under(dir string, roots []string) bool {
 	return false
 }
 
-// sdl3_installed reports whether pkg-config finds SDL3 (volery.pkg.sys.sdl3
+// sdl3_installed reports whether pkg-config finds SDL3 (volery.sys.sdl3
 // links it through #pkgconfig).
 fn sdl3_installed() bool {
 	return os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0
@@ -298,13 +293,13 @@ fn sdl3_installed() bool {
 // needs_sdl3 reports whether a test directory is the SDL3 binding or
 // imports it.
 fn needs_sdl3(dir string) bool {
-	if rel(dir) == 'pkg/sys/sdl3' {
+	if rel(dir) == 'sys/sdl3' {
 		return true
 	}
 	for f in os.ls(dir) or { []string{} } {
 		if f.ends_with('.v') {
 			text := os.read_file(os.join_path(dir, f)) or { '' }
-			if text.contains('import volery.pkg.sys.sdl3') {
+			if text.contains('import volery.sys.sdl3') {
 				return true
 			}
 		}

@@ -1,13 +1,12 @@
 # Module map
 
-Settles decision D4. One V module per Bevy crate, named after the crate without `bevy_`, in `pkg/<name>/` and imported as `volery.pkg.<name>`. A module directory is created by the phase that first needs it.
+Settles decision D4. One V module per Bevy crate, named after the crate without `bevy_`, imported as `volery.<name>`. A module directory is created by the phase that first needs it.
 
 ## Layout rules
 
-- **Every engine module lives under `pkg/`** (`pkg/math/`, `pkg/sys/sokol_gfx/`, …) and is imported as `volery.pkg.<name>`, so the repository root keeps only the root module `volery.v`, docs, tools, spikes, examples and third-party code (moved 2026-11-12, at the user's request, to keep the root readable). V has no re-exports, and a module's path follows its directories, so `volery.v` cannot shorten this to `volery.<name>`; a file can alias an import instead: `import volery.pkg.math as vmath`.
 - The repository root is the `volery` module root. There is **no `v.mod` at the root**: with one, every plain `import` inside the repo resolves against the repo first, so Volery's `math`, `time`, `log`, `image` and `clipboard` would hide vlib's modules of the same name (verified on V 0.5.2 `fe88363`). `tools/check.vsh` fails if a root `v.mod` appears.
 - Without a `v.mod`, V finds `volery.*` modules through the directory name, so **the repository must be checked out in a directory named `volery`** (GitHub Actions does this by default). User projects outside the repo reach it through `VMODULES` or `~/.vmodules/volery`.
-- Inside Volery and in user code, `import math` means vlib and `import volery.pkg.math` means Volery. A file that needs both aliases the vlib one: `import math as stdmath`.
+- Inside Volery and in user code, `import math` means vlib and `import volery.math` means Volery. A file that needs both aliases the vlib one: `import math as stdmath`.
 - V has no re-exports, so there is no prelude. Users import the modules they use. The root module `volery` (`volery.v`) holds only the plugin groups.
 
 ## Modules by phase
@@ -52,21 +51,21 @@ If T12 adopts `vlang/sdl`, whose module is also named `sdl`, T12 checks that our
 
 | Module | Holds |
 |---|---|
-| `volery.pkg.math.libm` | f32 and f64 transcendentals, sqrt and fma (hardware instructions where measured faster, T5a) |
-| `volery.pkg.math.ops` | Bevy's `ops` |
-| `volery.pkg.math.camera` | glam's `camera` / `dcamera` |
-| `volery.pkg.math.proj`, `volery.pkg.math.dproj` | Bevy's `proj` / `dproj` |
-| `volery.pkg.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
+| `volery.math.libm` | f32 and f64 transcendentals, sqrt and fma (hardware instructions where measured faster, T5a) |
+| `volery.math.ops` | Bevy's `ops` |
+| `volery.math.camera` | glam's `camera` / `dcamera` |
+| `volery.math.proj`, `volery.math.dproj` | Bevy's `proj` / `dproj` |
+| `volery.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
 
-Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../pkg/math/README.md) (and [`libm`](../pkg/math/libm/README.md)), [`shape`](../pkg/shape/README.md), [`curve`](../pkg/curve/README.md), [`color`](../pkg/color/README.md), [`log`](../pkg/log/README.md), [`time`](../pkg/time/README.md), [`platform`](../pkg/platform/README.md), [`utils`](../pkg/utils/README.md).
+Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../math/README.md) (and [`libm`](../math/libm/README.md)), [`shape`](../shape/README.md), [`curve`](../curve/README.md), [`color`](../color/README.md), [`log`](../log/README.md), [`time`](../time/README.md), [`platform`](../platform/README.md), [`utils`](../utils/README.md).
 
 ## C binding allowlist
 
-Raw C bindings live in `volery.pkg.sys.<lib>` (or, for an adopted third-party V binding, under its own module name). Only the listed modules may import them (roadmap Principle 4). `tools/check.vsh` reads the table below and fails on any other importer; `spikes/` and `testdata/` directories are exempt. An importer listed as `render` also covers its submodules (`render.*`).
+Raw C bindings live in `volery.sys.<lib>` (or, for an adopted third-party V binding, under its own module name). Only the listed modules may import them (roadmap Principle 4). `tools/check.vsh` reads the table below and fails on any other importer; `spikes/` and `testdata/` directories are exempt. An importer listed as `render` also covers its submodules (`render.*`).
 
 <!-- allowlist:start -->
 | Import path | Allowed importers |
 |---|---|
-| `volery.pkg.sys.sokol_gfx` | `render` |
-| `volery.pkg.sys.sdl3` | `sdl`, `audio` |
+| `volery.sys.sokol_gfx` | `render` |
+| `volery.sys.sdl3` | `sdl`, `audio` |
 <!-- allowlist:end -->

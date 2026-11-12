@@ -1,7 +1,5 @@
 # Implementation Plan: Phase 1 — Foundation libraries
 
-> **2026-11-12:** the modules moved under `pkg/` (D4 amendment): file paths below such as `math/vec2.v` are now `pkg/math/vec2.v`, and imports are `volery.pkg.<module>`.
-
 > **Spec:** [docs/phases/phase-01-foundation-libraries.md](../docs/phases/phase-01-foundation-libraries.md) (approved 2026-11-11)
 > **Task details:** [tasks/11-11-26-phase-01-foundation-libraries-todo.md](11-11-26-phase-01-foundation-libraries-todo.md). Task ids match the spec (T1–T17); spec tasks too large for one session are split with letter suffixes (T2a, T2b, …). A spec task is ticked in the spec once all its parts are done.
 
@@ -17,7 +15,7 @@ Phase 1 builds the pure-V libraries the rest of Volery uses: `math` (glam 0.33 a
 - **Full glam API per enabled type**, with glam's tests (decided 2026-11-11).
 - **Pure V (roadmap Principle 7, decided 2026-11-11).** No C calls: transcendentals are a pure-V port of musl's libm (T1b); the eight SIMD-layout types are plain V that clang vectorises (measured as fast as hand NEON); `raw` inline assembly only for single register instructions (sqrt, arm64 fma) and kernels a benchmark shows faster, each with a pure-V fallback (`-d volery_scalar_math`).
 - **`curve` is complete in Phase 1** (decided 2026-11-11).
-- **Log targets are explicit** (`const log = vlog.target('volery.pkg.render')`), because V binds default arguments at the definition and `@MOD` is only the last part of the module path.
+- **Log targets are explicit** (`const log = vlog.target('volery.render')`), because V binds default arguments at the definition and `@MOD` is only the last part of the module path.
 
 ## Definition of done (every task)
 
