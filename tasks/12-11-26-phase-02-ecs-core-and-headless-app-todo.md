@@ -264,13 +264,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Deferred world changes per D10, applied by the caller (sync points arrive in T10b).
 
 **Acceptance criteria:**
-- [ ] `Commands` param over one scanned queue; `spawn`, `spawn_empty`, `entity(e)`, `insert_resource`, `insert_resource_if_neq`, `remove_resource`, `despawn_all[F]`, `despawn_all_where`, `queue(fn (mut w World))`; `EntityCommands` `insert`, `insert_if`, `insert_if_new`, `insert_if_new_and`, `insert_if_neq` and `try_` forms, `remove`, `remove_by_id`, `despawn`, `id()`, `entry[T]()` (`or_insert`, `or_default`, `and_modify`, `or_from_world`)
-- [ ] Consecutive commands on one entity merge (one archetype move); ids reserved at queue time; a command on a missing entity sends an `EcsError` to the handler (despawn of a missing entity at warn severity) instead of panicking (D8)
-- [ ] A standalone `CommandQueue` (`apply(mut w)`, `append`) and `Commands` over it; `World.flush()` / `apply_deferred` for a system's queue
-- [ ] 13 tests (`system/commands/mod.rs` 11, `world/command_queue.rs` 1, `system/mod.rs` 1); spike: the D10 command tests
+- [x] `Commands` param over one scanned queue; `spawn`, `spawn_empty`, `entity(e)`, `insert_resource`, `insert_resource_if_neq`, `remove_resource`, `despawn_all[F]`, `despawn_all_where`, `queue(fn (mut w World))`; `EntityCommands` `insert`, `insert_if`, `insert_if_new`, `insert_if_new_and`, `insert_if_neq` and `try_` forms, `remove`, `remove_by_id`, `despawn`, `id()`, `entry[T]()` (`or_insert`, `or_default`, `and_modify`, `or_from_world`)
+- [x] Consecutive commands on one entity merge (one archetype move); ids reserved at queue time; a command on a missing entity sends an `EcsError` to the handler (despawn of a missing entity at warn severity) instead of panicking (D8)
+- [x] A standalone `CommandQueue` (`apply(mut w)`, `append`) and `Commands` over it; `World.flush()` / `apply_deferred` for a system's queue
+- [x] 17 tests (`system/commands/mod.rs` 11, `system/system_param.rs` 3, `world/command_queue.rs` 1, `system/mod.rs` 1, `system/system.rs` 1); spike: the D10 command tests
 
 **Verification:**
-- [ ] `v -W test ecs`
+- [x] `v -W test ecs`
 
 **Dependencies:** T7c
 **Files:** `ecs/commands.v`, `ecs/command_queue.v`, `ecs/commands_test.v`

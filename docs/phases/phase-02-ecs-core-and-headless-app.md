@@ -272,7 +272,7 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T5 — Queries**: `QueryPlan`, terms, access sets and conflicts, `get`, `single`, `iter`, `iter_many`, chunks, `each`, two-level cursor; query tests.
 - [x] **T6 — Change detection**: ticks, `Ref`, `Mut`, `Added`, `Changed`, tick clamping, resource ticks; `change_detection/mod.rs` tests and the spike's D9 tests.
 - [x] **T7 — Systems and params**: `SystemParam`, `ecs.system[T]`, `Res`, `ResMut`, `Single`, `Populated`, `WorldAccess`, param groups, `@[optional]`, `run_system_once`, `EcsError` / `Skipped` and the default handler; param and system tests.
-- [ ] **T8 — Commands**: command queue in scanned memory, merged chains, entity commands, `queue`; `system/commands/mod.rs`, `world/command_queue.rs` tests.
+- [x] **T8 — Commands**: command queue in scanned memory, merged chains, entity commands, `queue`; `system/commands/mod.rs`, `world/command_queue.rs` tests.
 - [ ] **T9 — Messages**: `Messages[T]`, reader, writer, mutator, update system; `message/*.rs` tests.
 - [ ] **T10 — Schedules**: labels, sets, `before` / `after` / `chain` / `configure_sets`, topological sort, sync points, cycle errors, single-threaded executor, `Schedules`; schedule tests.
 - [ ] **T11 — App**: `App`, `Plugin`, `PluginGroup`, `Main` / `FixedMain` order resources, `ScheduleRunnerPlugin`, `AppExit`, `FrameCountPlugin`, `PanicHandlerPlugin`, `TerminalCtrlCHandlerPlugin`; `app.rs`, `plugin_group.rs` tests.

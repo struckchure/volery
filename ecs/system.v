@@ -88,8 +88,8 @@ pub fn (mut s BoxedSystem) run(mut w World) ! {
 
 // apply_deferred applies the system's queued commands, if it has any.
 pub fn (mut s BoxedSystem) apply_deferred(mut w World) {
-	if f := s.apply_fn {
-		f(mut w)
+	for mut q in s.meta.queues {
+		q.apply(mut w)
 	}
 }
 

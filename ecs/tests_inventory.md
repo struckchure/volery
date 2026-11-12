@@ -1090,23 +1090,23 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 
 | Test | Line | Phase | Task | Done | Note |
 |---|---|---|---|---|---|
-| `entity_commands_entry` | 2549 | 2 | T8 | [ ] | spec gap: EntityCommands entry API (or_insert, and_modify) |
-| `commands` | 2601 | 2 | T8 | [ ] | double despawn warns (error), not panic; Commands over own queue |
-| `insert_components` | 2652 | 2 | T8 | [ ] | spec gap: insert_if, insert_if_new(_and), try_ variants |
-| `insert_component_if_not_equal` | 2691 | 2 | T8 | [ ] | spec gap: insert_if_neq; uses clear_trackers |
+| `entity_commands_entry` | 2549 | 2 | T8 | [x] | spec gap: EntityCommands entry API (or_insert, and_modify) |
+| `commands` | 2601 | 2 | T8 | [x] | double despawn warns (error), not panic; Commands over own queue |
+| `insert_components` | 2652 | 2 | T8 | [x] | spec gap: insert_if, insert_if_new(_and), try_ variants |
+| `insert_component_if_not_equal` | 2691 | 2 | T8 | [x] | spec gap: insert_if_neq; uses clear_trackers |
 | `insert_component_if_not_equal_tracks_caller` | 2749 | 3 |  |  | changed_by locations (track_location) |
-| `remove_components` | 2789 | 2 | T8 | [ ] | adapted: drop-count asserts removed; sparse and table removal |
-| `remove_components_by_id` | 2835 | 2 | T8 | [ ] | spec gap: remove_by_id(ComponentId); adapted: no drop counts |
-| `remove_resources` | 2888 | 2 | T8 | [ ] | Commands insert/remove_resource |
-| `insert_resource_if_not_equal` | 2912 | 2 | T8 | [ ] | spec gap: insert_resource_if_neq, is_resource_added/changed |
+| `remove_components` | 2789 | 2 | T8 | [x] | adapted: drop-count asserts removed; sparse and table removal |
+| `remove_components_by_id` | 2835 | 2 | T8 | [x] | spec gap: remove_by_id(ComponentId); adapted: no drop counts |
+| `remove_resources` | 2888 | 2 | T8 | [x] | Commands insert/remove_resource |
+| `insert_resource_if_not_equal` | 2912 | 2 | T8 | [x] | spec gap: insert_resource_if_neq, is_resource_added/changed |
 | `insert_resource_if_not_equal_tracks_caller` | 2953 | 3 |  |  | changed_by locations (track_location) |
 | `remove_component_with_required_components` | 3017 | 3 |  |  | required components (remove_with_requires) |
 | `unregister_system_cached_commands` | 3053 | 3 |  |  | cached one-shot systems |
 | `test_commands_are_send_and_sync` | 3075 | n/a |  |  | Send/Sync trait check |
-| `append` | 3081 | 2 | T8 | [ ] | spec gap: CommandQueue.append |
+| `append` | 3081 | 2 | T8 | [x] | spec gap: CommandQueue.append |
 | `track_spawn_ticks` | 3100 | 3 |  |  | spawn ticks (Spawned / SpawnDetails) |
-| `despawn_all_command_despawns` | 3113 | 2 | T8 | [ ] | Commands.despawn_all with Or filter |
-| `despawn_all_where_command_checks` | 3144 | 2 | T8 | [ ] | spec gap: despawn_all_where with predicate |
+| `despawn_all_command_despawns` | 3113 | 2 | T8 | [x] | Commands.despawn_all with Or filter |
+| `despawn_all_where_command_checks` | 3144 | 2 | T8 | [x] | spec gap: despawn_all_where with predicate |
 
 ## `system/function_system.rs`
 
@@ -1189,7 +1189,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `long_life_test` | 1438 | n/a |  |  | lifetimes ('w data outliving state) |
 | `immutable_mut_test` | 1476 | 2 | T7a | [x] | iter and iter_mut on a mut query |
 | `convert_mut_to_immut` | 1501 | n/a |  |  | as_readonly type conversion; mut: section decides access |
-| `commands_param_set` | 1639 | 2 | T8 | [ ] | adapted: two Commands fields instead of ParamSet |
+| `commands_param_set` | 1639 | 2 | T8 | [x] | adapted: two Commands fields instead of ParamSet |
 | `into_iter_impl` | 1658 | 2 | T7a | [x] | iter_mut writes then iter reads |
 | `assert_system_does_not_conflict` | 1674 | 2 | T7a | [x] | panics B0001; same component written twice in one query |
 | `assert_world_and_entity_mut_system_does_conflict_first` | 1681 | 3 |  |  | EntityMut query term |
@@ -1229,7 +1229,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 |---|---|---|---|---|---|
 | `run_system_once` | 415 | 3 |  |  | In input and system output (run_system_once_with) |
 | `run_two_systems` | 438 | 2 | T7c | [x] | run_system_once twice |
-| `command_processing` | 456 | 2 | T8 | [ ] | run_system_once applies commands |
+| `command_processing` | 456 | 2 | T8 | [x] | run_system_once applies commands |
 | `non_send` | 464 | n/a |  |  | NonSend; main-thread flag replaces (Phase 3) |
 | `run_system_once_invalid_params` | 477 | 2 | T7c | [x] | error instead of panic: missing Res, "Resource does not exist" |
 
@@ -1266,8 +1266,8 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `missing_resource_error` | 3132 | 2 | T7c | [x] | panics: missing Res fails param validation |
 | `missing_message_error` | 3146 | 2 | T9 | [ ] | panics: MessageReader without add_message |
 | `test_exclusive_system_params` | 3161 | 2 | T7a | [x] | WorldAccess in mut: with local state field |
-| `mutable_world_conflicts_with_commands_first` | 3187 | 2 | T8 | [ ] | panics: WorldAccess with Commands rejected at init |
-| `mutable_world_conflicts_with_commands_second` | 3194 | 2 | T8 | [ ] | panics: WorldAccess with Commands rejected (other order) |
+| `mutable_world_conflicts_with_commands_first` | 3187 | 2 | T8 | [x] | panics: WorldAccess with Commands rejected at init |
+| `mutable_world_conflicts_with_commands_second` | 3194 | 2 | T8 | [x] | panics: WorldAccess with Commands rejected (other order) |
 | `mutable_world_conflicts_with_entities_first` | 3201 | n/a |  |  | &Entities metadata param; no V counterpart |
 | `mutable_world_conflicts_with_entities_second` | 3208 | n/a |  |  | &Entities metadata param; no V counterpart |
 | `mutable_world_conflicts_with_archetypes` | 3215 | n/a |  |  | &Archetypes metadata param; no V counterpart |
@@ -1284,7 +1284,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 | `mutable_world_conflicts_with_optional_query` | 3290 | 2 | T7a | [x] | panics B0002: WorldAccess with @[optional] Query |
 | `mutable_world_conflicts_with_query` | 3299 | 2 | T7a | [x] | panics B0002: WorldAccess with Query |
 | `mutable_world_conflicts_with_empty_query` | 3308 | 2 | T7a | [x] | panics B0002: WorldAccess with empty Query |
-| `metadata_readers_work` | 3314 | 2 | T8 | [ ] | adapted: read WorldAccess + Commands; drop DeferredWorld, metadata |
+| `metadata_readers_work` | 3314 | 2 | T8 | [x] | adapted: read WorldAccess + Commands; drop DeferredWorld, metadata |
 | `query_and_query_state_works` | 3341 | n/a |  |  | &mut QueryState as param; no V counterpart |
 | `exclusive_systems_are_non_send` | 3355 | n/a |  |  | is_send on exclusive systems; NonSend flag |
 
@@ -1329,7 +1329,7 @@ Every `#[test]` in Bevy 0.20.1's `crates/bevy_ecs/src` (1022), classified on 202
 |---|---|---|---|---|---|
 | `test_command_queue_inner_drop` | 423 | n/a |  |  | Drop counting; V has no destructors |
 | `test_command_queue_inner_drop_early` | 445 | n/a |  |  | Drop on early queue drop; no destructors |
-| `test_command_queue_inner` | 477 | 2 | T8 | [ ] | adapted: queue(fn (mut w World)) instead of Command trait |
+| `test_command_queue_inner` | 477 | 2 | T8 | [x] | adapted: queue(fn (mut w World)) instead of Command trait |
 | `test_command_queue_inner_panic_safe_panic` | 508 | n/a |  |  | catch_unwind after panicking command; D8 panics fatal |
 | `test_command_queue_inner_panic_safe_handled` | 530 | 3 |  |  | FallbackErrorHandler; failing command returns error, not panic |
 | `test_command_queue_inner_nested_panic_safe_panic` | 563 | n/a |  |  | catch_unwind nested flush; D8 panics fatal |

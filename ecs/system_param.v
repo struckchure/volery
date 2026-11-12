@@ -31,6 +31,8 @@ pub mut:
 	this_run u32
 	// has_deferred is set by params that queue work for later (`Commands`).
 	has_deferred bool
+	// queues are the command queues of the system's `Commands` params.
+	queues []&CommandQueue
 }
 
 // SystemParam is implemented by every param type.

@@ -21,6 +21,8 @@ mut:
 	// resource_entities maps a resource's component id to its entity.
 	resource_entities map[ComponentId]Entity
 	is_resource       ComponentId
+	// command_queue is the world's own queue (`commands()`).
+	command_queue &CommandQueue = &CommandQueue{}
 	// change_tick is the world's clock for change detection (D9). It starts
 	// at 1, as Bevy's does; `last_change_tick` at 0.
 	change_tick      u32 = 1
@@ -172,8 +174,10 @@ fn (mut w World) place(e Entity, arch_id ArchetypeId) {
 // of `info` are added, cached as an edge.
 fn (mut w World) insert_target(from ArchetypeId, info &BundleInfo) ArchetypeId {
 	arch := w.archetypes.get(from)
-	if to := arch.insert_edge(info.id) {
-		return to
+	if info.id >= 0 {
+		if to := arch.insert_edge(info.id) {
+			return to
+		}
 	}
 	ids := sorted_union(arch.components, info.sorted)
 	to := if ids.len == arch.components.len {
@@ -181,7 +185,9 @@ fn (mut w World) insert_target(from ArchetypeId, info &BundleInfo) ArchetypeId {
 	} else {
 		w.archetypes.get_id_or_insert(ids, &w.components, mut w.tables)
 	}
-	w.archetypes.get_mut(from).set_insert_edge(info.id, to)
+	if info.id >= 0 {
+		w.archetypes.get_mut(from).set_insert_edge(info.id, to)
+	}
 	return to
 }
 
