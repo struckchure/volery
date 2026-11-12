@@ -156,9 +156,7 @@ mut:
 // `App::add_message` calls).
 pub fn (mut w World) add_message[M]() {
 	id := w.init_resource[Messages[M]]()
-	w.init_resource[MessageRegistry]()
-	mut reg := w.resource_mut[MessageRegistry]()
-	mut r := reg.bypass()
+	mut r := w.message_registry()
 	if r.updates.any(it.id == id) {
 		return
 	}
@@ -188,8 +186,7 @@ pub fn (mut w World) write_message[M](message M) ?int {
 // changed since `last_change_tick`, or that was updated last time (so its
 // old buffer is flushed), as Bevy's `run_updates` does.
 pub fn (mut w World) update_messages(last_change_tick u32) {
-	mut reg := w.get_resource_mut[MessageRegistry]() or { return }
-	mut r := reg.bypass()
+	mut r := w.get_message_registry() or { return }
 	for mut rm in r.updates {
 		e := w.resource_entities[rm.id] or { continue }
 		ticks := w.ticks_by_id(e, rm.id) or { continue }
@@ -207,7 +204,7 @@ pub fn (mut w World) update_messages(last_change_tick u32) {
 
 // should_update_messages is Bevy's `message_update_condition`.
 pub fn (w &World) should_update_messages() bool {
-	r := w.get_resource[MessageRegistry]() or { return true }
+	r := w.get_message_registry() or { return true }
 	return r.should_update in [.always, .ready]
 }
 
@@ -222,10 +219,12 @@ mut:
 // run updates the messages.
 pub fn (mut s MessageUpdateSystem) run() ! {
 	mut w := s.world.get_mut()
+	// Bevy's run condition skips the whole system, so the tick only moves
+	// on when the buffers were updated.
 	if w.should_update_messages() {
 		w.update_messages(s.last_change_tick)
+		s.last_change_tick = w.change_tick
 	}
-	s.last_change_tick = w.change_tick
 }
 
 // SignalMessageUpdateSystem marks messages ready to update (Bevy's
@@ -406,4 +405,17 @@ pub fn (mut mm MessageMutator[M]) read() []&M {
 	}
 	mm.cursor.last_message_count = m.message_count
 	return out
+}
+
+// message_update_system returns `MessageUpdateSystem` as a system config,
+// for `First` (Bevy's `message_update_system`).
+pub fn message_update_system() SystemConfig {
+	return system(MessageUpdateSystem{})
+}
+
+// signal_message_update_system returns `SignalMessageUpdateSystem` as a
+// system config, for after `FixedMain` (Bevy's
+// `signal_message_update_system`).
+pub fn signal_message_update_system() SystemConfig {
+	return system(SignalMessageUpdateSystem{})
 }

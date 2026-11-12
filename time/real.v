@@ -47,16 +47,16 @@ pub fn (mut t Time[Real]) update_with_instant(instant platform.Instant) {
 }
 
 // startup returns when the clock started.
-pub fn (t Time[Real]) startup() platform.Instant {
+pub fn (t &Time[Real]) startup() platform.Instant {
 	return t.context.startup
 }
 
 // first_update returns the instant of the first update, if any.
-pub fn (t Time[Real]) first_update() ?platform.Instant {
+pub fn (t &Time[Real]) first_update() ?platform.Instant {
 	return t.context.first_update
 }
 
 // last_update returns the instant of the last update, if any.
-pub fn (t Time[Real]) last_update() ?platform.Instant {
+pub fn (t &Time[Real]) last_update() ?platform.Instant {
 	return t.context.last_update
 }

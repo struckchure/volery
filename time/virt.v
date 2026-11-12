@@ -29,7 +29,7 @@ pub fn new_virtual_time_from_max_delta(max_delta time.Duration) Time[Virtual] {
 }
 
 // max_delta returns the largest step one update can take.
-pub fn (t Time[Virtual]) max_delta() time.Duration {
+pub fn (t &Time[Virtual]) max_delta() time.Duration {
 	return t.context.max_delta
 }
 
@@ -42,23 +42,23 @@ pub fn (mut t Time[Virtual]) set_max_delta(max_delta time.Duration) {
 }
 
 // relative_speed returns the requested speed as f32 (1 is real time).
-pub fn (t Time[Virtual]) relative_speed() f32 {
+pub fn (t &Time[Virtual]) relative_speed() f32 {
 	return f32(t.context.relative_speed)
 }
 
 // relative_speed_f64 returns the requested speed as f64.
-pub fn (t Time[Virtual]) relative_speed_f64() f64 {
+pub fn (t &Time[Virtual]) relative_speed_f64() f64 {
 	return t.context.relative_speed
 }
 
 // effective_speed returns the speed the last update actually ran at, as
 // f32: 0 if paused, less than requested if `max_delta` clamped it.
-pub fn (t Time[Virtual]) effective_speed() f32 {
+pub fn (t &Time[Virtual]) effective_speed() f32 {
 	return f32(t.context.effective_speed)
 }
 
 // effective_speed_f64 returns the speed the last update actually ran at.
-pub fn (t Time[Virtual]) effective_speed_f64() f64 {
+pub fn (t &Time[Virtual]) effective_speed_f64() f64 {
 	return t.context.effective_speed
 }
 
@@ -96,12 +96,12 @@ pub fn (mut t Time[Virtual]) unpause() {
 }
 
 // is_paused reports whether the clock is set to pause (from the next update).
-pub fn (t Time[Virtual]) is_paused() bool {
+pub fn (t &Time[Virtual]) is_paused() bool {
 	return t.context.paused
 }
 
 // was_paused reports whether the last update ran paused (effective speed 0).
-pub fn (t Time[Virtual]) was_paused() bool {
+pub fn (t &Time[Virtual]) was_paused() bool {
 	return t.context.effective_speed == 0.0
 }
 

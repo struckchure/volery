@@ -14,7 +14,7 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | Phase | Modules |
 |---|---|
 | 1 | `math`, `shape`, `curve`, `color`, `utils`, `platform`, `log`, `time` |
-| 2 | `ecs`, `app` |
+| 2 | `ecs`, `app`; submodule `log.plugin` |
 | 3 | `tasks`, `state`, `transform`, `diagnostic` |
 | 4 | `reflect`, `asset`, `image`, `world_serialization`, `settings` |
 | 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader`, `mesh`, `camera`, `material`, `core_pipeline` |
@@ -56,6 +56,14 @@ If T12 adopts `vlang/sdl`, whose module is also named `sdl`, T12 checks that our
 | `volery.math.camera` | glam's `camera` / `dcamera` |
 | `volery.math.proj`, `volery.math.dproj` | Bevy's `proj` / `dproj` |
 | `volery.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
+
+## Submodules (Phase 2)
+
+| Module | Holds |
+|---|---|
+| `volery.log.plugin` | `LogPlugin`. `volery.log` cannot import `volery.app` (`app` imports `ecs`, which logs through `log`) |
+
+`TimePlugin` stays in `volery.time`, as in Bevy: `time` imports `app` and `ecs`, and neither imports `time`. The root module `volery` imports `app`, `time` and `log.plugin` for `MinimalPlugins` and `DefaultPlugins`.
 
 Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../math/README.md) (and [`libm`](../math/libm/README.md)), [`shape`](../shape/README.md), [`curve`](../curve/README.md), [`color`](../color/README.md), [`log`](../log/README.md), [`time`](../time/README.md), [`platform`](../platform/README.md), [`utils`](../utils/README.md).
 

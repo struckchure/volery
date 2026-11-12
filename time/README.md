@@ -1,6 +1,6 @@
 # volery.time
 
-Bevy 0.20's `bevy_time` (`crates/bevy_time`) without the App parts: the `Time[T]` clock, its contexts, `Timer`, `TimerMode`, `Stopwatch`, `TimeUpdateStrategy`, and the update logic of `time_system` and the fixed loop as functions that Phase 2's systems call. Spec: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.8.
+Bevy 0.20's `bevy_time` (`crates/bevy_time`): the `Time[T]` clock, its contexts, `Timer`, `TimerMode`, `Stopwatch`, `TimeUpdateStrategy`, the update logic of `time_system` and the fixed loop (Phase 1), and `TimePlugin`, which runs them in an App (Phase 2, T12). Specs: [Phase 1](../docs/phases/phase-01-foundation-libraries.md) §3.8, [Phase 2](../docs/phases/phase-02-ecs-core-and-headless-app.md).
 
 ```sh
 V_MACOS_V3_NO_FALLBACK=1 v -W test time
@@ -21,6 +21,7 @@ if t.tick(dt).just_finished() { /* … */ }
 | `real.v`, `virt.v`, `fixed.v` | The `Real`, `Virtual` and `Fixed` contexts and their methods; `update_virtual_time` |
 | `timer.v` | `Timer`, `TimerMode`, `Stopwatch`, `tick_timers` |
 | `strategy.v` | `TimeUpdateStrategy`, `update_time` (Bevy's `time_system`), `run_fixed_steps` (the clock side of `run_fixed_main_schedule`) |
+| `plugin.v` | `TimePlugin`, `TimeSystem` (Bevy's `time_system`, in `First`), `RunFixedMainSchedule` (Bevy's `run_fixed_main_schedule`, in `RunFixedMainLoop`), message gating |
 | `duration.v` | Rust's `Duration` conversions, exactly: `secs_f32`, `secs_f64`, `duration_from_secs_f32/f64`, `mul_f64`, saturating and checked arithmetic |
 
 ## Design
@@ -57,7 +58,9 @@ if t.tick(dt).just_finished() { /* … */ }
 - **Panics match Bevy's asserts and messages**: zero `max_delta`, timestep or wrap period; negative or non-finite speed or timestep; time moving backwards in `advance_to`; `Timer.remaining` when elapsed was set past the duration (Rust's `Duration` subtraction).
 - **Smaller range:** durations beyond ±292 years panic in the float conversions, where Rust's u64 seconds reach further.
 - **Logging:** the "delta time larger than maximum delta" message goes through `volery.log` at debug level under the target `volery.time`, as Bevy logs it with `debug!`.
-- **Not provided here (Phase 2):** `TimePlugin`, the `TimeSender` / `TimeReceiver` channels, run conditions (`on_timer`, …), delayed commands, and message-update gating. They need the App and ECS.
+- **`TimePlugin`** (T12) adds Bevy's resources and systems. `Time` is `Time[Empty]`. `TimeUpdateStrategy` is a sum type, so it is inserted with a cast: `a.insert_resource(vtime.TimeUpdateStrategy(vtime.ManualDuration{d}))` (without the cast, V infers `ManualDuration` as the resource type). Message gating is Bevy's: the registry starts `waiting`, `signal_message_update_system` runs in `FixedPostUpdate`, and buffers swap only after `FixedMain` ran.
+- **Getters take `&Time[T]`** (T12): a V bug miscompiles a value-receiver method of a generic struct instance called on a `Res[...].get()` result in user code (`time.get().delta()`), so `Time[T]`'s methods have pointer receivers. Values still call them as before.
+- **Not provided yet (Phase 3):** the `TimeSender` / `TimeReceiver` channels (pipelined rendering), run conditions (`on_timer`, …) and delayed commands; `TimePlugin` leaves out Bevy's delayed-command systems.
 
 ## Tests
 
@@ -72,8 +75,9 @@ The tests are external (`module main`, `import volery.time as vtime`). V cannot 
 | `timer_test.v` | Bevy `timer.rs` | 9 of 9, plus 1 of our own |
 | `behaviour_test.v` | spec §3.8 | one test per behaviour row, plus `isreftype` and `ManualInstant` |
 | `duration_test.v` | Rust std `Duration` docs | conversions and rounding |
+| `plugin_test.v` | Bevy `lib.rs` | 3 of 3, plus 1 of our own (Phase 2, T12) |
 
-- **Bevy tests ported:** 27 of 28, with Bevy's names (`timer.rs`'s get the `test_` prefix V requires). The missing one is `test_advance_to_backwards_panics` (`time.rs:481`), a `should_panic` test: V tests cannot catch a panic.
+- **Bevy tests ported:** 30 of 31 in the clock files and `lib.rs` (`common_conditions.rs` and `delayed_commands.rs` have one App test each, for Phase 3), with Bevy's names (`timer.rs`'s get the `test_` prefix V requires). The missing one is `test_advance_to_backwards_panics` (`time.rs:481`), a `should_panic` test: V tests cannot catch a panic.
 - **Virtual-time tests:** Bevy's call the private `advance_with_raw_delta`. The ports feed the same raw delta through the public path, `update_virtual_time` with a real clock whose last delta is that value, and check the generic clock matches.
 - **Spec §3.8 behaviour rows**, each run through `update_time` and `run_fixed_steps`:
   1. First `Real` delta is 0.

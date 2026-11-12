@@ -49,12 +49,12 @@ fn (b PluginGroupBuilder) copy() PluginGroupBuilder {
 
 // contains reports whether the group has a plugin of type `P`.
 pub fn (b PluginGroupBuilder) contains[P]() bool {
-	return P.name in b.plugins
+	return type_key[P]() in b.plugins
 }
 
 // enabled reports whether the group has an enabled plugin of type `P`.
 pub fn (b PluginGroupBuilder) enabled[P]() bool {
-	e := b.plugins[P.name] or { return false }
+	e := b.plugins[type_key[P]()] or { return false }
 	return e.enabled
 }
 
@@ -160,7 +160,7 @@ pub fn (b PluginGroupBuilder) try_add_before[X, P](plugin P) !PluginGroupBuilder
 // try_add_before_overwrite is `add_before` returning an error when the
 // group has no `X`.
 pub fn (b PluginGroupBuilder) try_add_before_overwrite[X, P](plugin P) !PluginGroupBuilder {
-	target := b.index_of(X.name) or {
+	target := b.index_of(type_key[X]()) or {
 		return error('Plugin does not exist in group: ${X.name}.')
 	}
 	mut nb := b.copy()
@@ -191,7 +191,7 @@ pub fn (b PluginGroupBuilder) try_add_after[X, P](plugin P) !PluginGroupBuilder 
 // try_add_after_overwrite is `add_after` returning an error when the group
 // has no `X`.
 pub fn (b PluginGroupBuilder) try_add_after_overwrite[X, P](plugin P) !PluginGroupBuilder {
-	target := b.index_of(X.name) or {
+	target := b.index_of(type_key[X]()) or {
 		return error('Plugin does not exist in group: ${X.name}.')
 	}
 	mut nb := b.copy()
@@ -204,13 +204,13 @@ pub fn (b PluginGroupBuilder) try_add_after_overwrite[X, P](plugin P) !PluginGro
 // enable enables the group's plugin of type `P`; it panics when the group
 // has none.
 pub fn (b PluginGroupBuilder) enable[P]() PluginGroupBuilder {
-	return b.set_enabled(P.name, true, 'Cannot enable a plugin that does not exist.')
+	return b.set_enabled(type_key[P](), true, 'Cannot enable a plugin that does not exist.')
 }
 
 // disable disables the group's plugin of type `P`, so it is not added; it
 // panics when the group has none.
 pub fn (b PluginGroupBuilder) disable[P]() PluginGroupBuilder {
-	return b.set_enabled(P.name, false, 'Cannot disable a plugin that does not exist.')
+	return b.set_enabled(type_key[P](), false, 'Cannot disable a plugin that does not exist.')
 }
 
 fn (b PluginGroupBuilder) set_enabled(key string, enabled bool, missing string) PluginGroupBuilder {
@@ -227,7 +227,7 @@ fn (b PluginGroupBuilder) set_enabled(key string, enabled bool, missing string) 
 // get returns the group's plugin of type `P` (tests use it to check
 // replaced values).
 fn (b &PluginGroupBuilder) get[P]() ?&P {
-	e := b.plugins[P.name] or { return none }
+	e := b.plugins[type_key[P]()] or { return none }
 	return e.plugin.downcast[P]()
 }
 

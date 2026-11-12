@@ -40,7 +40,7 @@ pub fn new_fixed_time_from_hz(hz f64) Time[Fixed] {
 }
 
 // timestep returns the fixed step.
-pub fn (t Time[Fixed]) timestep() time.Duration {
+pub fn (t &Time[Fixed]) timestep() time.Duration {
 	return t.context.timestep
 }
 
@@ -77,7 +77,7 @@ pub fn (mut t Time[Fixed]) set_timestep_hz(hz f64) {
 }
 
 // overstep returns the accumulated time not yet spent in fixed steps.
-pub fn (t Time[Fixed]) overstep() time.Duration {
+pub fn (t &Time[Fixed]) overstep() time.Duration {
 	return t.context.overstep
 }
 
@@ -93,12 +93,12 @@ pub fn (mut t Time[Fixed]) discard_overstep(discard time.Duration) {
 
 // overstep_fraction returns overstep / timestep as f32, the interpolation
 // factor between the last two fixed steps.
-pub fn (t Time[Fixed]) overstep_fraction() f32 {
+pub fn (t &Time[Fixed]) overstep_fraction() f32 {
 	return secs_f32(t.context.overstep) / secs_f32(t.context.timestep)
 }
 
 // overstep_fraction_f64 returns overstep / timestep as f64.
-pub fn (t Time[Fixed]) overstep_fraction_f64() f64 {
+pub fn (t &Time[Fixed]) overstep_fraction_f64() f64 {
 	return secs_f64(t.context.overstep) / secs_f64(t.context.timestep)
 }
 

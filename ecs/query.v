@@ -205,7 +205,7 @@ fn (mut plan QueryPlan) finish(mut w World, terms []Term, field_names []string) 
 			else {}
 		}
 	}
-	if filters := w.get_resource[DefaultQueryFilters]() {
+	if filters := w.get_default_query_filters() {
 		for id in filters.disabling {
 			if !plan.access.contains(id) {
 				plan.access.and_without(id)

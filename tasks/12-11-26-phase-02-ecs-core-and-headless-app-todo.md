@@ -375,13 +375,13 @@ Test counts come from T1's inventory ([`ecs/tests_inventory.md`](../ecs/tests_in
 **Description:** Wire Phase 1's `time` and `log` into the App.
 
 **Acceptance criteria:**
-- [ ] `volery.time`: `TimePlugin` inserts `Time`, `Time[Real]`, `Time[Virtual]`, `Time[Fixed]`, `TimeUpdateStrategy`; `time_system` in `First`; `run_fixed_main_schedule` in `RunFixedMainLoop`; `ShouldUpdateMessages` gating
-- [ ] `volery.log.plugin`: `LogPlugin` (level, filter, custom layer hook as Bevy's fields allow)
-- [ ] `volery.minimal_plugins()` (`FrameCountPlugin`, `TimePlugin`, `ScheduleRunnerPlugin`) and the headless `default_plugins()` (`PanicHandlerPlugin`, `LogPlugin`, `FrameCountPlugin`, `TimePlugin`, `ScheduleRunnerPlugin`, `TerminalCtrlCHandlerPlugin`), both `PluginGroup`s
-- [ ] The 5 `bevy_time` tests deferred from Phase 1 ported
+- [x] `volery.time`: `TimePlugin` inserts `Time`, `Time[Real]`, `Time[Virtual]`, `Time[Fixed]`, `TimeUpdateStrategy`; `time_system` in `First`; `run_fixed_main_schedule` in `RunFixedMainLoop`; `ShouldUpdateMessages` gating
+- [x] `volery.log.plugin`: `LogPlugin` (level, filter, custom layer hook as Bevy's fields allow)
+- [x] `volery.minimal_plugins()` (`FrameCountPlugin`, `TimePlugin`, `ScheduleRunnerPlugin`) and the headless `default_plugins()` (`PanicHandlerPlugin`, `LogPlugin`, `FrameCountPlugin`, `TimePlugin`, `ScheduleRunnerPlugin`, `TerminalCtrlCHandlerPlugin`), both `PluginGroup`s
+- [x] The 5 `bevy_time` tests deferred from Phase 1: the 3 of `lib.rs` ported; `distributive_run_if_compiles` and `delayed_queues_should_run_with_time_plugin_enabled` moved to Phase 3 (run conditions, delayed commands)
 
 **Verification:**
-- [ ] `v -W test time`, `v -W test log`, `v -W test app`
+- [x] `v -W test time`, `v -W test log`, `v -W test app`
 
 **Dependencies:** T11b
 **Files:** `time/plugin.v`, `time/plugin_test.v`, `log/plugin/plugin.v`, `volery.v`, `docs/modules.md`

@@ -22,7 +22,7 @@ struct PluginWithData {
 fn (p PluginWithData) build(mut _ App) {}
 
 fn order_of[T, U, W]() []string {
-	return [T.name, U.name, W.name]
+	return [type_key[T](), type_key[U](), type_key[W]()]
 }
 
 fn noop_group() PluginGroupBuilder {
@@ -57,7 +57,7 @@ fn test_try_add_before() {
 	group2 := group.try_add_before[GPluginA, GPluginC](GPluginC{}) or {
 		panic("PluginA wasn't in group")
 	}
-	assert group2.order == [name_of[GPluginC](), name_of[GPluginA]()]
+	assert group2.order == [type_key[GPluginC](), type_key[GPluginA]()]
 	if _ := group2.try_add_before[GPluginA, GPluginC](GPluginC{}) {
 		assert false
 	}
@@ -187,8 +187,4 @@ fn test_set_replaces_a_plugin() {
 		return
 	}
 	assert false
-}
-
-fn name_of[T]() string {
-	return T.name
 }

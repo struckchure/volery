@@ -244,7 +244,6 @@ pub fn (f &DefaultQueryFilters) disabling_ids() []ComponentId {
 // unless they mention it.
 pub fn (mut w World) register_disabling_component[K]() {
 	id := w.register_component[K]()
-	mut f := w.resource_mut[DefaultQueryFilters]()
-	mut filters := f.get_mut()
+	mut filters := w.default_query_filters_mut()
 	filters.register_disabling_component(id)
 }

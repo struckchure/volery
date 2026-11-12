@@ -750,16 +750,14 @@ pub fn (mut ss Schedules) configure_sets(label ScheduleLabel, configs ...IntoSet
 
 // add_schedule adds a schedule to the world's `Schedules`.
 pub fn (mut w World) add_schedule(s &Schedule) {
-	w.init_resource[Schedules]()
-	mut ss := w.resource_mut[Schedules]()
-	mut schedules := ss.bypass()
+	mut schedules := w.schedules()
 	schedules.insert(s)
 }
 
 // try_run_schedule runs schedule `label` once, or fails when it does not
 // exist.
 pub fn (mut w World) try_run_schedule(label ScheduleLabel) ! {
-	ss := w.get_resource[Schedules]() or {
+	ss := w.get_schedules() or {
 		return error('The schedule with the label ${label} was not found.')
 	}
 	mut s := ss.get(label) or {

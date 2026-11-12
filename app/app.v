@@ -57,14 +57,14 @@ pub fn App.new() &App {
 // `App::empty`).
 pub fn App.empty() &App {
 	mut w := ecs.World.new()
-	w.init_resource[ecs.Schedules]()
+	w.schedules()
 	mut a := &App{
 		s: &AppState{
 			world: w
 		}
 	}
 	// Bevy's `SubApp::default` swaps the message buffers in `First`.
-	a.add_systems(first, ecs.system(ecs.MessageUpdateSystem{}))
+	a.add_systems(first, ecs.message_update_system())
 	return a
 }
 
@@ -220,7 +220,7 @@ fn (mut a App) add_entry(e PluginEntry) ! {
 // is_plugin_added reports whether a plugin of type `P` was added; during
 // its own `build`, a plugin is not yet added.
 pub fn (a &App) is_plugin_added[P]() bool {
-	return P.name in a.s.plugin_names
+	return type_key[P]() in a.s.plugin_names
 }
 
 // get_added_plugins returns the added plugins of type `P`, oldest first.
@@ -278,8 +278,7 @@ pub fn (mut a App) get_schedule(label ecs.ScheduleLabel) ?&ecs.Schedule {
 // schedules returns the world's `Schedules` resource, without marking it
 // changed.
 fn (mut a App) schedules() &ecs.Schedules {
-	mut ss := a.s.world.resource_mut[ecs.Schedules]()
-	return ss.bypass()
+	return a.s.world.schedules()
 }
 
 // insert_resource inserts or replaces resource `value`.

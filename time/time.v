@@ -64,7 +64,7 @@ pub fn (mut t Time[T]) advance_to(elapsed time.Duration) {
 }
 
 // wrap_period returns how often `elapsed_wrapped` wraps.
-pub fn (t Time[T]) wrap_period() time.Duration {
+pub fn (t &Time[T]) wrap_period() time.Duration {
 	return t.wrap_period
 }
 
@@ -78,59 +78,59 @@ pub fn (mut t Time[T]) set_wrap_period(wrap_period time.Duration) {
 }
 
 // delta returns the time advanced by the last update.
-pub fn (t Time[T]) delta() time.Duration {
+pub fn (t &Time[T]) delta() time.Duration {
 	return t.delta
 }
 
 // delta_secs returns `delta` in seconds as f32.
-pub fn (t Time[T]) delta_secs() f32 {
+pub fn (t &Time[T]) delta_secs() f32 {
 	return t.delta_secs
 }
 
 // delta_secs_f64 returns `delta` in seconds as f64.
-pub fn (t Time[T]) delta_secs_f64() f64 {
+pub fn (t &Time[T]) delta_secs_f64() f64 {
 	return t.delta_secs_f64
 }
 
 // elapsed returns the total time since the clock started.
-pub fn (t Time[T]) elapsed() time.Duration {
+pub fn (t &Time[T]) elapsed() time.Duration {
 	return t.elapsed
 }
 
 // elapsed_secs returns `elapsed` in seconds as f32 (loses precision after
 // hours; prefer `elapsed_secs_wrapped` for shaders).
-pub fn (t Time[T]) elapsed_secs() f32 {
+pub fn (t &Time[T]) elapsed_secs() f32 {
 	return t.elapsed_secs
 }
 
 // elapsed_secs_f64 returns `elapsed` in seconds as f64.
-pub fn (t Time[T]) elapsed_secs_f64() f64 {
+pub fn (t &Time[T]) elapsed_secs_f64() f64 {
 	return t.elapsed_secs_f64
 }
 
 // elapsed_wrapped returns `elapsed` modulo the wrap period.
-pub fn (t Time[T]) elapsed_wrapped() time.Duration {
+pub fn (t &Time[T]) elapsed_wrapped() time.Duration {
 	return t.elapsed_wrapped
 }
 
 // elapsed_secs_wrapped returns `elapsed_wrapped` in seconds as f32.
-pub fn (t Time[T]) elapsed_secs_wrapped() f32 {
+pub fn (t &Time[T]) elapsed_secs_wrapped() f32 {
 	return t.elapsed_secs_wrapped
 }
 
 // elapsed_secs_wrapped_f64 returns `elapsed_wrapped` in seconds as f64.
-pub fn (t Time[T]) elapsed_secs_wrapped_f64() f64 {
+pub fn (t &Time[T]) elapsed_secs_wrapped_f64() f64 {
 	return t.elapsed_secs_wrapped_f64
 }
 
 // context returns the context (`Time::context`).
-pub fn (t Time[T]) context() T {
+pub fn (t &Time[T]) context() T {
 	return t.context
 }
 
 // as_generic returns a copy of the clock with the `Empty` context (Bevy's
 // `as_generic`, used to publish `Time<()>`).
-pub fn (t Time[T]) as_generic() Time[Empty] {
+pub fn (t &Time[T]) as_generic() Time[Empty] {
 	return Time[Empty]{
 		wrap_period:              t.wrap_period
 		delta:                    t.delta
