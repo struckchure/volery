@@ -20,3 +20,9 @@ root instancing.glsl
 axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A
 axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE+DEBAND_DITHER
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# shader_advanced/specialized_mesh_pipeline: the example's specialiser
+# picks the defs from the mesh layout.
+root specialized_mesh_pipeline.glsl
+axis - | VERTEX_COLORS
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
