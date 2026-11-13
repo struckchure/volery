@@ -18,6 +18,8 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
   - [x] T13a: camera extraction into `ExtractedView` (order, Core2d/Core3d, viewport, clear colour), `ViewUniform`, per-window camera driver (clear to the first camera's colour or `ClearColor`, view draw hooks in each viewport), `window/clear_color`.
   - [ ] T13b: view targets (main texture, depth), HDR, MSAA, tonemapping LUTs, upscaling blit, image targets, `window/window_settings`, the cube checkpoint (needs T10 shaders and T12 phases).
 - [ ] **T14 — materials and mesh pipeline.**
+  - [x] T14a: `volery.material`: `Uniform` / `Texture` / `Sampler` / `Key` attributes, std140 packer, `layout_of`, `pack_uniforms`, `material_key`, `AlphaMode` and phase routing.
+  - [ ] T14b: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipeline` and key, mesh and view bindings, fallback textures, `RetryNextUpdate` (needs T10 and T12).
 - [ ] **T15 — screenshots and CI harness.**
 - [ ] **T16 — render acceptance examples.**
 - [ ] **T17 — report.**

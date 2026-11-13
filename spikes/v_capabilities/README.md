@@ -90,3 +90,13 @@ walked by the ECS param machinery, and the pinned V emits calls to `ecs__fetch_p
 instances it never declares (C compile error). `?fn` fields happened to work in `extract`. Workaround:
 keep the function in a `@[heap]` holder struct and store it in the system as a `voidptr`
 (`render/render_asset.v`).
+
+## Aliased generic types in comptime code (found 2026-11-13, Phase 5 T14)
+
+- `$if T is math.Vec2` (where `pub type Vec2 = Vec2T[f32]`) never matches, and copying a field of such
+  a type into a local inside `$for f in M.fields` (`v := m.$(f.name)`) emits the alias as an undeclared
+  C type. Match the generic type (`$if T is math.Vec2T[f32]`), and in field loops guard by
+  `$if f.typ is …` so other types are never instantiated.
+- `$if T is $array_fixed` did not match a `[2]f32` (its `T.name` printed as `[]f32`); `$array` does.
+- `$compile_error` in a generic's fallback branch fires for every type the generic is instantiated with,
+  even when a runtime check means it never runs; use `panic` there.
