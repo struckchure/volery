@@ -49,6 +49,13 @@ pub mut:
 	window  C.SDL_WindowEvent
 	key     C.SDL_KeyboardEvent
 	gdevice C.SDL_GamepadDeviceEvent
+	motion  C.SDL_MouseMotionEvent
+	button  C.SDL_MouseButtonEvent
+	wheel   C.SDL_MouseWheelEvent
+	text    C.SDL_TextInputEvent
+	tfinger C.SDL_TouchFingerEvent
+	drop    C.SDL_DropEvent
+	user    C.SDL_UserEvent
 }
 
 // Event is one SDL event; read `type` first, then the matching member.
