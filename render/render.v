@@ -388,7 +388,12 @@ pub fn (mut s PresentWindows) run() ! {
 		clear_value: sg.Color{c[0], c[1], c[2], c[3]}
 	}
 	sg.begin_pass(&pass)
-	for v in views {
+	target := ViewTargetFormat{
+		color: if first.handles is window.GlSurface { .rgba8_unorm } else { .bgra8_unorm }
+	}
+	for view in views {
+		mut v := view
+		v.format = target
 		vp := v.viewport
 		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], true)
 		for h in ctx.view_hooks {

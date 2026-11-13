@@ -38,6 +38,21 @@ pub:
 	// clear is the clear colour (sRGB-encoded RGBA, as the swapchain is not
 	// an sRGB format); none loads what earlier cameras drew.
 	clear ?[4]f32
+pub mut:
+	// format describes the pass the view's hooks draw into; pipelines must
+	// match its formats and sample count.
+	format ViewTargetFormat
+}
+
+// ViewTargetFormat describes the pass a view draws into (Bevy's
+// `ViewTarget` formats and `Msaa`). Today the window's swapchain; with
+// view targets (T13b) the view's main texture.
+pub struct ViewTargetFormat {
+pub mut:
+	color        TextureFormat = .bgra8_unorm
+	depth        TextureFormat = .depth24_plus_stencil8
+	sample_count int           = 1
+	hdr          bool
 }
 
 // ViewUniform is the per-view data shaders read (Bevy's `ViewUniform`,
