@@ -53,3 +53,5 @@ Tests skipped locally because they don't block implementation. Each row names th
 
 | Test | Phase | Reason | Status |
 |---|---|---|---|
+| `bevy_tasks` executor-internal tests (`leaked_executor_*`, `drop_*_task`, `two_queues`, `test_ticker`, `shared_queue_slot`, `test_thread_callbacks`, thread-locality tests) | 3 | Test async-executor internals Volery doesn't have; locality is covered by the worker-index test | n/a, recorded |
+| `bevy_tasks` slice tests (`test_par_chunks_map*`) | 3 | `par_for` covers batching; slice helpers come with `par_iter` in T2 | deferred |

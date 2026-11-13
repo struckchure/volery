@@ -15,14 +15,14 @@ import volery.log.plugin as log_plugin
 import volery.time
 
 // MinimalPlugins is the smallest useful App (Bevy's `MinimalPlugins`):
-// frame count, time and the schedule runner, which by default loops with
-// no wait. Bevy's `TaskPoolPlugin` arrives with the multi-threaded executor
-// in Phase 3.
+// task pools, frame count, time and the schedule runner, which by default loops with
+// no wait.
 pub struct MinimalPlugins {}
 
 // build returns the group's plugins.
 pub fn (g MinimalPlugins) build() app.PluginGroupBuilder {
 	return app.PluginGroupBuilder.start[MinimalPlugins]()
+		.add(app.TaskPoolPlugin{})
 		.add(app.FrameCountPlugin{})
 		.add(time.TimePlugin{})
 		.add(app.ScheduleRunnerPlugin{})
@@ -35,7 +35,7 @@ pub fn minimal_plugins() app.PluginGroupBuilder {
 }
 
 // DefaultPlugins is Bevy's `DefaultPlugins`, in its order, with the plugins
-// Volery has so far (the headless subset): panic handler, log, frame count,
+// Volery has so far (the headless subset): panic handler, log, task pools, frame count,
 // time, the schedule runner and the Ctrl-C handler. Windowing, input,
 // rendering and the rest join in later phases.
 pub struct DefaultPlugins {}
@@ -45,6 +45,7 @@ pub fn (g DefaultPlugins) build() app.PluginGroupBuilder {
 	return app.PluginGroupBuilder.start[DefaultPlugins]()
 		.add(app.PanicHandlerPlugin{})
 		.add(log_plugin.LogPlugin{})
+		.add(app.TaskPoolPlugin{})
 		.add(app.FrameCountPlugin{})
 		.add(time.TimePlugin{})
 		.add(app.ScheduleRunnerPlugin{})

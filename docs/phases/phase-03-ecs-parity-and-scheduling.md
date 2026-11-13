@@ -76,7 +76,7 @@ No C libraries. vlib: `sync`, `sync.stdatomic`, `runtime` (core count). Built on
 
 Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferred tests.
 
-- [ ] **T1 — tasks**: pools, scope, par_for, worker index, main-thread queue, `Task[T]`, single-threaded mode, `TaskPoolPlugin`; core `bevy_tasks` tests.
+- [x] **T1 — tasks**: pools, scope, par_for, worker index, main-thread queue, `Task[T]`, single-threaded mode, `TaskPoolPlugin`; core `bevy_tasks` tests.
 - [ ] **T2 — executor**: multi-threaded executor, main-thread systems, conflict bitsets, ambiguity detection, `Query.par_iter`, access checker; executor tests.
 - [ ] **T3 — run conditions and scheduling extras**: conditions, combinators, `distributive_run_if`, weak edges, `chain_ignore_deferred`, `ScheduleBuilt`, `FallbackErrorHandler`.
 - [ ] **T4 — systems extras**: piped systems and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, `SystemParamBuilder`, stepping.

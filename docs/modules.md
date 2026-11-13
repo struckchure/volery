@@ -27,6 +27,8 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | 13 | `dev_tools`, `remote` |
 | 14 | `solari` |
 
+`tasks/` holds both the `volery.tasks` module (V files) and the plan and todo files AGENTS.md puts there (Markdown); V ignores the Markdown. Bevy's `TaskPoolPlugin` lives in `volery.app` (`app/task_pool_plugin.v`), as in `bevy_app`: `ecs` imports `tasks` for the executor, so `tasks` cannot import `app`.
+
 ## Bevy crates that do not map one to one
 
 | Bevy crate | Volery | Why |

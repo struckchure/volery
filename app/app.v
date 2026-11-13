@@ -69,6 +69,7 @@ pub fn App.empty() &App {
 	// system configs here, in code every app runs, keeps them.
 	_ = ecs.system(UpdateFrameCount{})
 	_ = ecs.system(ExitOnCtrlC{})
+	_ = ecs.system(TickGlobalTaskPools{})
 	// Bevy's `SubApp::default` swaps the message buffers in `First`.
 	a.add_systems(first, ecs.message_update_system())
 	return a
