@@ -2,6 +2,7 @@ module world_serialization
 
 import volery.ecs
 import volery.math
+import volery.transform
 
 // Scene tests (adapted from Bevy's `serde.rs` and `dynamic_world.rs`).
 
@@ -91,4 +92,35 @@ fn test_unregistered_type_errors() {
 		return
 	}
 	assert false
+}
+
+// T14: world → scene → world for the engine's registered types.
+fn test_engine_types_round_trip() {
+	mut w := setup()
+	w.register_reflect[ecs.Name]()
+	w.register_reflect[ecs.ChildOf]()
+	w.register_reflect[transform.Transform]()
+	w.register_reflect[transform.GlobalTransform]()
+	p := w.spawn(transform.from_xyz(1, 2, 3).with_scale(math.Vec3{2, 2, 2}))
+	w.insert(p, ecs.Name.new('parent'))!
+	c := w.spawn(ecs.Name.new('child'))
+	w.insert(c, ecs.ChildOf{p})!
+	text := DynamicWorld.from_world(w).serialize()
+	assert text.contains('"bevy_ecs::name::Name": "parent"')
+	assert text.contains('"bevy_transform::components::transform::Transform": (')
+	assert text.contains('translation: (1.0, 2.0, 3.0)')
+	mut w2 := setup()
+	w2.register_reflect[ecs.Name]()
+	w2.register_reflect[ecs.ChildOf]()
+	w2.register_reflect[transform.Transform]()
+	w2.register_reflect[transform.GlobalTransform]()
+	mut m := ecs.EntityMapper{}
+	DynamicWorld.parse(text)!.write_to_world(mut w2, mut m)!
+	assert DynamicWorld.from_world(w2).serialize().len > 0
+	np := m.get(p)
+	nc := m.get(c)
+	assert w2.get[ecs.Name](nc)?.name == 'child'
+	assert w2.parent(nc)? == np
+	assert w2.children(np) == [nc]
+	assert w2.get[transform.Transform](np)?.scale == math.Vec3{2, 2, 2}
 }

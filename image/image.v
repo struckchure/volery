@@ -262,7 +262,7 @@ pub mut:
 	textures [][4]u32 // min x, min y, max x, max y
 }
 
-// from_grid builds a grid layout (Bevy's `TextureAtlasLayout::from_grid`).
+// TextureAtlasLayout.from_grid builds a grid layout (Bevy's `TextureAtlasLayout::from_grid`).
 pub fn TextureAtlasLayout.from_grid(tile [2]u32, columns u32, rows u32, padding ?[2]u32, offset ?[2]u32) TextureAtlasLayout {
 	pad := padding or { [u32(0), 0]! }
 	off := offset or { [u32(0), 0]! }

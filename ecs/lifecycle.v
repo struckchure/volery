@@ -1,5 +1,7 @@
 module ecs
 
+import volery.reflect
+
 // Component lifecycle: hooks, required components, removal tracking
 // (Bevy's `component/hooks`, `component/required.rs`,
 // `lifecycle.rs` `RemovedComponents`).
@@ -385,6 +387,8 @@ pub fn (mut w World) modify_component[K](e Entity, f fn (mut v K)) ! {
 }
 
 // Name is a name for an entity (Bevy's `Name`), shown in debug output.
+// It serialises as a bare string, as in Bevy's scenes.
+@[volery.reflect.TypePath('bevy_ecs::name::Name')]
 pub struct Name {
 pub:
 	name string
@@ -403,4 +407,14 @@ pub fn (n Name) str() string {
 // as_str returns the name.
 pub fn (n &Name) as_str() string {
 	return n.name
+}
+
+// to_ron writes the name as a string.
+pub fn (n Name) to_ron() reflect.Value {
+	return reflect.str_value(n.name)
+}
+
+// from_ron reads the name from a string.
+pub fn (mut n Name) from_ron(v reflect.Value) ! {
+	n = Name{v.text}
 }

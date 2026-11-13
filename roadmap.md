@@ -184,6 +184,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** round-trip test (world → scene file → world) for every registered type in the engine.
 
+**Status: done on macOS, deferred items pending CI (2026-11-13).** Spec and results: [docs/phases/phase-04-reflection-assets-scenes-settings.md](docs/phases/phase-04-reflection-assets-scenes-settings.md). Reflection, assets, images, scenes and settings work with their core tests; the round trip passes for every registered engine type; ten examples run. Deferred (in [benchmark.md](benchmark.md)): the D11 asset sweep, dependency load states, `AssetSaver`, EXR, most remaining Bevy tests and all benchmarks.
+
 **Acceptance examples (indicative):** `reflection/reflection`, `reflection/dynamic_types`, `reflection/type_data`, `reflection/custom_attributes`, `reflection/serialization`, `reflection/reflection_types`, `reflection/generic_reflection`, `asset/custom_asset`, `asset/hot_asset_reloading` (headless variant). `scene/world_serialization` renders, so it moves to Phase 7.
 
 ## Phase 5 — Window, input, render core · M3

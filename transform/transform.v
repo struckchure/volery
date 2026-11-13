@@ -7,9 +7,11 @@ module transform
 import volery.app
 import volery.ecs
 import volery.math
+import volery.reflect
 
 // Transform is an entity's position, rotation and scale relative to its
 // parent (Bevy's `Transform`). Adding it adds `GlobalTransform`.
+@[volery.reflect.TypePath('bevy_transform::components::transform::Transform')]
 pub struct Transform {
 pub mut:
 	translation math.Vec3
@@ -241,6 +243,7 @@ pub fn (t &Transform) is_finite() bool {
 
 // GlobalTransform is an entity's world-space transform, computed by
 // propagation (Bevy's `GlobalTransform`, an `Affine3A`).
+@[volery.reflect.TypePath('bevy_transform::components::global_transform::GlobalTransform')]
 pub struct GlobalTransform {
 pub mut:
 	affine math.Affine3A = math.affine3a_identity
@@ -329,8 +332,31 @@ pub enum TransformSystems {
 // `PostStartup`, as Bevy does).
 pub struct TransformPlugin {}
 
-// build adds the propagation system.
+// build registers the transform types for reflection and adds the
+// propagation system.
 pub fn (p TransformPlugin) build(mut a app.App) {
+	a.register_type[Transform]()
+	a.register_type[GlobalTransform]()
 	a.add_systems(app.post_startup, ecs.system(PropagateTransforms{}).in_set(ecs.set(TransformSystems.propagate)))
 	a.add_systems(app.post_update, ecs.system(PropagateTransforms{}).in_set(ecs.set(TransformSystems.propagate)))
+}
+
+// to_ron writes the global transform as Bevy does: a tuple of the twelve
+// affine floats, column by column.
+pub fn (g GlobalTransform) to_ron() reflect.Value {
+	cols := g.affine.to_cols_array()
+	return reflect.tuple_value('', [reflect.tuple_value('', cols[..].map(reflect.number(reflect.float32_text(it))))])
+}
+
+// from_ron reads the twelve affine floats.
+pub fn (mut g GlobalTransform) from_ron(v reflect.Value) ! {
+	inner := if v.items.len == 1 && v.items[0].kind == .tuple { v.items[0] } else { v }
+	if inner.items.len != 12 {
+		return error('GlobalTransform: expected 12 floats')
+	}
+	mut a := [12]f32{}
+	for i in 0 .. 12 {
+		a[i] = f32(inner.items[i].as_f64()!)
+	}
+	g.affine = math.affine3a_from_cols_array(a)
 }

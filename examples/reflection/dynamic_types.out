@@ -1,0 +1,3 @@
+after applying a partial dynamic struct: joe 7.5 100
+from dynamic: joe 7.5 42
+dynamic list: [1, 2]

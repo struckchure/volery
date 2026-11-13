@@ -126,7 +126,7 @@ pub fn (b &DynamicWorldBuilder) build() DynamicWorld {
 	return b.result
 }
 
-// from_world extracts every non-resource entity and every registered
+// DynamicWorld.from_world extracts every non-resource entity and every registered
 // resource (Bevy's `DynamicWorld::from_world`).
 pub fn DynamicWorld.from_world(w &ecs.World) DynamicWorld {
 	mut b := DynamicWorldBuilder.from_world(w)
@@ -227,8 +227,7 @@ pub fn (d &DynamicWorld) write_to_world(mut w ecs.World, mut mapper ecs.EntityMa
 			rc := reflect.data[ecs.ReflectComponent](reg) or {
 				return error('type `${c.type_path}` is registered but not as a component')
 			}
-			rc.insert(mut w, target, c.value)!
-			rc.map_entities(mut w, target, mapper)
+			rc.insert_mapped(mut w, target, c.value, mapper)!
 		}
 	}
 	for r in d.resources {

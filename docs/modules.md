@@ -93,3 +93,15 @@ Raw C bindings live in `volery.sys.<lib>` (or, for an adopted third-party V bind
 Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.
 
 `volery.image.codecs` wraps vlib's pure-V decoders: `volery.image` cannot import vlib's `image` modules (same module name).
+
+## Phase 4 notes
+
+| Module | Holds |
+|---|---|
+| `volery.reflect` | registry, `Value` (RON data model), conversion, paths |
+| `volery.asset` | `Assets`, handles, `AssetServer`, loaders |
+| `volery.image` (+ `image.codecs`) | `Image`, loader, decoders |
+| `volery.world_serialization` | `DynamicWorld`, scene loader and spawner |
+| `volery.settings` | settings groups in TOML |
+
+`ecs` imports `reflect` (the bridge in `ecs/reflect_bridge.v`). Example assets live in `assets/` at the repository root (Bevy's layout); `AssetPlugin` resolves `assets` against the working directory or `VOLERY_ASSET_ROOT`.

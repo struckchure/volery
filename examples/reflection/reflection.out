@@ -1,0 +1,15 @@
+value.a = 2
+value.b.value.x = 1.0
+Foo has 3 fields: ['a', 'b', 'c']
+serialized:
+(
+  a: 2,
+  b: (
+    value: (1.0, 2.0),
+  ),
+  c: [
+    1.0,
+    2.0,
+  ],
+)
+deserialized equals original: true

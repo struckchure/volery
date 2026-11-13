@@ -253,8 +253,15 @@ pub fn data[D](reg &TypeRegistration) ?&D {
 // primitives, or `module::Name` derived from V's name.
 pub fn type_path[T]() string {
 	$for a in T.attributes {
+		// Matched by type and by name: `@[volery.reflect.TypePath('…')]`
+		// parses as two attributes, `volery.reflect` and `TypePath` (whose
+		// argument is the path); `@[reflect.TypePath('…')]` as one.
 		$if a is TypePath {
 			return a.path
+		} $else $if a.name == 'TypePath' {
+			return a.arg
+		} $else $if a.name == 'reflect.TypePath' {
+			return a.arg
 		}
 	}
 	$if T is bool {

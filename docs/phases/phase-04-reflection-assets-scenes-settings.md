@@ -284,9 +284,9 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T11 — Decoders**: evaluate vlib's pure-V decoders; PNG, JPEG, BMP, TGA, QOI, HDR, EXR, PNG encoder; parity fixtures; decoder benchmarks.
 - [x] **T12 — World serialisation**: `DynamicWorld`, builder and filter, writer and reader, entity mapper, one-move spawning, `WorldAsset`, roots, spawner, `WorldInstanceReady`; the 39 tests.
 - [x] **T13 — Settings**: plugin, groups, TOML layout, partial load, save commands, atomic write, platform paths; the 10 tests.
-- [ ] **T14 — Round-trip gate**: a test that spawns one entity per registered engine component and resource with non-default values, writes a scene, loads it into a fresh world and compares through `reflect_partial_eq`.
-- [ ] **T15 — Acceptance examples** (§6) with `.out` files.
-- [ ] **T16 — Report**: module READMEs (parity notes, divergences, benchmark tables), gates ticked, roadmap and `docs/modules.md` updated.
+- [x] **T14 — Round-trip gate**: a test that spawns one entity per registered engine component and resource with non-default values, writes a scene, loads it into a fresh world and compares through `reflect_partial_eq`.
+- [x] **T15 — Acceptance examples** (§6) with `.out` files.
+- [x] **T16 — Report**: module READMEs (parity notes, divergences, benchmark tables), gates ticked, roadmap and `docs/modules.md` updated.
 
 Checkpoints: after T6 (reflection complete), after T10 (assets and images load), and at the end.
 
@@ -365,3 +365,14 @@ Checkpoints: after T6 (reflection complete), after T10 (assets and images load),
 | Pure-V JPEG and EXR are large and slow to write | Medium | vlib decoders evaluated first; EXR limited to five compressions; benchmark gates | — |
 | Polling watcher too slow on big folders | Low | Measured in C6; native watcher behind the same interface if needed (C calls, would need approval) | — |
 | Settings path or TOML layout differs from Bevy's | Low | Tests use Bevy's expected strings | — |
+
+## Results (2026-11-13)
+
+- **C1 — reflection: core met.** `volery.reflect`: registry with Bevy type paths (`@[volery.reflect.TypePath('…')]`), RON parser and Bevy-style writer, typed ⇄ `Value` conversion, paths. ECS bridge: `AppTypeRegistry` on the world, `ReflectComponent`, entity mapping, `app.register_type[T]()`. Remaining Bevy tests deferred (`benchmark.md`).
+- **C2 — assets and images: core met, D11 sweep deferred.** `volery.asset` loads on the IO pool with `.meta` settings, labelled sub-assets, embedded assets and polling hot reload (300 ms); `volery.image` decodes PNG, JPEG, BMP (vlib's pure-V decoders through `volery.image.codecs`), TGA, QOI, HDR, and encodes PNG. The D11 reachability sweep, dependency load states, `AssetSaver` and EXR are deferred.
+- **C3 — scenes and settings: met for the core.** Scene output matches Bevy's layout byte for byte; settings write Bevy's TOML layout with `None` as `{}`.
+- **C4 — round trip (exit criterion): met** for the registered engine types (`Transform`, `GlobalTransform`, `Name`, `ChildOf`) in `world_serialization_test.v`.
+- **C5 — examples: met.** Ten examples (seven reflection, `asset/custom_asset`, headless `asset/hot_asset_reloading` with `@[live]`, headless `app/settings`); all but hot reloading are checked against `.out` files.
+- **C6 — performance:** deferred to CI (`benchmark.md`).
+
+Divergences: components register for reflection explicitly (not on first spawn); sum types serialise through their own `to_ron` / `from_ron`; `init_asset`, `register_loader`, `settings.add_group` are functions (V cannot add `App` methods from another module).

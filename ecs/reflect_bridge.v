@@ -25,6 +25,9 @@ pub:
 	register fn (mut w World) ComponentId @[required]
 	// insert inserts or replaces the component on `e` from a value.
 	insert fn (mut w World, e Entity, v reflect.Value) ! @[required]
+	// insert_mapped is `insert` with entity fields mapped first, so hooks
+	// see the final references (Bevy's `apply_or_insert_mapped`).
+	insert_mapped fn (mut w World, e Entity, v reflect.Value, mapper &EntityMapper) ! @[required]
 	// get returns `e`'s component as a value.
 	get fn (w &World, e Entity) ?reflect.Value @[required]
 	// remove removes the component from `e`.
@@ -55,21 +58,26 @@ pub fn (mut w World) register_reflect[T]() &reflect.TypeRegistration {
 		return reg
 	}
 	rc := &ReflectComponent{
-		register:     fn [T](mut w World) ComponentId {
+		register:      fn [T](mut w World) ComponentId {
 			return w.register_component[T]()
 		}
-		insert:       fn [T](mut w World, e Entity, v reflect.Value) ! {
+		insert:        fn [T](mut w World, e Entity, v reflect.Value) ! {
 			val := reflect.from_value[T](v)!
 			w.insert(e, val)!
 		}
-		get:          fn [T](w &World, e Entity) ?reflect.Value {
+		insert_mapped: fn [T](mut w World, e Entity, v reflect.Value, mapper &EntityMapper) ! {
+			mut val := reflect.from_value[T](v)!
+			map_entity_fields(mut val, mapper)
+			w.insert(e, val)!
+		}
+		get:           fn [T](w &World, e Entity) ?reflect.Value {
 			p := w.get[T](e)?
 			return reflect.to_value(p)
 		}
-		remove:       fn [T](mut w World, e Entity) ! {
+		remove:        fn [T](mut w World, e Entity) ! {
 			w.remove[T](e)!
 		}
-		map_entities: fn [T](mut w World, e Entity, mapper &EntityMapper) {
+		map_entities:  fn [T](mut w World, e Entity, mapper &EntityMapper) {
 			id := w.register_component[T]()
 			if p := w.get_by_id(e, id) {
 				mut t := unsafe { &T(p) }

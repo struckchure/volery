@@ -15,6 +15,6 @@ Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases
 - [x] **T11 — decoders.**
 - [x] **T12 — world serialization.**
 - [x] **T13 — settings.**
-- [ ] **T14 — round-trip gate.**
-- [ ] **T15 — acceptance examples.**
-- [ ] **T16 — report.**
+- [x] **T14 — round-trip gate.**
+- [x] **T15 — acceptance examples.**
+- [x] **T16 — report.**

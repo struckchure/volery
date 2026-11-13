@@ -1,0 +1,4 @@
+run 1: counter = 1
+run 2: counter = 2
+[counter]
+count = 2

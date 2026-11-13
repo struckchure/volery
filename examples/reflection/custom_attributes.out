@@ -1,0 +1,2 @@
+type path: my_game::Slider
+ranges: ['value: 0..=10']

@@ -45,14 +45,14 @@ pub mut:
 	value Value
 }
 
-// Value constructors.
-
+// unit returns `()`.
 pub fn unit() Value {
 	return Value{
 		kind: .unit
 	}
 }
 
+// boolean returns a bool value.
 pub fn boolean(b bool) Value {
 	return Value{
 		kind: .boolean
@@ -60,6 +60,7 @@ pub fn boolean(b bool) Value {
 	}
 }
 
+// number returns a number kept as text.
 pub fn number(text string) Value {
 	return Value{
 		kind: .number
@@ -67,6 +68,7 @@ pub fn number(text string) Value {
 	}
 }
 
+// str_value returns a string value.
 pub fn str_value(s string) Value {
 	return Value{
 		kind: .str
@@ -74,6 +76,7 @@ pub fn str_value(s string) Value {
 	}
 }
 
+// ident returns a bare identifier (a unit variant).
 pub fn ident(s string) Value {
 	return Value{
 		kind: .ident
@@ -81,6 +84,7 @@ pub fn ident(s string) Value {
 	}
 }
 
+// struct_value returns a struct with named fields.
 pub fn struct_value(name string, fields []Field) Value {
 	return Value{
 		kind:   .struct_
@@ -89,6 +93,7 @@ pub fn struct_value(name string, fields []Field) Value {
 	}
 }
 
+// tuple_value returns a tuple of items.
 pub fn tuple_value(name string, items []Value) Value {
 	return Value{
 		kind:  .tuple
@@ -97,6 +102,7 @@ pub fn tuple_value(name string, items []Value) Value {
 	}
 }
 
+// list_value returns a list.
 pub fn list_value(items []Value) Value {
 	return Value{
 		kind:  .list
@@ -104,6 +110,7 @@ pub fn list_value(items []Value) Value {
 	}
 }
 
+// map_value returns a map.
 pub fn map_value(entries []Entry) Value {
 	return Value{
 		kind:    .map
