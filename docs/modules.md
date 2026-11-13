@@ -17,14 +17,14 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | 2 | `ecs`, `app`, `internal`; submodule `log.plugin` |
 | 3 | `tasks`, `state`, `transform`, `diagnostic` |
 | 4 | `reflect`, `asset`, `image`, `world_serialization`, `settings` |
-| 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader`, `mesh`, `camera`, `material`, `core_pipeline` |
+| 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader` (with `shader.build`, `shader.plugin`), `mesh`, `camera`, `material`, `pbr` (mesh pipeline, `Material`, `MaterialPlugin`), `dev_tools.ci_testing`; Bevy's `core_pipeline` parts (camera driver, upscaling, tonemapping) live in `render` |
 | 6 | `sprite`, `sprite_render`, `gizmos`, `gizmos_render` |
-| 7 | `pbr`, `light`, `gltf`, `post_process`, `anti_alias`, `camera_controller` |
+| 7 | `pbr` (the rest), `light`, `gltf`, `post_process`, `anti_alias`, `camera_controller` |
 | 8 | `text`, `ui`, `ui_render` |
 | 9 | `picking`, `input_focus`, `ui_widgets`, `feathers`, `a11y`, `clipboard` |
 | 10 | `animation`, `audio` |
 | 12 | `android` |
-| 13 | `dev_tools`, `remote` |
+| 13 | `dev_tools` (the rest; `ci_testing` is Phase 5), `remote` |
 | 14 | `solari` |
 
 `tasks/` holds both the `volery.tasks` module (V files) and the plan and todo files AGENTS.md puts there (Markdown); V ignores the Markdown. Bevy's `TaskPoolPlugin` lives in `volery.app` (`app/task_pool_plugin.v`), as in `bevy_app`: `ecs` imports `tasks` for the executor, so `tasks` cannot import `app`.
