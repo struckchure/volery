@@ -82,3 +82,11 @@ cross modules use literals or function calls on literals
 Related: when a build fails on macOS, V retries with an older bundled compiler (`v1-fallback`), which
 can take 7+ minutes and reports unrelated parse errors. Set `V_MACOS_V3_NO_FALLBACK=1` for manual
 runs (`tools/check.vsh` already does).
+
+## Function fields in generic system structs (found 2026-11-13, Phase 5 T11)
+
+A field of function type (`prepare fn (a &A, mut ctx RenderContext) !G`) in a generic system struct is
+walked by the ECS param machinery, and the pinned V emits calls to `ecs__fetch_params_T_fn_ptr_…`
+instances it never declares (C compile error). `?fn` fields happened to work in `extract`. Workaround:
+keep the function in a `@[heap]` holder struct and store it in the system as a `voidptr`
+(`render/render_asset.v`).
