@@ -29,8 +29,8 @@ mut:
 	s &AppState = unsafe { nil }
 }
 
-// AppState is an app's state. Volery has no sub-apps until Phase 5, so the
-// main sub-app's state lives here.
+// AppState is an app's state: the main sub-app's state, and the other
+// sub-apps (sub_app.v).
 struct AppState {
 mut:
 	world              &ecs.World = unsafe { nil }
@@ -40,6 +40,7 @@ mut:
 	plugin_build_depth int
 	plugins_state      PluginsState
 	update_schedule    ?ecs.ScheduleLabel
+	sub_apps           []SubAppEntry
 }
 
 // App.new returns an app with Bevy's defaults: the `Main` schedule (run
@@ -92,8 +93,9 @@ pub fn (mut a App) set_update_schedule(label ?ecs.ScheduleLabel) &App {
 	return a
 }
 
-// update runs the update schedule once, then clears the change trackers.
-// It panics while a plugin is building.
+// update runs the update schedule once, then extracts into and updates
+// each sub-app, then clears the main world's change trackers (Bevy's
+// `SubApps::update`). It panics while a plugin is building.
 pub fn (mut a App) update() {
 	if a.is_building_plugins() {
 		panic('App::update() was called while a plugin was building.')
@@ -101,6 +103,7 @@ pub fn (mut a App) update() {
 	if label := a.s.update_schedule {
 		a.s.world.run_schedule(label)
 	}
+	a.update_sub_apps()
 	a.s.world.clear_trackers()
 }
 
