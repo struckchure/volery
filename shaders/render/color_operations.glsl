@@ -1,6 +1,9 @@
 // Port of the conversions of bevy_render/src/color_operations.wesl (Bevy
-// 0.20.1) that Phase 5 uses (blit compositing). The okhsl / hsv / mixing
-// functions are ported with the phases that need them.
+// 0.20.1) that Phase 5 uses (blit compositing, tonemapping's hue
+// rotation). The okhsl / mixing functions are ported with the phases that
+// need them.
+
+import render::maths::FRAC_PI_3;
 
 // https://en.wikipedia.org/wiki/SRGB
 float gamma(float value) {
@@ -62,4 +65,49 @@ vec3 linear_rgb_to_oklab(vec3 c) {
         0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
         1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
         0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_);
+}
+
+// Converts HSV to RGB.
+//
+// Input: H ∈ [0, 2π), S ∈ [0, 1], V ∈ [0, 1].
+// Output: R ∈ [0, 1], G ∈ [0, 1], B ∈ [0, 1].
+//
+// <https://en.wikipedia.org/wiki/HSL_and_HSV#HSV_to_RGB_alternative>
+// WGSL's float `%` truncates; GLSL's `mod` floors, so it is spelled out.
+vec3 hsv_to_rgb(vec3 hsv) {
+    vec3 n = vec3(5.0, 3.0, 1.0);
+    vec3 x = n + hsv.x / FRAC_PI_3;
+    vec3 k = x - 6.0 * trunc(x / 6.0);
+    return hsv.z - hsv.z * hsv.y * max(vec3(0.0), min(k, min(4.0 - k, vec3(1.0))));
+}
+
+// Converts RGB to HSV.
+//
+// Input: R ∈ [0, 1], G ∈ [0, 1], B ∈ [0, 1].
+// Output: H ∈ [0, 2π), S ∈ [0, 1], V ∈ [0, 1].
+//
+// <https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB>
+vec3 rgb_to_hsv(vec3 rgb) {
+    float x_max = max(rgb.r, max(rgb.g, rgb.b)); // i.e. V
+    float x_min = min(rgb.r, min(rgb.g, rgb.b));
+    float c = x_max - x_min; // chroma
+
+    vec3 swizzle = vec3(0.0);
+    if (x_max == rgb.r) {
+        swizzle = vec3(rgb.gb, 0.0);
+    } else if (x_max == rgb.g) {
+        swizzle = vec3(rgb.br, 2.0);
+    } else {
+        swizzle = vec3(rgb.rg, 4.0);
+    }
+
+    float h = FRAC_PI_3 * fract(((swizzle.x - swizzle.y) / c + swizzle.z) / 6.0) * 6.0;
+
+    // Avoid division by zero.
+    float s = 0.0;
+    if (x_max > 0.0) {
+        s = c / x_max;
+    }
+
+    return vec3(h, s, x_max);
 }

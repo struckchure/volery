@@ -20,3 +20,13 @@ axis - | VERTEX_UVS_A
 axis - | VERTEX_COLORS
 # GL 4.1 has no storage buffers: Bevy's uniform-batch path.
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# Tonemapping pass (Bevy's `TonemappingPipelineKey`; render/tonemapping.v).
+# `Tonemapping::None` and `Linear` both use TONEMAP_METHOD_LINEAR. Bevy's
+# three colour-grading flags are independent; Volery builds four nested
+# sets (render.tonemapping_grading_defs picks the smallest set covering the
+# view's grading) to keep the variant count down.
+root core_pipeline/tonemapping_frag.glsl
+axis TONEMAP_METHOD_LINEAR | TONEMAP_METHOD_REINHARD | TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_METHOD_ACES_FITTED | TONEMAP_METHOD_AGX | TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+axis - | SECTIONAL_COLOR_GRADING | WHITE_BALANCE+SECTIONAL_COLOR_GRADING | HUE_ROTATE+WHITE_BALANCE+SECTIONAL_COLOR_GRADING

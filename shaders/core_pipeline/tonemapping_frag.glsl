@@ -1,0 +1,49 @@
+// Port of bevy_core_pipeline/src/tonemapping/tonemapping_frag.wesl (Bevy
+// 0.20.1) with the fullscreen vertex stage: tonemaps an HDR main texture
+// into an LDR (sRGB) target. Defs: one `TONEMAP_METHOD_*`, HUE_ROTATE,
+// WHITE_BALANCE, SECTIONAL_COLOR_GRADING (core_pipeline::tonemapping) and
+// DEBAND_DITHER.
+//
+// Bindings (shader/slots.v group 0): the View block in uniform block slot
+// 0, the HDR texture in view slot 0 with its sampler in sampler slot 0,
+// the LUT in view slot 15 / sampler slot 5 (core_pipeline::lut_bindings;
+// only the LUT methods declare it).
+
+@vs tonemapping_vs
+import core_pipeline::fullscreen_vertex_shader::fullscreen_vertex_shader;
+
+void main() {
+    fullscreen_vertex_shader();
+}
+@end
+
+@fs tonemapping_fs
+import render::view::View;
+import render::maths::powsafe;
+import core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
+import core_pipeline::tonemapping::{tone_mapping, screen_space_dither, view_color_grading};
+
+layout(binding = 0) uniform texture2D hdr_texture;
+layout(binding = 0) uniform sampler hdr_sampler;
+
+layout(location = 0) out vec4 frag_color;
+
+void main() {
+    vec4 hdr_color = texture(sampler2D(hdr_texture, hdr_sampler), fullscreen.uv);
+
+    vec3 output_rgb = tone_mapping(hdr_color, view_color_grading()).rgb;
+
+@if(DEBAND_DITHER) {
+    output_rgb = powsafe(output_rgb.rgb, 1.0 / 2.2);
+    output_rgb = output_rgb + screen_space_dither(gl_FragCoord.xy);
+    // This conversion back to linear space is required because our output
+    // texture format is SRGB; the GPU will assume our output is linear and
+    // will apply an SRGB conversion.
+    output_rgb = powsafe(output_rgb.rgb, 2.2);
+}
+
+    frag_color = vec4(output_rgb, hdr_color.a);
+}
+@end
+
+@program tonemapping tonemapping_vs tonemapping_fs

@@ -138,6 +138,7 @@ pub enum TextureFormat {
 	rg11b10_float
 	depth32_float
 	depth24_plus_stencil8
+	rgb9e5_ufloat // shared-exponent RGB (the Tony McMapface LUT)
 }
 
 // pixel_format returns the sokol format.
@@ -154,6 +155,7 @@ pub fn (f TextureFormat) pixel_format() sg.PixelFormat {
 		.rg11b10_float { .rg11b10f }
 		.depth32_float { .depth }
 		.depth24_plus_stencil8 { .depth_stencil }
+		.rgb9e5_ufloat { .rgb9e5 }
 	}
 }
 
@@ -163,7 +165,7 @@ pub fn (f TextureFormat) bytes_per_pixel() int {
 		.r8_unorm { 1 }
 		.rg8_unorm { 2 }
 		.rgba8_unorm, .rgba8_unorm_srgb, .bgra8_unorm, .r32_float, .rg11b10_float,
-		.depth32_float, .depth24_plus_stencil8 {
+		.depth32_float, .depth24_plus_stencil8, .rgb9e5_ufloat {
 			4
 		}
 		.rgba16_float { 8 }

@@ -108,3 +108,10 @@ type declared in `render` itself (`Screenshot`, `Msaa`, `Hdr`) returned an id of
 (id 2), so entities spawned with that component were never found. Types from other modules
 (`camera.Camera`, `window.Window`) resolve correctly. Workaround: register render's own components
 in `RenderPlugin.build` and keep the ids on `RenderContext.ids`.
+
+## Fixed-array field defaults in nested structs (found 2026-11-13, Phase 5 T13c)
+
+A fixed-array field with a default (`r [2]f32 = [f32(0.2), 0.7]!`) is correct in `In{}`, but when
+`In` is a field of another struct initialised without it (`Out{}.i.r`), the array holds garbage
+(`[1.86e+09, 0.0]`). Reproduced in a 10-line program. Workaround: scalar fields
+(`ColorGradingGlobal.midtones_start` / `midtones_end` in `render/tonemapping.v`).
