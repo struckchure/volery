@@ -12,3 +12,11 @@ root shader_defs.glsl
 axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A
 axis - | IS_RED
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# shader_advanced/custom_shader_instancing: the mesh pipeline's defs for a
+# cuboid in a view with and without in-shader tonemapping (the shader reads
+# none of them; variants are looked up by their exact def set).
+root instancing.glsl
+axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE+DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
