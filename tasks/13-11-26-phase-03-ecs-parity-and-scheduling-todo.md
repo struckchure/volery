@@ -5,7 +5,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T1 — tasks.** Accept: pools with persistent workers, `scope` helps while waiting, `par_for` batches, worker index, main-thread queue, `Task[T].poll`, single-threaded mode, `TaskPoolPlugin`. Verify: `v -W test tasks/`.
 - [x] **T2 — executor.** Accept: non-conflicting systems run in parallel; ordering, sync points and exclusive systems honoured; `par_iter`; ambiguity report; `-d volery_access_check`. Verify: `v -W test ecs/ app/`.
 - [x] **T3 — run conditions.** Accept: `run_if`, combinators, `distributive_run_if`, weak edges, `chain_ignore_deferred`, `FallbackErrorHandler`.
-- [ ] **T4 — system extras.** Accept: pipes and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, stepping.
+- [x] **T4 — system extras.** Accept: pipes and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, stepping.
 - [ ] **T5 — hooks, required, immutable, removal detection, `Name`.**
 - [ ] **T6 — observers and events.**
 - [ ] **T7 — entity access, cloning, remote reservation.**

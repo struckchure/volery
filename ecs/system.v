@@ -19,6 +19,9 @@ mut:
 	init_fn  fn (mut w World, mut meta SystemMeta) ! @[required]
 	run_fn   fn (mut w World, meta &SystemMeta) !    @[required]
 	apply_fn ?fn (mut w World)
+pub mut:
+	// input_fn sets the system's `In` field (one-shot `run_system_with`).
+	input_fn ?fn (p voidptr)
 }
 
 // name returns the system's name (its V type name).
@@ -58,6 +61,9 @@ pub fn system[S](s S) SystemConfig {
 			run_fn:   fn [mut state] (mut w World, meta &SystemMeta) ! {
 				fetch_params(mut state, mut w, meta, '')!
 				state.run()!
+			}
+			input_fn: fn [mut state] [S](p voidptr) {
+				set_system_input(mut state, p)
 			}
 		}
 	}
@@ -116,6 +122,9 @@ pub fn (mut s BoxedSystem) run_at(mut w World, tick u32) ! {
 pub fn (mut s BoxedSystem) apply_deferred(mut w World) {
 	for mut q in s.meta.queues {
 		q.apply(mut w)
+	}
+	for b in s.meta.buffers {
+		b(mut w)
 	}
 }
 

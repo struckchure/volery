@@ -79,7 +79,7 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T1 — tasks**: pools, scope, par_for, worker index, main-thread queue, `Task[T]`, single-threaded mode, `TaskPoolPlugin`; core `bevy_tasks` tests.
 - [x] **T2 — executor**: multi-threaded executor, main-thread systems, conflict bitsets, ambiguity detection, `Query.par_iter`, access checker; executor tests.
 - [x] **T3 — run conditions and scheduling extras**: conditions, combinators, `distributive_run_if`, weak edges, `chain_ignore_deferred`, `ScheduleBuilt`, `FallbackErrorHandler`.
-- [ ] **T4 — systems extras**: piped systems and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, `SystemParamBuilder`, stepping.
+- [x] **T4 — systems extras**: piped systems and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, `SystemParamBuilder`, stepping.
 - [ ] **T5 — hooks, required and immutable components, removal detection, `Name`**.
 - [ ] **T6 — observers and events**: `Event`, `EntityEvent`, `On[E]`, lifecycle events `Add` / `Insert` / `Discard` / `Remove` / `Despawn`, propagation, observer run conditions.
 - [ ] **T7 — entity access**: `EntityRef`, `EntityMut`, `EntityWorldMut` API, cloning, remote reservation, spawn API.

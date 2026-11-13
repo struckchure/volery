@@ -244,6 +244,10 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 				keep << i
 				continue
 			}
+			if s.step_skip.len > 0 && s.step_skip[i] {
+				skipped << i
+				continue
+			}
 			// Conditions run here, on the scheduling thread, once nothing
 			// conflicting with the system or its conditions is running.
 			if !is_apply_deferred(s.executable[i])

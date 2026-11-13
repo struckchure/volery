@@ -809,6 +809,7 @@ mut:
 	// into set_conds) whose conditions gate it.
 	exec_conds [][]&BoxedCondition
 	exec_sets  [][]int
+	step_skip  []bool // systems stepping skips this run (empty: none)
 	plan       ExecPlan
 	changed    bool = true
 }
@@ -906,6 +907,7 @@ pub fn (mut s Schedule) run(mut w World) {
 	defer {
 		s.error_handler = saved_handler
 	}
+	s.step_skip = s.stepping_skips(mut w) or { []bool{} }
 	if s.executor == .multi_threaded {
 		mut pool := tasks.compute_pool()
 		if pool.thread_num() > 0 && s.executable.len > 1 {
@@ -917,6 +919,9 @@ pub fn (mut s Schedule) run(mut w World) {
 	mut set_results := map[int]bool{}
 	handler := s.error_handler
 	for i, mut sys in s.executable {
+		if s.step_skip.len > 0 && s.step_skip[i] {
+			continue
+		}
 		if !is_apply_deferred(sys) && (s.exec_conds[i].len > 0 || s.exec_sets[i].len > 0)
 			&& !s.should_run(i, mut w, mut set_results, handler) {
 			continue

@@ -33,6 +33,8 @@ pub mut:
 	has_deferred bool
 	// queues are the command queues of the system's `Commands` params.
 	queues []&CommandQueue
+	// buffers are `Deferred` params' apply functions.
+	buffers []fn (mut w World)
 	// main_thread makes the multi-threaded executor run the system on the
 	// thread that runs the schedule (Bevy's `NonSend` params).
 	main_thread bool

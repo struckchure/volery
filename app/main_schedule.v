@@ -130,6 +130,7 @@ mut:
 // run runs the schedules of `MainScheduleOrder`.
 pub fn (mut s RunMain) run() ! {
 	mut w := s.world.get_mut()
+	ecs.stepping_begin_frame(mut w)
 	if !s.run_at_least_once {
 		for label in w.resource[MainScheduleOrder]().startup_labels.clone() {
 			w.try_run_schedule(label) or {}

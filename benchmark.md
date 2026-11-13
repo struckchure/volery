@@ -60,3 +60,7 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `ambiguity_detection` Bevy tests (`schedule/mod.rs` ambiguity module, ~30) | 3 | Basic detection ported; `ambiguous_with` sets and ignore lists come with T3 | deferred |
 | Bevy condition tests beyond the ported ones (`schedule/condition.rs` combinator-name tests, `system_conditions_and_change_detection` variants, `mixed_conditions_and_change_detection`) | 3 | Core semantics ported (gating, set evaluated once, collective vs distributive, change detection, combinators) | deferred |
 | `ScheduleBuilt` event | 3 | Needs events (T6) | moved to T6 |
+| `SystemParamBuilder` / `QueryBuilder`-built params (`system/builder.rs`, 20 tests) | 3 | Struct systems declare params as fields; dynamic params come with `QueryBuilder` in T9 if a later phase needs them | deferred |
+| `system_registry.rs` tests for outputs (`run_system` returning values), `local_variables`, `nested_systems_with_inputs` | 3 | One-shot outputs not implemented (systems return `!`); inputs and registration ported | deferred |
+| Bevy stepping tests beyond the ported sequence (`stepping.rs`, ~30: multi-schedule cursor, `clear_schedule`, `remove_schedule` mid-frame) | 3 | Core step / continue / always / never / breakpoint semantics ported | deferred |
+| Compile cost after T2–T4 (system_test.v went from ~8 s to ~9.8 s compile) | 3 | `input_fn` and conditions add generic code per system; measure in the compile-cost benchmark | deferred to T14 |
