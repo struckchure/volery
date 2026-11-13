@@ -53,3 +53,38 @@ pub fn (mut q Query[Q]) sort_by_mut(cmp fn (a &Q, b &Q) int) []Q {
 	})
 	return items
 }
+
+// entities_with returns every entity with component `K` and a pointer to
+// it, walking archetypes without building a query plan (cheap for one-off
+// scans such as state-scoped despawning).
+pub fn (mut w World) entities_with[K]() []EntityWithItem[K] {
+	mut out := []EntityWithItem[K]{}
+	id := w.components.component_id[K]() or { return out }
+	for e in w.entities_with_id(id) {
+		if p := w.get_by_id(e, id) {
+			out << EntityWithItem[K]{e, unsafe { &K(p) }}
+		}
+	}
+	return out
+}
+
+// entities_with_id returns every entity with component `id`, by walking
+// the archetypes (no query plan).
+pub fn (w &World) entities_with_id(id ComponentId) []Entity {
+	mut out := []Entity{}
+	for a in w.archetypes.all() {
+		if a.contains(id) {
+			for ae in a.entities() {
+				out << ae.entity
+			}
+		}
+	}
+	return out
+}
+
+// EntityWithItem is an entity and its component `K`.
+pub struct EntityWithItem[K] {
+pub:
+	entity    Entity
+	component &K
+}

@@ -11,7 +11,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T7 — entity access, cloning, remote reservation.**
 - [x] **T8 — relationships and hierarchy.**
 - [x] **T9 — query extras.**
-- [ ] **T10 — state.**
+- [x] **T10 — state.**
 - [ ] **T11 — transform.**
 - [ ] **T12 — time-ecs and diagnostic.**
 - [ ] **T13 — acceptance examples.**
