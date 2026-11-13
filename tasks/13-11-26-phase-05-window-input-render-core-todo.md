@@ -10,7 +10,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T6 — sub-apps and extract** (track B).
 - [x] **T7 — mesh** (track B).
 - [x] **T8 — camera** (track B).
-- [ ] **T9 — shader preprocessor** (track B).
+- [x] **T9 — shader preprocessor** (track B).
 - [ ] **T10 — shader build and slot map.**
 - [x] **T11 — render core.** Slab allocator and bytes-per-frame budget deferred (benchmark.md).
 - [ ] **T12 — pipelines, phases, batching.**
