@@ -10,8 +10,11 @@ import log
 // render thread, at most `budget` per call. An item whose pipeline is not
 // ready is skipped that frame, as in Bevy: there is no fallback pipeline.
 // Shaders are compiled at build time, so creation is `sg.make_shader` from
-// a generated descriptor (once per descriptor function) plus
-// `sg.make_pipeline`.
+// a generated descriptor (once per descriptor function or variant) plus
+// `sg.make_pipeline`. Each pipeline remembers which uniform blocks its
+// shader declares: sokol rejects uniforms for the others, while Bevy's
+// render commands set whole bind groups whether the shader reads every
+// binding or not, so `TrackedRenderPass` drops the undeclared blocks.
 
 // CachedRenderPipelineId names a pipeline in the cache.
 pub type CachedRenderPipelineId = u32
@@ -29,6 +32,9 @@ mut:
 	state    CachedPipelineState
 	pipeline sg.Pipeline
 	error    string
+	// uniform_blocks has a bit per uniform block slot the shader declares
+	// (all bits for a ready `sg.Shader`, whose blocks are unknown).
+	uniform_blocks u8 = 0xff
 }
 
 // PipelineCache holds every render pipeline, keyed by descriptor.
@@ -89,6 +95,16 @@ pub fn (c &PipelineCache) get_render_pipeline(id CachedRenderPipelineId) ?sg.Pip
 	return p.pipeline
 }
 
+// uniform_blocks returns a bit per uniform block slot pipeline `id`'s
+// shader declares, once it is made (all bits when unknown).
+@[inline]
+pub fn (c &PipelineCache) uniform_blocks(id CachedRenderPipelineId) u8 {
+	if int(id) >= c.pipelines.len {
+		return 0xff
+	}
+	return c.pipelines[int(id)].uniform_blocks
+}
+
 // get_render_pipeline_descriptor returns the descriptor of `id`.
 pub fn (c &PipelineCache) get_render_pipeline_descriptor(id CachedRenderPipelineId) &RenderPipelineDescriptor {
 	return &c.pipelines[int(id)].descriptor
@@ -125,32 +141,55 @@ pub fn (mut c PipelineCache) block_on_render_pipeline(id CachedRenderPipelineId)
 	}
 }
 
-fn (mut c PipelineCache) shader_for(d &RenderPipelineDescriptor) !sg.Shader {
+// shader_for returns the shader of a descriptor and the uniform blocks it
+// declares.
+fn (mut c PipelineCache) shader_for(d &RenderPipelineDescriptor) !(sg.Shader, u8) {
+	if d.shader_module != '' {
+		p := contexts[render_app.name] or {
+			return error('render: pipeline `${d.label}`: no render context for shader ${d.shader_module}')
+		}
+		ctx := unsafe { &RenderContext(p) }
+		s := ctx.cached_shader(d.shader_module, d.shader_defs)!
+		v := ctx.shader_variant(d.shader_module, d.shader_defs)!
+		mut mask := u8(0)
+		for ub in v.uniform_blocks {
+			mask |= u8(1) << ub.slot
+		}
+		return s, mask
+	}
 	f := d.shader_desc or {
 		if d.shader.id == 0 {
 			return error('render: pipeline `${d.label}` has no shader')
 		}
-		return d.shader
+		return d.shader, u8(0xff)
 	}
 	k := u64(voidptr(f))
-	if s := c.shaders[k] {
-		return s
+	desc := f(sg.query_backend())
+	mut mask := u8(0)
+	for i, ub in desc.uniform_blocks {
+		if ub.stage != .none && i < 8 {
+			mask |= u8(1) << i
+		}
 	}
-	s := sg.make_shader(f(sg.query_backend()))
+	if s := c.shaders[k] {
+		return s, mask
+	}
+	s := sg.make_shader(desc)
 	if sg.query_shader_state(s) != .valid {
 		sg.destroy_shader(s)
 		return error('render: creating the shader of pipeline `${d.label}` failed')
 	}
 	c.shaders[k] = s
-	return s
+	return s, mask
 }
 
 fn (mut c PipelineCache) create(id u32) {
 	mut p := &c.pipelines[int(id)]
-	shader := c.shader_for(&p.descriptor) or {
+	shader, blocks := c.shader_for(&p.descriptor) or {
 		p.fail(err.msg())
 		return
 	}
+	p.uniform_blocks = blocks
 	desc := p.descriptor.to_sg(shader) or {
 		p.fail(err.msg())
 		return

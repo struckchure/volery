@@ -8,7 +8,8 @@ import volery.sys.sokol_gfx as sg
 // same data. Bindings and uniforms are applied lazily at the next draw, so
 // they may be set before the pipeline. sokol forgets bindings and
 // uniforms when the pipeline changes, so a pipeline change marks them all
-// for re-application.
+// for re-application. Uniform blocks a cached pipeline's shader does not
+// declare are dropped (sokol rejects them; Bevy sets whole bind groups).
 
 // BindGroup is a cached partial set of views and samplers in its group's
 // slot range (sokol has one flat `sg.Bindings` per draw). Its `id` is a
@@ -83,6 +84,8 @@ mut:
 	bindings_valid bool
 	bind_groups    [4]u64
 	uniforms       [8]UniformSlot
+	// uniform_mask has a bit per uniform block the pipeline declares.
+	uniform_mask u8 = 0xff
 pub mut:
 	stats PassStats
 }
@@ -116,6 +119,7 @@ pub fn (mut p TrackedRenderPass) set_render_pipeline(pip sg.Pipeline) {
 	}
 	sg.apply_pipeline(pip)
 	p.pipeline = pip.id
+	p.uniform_mask = 0xff
 	p.stats.pipelines++
 	// sokol needs bindings and uniforms again after a pipeline change.
 	p.bindings_valid = false
@@ -129,6 +133,7 @@ pub fn (mut p TrackedRenderPass) set_render_pipeline(pip sg.Pipeline) {
 pub fn (mut p TrackedRenderPass) set_cached_pipeline(cache &PipelineCache, id CachedRenderPipelineId) bool {
 	pip := cache.get_render_pipeline(id) or { return false }
 	p.set_render_pipeline(pip)
+	p.uniform_mask = cache.uniform_blocks(id)
 	return true
 }
 
@@ -219,6 +224,11 @@ fn (mut p TrackedRenderPass) flush() {
 	for i in 0 .. p.uniforms.len {
 		mut u := &p.uniforms[i]
 		if !u.dirty {
+			continue
+		}
+		if p.uniform_mask & (u8(1) << i) == 0 {
+			// Not declared by the pipeline's shader.
+			u.dirty = false
 			continue
 		}
 		r := sg.Range{

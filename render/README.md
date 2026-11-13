@@ -26,9 +26,9 @@ w.spawn(render.Screenshot{path: 'shot.png'}) // next frame saved as PNG
 | `resource.v` | `GpuBuffer` (immutable or transient), `TextureFormat`, `Texture` with sampling, attachment and resolve views, `Sampler` |
 | `texture_cache.v`, `fallback.v`, `globals.v` | `TextureCache` (3-frame aging), `FallbackImage` and `FallbackImageZero` in every dimension, `GlobalsUniform` |
 | `render_asset.v`, `gpu_assets.v` | `RenderAssetPlugin[A, G]` with `RetryNextUpdate`, `GpuMesh`, `GpuImage` |
-| `pipeline.v`, `pipeline_cache.v` | `RenderPipelineDescriptor` mapped onto `sg_pipeline_desc`, `PipelineCache` with a per-frame creation budget, `SpecializedRenderPipelines`, `SpecializedMeshPipelines` |
+| `pipeline.v`, `pipeline_cache.v` | `RenderPipelineDescriptor` mapped onto `sg_pipeline_desc` (its shader named by module and defs, a compiled variant, as Bevy's shader handle and `shader_defs`), `PipelineCache` with a per-frame creation budget that remembers each shader's uniform blocks, `SpecializedRenderPipelines`, `SpecializedMeshPipelines` |
 | `phase.v`, `phase_plugin.v`, `rangefinder.v` | Retained `BinnedRenderPhase` and `SortedRenderPhase` with packed keys and radix sort, the phase registry, `DirtySpecializations`, `ViewRangefinder3d` |
-| `batching.v`, `gpu_component_array.v`, `draw.v`, `tracked_pass.v` | CPU batching over `GpuArrayBuffer` (storage or uniform batches), draw functions by id, `TrackedRenderPass` skipping redundant state |
+| `batching.v`, `gpu_component_array.v`, `draw.v`, `tracked_pass.v` | CPU batching over `GpuArrayBuffer` (storage or uniform batches), draw functions by id, `TrackedRenderPass` skipping redundant state and dropping uniform blocks the pipeline's shader does not declare (sokol rejects them; Bevy's render commands set whole bind groups) |
 | `shader_desc.v`, `shader_library.v` | Generated shader variants (T10) as sokol shaders; a program's own variant tables |
 
 ## Binding slots

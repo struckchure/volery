@@ -2,6 +2,7 @@ module render
 
 import strings
 import volery.mesh
+import volery.shader as shaders
 import volery.sys.sokol_gfx as sg
 
 // Render pipeline descriptors (Bevy's `RenderPipelineDescriptor` and the
@@ -9,9 +10,10 @@ import volery.sys.sokol_gfx as sg
 // has one shader program per pipeline instead of separate vertex and
 // fragment modules, and its index format is part of the pipeline, so the
 // descriptor names one shader and carries `primitive.index_format`.
-// Shaders are compiled at build time (T10): a descriptor holds either a
-// ready `sg.Shader` or the descriptor function sokol-shdc generates; the
-// cache makes the shader from it once.
+// Shaders are compiled at build time (T10): a descriptor names a compiled
+// variant by module and defs (Bevy's `shader` and `shader_defs`), or holds
+// a ready `sg.Shader` or the descriptor function sokol-shdc generates; the
+// cache makes the shader once.
 
 // ShaderDescFn returns a shader's descriptor for a backend (the
 // `<name>_shader_desc(sg_backend)` function sokol-shdc generates).
@@ -210,11 +212,18 @@ pub:
 }
 
 // RenderPipelineDescriptor describes a render pipeline (Bevy's
-// `RenderPipelineDescriptor`). Set `shader` or `shader_desc`. A pipeline
-// without `fragment` writes depth only.
+// `RenderPipelineDescriptor`). Set `shader_module` (with `shader_defs`),
+// `shader` or `shader_desc`. A pipeline without `fragment` writes depth
+// only.
 pub struct RenderPipelineDescriptor {
 pub:
-	label         string
+	label string
+	// shader_module and shader_defs name a compiled variant of the program's
+	// or the engine's tables (`RenderContext.cached_shader`): Bevy's
+	// `vertex.shader` / `fragment.shader` and their `shader_defs`, one sokol
+	// program for both stages.
+	shader_module string
+	shader_defs   []shaders.ShaderDefVal
 	shader        sg.Shader
 	shader_desc   ?ShaderDescFn
 	vertex        VertexState
@@ -229,6 +238,9 @@ pub:
 pub fn (d &RenderPipelineDescriptor) key() string {
 	mut b := strings.new_builder(128)
 	b.write_string('${d.label}|${d.shader.id}|')
+	if d.shader_module != '' {
+		b.write_string('${d.shader_module}[${shaders.defs_string(d.shader_defs)}]|')
+	}
 	if f := d.shader_desc {
 		b.write_string('${u64(voidptr(f))}')
 	}

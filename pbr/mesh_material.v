@@ -190,17 +190,25 @@ fn (mut s ExtractMeshMaterials) run() ! {
 			if gp := main.get_by_id(e, st.gt) {
 				gt = *unsafe { &transform.GlobalTransform(gp) }
 			}
+			// Every visible mesh gets an instance, with or without a
+			// material (Bevy's `RenderMeshInstances`): custom draw functions
+			// use the mesh uniforms too.
+			mut inst := RenderMeshInstance{
+				main_entity:   e
+				mesh_key:      render.asset_key(m3.handle.id)
+				transform:     gt.affine
+				material_type: no_material_type
+			}
 			for props in material_types {
 				cp := main.get_by_id(e, props.component) or { continue }
-				st.instances[k] = RenderMeshInstance{
-					main_entity:   e
-					mesh_key:      render.asset_key(m3.handle.id)
-					transform:     gt.affine
+				inst = RenderMeshInstance{
+					...inst
 					material_type: props.material_type
 					material_key:  props.asset_key(cp)
 				}
 				break
 			}
+			st.instances[k] = inst
 		}
 	}
 	// Views that are gone lose their phases.
@@ -247,10 +255,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		// An orthographic projection has w_axis.w == 1 (Bevy's check).
-		perspective := v.clip_from_view.w_axis.w != 1
-		vd.key = MeshPipelineKey(u64(key_from_view(vd.format, perspective)) | u64(key_from_tonemapping(v.hdr,
-			v.tonemapping, v.deband)))
+		vd.key = mesh_view_key(&v)
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -270,6 +275,9 @@ fn (mut s QueueMeshMaterials) run() ! {
 		for e in vd.visible {
 			k := e.to_bits()
 			mut inst := st.instances[k] or { continue }
+			if inst.material_type == no_material_type {
+				continue // drawn by a program's own phase items
+			}
 			props := material_properties(inst.material_type)
 			pm := props.get_prepared(inst.material_key) or { continue }
 			gm := meshes.get_by_key(inst.mesh_key) or { continue }
@@ -331,19 +339,6 @@ fn (mut st MeshMaterialState) material_slot(material_type u16, key string, pm Pr
 	return s
 }
 
-// vertex attributes the mesh pipeline reads, at Bevy's shader locations.
-const mesh_attributes = [
-	mesh.attribute_position,
-	mesh.attribute_normal,
-	mesh.attribute_uv_0,
-	mesh.attribute_uv_1,
-	mesh.attribute_tangent,
-	mesh.attribute_color,
-]
-
-const mesh_attribute_defs = ['VERTEX_POSITIONS', 'VERTEX_NORMALS', 'VERTEX_UVS_A', 'VERTEX_UVS_B',
-	'VERTEX_TANGENTS', 'VERTEX_COLORS']
-
 // specialize returns the pipeline of a mesh with a material in a view
 // (Bevy's `MeshPipeline::specialize` followed by
 // `MaterialPipeline::specialize`), queueing it the first time.
@@ -403,100 +398,34 @@ struct MaterialPipeline {
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial) !MaterialPipeline {
 	props := material_properties(pm.material_type)
-	mut defs := []shader.ShaderDefVal{}
-	mut descriptors := []mesh.VertexAttributeDescriptor{}
-	for i, attr in mesh_attributes {
-		if layout.contains(attr.id) {
-			defs << shader.def_bool(mesh_attribute_defs[i], true)
-			descriptors << attr.at_shader_location(u32(i))
-		}
-	}
-	if key.has(mesh_key_may_discard) {
-		defs << shader.def_bool('MAY_DISCARD', true)
-	}
-	// In-shader tonemapping (Bevy's `MeshPipeline::specialize`): LDR views
-	// tonemap in their mesh shaders.
-	if m := key.tonemapping() {
-		defs << render.tonemap_in_shader_defs(false, m, key.has(mesh_key_deband_dither))
-	}
+	// Bevy's `MaterialPipeline::specialize`: the mesh pipeline's
+	// descriptor with the material's shader, defs and vertex attributes.
+	base := MeshPipeline{}.specialize(u64(key), layout)!
+	mut defs := base.shader_defs.clone()
+	defs << pm.shader_defs
+	mut vertex := base.vertex
 	if pm.vertex_attributes.len > 0 {
 		// The material's `specialize` chose the vertex attributes (Bevy's
 		// `descriptor.vertex.buffers` override); the mesh defs stay.
-		descriptors = pm.vertex_attributes.clone()
+		vertex = render.VertexState{
+			buffers: [layout.get_layout(pm.vertex_attributes)!]
+		}
 	}
-	defs << pm.shader_defs
-	dialect := ctx.shader_dialect() or { return error('no shader dialect') }
-	if dialect == .glsl410 {
-		// Bevy adds the uniform-batch size from the device limits; it
-		// matches shaders/variants.manifest.
-		defs << shader.def_uint('PER_OBJECT_BUFFER_BATCH_SIZE', 64)
-	}
-	shd := ctx.cached_shader(props.shader_module, defs)!
 	variant := ctx.shader_variant(props.shader_module, defs)!
 	mut ubs := u8(0)
 	for ub in variant.uniform_blocks {
 		ubs |= u8(1) << ub.slot
 	}
 	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
-	vb := layout.get_layout(descriptors)!
-	blend := key.blend()
-	transparent := blend == mesh_key_blend_alpha || blend == mesh_key_blend_premultiplied_alpha
-		|| blend == mesh_key_blend_multiply
-	blend_state := match blend {
-		mesh_key_blend_alpha { ?render.BlendState(render.BlendState.alpha_blending()) }
-		mesh_key_blend_premultiplied_alpha {
-			?render.BlendState(render.BlendState.premultiplied_alpha_blending())
-		}
-		mesh_key_blend_multiply {
-			?render.BlendState(render.BlendState{
-				color: render.BlendComponent{
-					src_factor: .dst
-					dst_factor: .one_minus_src_alpha
-				}
-				alpha: render.BlendComponent{
-					src_factor: .one
-					dst_factor: .one_minus_src_alpha
-				}
-			})
-		}
-		else { none }
-	}
-	mut depth := ?render.DepthStencilState(none)
-	if f := key.depth_format() {
-		depth = render.DepthStencilState{
-			format:              f
-			depth_write_enabled: !transparent
-			// Reverse-Z (Bevy's `CompareFunction::GreaterEqual`).
-			depth_compare:       .greater_equal
-		}
-	}
 	return MaterialPipeline{
 		uniform_blocks: ubs
 		samples_lut:    samples_lut
 		desc:           render.RenderPipelineDescriptor{
+			...base
 			label:         'material_${props.name}'
-			shader:        shd
-			vertex:        render.VertexState{
-				buffers: [vb]
-			}
-			primitive:     render.PrimitiveState{
-				topology:     key.primitive_topology()
-				index_format: key.index_format()
-				cull_mode:    render.Face.back
-			}
-			depth_stencil: depth
-			multisample:   render.MultisampleState{
-				count:                     key.msaa_samples()
-				alpha_to_coverage_enabled: key.blend() == mesh_key_blend_alpha_to_coverage
-			}
-			fragment:      render.FragmentState{
-				targets: [
-					render.ColorTargetState{
-						format: key.target_format()
-						blend:  blend_state
-					},
-				]
-			}
+			shader_module: props.shader_module
+			shader_defs:   defs
+			vertex:        vertex
 		}
 	}
 }

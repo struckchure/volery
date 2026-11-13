@@ -5,6 +5,7 @@ import volery.app
 import volery.ecs
 import volery.math
 import volery.mesh
+import volery.shader
 import volery.sys.sokol_gfx as sg
 
 // T12 tests: phases, batching, pipelines and the tracked pass. Bevy's
@@ -385,6 +386,34 @@ fn test_dirty_specializations() {
 
 // --- pipelines ----------------------------------------------------------
 
+fn test_pipeline_descriptors_name_shader_variants() {
+	a := RenderPipelineDescriptor{
+		shader_module: '/shaders/x'
+		shader_defs:   [shader.def_bool('A', true), shader.def_uint('N', 4)]
+	}
+	b := RenderPipelineDescriptor{
+		shader_module: '/shaders/x'
+		shader_defs:   [shader.def_uint('N', 4), shader.def_bool('A', true)]
+	}
+	c := RenderPipelineDescriptor{
+		shader_module: '/shaders/x'
+	}
+	// Def order does not matter; defs and modules do.
+	assert a.key() == b.key()
+	assert a.key() != c.key()
+	assert c.key() != RenderPipelineDescriptor{
+		shader_module: '/shaders/y'
+	}.key()
+	// Without a render context the cache cannot make the shader.
+	mut cache := PipelineCache{}
+	id := cache.queue_render_pipeline(c)
+	_, _ := cache.shader_for(cache.get_render_pipeline_descriptor(id)) or {
+		assert err.msg() != ''
+		return
+	}
+	assert false, 'no render context: no shader'
+}
+
 fn test_pipeline_descriptor_maps_onto_sokol() ! {
 	layout := mesh.VertexBufferLayout{
 		array_stride: 32
@@ -546,6 +575,7 @@ mut:
 	cache  &PipelineCache  = unsafe { nil }
 	buf    &GpuArrayBuffer = unsafe { nil }
 	vb     sg.Buffer
+	view   []u8 = []u8{len: 64}
 	drawn  []ecs.Entity
 	counts []u32
 }
@@ -556,6 +586,8 @@ fn draw_test_item(mut pass TrackedRenderPass, _ ViewKey, item &PhaseItem, user v
 		return .skip
 	}
 	pass.set_vertex_buffer(0, ctx.vb, 0)
+	// Block 0 is not declared by the shader: the pass drops it.
+	pass.set_uniforms(0, ctx.view)
 	ctx.buf.draw(mut pass, item, 0, 3)
 	ctx.drawn << item.main_entity
 	ctx.counts << item.batch_len()
@@ -599,6 +631,8 @@ fn test_pipelines_phases_and_tracked_pass_on_dummy_device() ! {
 	cache.block_on_render_pipeline(id1)
 	assert cache.get_render_pipeline_state(id1) == .ok && cache.waiting_len() == 0
 	assert cache.shaders.len == 1 // one shader for both pipelines
+	// The shader declares uniform block 2 only.
+	assert cache.uniform_blocks(id0) == 0b100 && cache.uniform_blocks(id1) == 0b100
 	// A pipeline that cannot be made reports an error, not a panic.
 	bad := cache.queue_render_pipeline(RenderPipelineDescriptor{
 		label: 'no shader'
@@ -661,7 +695,8 @@ fn test_pipelines_phases_and_tracked_pass_on_dummy_device() ! {
 	// again after the pipeline change.
 	assert st.bindings == 2 && st.bindings_skipped == 2
 	// Uniform blocks: one per draw (batch 0 from 0, batch 1 from 0, 6 and
-	// 7), each with a different first instance.
+	// 7), each with a different first instance; block 0 never reaches sokol
+	// (it would fail validation).
 	assert st.uniforms == 4 && st.uniforms_skipped == 0
 
 	// Bind groups: the same contents are not copied twice.
