@@ -1,10 +1,12 @@
 module ecs
 
+import volery.tasks
+
 // Schedules (Bevy's schedule/), with the Phase 2 subset of ordering:
 // `before` / `after` between systems and sets, `chain`, `group`, `in_set`,
 // `configure_sets` (nested sets, ordering, chained sets), automatic sync
-// points, and a single-threaded executor. Run conditions, weak edges,
-// ambiguity detection and the multi-threaded executor are Phase 3.
+// points, single- and multi-threaded executors (executor.v) and ambiguity
+// detection. Run conditions and weak edges are Phase 3 T3.
 //
 // Bevy's labels are types with derived traits; Volery's are values:
 // `ecs.schedule_label('Update')`, `ecs.set(MySet.a)`, `ecs.system_set[S]()`.
@@ -266,6 +268,7 @@ pub enum ScheduleBuildErrorKind {
 	cross_dependency
 	sets_have_order_but_intersect
 	configure_system_type_set
+	ambiguity
 }
 
 // ScheduleBuildError explains why a schedule cannot be built.
@@ -285,6 +288,9 @@ pub fn (e ScheduleBuildError) msg() string {
 pub struct ScheduleBuildSettings {
 pub mut:
 	auto_insert_apply_deferred bool = true
+	// ambiguity_detection reports conflicting systems with no order
+	// between them (Bevy's default: ignore).
+	ambiguity_detection LogLevel = .ignore
 }
 
 struct SetNode {
@@ -462,7 +468,7 @@ pub fn (mut g ScheduleGraph) systems_in_set(s SystemSet) ![]&BoxedSystem {
 
 // build checks the graph and returns the systems in run order, with sync
 // points inserted.
-fn (mut g ScheduleGraph) build(settings ScheduleBuildSettings) ![]&BoxedSystem {
+fn (mut g ScheduleGraph) build(settings ScheduleBuildSettings) !([]&BoxedSystem, [][]int) {
 	if g.errors.len > 0 {
 		return g.errors[0]
 	}
@@ -518,7 +524,17 @@ fn (mut g ScheduleGraph) build(settings ScheduleBuildSettings) ![]&BoxedSystem {
 	order := flat.toposort() or {
 		return g.sort_error(err, .flat_dependency_cycle, .flat_dependency_cycle, 'flattened dependency')
 	}
-	return order.map(g.systems[node_index(it)])
+	mut pos := map[u64]int{}
+	for i, n in order {
+		pos[n] = i
+	}
+	mut succ := [][]int{len: order.len}
+	for i, n in order {
+		for t in flat.neighbors(n) {
+			succ[i] << pos[t]
+		}
+	}
+	return order.map(g.systems[node_index(it)]), succ
 }
 
 // flatten_dependencies turns the system-and-set dependency graph into a
@@ -609,9 +625,15 @@ pub mut:
 	// defaults to `default_error_handler` (Phase 3 adds the
 	// `FallbackErrorHandler` resource).
 	error_handler fn (err IError, system string) = default_error_handler
+	// executor picks the executor (Bevy's `ExecutorKind`); the
+	// multi-threaded one falls back to single-threaded when the compute
+	// pool has no workers (`-d volery_single_threaded`).
+	executor ExecutorKind = .multi_threaded
 mut:
 	graph      ScheduleGraph
 	executable []&BoxedSystem
+	succ       [][]int // successors of each executable system
+	plan       ExecPlan
 	changed    bool = true
 }
 
@@ -666,10 +688,11 @@ pub fn (mut s Schedule) initialize(mut w World) ! {
 	for mut sys in s.graph.systems {
 		sys.initialize(mut w)!
 	}
-	s.executable = s.graph.build(s.settings)!
+	s.executable, s.succ = s.graph.build(s.settings)!
 	for mut sys in s.executable {
 		sys.initialize(mut w)!
 	}
+	s.build_exec_plan()!
 	s.changed = false
 }
 
@@ -680,6 +703,13 @@ pub fn (mut s Schedule) run(mut w World) {
 	w.maybe_check_change_ticks()
 	s.initialize(mut w) or {
 		panic('Error when initializing schedule ${s.label}: ${err.msg()}')
+	}
+	if s.executor == .multi_threaded {
+		mut pool := tasks.compute_pool()
+		if pool.thread_num() > 0 && s.executable.len > 1 {
+			s.run_multi_threaded(mut w, mut pool)
+			return
+		}
 	}
 	mut pending := []&BoxedSystem{}
 	for mut sys in s.executable {

@@ -1,6 +1,7 @@
 @[has_globals]
 module tasks
 
+import os
 import runtime
 import sync
 import time
@@ -230,7 +231,14 @@ pub fn init_pools(o TaskPoolOptions) {
 	defer {
 		volery_pools_mu.unlock()
 	}
-	io, ac, c := o.thread_counts(available_parallelism())
+	mut io, mut ac, mut c := o.thread_counts(available_parallelism())
+	// VOLERY_SINGLE_THREADED=1 is the runtime form of
+	// `-d volery_single_threaded`: pools without workers, so every
+	// schedule runs on the single-threaded executor (deterministic output,
+	// used by `tools/check.vsh` for example output).
+	if os.getenv('VOLERY_SINGLE_THREADED') == '1' {
+		io, ac, c = 0, 0, 0
+	}
 	if isnil(volery_io_pool) {
 		volery_io_pool = TaskPool.new(io, 'IO Task Pool')
 	}

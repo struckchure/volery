@@ -55,3 +55,6 @@ Tests skipped locally because they don't block implementation. Each row names th
 |---|---|---|---|
 | `bevy_tasks` executor-internal tests (`leaked_executor_*`, `drop_*_task`, `two_queues`, `test_ticker`, `shared_queue_slot`, `test_thread_callbacks`, thread-locality tests) | 3 | Test async-executor internals Volery doesn't have; locality is covered by the worker-index test | n/a, recorded |
 | `bevy_tasks` slice tests (`test_par_chunks_map*`) | 3 | `par_for` covers batching; slice helpers come with `par_iter` in T2 | deferred |
+| `-d volery_access_check` ownership checker (per-column writer recording) | 3 | Part of the exit-criterion stress run; the executor's conflict bitsets already enforce access | deferred to T14 |
+| `schedule/executor/*` Bevy tests beyond the ported parallelism, ordering, exclusive, main-thread and ambiguity tests (`multi_threaded.rs` internals, `check_spawn_exclusive_system_task_miri`) | 3 | Executor behaviour is covered by own tests; the rest exercise Bevy internals | deferred |
+| `ambiguity_detection` Bevy tests (`schedule/mod.rs` ambiguity module, ~30) | 3 | Basic detection ported; `ambiguous_with` sets and ignore lists come with T3 | deferred |

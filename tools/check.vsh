@@ -229,6 +229,9 @@ fn check_examples_run(files []string) bool {
 	os.setenv('NO_COLOR', '1', true)
 	os.unsetenv('RUST_LOG')
 	os.unsetenv('VOLERY_LOG')
+	// Unordered systems that log would print in a different order on the
+	// multi-threaded executor; examples are compared single-threaded.
+	os.setenv('VOLERY_SINGLE_THREADED', '1', true)
 	mut ok := true
 	for f in files {
 		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {

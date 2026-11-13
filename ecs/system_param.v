@@ -33,6 +33,11 @@ pub mut:
 	has_deferred bool
 	// queues are the command queues of the system's `Commands` params.
 	queues []&CommandQueue
+	// main_thread makes the multi-threaded executor run the system on the
+	// thread that runs the schedule (Bevy's `NonSend` params).
+	main_thread bool
+	// ambiguous_with_all hides the system from ambiguity reports.
+	ambiguous_with_all bool
 }
 
 // SystemParam is implemented by every param type.

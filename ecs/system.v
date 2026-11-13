@@ -83,7 +83,15 @@ pub fn (mut s BoxedSystem) initialize(mut w World) ! {
 // advance whether or not the run succeeds.
 pub fn (mut s BoxedSystem) run(mut w World) ! {
 	s.initialize(mut w)!
-	s.meta.this_run = w.increment_change_tick().tick
+	s.run_at(mut w, w.increment_change_tick().tick)!
+}
+
+// run_at runs an initialised system with change tick `tick`, which the
+// caller took from the world (the multi-threaded executor takes ticks on
+// its scheduling thread, so systems running in parallel never touch the
+// world's clock).
+pub fn (mut s BoxedSystem) run_at(mut w World, tick u32) ! {
+	s.meta.this_run = tick
 	defer {
 		s.meta.last_run = s.meta.this_run
 	}
