@@ -11,6 +11,7 @@ import volery
 import volery.app
 import volery.asset
 import volery.camera
+import volery.dev_tools.ci_testing
 import volery.ecs
 import volery.input
 import volery.log as vlog
@@ -41,6 +42,7 @@ fn main() {
 		.add_plugins(asset.AssetPlugin{})
 		.add_plugins(camera.CameraPlugin{})
 		.add_plugins(render.RenderPlugin{})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{ script: script() })
 		.add_systems(app.startup, ecs.system(InitCursorIcons{}))
 		.add_systems(app.update, ecs.system(ChangeTitle{}), ecs.system(ToggleTheme{}),

@@ -10,6 +10,7 @@ import volery.asset
 import volery.camera
 import volery.color
 import volery.color.palettes.css
+import volery.dev_tools.ci_testing
 import volery.ecs
 import volery.input
 import volery.log as vlog
@@ -28,6 +29,7 @@ fn main() {
 		.add_plugins(asset.AssetPlugin{})
 		.add_plugins(camera.CameraPlugin{})
 		.add_plugins(render.RenderPlugin{})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{
 			script: sdl.ScriptedInput{
 				steps:      sdl.key_press(2, .space)

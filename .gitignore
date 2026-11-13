@@ -39,3 +39,6 @@ assets/shaders/gen/
 
 # Claude Code session data and agent worktrees
 .claude/
+
+# Screenshot gate output (tools/screenshots.vsh)
+/build/
