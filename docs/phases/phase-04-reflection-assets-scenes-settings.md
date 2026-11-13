@@ -280,8 +280,8 @@ Ordered; each lands with its tests. Parts too big for one session get letter suf
 - [x] **T7 — Assets core**: `Handle`, `AssetId`, `Assets[A]`, index allocator, events, `AssetChanged`, `AssetPath`, the D11 sweep with dirty flag, pins and grace frame; `path.rs`, `handle.rs`, `id.rs`, `assets.rs`, `asset_changed.rs` and the seven D11 tests.
 - [x] **T8 — Asset server and loading**: sources (file, embedded, memory, extra), readers, loaders and their registration, `.meta`, IO-pool jobs, cancellation, state machine, labelled sub-assets, `load_folder`; `lib.rs` and `loaders.rs` tests.
 - [x] **T9 — Hot reload and saving**: polling watcher, debounce, dependant reloads, `-live` / `@[live]` system reload wired to the same switch; `AssetSaver`, `save_using_saver`, handle serialisation; reload, `saver.rs` and `reflect.rs` tests.
-- [ ] **T10 — Image asset**: `Image`, `ImageLoader` with the `.meta` settings shape, `ImageFormat`, atlases, `RenderAssetUsages`; `image.rs`, atlas and conversion tests.
-- [ ] **T11 — Decoders**: evaluate vlib's pure-V decoders; PNG, JPEG, BMP, TGA, QOI, HDR, EXR, PNG encoder; parity fixtures; decoder benchmarks.
+- [x] **T10 — Image asset**: `Image`, `ImageLoader` with the `.meta` settings shape, `ImageFormat`, atlases, `RenderAssetUsages`; `image.rs`, atlas and conversion tests.
+- [x] **T11 — Decoders**: evaluate vlib's pure-V decoders; PNG, JPEG, BMP, TGA, QOI, HDR, EXR, PNG encoder; parity fixtures; decoder benchmarks.
 - [ ] **T12 — World serialisation**: `DynamicWorld`, builder and filter, writer and reader, entity mapper, one-move spawning, `WorldAsset`, roots, spawner, `WorldInstanceReady`; the 39 tests.
 - [ ] **T13 — Settings**: plugin, groups, TOML layout, partial load, save commands, atomic write, platform paths; the 10 tests.
 - [ ] **T14 — Round-trip gate**: a test that spawns one entity per registered engine component and resource with non-default values, writes a scene, loads it into a fresh world and compares through `reflect_partial_eq`.

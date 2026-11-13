@@ -91,3 +91,5 @@ Raw C bindings live in `volery.sys.<lib>` (or, for an adopted third-party V bind
 | `volery.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`) |
 
 Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.
+
+`volery.image.codecs` wraps vlib's pure-V decoders: `volery.image` cannot import vlib's `image` modules (same module name).

@@ -11,8 +11,8 @@ Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases
 - [x] **T7 — assets core** (handles, ids, `Assets`, events, D11 sweep).
 - [x] **T8 — asset server and loading.**
 - [x] **T9 — hot reload (polling, `-live`) and saving.**
-- [ ] **T10 — image asset.**
-- [ ] **T11 — decoders.**
+- [x] **T10 — image asset.**
+- [x] **T11 — decoders.**
 - [ ] **T12 — world serialization.**
 - [ ] **T13 — settings.**
 - [ ] **T14 — round-trip gate.**

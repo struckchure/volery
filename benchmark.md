@@ -95,3 +95,6 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `AssetSaver` / `save_using_saver`, handle serialisation as `Path("…")` | 4 | Not needed by the Phase 4 examples yet | deferred |
 | Hot reload test (polling watcher, 300 ms) and `-live` code reload | 4 | Implemented, not covered by a test | deferred |
 | `bevy_asset` tests (95) beyond paths, storage, events, loading, `.meta`, labels, failures, embedded | 4 | Core ported | deferred |
+| EXR decoder | 4 | Large format; deferred until a scene needs it | deferred |
+| Decoder parity fixtures (PNG suite, JPEG ±1 vs Bevy) and decoder benchmarks vs `stbi` | 4 | vlib's pure-V PNG / JPEG / BMP decoders used as is | deferred |
+| `DynamicTextureAtlasBuilder`, `TextureAtlasBuilder`, image conversion tests | 4 | Grid layouts ported | deferred |
