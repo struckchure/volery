@@ -295,6 +295,7 @@ pub fn (mut w World) increment_change_tick() Tick {
 // clear_trackers starts a new change-detection frame for world-level
 // reads: changes before now no longer count (Bevy's `clear_trackers`).
 pub fn (mut w World) clear_trackers() {
+	w.clear_removed()
 	w.last_change_tick = w.increment_change_tick().tick
 }
 

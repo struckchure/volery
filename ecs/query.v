@@ -186,7 +186,12 @@ fn (mut plan QueryPlan) finish(mut w World, terms []Term, field_names []string) 
 			}
 		}
 	}
-	for t in terms {
+	for i, t in terms {
+		if t.write && t.kind in [.data, .opt, .mut_] && w.components.info(t.id).immutable {
+			return EcsError{
+				message: '${w.components.info(t.id).name} is an immutable component (`@[volery.ecs.Immutable]`); field `${field_names[i]}` of ${plan.name} cannot write it. Use `insert` or `modify_component`.'
+			}
+		}
 		term_access(mut plan.access, t)
 		plan.terms << t
 		match t.kind {

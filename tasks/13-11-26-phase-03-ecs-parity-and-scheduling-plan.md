@@ -15,6 +15,6 @@ Development speed first (2026-11-13). Build modules in the capability map's orde
 
 ## Task list
 
-- [x] T1 tasks · [x] T2 executor · [x] T3 run conditions · [x] T4 system extras · [ ] T5 hooks / required · [ ] T6 observers · [ ] T7 entity access · [ ] T8 relationships · [ ] T9 queries · [ ] T10 state · [ ] T11 transform · [ ] T12 time-ecs, diagnostic · [ ] T13 examples · [ ] T14 stress, benchmarks, report
+- [x] T1 tasks · [x] T2 executor · [x] T3 run conditions · [x] T4 system extras · [x] T5 hooks / required · [ ] T6 observers · [ ] T7 entity access · [ ] T8 relationships · [ ] T9 queries · [ ] T10 state · [ ] T11 transform · [ ] T12 time-ecs, diagnostic · [ ] T13 examples · [ ] T14 stress, benchmarks, report
 
 Checkpoints: after T4 (scheduling complete), after T9 (ECS parity), at the end.

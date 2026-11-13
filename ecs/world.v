@@ -23,6 +23,11 @@ mut:
 	is_resource       ComponentId
 	// command_queue is the world's own queue (`commands()`).
 	command_queue &CommandQueue = &CommandQueue{}
+	// hook_queue holds commands from hooks and observers, applied when the
+	// world operation that ran them ends.
+	hook_queue &CommandQueue = &CommandQueue{}
+	flushing   bool
+	removed    RemovedTracker
 	// change_tick is the world's clock for change detection (D9). It starts
 	// at 1, as Bevy's does; `last_change_tick` at 0.
 	change_tick      u32 = 1
@@ -141,8 +146,10 @@ pub fn (mut w World) spawn_batch[K](items []K) []Entity {
 fn (mut w World) spawn_at_parts(e Entity, info &BundleInfo, src voidptr) {
 	to := w.insert_target(archetype_id_empty, info)
 	w.place(e, to)
-	w.write_parts(e, info.parts, src, []bool{len: info.parts.len, init: true})
+	fresh := []bool{len: info.parts.len, init: true}
+	w.write_parts(e, info.parts, src, fresh)
 	w.after_insert(e, info)
+	w.on_inserted(e, info.parts, fresh)
 }
 
 // after_insert applies the `IsResource` rules when a bundle carried it.
@@ -314,6 +321,17 @@ fn (mut w World) insert_parts_mode(e Entity, info &BundleInfo, src voidptr, mode
 	loc := w.entities.get_spawned(e)!
 	from := w.archetypes.get(loc.archetype_id)
 	fresh := info.parts.map(!from.contains(it.id))
+	if mode != .keep {
+		mut replaced := []ComponentId{}
+		for i, p in info.parts {
+			if !fresh[i] {
+				replaced << p.id
+			}
+		}
+		if replaced.len > 0 {
+			w.lifecycle(.discard, e, replaced)
+		}
+	}
 	to := w.insert_target(loc.archetype_id, info)
 	w.move_entity(e, to)
 	if mode == .keep {
@@ -323,11 +341,15 @@ fn (mut w World) insert_parts_mode(e Entity, info &BundleInfo, src voidptr, mode
 				parts << p
 			}
 		}
-		w.write_parts(e, parts, src, []bool{len: parts.len, init: true})
+		all_fresh := []bool{len: parts.len, init: true}
+		w.write_parts(e, parts, src, all_fresh)
+		w.after_insert(e, info)
+		w.on_inserted(e, parts, all_fresh)
 	} else {
 		w.write_parts(e, info.parts, src, fresh)
+		w.after_insert(e, info)
+		w.on_inserted(e, info.parts, fresh)
 	}
-	w.after_insert(e, info)
 }
 
 // remove removes the components of `T` (one component or a bundle) that
@@ -341,6 +363,10 @@ pub fn (mut w World) remove[K](e Entity) ! {
 
 fn (mut w World) remove_parts(e Entity, info &BundleInfo) ! {
 	loc := w.entities.get_spawned(e)!
+	present := info.sorted.filter(w.archetypes.get(loc.archetype_id).contains(it))
+	if present.len > 0 {
+		w.on_removing(e, present, false)
+	}
 	marker := w.resource_marker(e, info.sorted)
 	to := w.remove_target(loc.archetype_id, info)
 	w.move_entity(e, to)
@@ -355,6 +381,10 @@ fn (mut w World) remove_ids(e Entity, ids []ComponentId) ! {
 	loc := w.entities.get_spawned(e)!
 	mut sorted := ids.clone()
 	sorted.sort()
+	present := sorted.filter(w.archetypes.get(loc.archetype_id).contains(it))
+	if present.len > 0 {
+		w.on_removing(e, present, false)
+	}
 	marker := w.resource_marker(e, sorted)
 	mut keep := w.archetypes.get(loc.archetype_id).components.clone()
 	sorted_remove(mut keep, sorted)
@@ -409,6 +439,9 @@ pub fn (w &World) get[K](e Entity) ?&K {
 // tick.
 pub fn (mut w World) get_mut[K](e Entity) ?Mut[K] {
 	id := w.components.component_id[K]()?
+	if w.components.infos[id].immutable {
+		return none
+	}
 	p := w.get_by_id(e, id)?
 	added, changed := w.tick_ptrs(e, id)?
 	return Mut.new[K](unsafe { &K(p) }, added, changed, w.last_change_tick, w.change_tick)
@@ -481,11 +514,18 @@ pub fn (mut w World) try_despawn(e Entity) ! {
 // try_despawn_no_free removes `e`'s components and location without freeing
 // its id, so it can be spawned again with `spawn_at`.
 pub fn (mut w World) try_despawn_no_free(e Entity) ! {
-	loc := w.entities.get_spawned(e) or {
+	w.entities.get_spawned(e) or {
 		return EntityDespawnError{
 			cause: err
 		}
 	}
+	ids := w.archetypes.get(w.entities.get_spawned(e)!.archetype_id).components.clone()
+	if ids.len > 0 {
+		w.on_removing(e, ids, true)
+	}
+	// Hooks and observers may have changed `e`'s location (inserts through
+	// the world); read it again.
+	loc := w.entities.get_spawned(e)!
 	if marker := w.resource_marker(e, [w.is_resource]) {
 		log.warn('Resource entities are not supposed to be despawned.')
 		if w.resource_entities[marker.component_id] or { entity_placeholder } == e {

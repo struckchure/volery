@@ -72,8 +72,10 @@ fn (mut w World) apply_command(cmd Command) ! {
 			w.entities.check_can_spawn_at(cmd.entity)!
 			to := w.insert_target(archetype_id_empty, info)
 			w.place(cmd.entity, to)
-			w.write_parts(cmd.entity, info.parts, cmd.data, []bool{len: info.parts.len, init: true})
+			fresh := []bool{len: info.parts.len, init: true}
+			w.write_parts(cmd.entity, info.parts, cmd.data, fresh)
 			w.after_insert(cmd.entity, info)
+			w.on_inserted(cmd.entity, info.parts, fresh)
 		}
 		.insert {
 			info := w.command_bundle(cmd)

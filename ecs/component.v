@@ -17,7 +17,9 @@ pub enum StorageType {
 pub struct SparseSet {}
 
 // Immutable marks a component that queries may not write:
-// `@[volery.ecs.Immutable]`. Phase 2 records the flag; enforcement is Phase 3.
+// `@[volery.ecs.Immutable]`. A query with the component in its `mut:`
+// section fails to initialise, `World.get_mut` returns none; change it with
+// `insert` or `modify_component`, which run the replace hooks.
 @[attribute]
 pub struct Immutable {}
 
@@ -43,18 +45,25 @@ pub:
 	scanned   bool // holds references, so its memory is GC-scanned (D7)
 	storage   StorageType
 	immutable bool
+pub mut:
+	hooks ComponentHooks
+	// required lists the components this one requires (its `required()`
+	// method), resolved on first insert.
+	required_fn ?fn () []Required
 }
 
 // ComponentDescriptor is what the generic registration shim hands to the
 // non-generic registry.
 pub struct ComponentDescriptor {
 pub:
-	name      string
-	size      int
-	type_idx  int
-	scanned   bool
-	storage   StorageType
-	immutable bool
+	name        string
+	size        int
+	type_idx    int
+	scanned     bool
+	storage     StorageType
+	immutable   bool
+	hooks       ComponentHooks
+	required_fn ?fn () []Required
 }
 
 // Components is the per-world component registry.
@@ -96,12 +105,14 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 		}
 	}
 	return ComponentDescriptor{
-		name:      K.name
-		size:      size
-		type_idx:  typeof[K]().idx
-		scanned:   isreftype(K)
-		storage:   storage
-		immutable: immutable
+		name:        K.name
+		size:        size
+		type_idx:    typeof[K]().idx
+		scanned:     isreftype(K)
+		storage:     storage
+		immutable:   immutable
+		hooks:       component_hooks[K]()
+		required_fn: required_of[K]()
 	}
 }
 
@@ -126,13 +137,15 @@ pub fn (mut c Components) register_descriptor(d ComponentDescriptor) ComponentId
 	}
 	id := ComponentId(c.infos.len)
 	c.infos << ComponentInfo{
-		id:        id
-		name:      d.name
-		size:      d.size
-		type_idx:  d.type_idx
-		scanned:   d.scanned
-		storage:   d.storage
-		immutable: d.immutable
+		id:          id
+		name:        d.name
+		size:        d.size
+		type_idx:    d.type_idx
+		scanned:     d.scanned
+		storage:     d.storage
+		immutable:   d.immutable
+		hooks:       d.hooks
+		required_fn: d.required_fn
 	}
 	c.by_type[d.type_idx] = id
 	return id
