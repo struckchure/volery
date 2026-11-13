@@ -1,0 +1,55 @@
+# Deferred benchmarks and tests
+
+Development speed comes first (2026-11-13). Benchmarks, stress tests, cross-backend screenshot runs and tests that don't block implementation are not run locally mid-phase. They are listed here and run in CI (or locally, batched) when the phase is done. Tick a row when it has run, with the result or a link.
+
+Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for tests.
+
+## Phase 2
+
+| Item | Kind | Where | Status |
+|---|---|---|---|
+| Gate B5: `tools/check.vsh` green in CI (Linux, Windows) | CI | all | waiting for push |
+
+## Phase 3
+
+| Item | Kind | Target | Status |
+|---|---|---|---|
+| Executor data-race stress test under `-prod` (exit criterion) | stress | no race, 10k frames | — |
+| Ownership-checker build of the stress test (sanitizer substitute) | stress | no overlap reported | — |
+| `par_iter` vs `iter`, 100k rows, 8 workers | bench | ≥ 4× | — |
+| Multi-threaded executor overhead, 100 empty systems | bench | recorded | — |
+| Task pool scope latency | bench | recorded | — |
+| Transform propagation, 100k entities, static scene | bench | recorded | — |
+| Compile cost with Phase 3 features (100 systems) | bench | ≤ 10 s debug | — |
+
+## Phase 4
+
+| Item | Kind | Target | Status |
+|---|---|---|---|
+| Field read by name vs direct | bench | ≤ 20× | — |
+| Field read through cached `ParsedPath` vs direct | bench | ≤ 5× | — |
+| Scene round trip, 10k entities × 5 components | bench | recorded | — |
+| PNG decode 2048² vs vlib `stbi` | bench | ≤ 2× | — |
+| JPEG decode 2048² vs vlib `stbi` | bench | ≤ 2× | — |
+| D11 sweep, 100k handle-holding rows | bench | ≤ 1 ms | — |
+| Polling watcher idle cost, 10k files | bench | ≤ 2 % core | — |
+| Compile cost with reflection on | bench | ≤ 10 s | — |
+| Decoder parity fixtures (PNG suite, JPEG ±1, EXR) | test | pass | — |
+
+## Phase 5
+
+| Item | Kind | Target | Status |
+|---|---|---|---|
+| Screenshot gate on Metal, D3D11, GL (references reviewed once) | CI | match within tolerance | — |
+| 10k cubes unchanged: CPU time in render sets | bench | ≤ 2 ms | — |
+| 10k cubes, 1 % changing material | bench | ≤ 3 ms | — |
+| Frustum culling, 100k AABBs | bench | ≤ 1 ms | — |
+| Extract, 10k entities unchanged | bench | ≤ 0.5 ms | — |
+| Shader build time, all engine variants | bench | recorded | — |
+
+## Deferred tests
+
+Tests skipped locally because they don't block implementation. Each row names the Bevy test (or file) and why it was deferred.
+
+| Test | Phase | Reason | Status |
+|---|---|---|---|

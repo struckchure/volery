@@ -1,0 +1,20 @@
+# Implementation Plan: Phase 3 — ECS parity and scheduling
+
+> **Spec:** [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-03-ecs-parity-and-scheduling.md) (approved 2026-11-13)
+> **Task details:** [13-11-26-phase-03-ecs-parity-and-scheduling-todo.md](13-11-26-phase-03-ecs-parity-and-scheduling-todo.md). Task ids match the spec (T1–T14).
+
+## Approach
+
+Development speed first (2026-11-13). Build modules in the capability map's order (tasks → executor → scheduling → entities → relationships, queries, state, transform, time-ecs, diagnostic). Each task ports the tests its feature needs; the rest go to `benchmark.md` → Deferred tests. Benchmarks, the stress test and deferred tests run batched at T14, mostly in CI.
+
+## Definition of done (every task)
+
+- `v run tools/check.vsh` passes on macOS.
+- Todo, this index and spec §5 ticked in the same commit; commit message starts with the task id.
+- Deferred tests and benchmarks listed in `benchmark.md`.
+
+## Task list
+
+- [ ] T1 tasks · [ ] T2 executor · [ ] T3 run conditions · [ ] T4 system extras · [ ] T5 hooks / required · [ ] T6 observers · [ ] T7 entity access · [ ] T8 relationships · [ ] T9 queries · [ ] T10 state · [ ] T11 transform · [ ] T12 time-ecs, diagnostic · [ ] T13 examples · [ ] T14 stress, benchmarks, report
+
+Checkpoints: after T4 (scheduling complete), after T9 (ECS parity), at the end.
