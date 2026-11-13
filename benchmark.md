@@ -100,3 +100,4 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `DynamicTextureAtlasBuilder`, `TextureAtlasBuilder`, image conversion tests | 4 | Grid layouts ported | deferred |
 | `bevy_world_serialization` (39) beyond layout, round trip, mapping and unregistered-type errors: `WorldAsset` (whole-world copy), spawner despawn / hot-respawn / parent-despawned cases, two-frame debounce, `WorldAssetRoot` | 4 | `DynamicWorld` + `DynamicWorldRoot` spawner ported | deferred |
 | One archetype move per scene entity (spec §3.5) | 4 | Components inserted one by one for now | deferred |
+| `bevy_settings` (10) beyond save / partial load / `None` as `{}`: `if_changed` detection, deferred-save debounce while paused, wasm localStorage | 4 | Core ported | deferred |

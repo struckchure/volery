@@ -161,7 +161,8 @@ pub fn (w &World) is_resource_changed[H]() bool {
 	return tick_is_newer(ticks.changed, w.last_change_tick, w.change_tick)
 }
 
-fn (w &World) resource_ticks[H]() ?ComponentTicks {
+// resource_ticks returns the change ticks of resource `H`.
+pub fn (w &World) resource_ticks[H]() ?ComponentTicks {
 	id := w.components.component_id[H]()?
 	e := w.resource_entities[id] or { return none }
 	return w.ticks_by_id(e, id)
