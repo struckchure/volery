@@ -40,7 +40,7 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 
 | Item | Kind | Target | Status |
 |---|---|---|---|
-| Screenshot gate on Metal, D3D11, GL (references reviewed once) | CI | match within tolerance | — |
+| Screenshot gate on Metal, D3D11, GL (references reviewed once) | CI | match within tolerance | wired (T15c): `tools/screenshots.vsh` in the Linux GL and Windows D3D11 / GL jobs; Metal references; first CI results pending |
 | 10k cubes unchanged: CPU time in render sets | bench | ≤ 2 ms | — |
 | 10k cubes, 1 % changing material | bench | ≤ 3 ms | — |
 | Frustum culling, 100k AABBs | bench | ≤ 1 ms | — |
@@ -55,6 +55,10 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 | Storage-buffer instance path (`GpuArrayBuffer.write`, base-instance draws) on Metal, D3D11, GL 4.3: dummy backend has neither | CI | draws match | deferred (T12) |
 | GPU preprocessing and multidraw (`RenderMultidrawableBatchSet`, indirect draws): sokol has no indirect draws; multidrawable meshes are drawn as batchable | feature | when sokol gains indirect draws | deferred (T12) |
 | Render-asset bytes-per-frame budget (`RenderAssetBytesPerFrame`) | feature | when asset streaming matters | deferred (T11) |
+| A panic in a system on a task-pool worker printed its backtrace and then hung the app instead of exiting (seen in a T13c probe) | bug | panics end the process | open |
+| Image render targets sampled by materials on GL: main textures are flipped in the blit (D18), but an image target sampled directly by a material is stored bottom row first | bug | GL draws match Metal | open, check with the first GL CI screenshots |
+| `read_image` handles RGBA8 only (not sRGB or float formats), so screenshots go through an RGBA8 copy | feature | read back any format | deferred (T15) |
+| D3D11 and GL renders of the Phase 5 examples (only Metal ran locally) | CI | screenshot gate passes | pending first CI run |
 
 ## Deferred tests
 
