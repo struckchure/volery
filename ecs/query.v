@@ -240,6 +240,9 @@ fn (plan &QueryPlan) term_is_dense(w &World, t Term) bool {
 	if t.kind in [.or_, .and_] {
 		return t.alts.all(plan.term_is_dense(w, it))
 	}
+	if t.kind == .allow {
+		return true
+	}
 	return w.components.info(t.id).storage == .table
 }
 

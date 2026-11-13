@@ -10,7 +10,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T6 — observers and events.**
 - [x] **T7 — entity access, cloning, remote reservation.**
 - [x] **T8 — relationships and hierarchy.**
-- [ ] **T9 — query extras.**
+- [x] **T9 — query extras.**
 - [ ] **T10 — state.**
 - [ ] **T11 — transform.**
 - [ ] **T12 — time-ecs and diagnostic.**

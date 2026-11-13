@@ -23,6 +23,7 @@ pub enum TermKind {
 	changed // `Changed[K]`: required, row filter on ticks
 	or_     // `Or[N]`: any of the alternatives
 	and_    // a plain struct of filters inside an `Or`: all of them
+	allow   // `Allow[K]`: matches with or without `K`, lifting its default filter
 }
 
 // Term is one query field after classification.
@@ -207,8 +208,27 @@ fn term_matches(a &Archetype, t Term) bool {
 	return match t.kind {
 		.data, .ref, .mut_, .with, .added, .changed { a.contains(t.id) }
 		.without { !a.contains(t.id) }
-		.opt, .has { true }
+		.opt, .has, .allow { true }
 		.or_ { t.alts.any(term_matches(a, it)) }
 		.and_ { t.alts.all(term_matches(a, it)) }
+	}
+}
+
+// Allow matches entities with or without `K`, and lifts the default query
+// filter on `K` (Bevy's `Allow<T>`): `Query` with an `Allow[Disabled]`
+// field sees disabled entities too.
+pub struct Allow[K] {}
+
+// advance_by does nothing: filters hold no per-row data.
+pub fn (mut _ Allow[K]) advance_by(n int) {}
+
+// reset does nothing: filters hold no per-row data.
+pub fn (mut _ Allow[K]) reset(c ColumnView) {}
+
+// term describes this field to `Query[D]`.
+pub fn (_ Allow[K]) term(mut w World, write bool) Term {
+	return Term{
+		kind: .allow
+		id:   w.register_component[K]()
 	}
 }

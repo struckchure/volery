@@ -84,7 +84,7 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T6 — observers and events**: `Event`, `EntityEvent`, `On[E]`, lifecycle events `Add` / `Insert` / `Discard` / `Remove` / `Despawn`, propagation, observer run conditions.
 - [x] **T7 — entity access**: `EntityRef`, `EntityMut`, `EntityWorldMut` API, cloning, remote reservation, spawn API.
 - [x] **T8 — relationships and hierarchy**: `ChildOf`, `Children`, custom relationships, linked despawn, `SpawnWith`, propagation (`bevy_app::propagate`).
-- [ ] **T9 — queries**: `AnyOf`, `Spawned`, `Allow`, `EntityRef` data, nested queries, combinations, sort, transmute, join, `QueryBuilder`.
+- [x] **T9 — queries**: `AnyOf`, `Spawned`, `Allow`, `EntityRef` data, nested queries, combinations, sort, transmute, join, `QueryBuilder`.
 - [ ] **T10 — state**.
 - [ ] **T11 — transform**.
 - [ ] **T12 — time-ecs and diagnostic**: `on_timer` conditions, delayed commands, diagnostics plugins, `FrameCountPlugin` move, memory diagnostic.

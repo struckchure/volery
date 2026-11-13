@@ -551,7 +551,7 @@ fn term_access(mut f FilteredAccess, t Term) {
 				f.access.add_read(t.id)
 			}
 		}
-		.has {
+		.has, .allow {
 			f.access.add_archetypal(t.id)
 		}
 		.with {
