@@ -215,19 +215,33 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 	}
 	pass.action.colors[0] = color_action(ctx.clear_color)
 	sg.begin_pass(&pass)
-	if targets.len > 0 {
-		pip := ctx.blit.get(mut ctx, swap_color, .depth_stencil)!
-		sampler := ctx.default_sampler()!
-		sg.apply_pipeline(pip)
-		for t in targets {
-			mut b := sg.Bindings{}
-			b.views[0] = t.sampled().view
-			b.samplers[0] = sampler.handle
-			sg.apply_bindings(&b)
-			sg.draw(0, 3, 1)
-		}
-	}
+	ctx.composite(targets, swap_color, .depth_stencil)!
 	sg.end_pass()
+	mut shot := ?Texture(none)
+	if ctx.pending_screenshots.len > 0 {
+		shot = ctx.capture(targets, w.width, w.height)!
+	}
 	sg.commit()
+	if t := shot {
+		ctx.save_screenshots(t, w.width, w.height)
+	}
 	dev.present(pool)
+}
+
+// composite blits every main texture into the current pass (Bevy's
+// `upscaling`).
+fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelFormat, depth sg.PixelFormat) ! {
+	if targets.len == 0 {
+		return
+	}
+	pip := ctx.blit.get(mut ctx, color, depth)!
+	sampler := ctx.default_sampler()!
+	sg.apply_pipeline(pip)
+	for t in targets {
+		mut b := sg.Bindings{}
+		b.views[0] = t.sampled().view
+		b.samplers[0] = sampler.handle
+		sg.apply_bindings(&b)
+		sg.draw(0, 3, 1)
+	}
 }

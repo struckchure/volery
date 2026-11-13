@@ -1,8 +1,8 @@
 // Module ci_testing is Bevy's `bevy_dev_tools::ci_testing`: a RON config
 // (`CI_TESTING_CONFIG`, default `ci_testing_config.ron`) in Bevy's format
 // fixes the frame time and schedules events by frame: screenshots, exit,
-// custom messages. Screenshots are requested with `ScreenshotRequest`
-// messages that the render world fulfils (T15).
+// custom messages. Screenshots spawn `render.Screenshot` entities, which
+// the render world saves as PNG.
 module ci_testing
 
 import os
@@ -11,6 +11,7 @@ import volery.app
 import volery.ecs
 import volery.log as vlog
 import volery.reflect
+import volery.render
 import volery.time as vtime
 
 const log = vlog.target('volery.dev_tools')
@@ -95,14 +96,6 @@ pub:
 	text string
 }
 
-// ScreenshotRequest asks for a screenshot of the primary window saved to
-// `path`; `exit` exits the app once it is saved.
-pub struct ScreenshotRequest {
-pub:
-	path string
-	exit bool
-}
-
 // CiTestingPlugin reads the config and adds the event system (Bevy's
 // `CiTestingPlugin`). Add it after the time plugin.
 pub struct CiTestingPlugin {
@@ -130,7 +123,6 @@ pub fn (p CiTestingPlugin) build(mut a app.App) {
 		}))
 	}
 	a.add_message[CiTestingCustomEvent]()
-	a.add_message[ScreenshotRequest]()
 	a.insert_resource(config)
 	a.add_systems(app.update, ecs.system(SendEvents{}))
 }
@@ -138,17 +130,28 @@ pub fn (p CiTestingPlugin) build(mut a app.App) {
 // SendEvents runs the events of the current frame (Bevy's `send_events`).
 struct SendEvents {
 mut:
-	config      ecs.ResMut[CiTestingConfig]
-	exit        ecs.MessageWriter[app.AppExit]
-	custom      ecs.MessageWriter[CiTestingCustomEvent]
-	screenshots ecs.MessageWriter[ScreenshotRequest]
-	frame       u32
+	config   ecs.ResMut[CiTestingConfig]
+	exit     ecs.MessageWriter[app.AppExit]
+	custom   ecs.MessageWriter[CiTestingCustomEvent]
+	commands ecs.Commands
+	frame    u32
+	// exit_at is the frame to exit on after `ScreenshotAndExit`: the
+	// screenshot is taken by this frame's render, so the app exits on the
+	// next one.
+	exit_at ?u32
 }
 
 fn (mut s SendEvents) run() ! {
 	mut cfg := s.config.get_mut()
 	frame := s.frame
 	s.frame++
+	if at := s.exit_at {
+		if frame >= at {
+			s.exit.write(app.AppExit.success())
+			log.info('Exiting. Test successful!')
+			s.exit_at = none
+		}
+	}
 	mut remaining := []CiTestingEvent{cap: cfg.events.len}
 	mut to_run := []CiTestingEvent{}
 	for e in cfg.events {
@@ -169,20 +172,20 @@ fn (mut s SendEvents) run() ! {
 				log.info('Exiting after ${frame} frames. Test successful!')
 			}
 			.screenshot_and_exit {
-				s.screenshots.write(ScreenshotRequest{
+				s.commands.spawn(render.Screenshot{
 					path: './screenshot-${frame}.png'
-					exit: true
 				})
+				s.exit_at = frame + 1
 				log.info('Took a screenshot at frame ${frame}.')
 			}
 			.screenshot {
-				s.screenshots.write(ScreenshotRequest{
+				s.commands.spawn(render.Screenshot{
 					path: './screenshot-${frame}.png'
 				})
 				log.info('Took a screenshot at frame ${frame}.')
 			}
 			.named_screenshot {
-				s.screenshots.write(ScreenshotRequest{
+				s.commands.spawn(render.Screenshot{
 					path: './screenshot-${e.text}.png'
 				})
 				log.info('Took a screenshot at frame ${frame} for ${e.text}.')

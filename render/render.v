@@ -77,6 +77,12 @@ pub mut:
 	// dialect; none on backends without one (the dummy backend).
 	shaders ?ShaderVariants
 	blit    BlitPipelines
+	// ids are the main-world component ids of render's own components,
+	// registered in `build`: from the extract closure, the pinned V
+	// resolves generic calls on this module's types to the wrong type.
+	ids RenderComponentIds
+	// pending_screenshots are the paths of screenshots to take this frame.
+	pending_screenshots []string
 mut:
 	sampler ?Sampler
 }
@@ -117,6 +123,15 @@ pub fn (mut c RenderContext) init_headless() ! {
 	c.on_device_ready()!
 }
 
+// RenderComponentIds holds main-world component ids (see
+// `RenderContext.ids`).
+pub struct RenderComponentIds {
+pub mut:
+	screenshot ecs.ComponentId
+	msaa       ecs.ComponentId
+	hdr        ecs.ComponentId
+}
+
 // RenderPlugin creates the render sub-app (Bevy's `RenderPlugin`).
 pub struct RenderPlugin {}
 
@@ -143,7 +158,15 @@ fn render_base_schedule() &ecs.Schedule {
 
 // build adds the render sub-app, window extraction and the frame loop.
 pub fn (p RenderPlugin) build(mut a app.App) {
-	ctx := &RenderContext{}
+	mut ctx := &RenderContext{}
+	{
+		mut w := a.world_mut()
+		ctx.ids = RenderComponentIds{
+			screenshot: w.register_component[Screenshot]()
+			msaa:       w.register_component[Msaa]()
+			hdr:        w.register_component[Hdr]()
+		}
+	}
 	ctx_ptr := voidptr(ctx)
 	_ = ecs.system(PresentWindows{})
 	a.add_plugins(extract.ExtractPlugin{
@@ -156,6 +179,7 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 			mut c := unsafe { &RenderContext(ctx_ptr) }
 			extract_windows(mut main, mut c)
 			extract_views(mut main, mut c)
+			extract_screenshots(mut main, mut c)
 		}
 	})
 	mut sub := a.sub_app_mut(render_app)

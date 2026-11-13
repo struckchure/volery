@@ -111,8 +111,8 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 	}
 	ctx.clear_color = srgba_array(default_clear)
 	ctx.clear_linear = linear_array(default_clear)
-	msaa_id := main.register_component[Msaa]()
-	hdr_id := main.register_component[Hdr]()
+	msaa_id := ctx.ids.msaa
+	hdr_id := ctx.ids.hdr
 	mut primary := ?ecs.Entity(none)
 	for e in main.entities_with_id(pw_id) {
 		primary = e

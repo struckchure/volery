@@ -100,3 +100,11 @@ keep the function in a `@[heap]` holder struct and store it in the system as a `
 - `$if T is $array_fixed` did not match a `[2]f32` (its `T.name` printed as `[]f32`); `$array` does.
 - `$compile_error` in a generic's fallback branch fires for every type the generic is instantiated with,
   even when a runtime check means it never runs; use `panic` there.
+
+## Same-module component ids from the render extract closure (found 2026-11-13, Phase 5 T15b)
+
+Inside `render`'s `pre_extract` closure (and helpers it calls), `main.register_component[T]()` for a
+type declared in `render` itself (`Screenshot`, `Msaa`, `Hdr`) returned an id of a different type
+(id 2), so entities spawned with that component were never found. Types from other modules
+(`camera.Camera`, `window.Window`) resolve correctly. Workaround: register render's own components
+in `RenderPlugin.build` and keep the ids on `RenderContext.ids`.

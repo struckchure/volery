@@ -23,6 +23,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
   - [ ] T14b: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipeline` and key, mesh and view bindings, fallback textures, `RetryNextUpdate` (needs T10 and T12).
 - [ ] **T15 — screenshots and CI harness.**
   - [x] T15a: `dev_tools.ci_testing` (Bevy's config format through the RON reader, fixed frame time, events by frame, `ScreenshotRequest` and custom messages), `tools/imgdiff.vsh`.
-  - [ ] T15b: `Screenshot` capture through view-target readback, saving PNGs, reference images, CI jobs on Metal, D3D11, GL (needs T13b).
+  - [x] T15b: `render.Screenshot` (spawn with a path; the composited window is drawn into an RGBA8 texture, read back after commit and saved as PNG), ci_testing spawns screenshots (`ScreenshotAndExit` exits the next frame); verified on Metal: a cleared window reads back sRGB (127, 127, 229) for (0.5, 0.5, 0.9).
+  - [ ] T15c: reference images reviewed, CI jobs on Metal, D3D11, GL running examples with `CI_TESTING_CONFIG` and `tools/imgdiff.vsh`.
 - [ ] **T16 — render acceptance examples.**
 - [ ] **T17 — report.**
