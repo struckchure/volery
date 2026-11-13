@@ -26,7 +26,10 @@
 //   v run tools/shaders.vsh --src <dir> --prefix shaders/ --out <dir> --module <name>
 //
 // (`--prefix` is the asset path of `<dir>`, so `<dir>/x.glsl` is the module
-// `/shaders/x`; `<dir>/variants.manifest` lists the roots.)
+// `/shaders/x`; `<dir>/variants.manifest` lists the roots; engine modules
+// can be imported.) The repository's own assets/shaders (the examples'
+// material shaders) are built this way by default, into assets/shaders/gen
+// (module `volery.assets.shaders.gen`).
 import os
 import crypto.sha256
 import volery.shader.build
@@ -92,10 +95,28 @@ fn arg(name string, default string) string {
 
 fn build_variants(shdc string, force bool) {
 	src := os.real_path(arg('--src', src_dir))
-	out := arg('--out', gen_dir)
-	lib := build.load_library(src, arg('--prefix', 'embedded://'), ['gen']) or {
+	build_dir(shdc, force, src, arg('--prefix', 'embedded://'), arg('--out', gen_dir), arg('--module',
+		'gen'))
+}
+
+// build_dir builds the variants of the manifest in `src`. A program's own
+// shaders (any `src` other than the engine's) import engine modules, so
+// the engine library is loaded under them.
+fn build_dir(shdc string, force bool, src string, prefix string, out string, module_name string) {
+	mut lib := build.load_library(src, prefix, ['gen']) or {
 		eprintln('shaders: ${err}')
 		exit(1)
+	}
+	if src != os.real_path(src_dir) {
+		engine := build.load_library(src_dir, 'embedded://', ['gen']) or {
+			eprintln('shaders: ${err}')
+			exit(1)
+		}
+		for k, v in engine.shaders {
+			if k !in lib.shaders {
+				lib.shaders[k] = v
+			}
+		}
 	}
 	manifest := os.read_file(os.join_path(src, 'variants.manifest')) or {
 		eprintln('shaders: ${err}')
@@ -109,7 +130,7 @@ fn build_variants(shdc string, force bool) {
 		shdc:        shdc
 		out_dir:     out
 		force:       force
-		module_name: arg('--module', 'gen')
+		module_name: module_name
 	}) or {
 		eprintln('shaders: ${err}')
 		exit(1)
@@ -145,4 +166,11 @@ fn main() {
 	}
 	println('${built} of ${sources.len} shaders compiled')
 	build_variants(shdc, force)
+	// The examples' shaders (assets/shaders, asset paths `shaders/…`), as
+	// the module `volery.assets.shaders.gen`.
+	assets_src := os.join_path(root, 'assets', 'shaders')
+	if os.exists(os.join_path(assets_src, 'variants.manifest')) {
+		build_dir(shdc, force, os.real_path(assets_src), 'shaders/', os.join_path(assets_src,
+			'gen'), 'gen')
+	}
 }

@@ -115,3 +115,32 @@ A fixed-array field with a default (`r [2]f32 = [f32(0.2), 0.7]!`) is correct in
 `In` is a field of another struct initialised without it (`Out{}.i.r`), the array holds garbage
 (`[1.86e+09, 0.0]`). Reproduced in a 10-line program. Workaround: scalar fields
 (`ColorGradingGlobal.midtones_start` / `midtones_end` in `render/tonemapping.v`).
+
+## Struct attribute schemas with arguments from another module (found 2026-11-13, Phase 5 T14b)
+
+`@[volery.pbr.Material(fragment: 'shaders/x.glsl', alpha: .blend)]` on a struct in another module
+reaches `$for a in M.attributes` as four plain attributes: `volery.pbr`, `Material`, and one per
+argument named `<Schema>_<field>` with the value as text (`Material_fragment` =
+`shaders/x.glsl`, `Material_alpha` = `.blend`); `$if a is Material` never matches. Inside the
+schema's own module, `@[Material(...)]` matches `$if a is Material` with typed fields, and the
+full-path form loses its arguments. `pbr.MaterialPlugin` reads both forms.
+
+## Matching generic struct field types from another module (found 2026-11-13, Phase 5 T14b)
+
+In `$for f in M.fields`, `$if f.typ is asset.Handle[image.Image]` never matched a field of that
+type (`M` in another module), and `$if f.typ is ?asset.Handle[image.Image]` is a parse error. An
+interface with the struct's field (`interface ImageHandle { id asset.AssetId[image.Image] }`)
+matches plain fields; option fields are unwrapped by passing `m.$(f.name)` to
+`fn g[T](v ?T)` and testing `$if T is ImageHandle` there (`pbr.texture_keys`).
+
+## `@[has_globals]` is per file (2026-11-13, Phase 5 T14b)
+
+`__global` needs `@[has_globals]` above `module` in the same file; the attribute in another file
+of the module does not cover it.
+
+## Long chains of generic method calls (found 2026-11-13, Phase 5 T14b)
+
+`examples/shader/shader_material.v` with 13 chained `App` calls (`add_plugins[P]` ×11,
+`add_systems` ×2, `run`) made the compiler exceed its 10 GiB memory limit after about 70 s; 12
+calls built in under 3 minutes at 0.5 GiB, and so did 13 split over two statements. Workaround:
+split long plugin chains into two statements.

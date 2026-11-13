@@ -1,0 +1,14 @@
+# Shader variants of the examples' material shaders (tools/shaders.vsh
+# builds them into assets/shaders/gen, module `volery.assets.shaders.gen`).
+# Material programs use the default mesh vertex stage, so each lists the
+# vertex attribute defs of the meshes it draws (cuboids: positions,
+# normals, uvs) and the uniform-batch size on GL 4.1.
+
+root custom_material.glsl
+axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+root shader_defs.glsl
+axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A
+axis - | IS_RED
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
