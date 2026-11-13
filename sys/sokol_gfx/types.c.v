@@ -344,13 +344,18 @@ pub type ViewDesc = C.sg_view_desc
 @[typedef]
 pub struct C.sg_sampler_desc {
 pub mut:
-	min_filter    Filter
-	mag_filter    Filter
-	mipmap_filter Filter
-	wrap_u        Wrap
-	wrap_v        Wrap
-	wrap_w        Wrap
-	label         &char = unsafe { nil }
+	min_filter     Filter
+	mag_filter     Filter
+	mipmap_filter  Filter
+	wrap_u         Wrap
+	wrap_v         Wrap
+	wrap_w         Wrap
+	min_lod        f32
+	max_lod        f32
+	border_color   BorderColor
+	compare        CompareFunc
+	max_anisotropy u32
+	label          &char = unsafe { nil }
 }
 
 // SamplerDesc describes a sampler for `make_sampler`.
@@ -510,3 +515,68 @@ pub:
 
 // GlImageInfo holds an image's GL texture names (readback, T14).
 pub type GlImageInfo = C.sg_gl_image_info
+
+// --- writes ----------------------------------------------------------------
+
+@[typedef]
+pub struct C.sg_buffer_location {
+pub mut:
+	buffer C.sg_buffer
+	offset uint
+}
+
+@[typedef]
+pub struct C.sg_write_buffer_source {
+pub mut:
+	data   C.sg_range
+	offset uint
+}
+
+@[typedef]
+pub struct C.sg_write_buffer_desc {
+pub mut:
+	src  C.sg_write_buffer_source
+	dst  C.sg_buffer_location
+	size uint
+}
+
+// WriteBufferDesc describes a CPU write into a buffer.
+pub type WriteBufferDesc = C.sg_write_buffer_desc
+
+@[typedef]
+pub struct C.sg_image_extent {
+pub mut:
+	width      int
+	height     int
+	num_slices int
+}
+
+@[typedef]
+pub struct C.sg_image_location {
+pub mut:
+	image     C.sg_image
+	mip_level int
+	x         int
+	y         int
+	slice     int
+}
+
+@[typedef]
+pub struct C.sg_write_image_source {
+pub mut:
+	data            C.sg_range
+	offset          uint
+	bytes_per_row   int
+	bytes_per_slice int
+}
+
+@[typedef]
+pub struct C.sg_write_image_desc {
+pub mut:
+	src  C.sg_write_image_source
+	dst  C.sg_image_location
+	size C.sg_image_extent
+}
+
+// WriteImageDesc describes a CPU write into an image region.
+pub type WriteImageDesc = C.sg_write_image_desc

@@ -1,0 +1,103 @@
+module render
+
+import volery.app
+import volery.image
+import volery.mesh
+
+// GpuMesh is a mesh in GPU buffers (Bevy's `RenderMesh` with its
+// allocation). Each mesh has its own vertex and index buffer for now;
+// Bevy's slab allocator that packs meshes into shared buffers is deferred
+// (benchmark.md): with sokol's immutable buffers a slab must be rebuilt to
+// grow, so it only pays off once draw batching needs shared buffers.
+pub struct GpuMesh {
+pub:
+	vertex_buffer GpuBuffer
+	index_buffer  ?GpuBuffer
+	index_format  mesh.IndexFormat
+	vertex_count  int
+	index_count   int
+	topology      mesh.PrimitiveTopology
+	layout        mesh.MeshVertexBufferLayout
+}
+
+// element_count returns how many elements a draw covers: indices when
+// indexed, vertices otherwise.
+pub fn (m &GpuMesh) element_count() int {
+	return if m.index_buffer != none { m.index_count } else { m.vertex_count }
+}
+
+// prepare_mesh uploads a mesh.
+pub fn prepare_mesh(m &mesh.Mesh, mut _ RenderContext) !GpuMesh {
+	data := m.get_vertex_buffer_data()
+	vb := create_buffer_with_data(.vertex, data, 'mesh_vertex_buffer')!
+	mut ib := ?GpuBuffer(none)
+	mut fmt := mesh.IndexFormat.uint32
+	mut count := 0
+	if idx := m.indices() {
+		fmt = idx.format
+		count = idx.len()
+		ib = create_buffer_with_data(.index, idx.get_bytes(), 'mesh_index_buffer')!
+	}
+	return GpuMesh{
+		vertex_buffer: vb
+		index_buffer:  ib
+		index_format:  fmt
+		vertex_count:  m.count_vertices()
+		index_count:   count
+		topology:      m.primitive_topology
+		layout:        m.get_mesh_vertex_buffer_layout()
+	}
+}
+
+// GpuImage is an image as a texture with its sampler (Bevy's `GpuImage`).
+pub struct GpuImage {
+pub:
+	texture Texture
+	sampler Sampler
+	width   int
+	height  int
+}
+
+// prepare_image uploads an image; images with the default sampler use the
+// context's default sampler.
+pub fn prepare_image(img &image.Image, mut ctx RenderContext) !GpuImage {
+	t := create_texture(TextureDescriptor{
+		label:  'image'
+		width:  int(img.width)
+		height: int(img.height)
+		format: TextureFormat.from_image(img.format)
+	}, img.data)!
+	s := if img.sampler.is_default {
+		ctx.default_sampler()!
+	} else {
+		create_sampler(SamplerDescriptor.from_image(img.sampler.descriptor))!
+	}
+	return GpuImage{
+		texture: t
+		sampler: s
+		width:   int(img.width)
+		height:  int(img.height)
+	}
+}
+
+// MeshRenderAssetPlugin prepares meshes (Bevy's
+// `RenderAssetPlugin::<RenderMesh>` from `MeshRenderPlugin`).
+pub struct MeshRenderAssetPlugin {}
+
+// build adds the render asset plugin for meshes.
+pub fn (p MeshRenderAssetPlugin) build(mut a app.App) {
+	a.add_plugins(RenderAssetPlugin[mesh.Mesh, GpuMesh]{
+		prepare: prepare_mesh
+	})
+}
+
+// ImageRenderAssetPlugin prepares images (Bevy's
+// `RenderAssetPlugin::<GpuImage>`).
+pub struct ImageRenderAssetPlugin {}
+
+// build adds the render asset plugin for images.
+pub fn (p ImageRenderAssetPlugin) build(mut a app.App) {
+	a.add_plugins(RenderAssetPlugin[image.Image, GpuImage]{
+		prepare: prepare_image
+	})
+}

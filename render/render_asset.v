@@ -1,0 +1,198 @@
+module render
+
+import volery.app
+import volery.asset
+import volery.ecs
+import volery.log as vlog
+
+// Render assets (Bevy's `RenderAsset` / `RenderAssetPlugin`): a main-world
+// asset `A` prepared into GPU data `G` in the render world. A main-world
+// system copies the assets named by this frame's `AssetEvent[A]` messages
+// into a queue; `prepare_assets` turns them into `G` once the device is
+// ready. An asset that cannot be prepared yet (its dependencies are not
+// prepared) stays queued and is retried next frame (Bevy's
+// `RetryNextUpdate`). The queue is a heap object shared by the two systems
+// instead of an extract param: reading messages needs a mutable cursor,
+// and `Extract` params are read-only. Main and render updates never
+// overlap, so it needs no lock.
+
+const log = vlog.target('volery_render')
+
+// RenderAssets holds the prepared `G` of every asset (Bevy's
+// `RenderAssets<G>`), keyed by asset id.
+@[heap]
+pub struct RenderAssets[G] {
+mut:
+	assets map[string]G
+}
+
+// asset_key returns the map key of an asset id.
+pub fn asset_key[A](id asset.AssetId[A]) string {
+	return if id.uuid != '' { id.uuid } else { id.index.to_bits().str() }
+}
+
+// get returns the prepared asset of `id`.
+pub fn (r &RenderAssets[G]) get[A](id asset.AssetId[A]) ?G {
+	return r.assets[asset_key(id)] or { return none }
+}
+
+// get_by_key returns the prepared asset under `key` (from `asset_key`).
+pub fn (r &RenderAssets[G]) get_by_key(key string) ?G {
+	return r.assets[key] or { return none }
+}
+
+// contains reports whether `id` is prepared.
+pub fn (r &RenderAssets[G]) contains[A](id asset.AssetId[A]) bool {
+	return asset_key(id) in r.assets
+}
+
+// len returns the number of prepared assets.
+pub fn (r &RenderAssets[G]) len() int {
+	return r.assets.len
+}
+
+// RetryNextUpdate is the error a prepare function returns when the
+// asset's dependencies are not prepared yet: the asset is retried next
+// frame (Bevy's `PrepareAssetError::RetryNextUpdate`). Any other error
+// drops this version of the asset and is logged.
+pub struct RetryNextUpdate {
+	Error
+}
+
+// msg describes the error.
+pub fn (e RetryNextUpdate) msg() string {
+	return 'retry next update'
+}
+
+struct PendingAsset[A] {
+	key   string
+	value ?A // none: removed
+}
+
+@[heap]
+struct RenderAssetQueue[A] {
+mut:
+	pending []PendingAsset[A]
+}
+
+// render_assets returns the prepared assets of type `G`; it panics when no
+// `RenderAssetPlugin` prepares `G`.
+pub fn render_assets[G]() &RenderAssets[G] {
+	p := render_asset_stores[typeof[G]().name] or {
+		panic('render: no RenderAssetPlugin for ${typeof[G]().name}')
+	}
+	return unsafe { &RenderAssets[G](p) }
+}
+
+// RenderAssetPlugin prepares assets `A` into `G` with `prepare` (Bevy's
+// `RenderAssetPlugin<G>`). Add it after `RenderPlugin`.
+pub struct RenderAssetPlugin[A, G] {
+pub:
+	prepare fn (a &A, mut ctx RenderContext) !G @[required]
+}
+
+// is_unique is true: one plugin per asset pair.
+pub fn (p RenderAssetPlugin[A, G]) is_unique() bool {
+	return true
+}
+
+// build adds the collecting system to the main app and the prepare system
+// to the render app.
+pub fn (p RenderAssetPlugin[A, G]) build(mut a app.App) {
+	queue := &RenderAssetQueue[A]{}
+	store := &RenderAssets[G]{}
+	render_asset_stores[typeof[G]().name] = voidptr(store)
+	a.add_systems(app.post_update, ecs.system(CollectRenderAssets[A]{
+		queue: voidptr(queue)
+	}).after(ecs.system_set[asset.AssetEvents[A]]()))
+	ctx_ptr := contexts[render_app.name] or { panic('render: add RenderPlugin first') }
+	mut sub := a.sub_app_mut(render_app)
+	holder := &PrepareFn[A, G]{
+		f: p.prepare
+	}
+	sub.add_systems(render_schedule, ecs.system(PrepareRenderAssets[A, G]{
+		queue:   voidptr(queue)
+		store:   voidptr(store)
+		ctx:     ctx_ptr
+		prepare: voidptr(holder)
+	}).in_set(ecs.set(RenderSystems.prepare_assets)))
+}
+
+// CollectRenderAssets copies changed assets into the queue (the extract
+// half of Bevy's `extract_render_asset`).
+struct CollectRenderAssets[A] {
+	queue voidptr
+mut:
+	events ecs.MessageReader[asset.AssetEvent[A]]
+	assets ecs.Res[asset.Assets[A]]
+}
+
+fn (mut s CollectRenderAssets[A]) run() ! {
+	mut q := unsafe { &RenderAssetQueue[A](s.queue) }
+	assets := s.assets.get()
+	for ev in s.events.read() {
+		key := asset_key(ev.id)
+		match ev.kind {
+			.added, .modified {
+				if v := assets.get(ev.id) {
+					q.pending << PendingAsset[A]{
+						key:   key
+						value: *v
+					}
+				}
+			}
+			.removed, .unused {
+				q.pending << PendingAsset[A]{
+					key: key
+				}
+			}
+			.loaded_with_dependencies {}
+		}
+	}
+}
+
+// PrepareRenderAssets prepares queued assets (Bevy's
+// `prepare_assets<G>`).
+// PrepareFn holds the prepare function on the heap: a function field in a
+// system struct is taken for a system param by the pinned V (missing
+// generic instances in the C output).
+@[heap]
+struct PrepareFn[A, G] {
+	f fn (a &A, mut ctx RenderContext) !G @[required]
+}
+
+struct PrepareRenderAssets[A, G] {
+	queue   voidptr
+	store   voidptr
+	ctx     voidptr
+	prepare voidptr // &PrepareFn[A, G]
+mut:
+	main ecs.MainThread
+}
+
+fn (mut s PrepareRenderAssets[A, G]) run() ! {
+	mut q := unsafe { &RenderAssetQueue[A](s.queue) }
+	mut store := unsafe { &RenderAssets[G](s.store) }
+	mut ctx := unsafe { &RenderContext(s.ctx) }
+	if !ctx.device.ready || q.pending.len == 0 {
+		return
+	}
+	pending := q.pending.clone()
+	q.pending.clear()
+	for p in pending {
+		v := p.value or {
+			store.assets.delete(p.key)
+			continue
+		}
+		pf := unsafe { &PrepareFn[A, G](s.prepare) }
+		g := pf.f(&v, mut ctx) or {
+			if err is RetryNextUpdate {
+				q.pending << p
+			} else {
+				log.error('preparing ${typeof[G]().name} failed: ${err}')
+			}
+			continue
+		}
+		store.assets[p.key] = g
+	}
+}

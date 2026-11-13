@@ -29,6 +29,12 @@ fn C.sg_d3d11_device_context() voidptr
 fn C.sg_d3d11_query_image_info(img C.sg_image) C.sg_d3d11_image_info
 fn C.sg_gl_query_image_info(img C.sg_image) C.sg_gl_image_info
 fn C.sg_make_buffer(desc &C.sg_buffer_desc) C.sg_buffer
+fn C.sg_write_buffer_transient(desc &C.sg_write_buffer_desc)
+fn C.sg_write_image_transient(desc &C.sg_write_image_desc)
+fn C.sg_write_buffer_unsealed(desc &C.sg_write_buffer_desc)
+fn C.sg_write_image_unsealed(desc &C.sg_write_image_desc)
+fn C.sg_seal_buffer(buf C.sg_buffer)
+fn C.sg_seal_image(img C.sg_image)
 fn C.sg_destroy_buffer(h C.sg_buffer)
 fn C.sg_query_buffer_state(h C.sg_buffer) ResourceState
 fn C.sg_make_image(desc &C.sg_image_desc) C.sg_image
@@ -315,4 +321,36 @@ pub fn d3d11_query_image_info(img Image) D3d11ImageInfo {
 @[inline]
 pub fn gl_query_image_info(img Image) GlImageInfo {
 	return C.sg_gl_query_image_info(img)
+}
+
+// write_buffer_transient writes data consumed by the GPU this frame into a
+// buffer made with `usage.write_transient`.
+pub fn write_buffer_transient(desc &WriteBufferDesc) {
+	C.sg_write_buffer_transient(desc)
+}
+
+// write_image_transient writes this frame's data into an image made with
+// `usage.write_transient`.
+pub fn write_image_transient(desc &WriteImageDesc) {
+	C.sg_write_image_transient(desc)
+}
+
+// write_buffer_unsealed fills a buffer made with `usage.write_unsealed`.
+pub fn write_buffer_unsealed(desc &WriteBufferDesc) {
+	C.sg_write_buffer_unsealed(desc)
+}
+
+// write_image_unsealed fills an image made with `usage.write_unsealed`.
+pub fn write_image_unsealed(desc &WriteImageDesc) {
+	C.sg_write_image_unsealed(desc)
+}
+
+// seal_buffer makes an unsealed buffer usable (and immutable).
+pub fn seal_buffer(buf Buffer) {
+	C.sg_seal_buffer(buf)
+}
+
+// seal_image makes an unsealed image usable (and immutable).
+pub fn seal_image(img Image) {
+	C.sg_seal_image(img)
 }

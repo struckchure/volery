@@ -1,6 +1,9 @@
 module render
 
 import volery.app
+import volery.asset
+import volery.mesh
+import volery.shape
 import volery.window
 
 // Render plugin tests without a GPU: the sub-app, its schedule and window
@@ -15,4 +18,73 @@ fn test_render_sub_app_extracts_windows() {
 	assert a.get_sub_app(render_app) != none
 	// No `WindowSurface` yet (no backend in this test): nothing to present.
 	assert context().windows.len == 0
+}
+
+fn headless_app() &app.App {
+	mut a := app.App.new()
+	a.add_plugins(asset.AssetPlugin{})
+	a.add_plugins(mesh.MeshPlugin{})
+	a.add_plugins(RenderPlugin{})
+	a.add_plugins(MeshRenderAssetPlugin{})
+	mut ctx := context()
+	ctx.init_headless() or { panic(err) }
+	return a
+}
+
+// One test owns sokol's dummy device: buffers, textures, the texture
+// cache, fallback images and render asset preparation.
+fn test_resources_and_render_assets_on_dummy_device() {
+	mut a := headless_app()
+	mut ctx := context()
+	assert ctx.device.ready
+	f := ctx.fallback or { panic('no fallback image') }
+	assert f.cube.descriptor.layers == 6
+
+	vb := create_buffer_with_data(.vertex, []u8{len: 64}, 'vb') or { panic(err) }
+	assert vb.size == 64
+	if _ := create_buffer_with_data(.vertex, [], 'empty') {
+		assert false, 'an empty immutable buffer must fail'
+	}
+	if !storage_buffers_supported() {
+		if _ := create_transient_buffer(.storage, 16, 'sb') {
+			assert false, 'storage buffers must fail without backend support'
+		}
+	}
+	tb := create_transient_buffer(.vertex, 16, 'tb') or { panic(err) }
+	if _ := tb.write([]u8{len: 32}, 0) {
+		assert false, 'an overflowing write must fail'
+	}
+	if _ := vb.write([]u8{len: 4}, 0) {
+		assert false, 'writing an immutable buffer must fail'
+	}
+
+	d := TextureDescriptor{
+		width:  4
+		height: 4
+		format: .rgba8_unorm
+		usage:  TextureUsages{
+			render_attachment: true
+		}
+	}
+	t1 := ctx.texture_cache.get(d) or { panic(err) }
+	t2 := ctx.texture_cache.get(d) or { panic(err) }
+	assert t1.image.id != t2.image.id // both taken this frame
+	ctx.texture_cache.update()
+	t3 := ctx.texture_cache.get(d) or { panic(err) }
+	assert t3.image.id in [t1.image.id, t2.image.id] // reused next frame
+	for _ in 0 .. 5 {
+		ctx.texture_cache.update()
+	}
+	assert ctx.texture_cache.len() == 0 // freed after 3 unused frames
+
+	// A mesh added in the main world is prepared in the render world.
+	mut w := a.world_mut()
+	mut res := w.resource_mut[asset.Assets[mesh.Mesh]]()
+	mut meshes := res.get_mut()
+	h := meshes.add(mesh.cuboid(shape.Cuboid{}))
+	a.update()
+	a.update()
+	gm := render_assets[GpuMesh]().get_by_key(asset_key(h.id)) or { panic('mesh not prepared') }
+	assert gm.vertex_count == 24
+	assert gm.element_count() == 36
 }

@@ -11,6 +11,7 @@ import volery.app
 import volery.ecs
 import volery.extract
 import volery.sys.sokol_gfx as sg
+import volery.time as vtime
 import volery.window
 
 // render_app labels the render sub-app (Bevy's `RenderApp`).
@@ -55,9 +56,47 @@ pub:
 @[heap]
 pub struct RenderContext {
 pub mut:
-	windows     []ExtractedWindow
-	clear_color [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
-	device      RenderDevice
+	windows       []ExtractedWindow
+	clear_color   [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
+	device        RenderDevice
+	globals       GlobalsUniform
+	texture_cache TextureCache
+	// fallback is Bevy's `FallbackImage` (opaque white), `fallback_zero`
+	// its transparent black variant; both exist once the device is ready.
+	fallback      ?FallbackImage
+	fallback_zero ?FallbackImage
+mut:
+	sampler ?Sampler
+}
+
+// default_sampler returns the sampler of images that use the default
+// (Bevy's `DefaultImageSampler`, linear).
+pub fn (mut c RenderContext) default_sampler() !Sampler {
+	if s := c.sampler {
+		return s
+	}
+	s := create_sampler(SamplerDescriptor{})!
+	c.sampler = s
+	return s
+}
+
+// on_device_ready creates the resources that need a device.
+fn (mut c RenderContext) on_device_ready() ! {
+	c.fallback = FallbackImage.new([u8(255), 255, 255, 255])!
+	c.fallback_zero = FallbackImage.new([u8(0), 0, 0, 0])!
+}
+
+// init_headless sets the device up without a window (sokol's dummy
+// backend in tests, or offscreen rendering), for render-world tests.
+pub fn (mut c RenderContext) init_headless() ! {
+	if c.device.ready {
+		return
+	}
+	desc := sg.default_desc()
+	sg.setup(&desc)
+	c.device.backend = sg.query_backend()
+	c.device.ready = true
+	c.on_device_ready()!
 }
 
 // RenderPlugin creates the render sub-app (Bevy's `RenderPlugin`).
@@ -105,12 +144,62 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 	sub.add_systems(render_schedule, ecs.system(PresentWindows{
 		ctx: ctx_ptr
 	}).in_set(ecs.set(RenderSystems.render)))
+	sub.add_systems(render_schedule, ecs.system(UpdateTextureCache{
+		ctx: ctx_ptr
+	}).in_set(ecs.set(RenderSystems.cleanup)))
+	sub.add_systems(extract.extract_schedule, ecs.system(ExtractGlobals{
+		ctx: ctx_ptr
+	}))
 	contexts[render_app.name] = ctx_ptr
+}
+
+// UpdateTextureCache ages the texture cache (Bevy's
+// `update_texture_cache_system`).
+struct UpdateTextureCache {
+	ctx voidptr
+mut:
+	main ecs.MainThread
+}
+
+fn (mut s UpdateTextureCache) run() ! {
+	mut ctx := unsafe { &RenderContext(s.ctx) }
+	ctx.texture_cache.update()
+}
+
+struct GlobalsParams {
+	time  ecs.Res[vtime.Time[vtime.Empty]] @[optional]
+	count ecs.Res[app.FrameCount]          @[optional]
+}
+
+// ExtractGlobals copies time and the frame count into the globals
+// uniform (Bevy's `extract_frame_count` and `extract_time` into
+// `prepare_globals_buffer`).
+struct ExtractGlobals {
+	ctx voidptr
+mut:
+	main extract.Extract[GlobalsParams]
+}
+
+fn (mut s ExtractGlobals) run() ! {
+	mut ctx := unsafe { &RenderContext(s.ctx) }
+	p := s.main.get()
+	if t := p.time.opt() {
+		ctx.globals.time = t.elapsed_secs_wrapped()
+		ctx.globals.delta_time = t.delta_secs()
+	}
+	if c := p.count.opt() {
+		ctx.globals.frame_count = c.count
+	}
 }
 
 // contexts maps sub-app names to their render context (one render app per
 // process in practice).
 __global contexts = map[string]voidptr{}
+
+// render_asset_stores maps `G`'s type name to its `RenderAssets[G]`, so
+// draw code finds prepared assets without a type-keyed resource lookup
+// (pinned-V cross-module generic identity bug, see `RenderContext`).
+__global render_asset_stores = map[string]voidptr{}
 
 // context returns the render context of the app's render sub-app.
 pub fn context() &RenderContext {
@@ -260,6 +349,7 @@ pub fn (mut s PresentWindows) run() ! {
 	first := windows[0]
 	if !dev.ready {
 		dev.init(first)!
+		ctx.on_device_ready()!
 	}
 	dev.resize(first.width, first.height)
 	sc, pool := dev.swapchain()
