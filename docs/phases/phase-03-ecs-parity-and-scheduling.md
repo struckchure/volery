@@ -86,7 +86,7 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T8 — relationships and hierarchy**: `ChildOf`, `Children`, custom relationships, linked despawn, `SpawnWith`, propagation (`bevy_app::propagate`).
 - [x] **T9 — queries**: `AnyOf`, `Spawned`, `Allow`, `EntityRef` data, nested queries, combinations, sort, transmute, join, `QueryBuilder`.
 - [x] **T10 — state**.
-- [ ] **T11 — transform**.
+- [x] **T11 — transform**.
 - [ ] **T12 — time-ecs and diagnostic**: `on_timer` conditions, delayed commands, diagnostics plugins, `FrameCountPlugin` move, memory diagnostic.
 - [ ] **T13 — acceptance examples** (§6).
 - [ ] **T14 — stress test, benchmarks, deferred tests** (batched; CI), report, roadmap update.

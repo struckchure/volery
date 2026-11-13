@@ -17,8 +17,8 @@ module ecs
 //	}
 //	fn (mut o OnDamage) run() ! { … o.ev.event().amount … }
 //
-// Lifecycle events are `Add[C]`, `Insert[C]`, `Discard[C]`, `Remove[C]`,
-// `Despawn[C]` (0.20's `On<Add, C>`). Observers are entities; despawning
+// Lifecycle events are `Add[K]`, `Insert[K]`, `Discard[K]`, `Remove[K]`,
+// `Despawn[K]` (0.20's `On<Add, K>`). Observers are entities; despawning
 // one removes it. Commands from observers are applied when the operation
 // that triggered them ends.
 
@@ -27,33 +27,33 @@ module ecs
 @[attribute]
 pub struct Propagate {}
 
-// Add is triggered when component `C` is added to `entity`.
-pub struct Add[C] {
+// Add is triggered when component `K` is added to `entity`.
+pub struct Add[K] {
 pub:
 	entity Entity
 }
 
-// Insert is triggered when component `C` is inserted (added or replaced).
-pub struct Insert[C] {
+// Insert is triggered when component `K` is inserted (added or replaced).
+pub struct Insert[K] {
 pub:
 	entity Entity
 }
 
-// Discard is triggered before a value of `C` is replaced or removed
+// Discard is triggered before a value of `K` is replaced or removed
 // (0.20's rename of `Replace`).
-pub struct Discard[C] {
+pub struct Discard[K] {
 pub:
 	entity Entity
 }
 
-// Remove is triggered before `C` is removed from `entity`.
-pub struct Remove[C] {
+// Remove is triggered before `K` is removed from `entity`.
+pub struct Remove[K] {
 pub:
 	entity Entity
 }
 
 // Despawn is triggered for each component of a despawned entity.
-pub struct Despawn[C] {
+pub struct Despawn[K] {
 pub:
 	entity Entity
 }
@@ -65,53 +65,53 @@ pub interface LifecycleEvent {
 }
 
 // lifecycle_kind returns the kind of `Add`.
-pub fn (e Add[C]) lifecycle_kind() LifecycleKind {
+pub fn (e Add[K]) lifecycle_kind() LifecycleKind {
 	return .add
 }
 
-// component_key returns the id of `C`.
-pub fn (e Add[C]) component_key(mut w World) ComponentId {
-	return w.register_component[C]()
+// component_key returns the id of `K`.
+pub fn (e Add[K]) component_key(mut w World) ComponentId {
+	return w.register_component[K]()
 }
 
 // lifecycle_kind returns the kind of `Insert`.
-pub fn (e Insert[C]) lifecycle_kind() LifecycleKind {
+pub fn (e Insert[K]) lifecycle_kind() LifecycleKind {
 	return .insert
 }
 
-// component_key returns the id of `C`.
-pub fn (e Insert[C]) component_key(mut w World) ComponentId {
-	return w.register_component[C]()
+// component_key returns the id of `K`.
+pub fn (e Insert[K]) component_key(mut w World) ComponentId {
+	return w.register_component[K]()
 }
 
 // lifecycle_kind returns the kind of `Discard`.
-pub fn (e Discard[C]) lifecycle_kind() LifecycleKind {
+pub fn (e Discard[K]) lifecycle_kind() LifecycleKind {
 	return .discard
 }
 
-// component_key returns the id of `C`.
-pub fn (e Discard[C]) component_key(mut w World) ComponentId {
-	return w.register_component[C]()
+// component_key returns the id of `K`.
+pub fn (e Discard[K]) component_key(mut w World) ComponentId {
+	return w.register_component[K]()
 }
 
 // lifecycle_kind returns the kind of `Remove`.
-pub fn (e Remove[C]) lifecycle_kind() LifecycleKind {
+pub fn (e Remove[K]) lifecycle_kind() LifecycleKind {
 	return .remove
 }
 
-// component_key returns the id of `C`.
-pub fn (e Remove[C]) component_key(mut w World) ComponentId {
-	return w.register_component[C]()
+// component_key returns the id of `K`.
+pub fn (e Remove[K]) component_key(mut w World) ComponentId {
+	return w.register_component[K]()
 }
 
 // lifecycle_kind returns the kind of `Despawn`.
-pub fn (e Despawn[C]) lifecycle_kind() LifecycleKind {
+pub fn (e Despawn[K]) lifecycle_kind() LifecycleKind {
 	return .despawn
 }
 
-// component_key returns the id of `C`.
-pub fn (e Despawn[C]) component_key(mut w World) ComponentId {
-	return w.register_component[C]()
+// component_key returns the id of `K`.
+pub fn (e Despawn[K]) component_key(mut w World) ComponentId {
+	return w.register_component[K]()
 }
 
 // TriggerCtx is what an observer run receives.
