@@ -165,7 +165,6 @@ pub mut:
 }
 
 // ImageLoader loads images (Bevy's `ImageLoader`).
-@[volery.reflect.TypePath('bevy_image::image_loader::ImageLoader')]
 pub struct ImageLoader {}
 
 // extensions lists the supported extensions.

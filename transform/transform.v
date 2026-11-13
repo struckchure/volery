@@ -11,7 +11,6 @@ import volery.reflect
 
 // Transform is an entity's position, rotation and scale relative to its
 // parent (Bevy's `Transform`). Adding it adds `GlobalTransform`.
-@[volery.reflect.TypePath('bevy_transform::components::transform::Transform')]
 pub struct Transform {
 pub mut:
 	translation math.Vec3
@@ -243,10 +242,12 @@ pub fn (t &Transform) is_finite() bool {
 
 // GlobalTransform is an entity's world-space transform, computed by
 // propagation (Bevy's `GlobalTransform`, an `Affine3A`).
-@[volery.reflect.TypePath('bevy_transform::components::global_transform::GlobalTransform')]
 pub struct GlobalTransform {
 pub mut:
-	affine math.Affine3A = math.affine3a_identity
+	// A constructor call, not `math.affine3a_identity`: in larger module
+	// graphs the pinned V drops that const as unused when its only use is a
+	// cross-module field default (undeclared C identifier).
+	affine math.Affine3A = math.affine3a_from_scale(math.vec3_one)
 }
 
 // GlobalTransform.from returns the global transform of a root transform.

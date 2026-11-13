@@ -388,7 +388,6 @@ pub fn (mut w World) modify_component[K](e Entity, f fn (mut v K)) ! {
 
 // Name is a name for an entity (Bevy's `Name`), shown in debug output.
 // It serialises as a bare string, as in Bevy's scenes.
-@[volery.reflect.TypePath('bevy_ecs::name::Name')]
 pub struct Name {
 pub:
 	name string

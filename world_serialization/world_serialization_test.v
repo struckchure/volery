@@ -106,8 +106,8 @@ fn test_engine_types_round_trip() {
 	c := w.spawn(ecs.Name.new('child'))
 	w.insert(c, ecs.ChildOf{p})!
 	text := DynamicWorld.from_world(w).serialize()
-	assert text.contains('"bevy_ecs::name::Name": "parent"')
-	assert text.contains('"bevy_transform::components::transform::Transform": (')
+	assert text.contains('"ecs::Name": "parent"')
+	assert text.contains('"transform::Transform": (')
 	assert text.contains('translation: (1.0, 2.0, 3.0)')
 	mut w2 := setup()
 	w2.register_reflect[ecs.Name]()

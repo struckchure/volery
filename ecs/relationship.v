@@ -24,7 +24,6 @@ import log
 // sources.
 
 // ChildOf makes its entity a child of `parent` (Bevy's `ChildOf`).
-@[volery.reflect.TypePath('bevy_ecs::hierarchy::ChildOf')]
 pub struct ChildOf {
 pub:
 	parent Entity

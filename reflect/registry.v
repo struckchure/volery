@@ -11,7 +11,9 @@ module reflect
 import sync
 
 // TypePath overrides a type's path, the name scene files and BRP use
-// (Bevy's `TypePath`): `@[volery.reflect.TypePath('bevy_transform::components::transform::Transform')]`.
+// (Bevy's `TypePath`): `@[volery.reflect.TypePath('my_game::Player')]`.
+// Without it the path is derived from the V name
+// (`transform::Transform`, as V names it `transform.Transform`).
 @[attribute]
 pub struct TypePath {
 pub:
@@ -249,7 +251,7 @@ pub fn data[D](reg &TypeRegistration) ?&D {
 	return unsafe { &D(p) }
 }
 
-// type_path returns `T`'s path: its `TypePath` attribute, Bevy's paths for
+// type_path returns `T`'s path: its `TypePath` attribute, the V name for
 // primitives, or `module::Name` derived from V's name.
 pub fn type_path[T]() string {
 	$for a in T.attributes {
@@ -289,7 +291,7 @@ pub fn type_path[T]() string {
 	} $else $if T is f64 {
 		return 'f64'
 	} $else $if T is string {
-		return 'alloc::string::String'
+		return 'string'
 	}
 	return v_name_to_path(T.name)
 }

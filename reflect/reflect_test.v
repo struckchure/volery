@@ -34,7 +34,7 @@ fn test_type_paths_and_registry() {
 	assert reg.info.fields.map(it.name) == ['name', 'speed', 'pos', 'mode', 'tags', 'inner', 'opt']
 	assert r.get_by_path('Player')?.info.type_path == 'my_game::Player'
 	assert r.get_by_path('i32')?.info.name == 'int'
-	assert type_path[string]() == 'alloc::string::String'
+	assert type_path[string]() == 'string'
 }
 
 fn test_round_trip_ron() {
@@ -89,7 +89,7 @@ fn test_parse_bevy_meta() {
 	src := '(
     meta_format_version: "1.0",
     asset: Load(
-        loader: "bevy_image::image_loader::ImageLoader",
+        loader: "image::ImageLoader",
         settings: (
             format: FromExtension,
             is_srgb: true,
@@ -105,7 +105,7 @@ fn test_parse_bevy_meta() {
 	v := parse_ron(src)!
 	asset := v.field('asset')?
 	assert asset.name == 'Load'
-	assert asset.field('loader')?.text == 'bevy_image::image_loader::ImageLoader'
+	assert asset.field('loader')?.text == 'image::ImageLoader'
 	sampler := asset.field('settings')?.field('sampler')?
 	assert sampler.name == 'Descriptor'
 	assert sampler.items[0].field('lod_min_clamp')?.as_f64()! == 0
