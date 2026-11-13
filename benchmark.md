@@ -90,3 +90,8 @@ Tests skipped locally because they don't block implementation. Each row names th
 | f32 / f64 shortest formatting against Rust's | 4 | V's `f32.str()` used; check against Bevy fixtures | deferred |
 | Components register for reflection explicitly (`app.register_type[T]()`), not on first spawn | 4 | First-use registration would compile reflection for engine-internal components holding pointers and closures; also keeps compile time down | divergence |
 | Compile cost: `ecs` now imports `reflect` (and `math`); ecs test compiles rose to ~22 s | 4 | Measure in the compile-cost benchmark; consider moving the bridge to a submodule | deferred |
+| D11 reachability sweep (unused assets freed when no component holds their handle) and the seven D11 `bevy_asset` tests | 4 | Assets live until `Assets.remove`; the sweep needs a per-component handle visitor in `ecs` | deferred (functional gap) |
+| Dependency and recursive-dependency load states; `LoadedWithDependencies` waits for dependencies | 4 | Emitted right after `Added` for now | deferred |
+| `AssetSaver` / `save_using_saver`, handle serialisation as `Path("…")` | 4 | Not needed by the Phase 4 examples yet | deferred |
+| Hot reload test (polling watcher, 300 ms) and `-live` code reload | 4 | Implemented, not covered by a test | deferred |
+| `bevy_asset` tests (95) beyond paths, storage, events, loading, `.meta`, labels, failures, embedded | 4 | Core ported | deferred |

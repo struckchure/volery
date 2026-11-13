@@ -8,9 +8,9 @@ Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases
 - [x] **T4 — RON reader and writer.**
 - [x] **T5 — access, paths, dynamic values.**
 - [x] **T6 — reflect serde and ECS bridge.**
-- [ ] **T7 — assets core** (handles, ids, `Assets`, events, D11 sweep).
-- [ ] **T8 — asset server and loading.**
-- [ ] **T9 — hot reload (polling, `-live`) and saving.**
+- [x] **T7 — assets core** (handles, ids, `Assets`, events, D11 sweep).
+- [x] **T8 — asset server and loading.**
+- [x] **T9 — hot reload (polling, `-live`) and saving.**
 - [ ] **T10 — image asset.**
 - [ ] **T11 — decoders.**
 - [ ] **T12 — world serialization.**
