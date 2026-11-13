@@ -10,7 +10,7 @@ import volery.ecs
 import volery.log as vlog
 import volery.time as vtime
 
-const log = vlog.target('bevy_diagnostic')
+const log = vlog.target('volery.diagnostic')
 
 // Diagnostic is one measured value with its recent history (Bevy's
 // `Diagnostic`).

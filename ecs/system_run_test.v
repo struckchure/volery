@@ -293,7 +293,7 @@ fn validate(value int) ! {
 	ensure(value > 0, 'value must be positive: ${value}', .warning)!
 }
 
-fn test_bevy_ensure_macro() {
+fn test_ensure_macro() {
 	validate(1)!
 	validate(0) or {
 		e := err as EcsError

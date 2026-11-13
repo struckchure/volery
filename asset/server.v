@@ -490,7 +490,7 @@ mut:
 pub fn (mut s HandleInternalAssetEvents) run() ! {
 	mut st := s.server.get().state
 	for msg in st.apply_results() {
-		eprintln('ERROR bevy_asset: ${msg}')
+		eprintln('ERROR volery.asset: ${msg}')
 	}
 	if st.watch {
 		st.scan_changes()

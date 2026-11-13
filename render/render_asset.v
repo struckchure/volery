@@ -16,7 +16,7 @@ import volery.log as vlog
 // and `Extract` params are read-only. Main and render updates never
 // overlap, so it needs no lock.
 
-const log = vlog.target('volery_render')
+const log = vlog.target('volery.render')
 
 // RenderAssets holds the prepared `G` of every asset (Bevy's
 // `RenderAssets<G>`), keyed by asset id.

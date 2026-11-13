@@ -13,7 +13,7 @@ import volery.log as vlog
 import volery.reflect
 import volery.time as vtime
 
-const log = vlog.target('volery_dev_tools')
+const log = vlog.target('volery.dev_tools')
 
 // CiTestingEventKind is Bevy's `CiTestingEvent` variant.
 pub enum CiTestingEventKind {

@@ -252,7 +252,7 @@ pub fn (mut s HandleDelayedSave) run() ! {
 	if at := st.deferred {
 		if time.now() >= at {
 			st.deferred = none
-			save_sync(mut w, .always) or { eprintln('ERROR bevy_settings: ${err.msg()}') }
+			save_sync(mut w, .always) or { eprintln('ERROR volery.settings: ${err.msg()}') }
 		}
 	}
 }

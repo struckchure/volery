@@ -326,7 +326,7 @@ fn test_bounding_circle_intersect_bounding_circle() {
 
 // The `BoundingVolume` methods Bevy's tests do not reach, and the
 // conversions between the two volumes.
-fn test_bounded2d_volume_methods_not_in_bevy_tests() {
+fn test_bounded2d_volume_methods_not_in_upstream_tests() {
 	mut a := aabb2d(bv2(1.0, 2.0), bv2(3.0, 4.0))
 	assert a.min == bv2(-2.0, -2.0) && a.max == bv2(4.0, 6.0)
 	assert a.translated_by(bv2(1.0, 1.0)) == Aabb2d{

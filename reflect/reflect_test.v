@@ -85,7 +85,7 @@ fn test_paths() {
 	assert path.accesses.len == 5
 }
 
-fn test_parse_bevy_meta() {
+fn test_parse_meta_file() {
 	src := '(
     meta_format_version: "1.0",
     asset: Load(
