@@ -672,8 +672,7 @@ fn test_pipelines_phases_and_tracked_pass_on_dummy_device() ! {
 
 fn test_phase_plugin_registers_and_sorts() {
 	mut a := app.App.new()
-	a.add_plugins(RenderPlugin{})
-	a.add_plugins(PhasePlugin{})
+	a.add_plugins(RenderPlugin{}) // adds PhasePlugin
 	mut r := render_phases()
 	id := r.register_sorted_phase('Transparent3d')
 	mut vp := r.sorted_phase(id)

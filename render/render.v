@@ -155,6 +155,8 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 		ctx: ctx_ptr
 	}))
 	contexts[render_app.name] = ctx_ptr
+	// Phases and the pipeline cache come with the render core, as in Bevy.
+	a.add_plugins(PhasePlugin{})
 }
 
 // UpdateTextureCache ages the texture cache (Bevy's
