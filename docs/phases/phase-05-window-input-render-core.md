@@ -390,7 +390,7 @@ The roadmap's `window/window_resizing`, `window/screenshot` and `window/custom_c
 - **D4 — sokol ownership (exit criterion): met.** `tools/check.vsh` checks every import against the allowlist in `docs/modules.md`: only `render` imports `volery.sys.sokol_gfx`, only `sdl` imports `volery.sys.sdl3`.
 - **D5 — examples: met.** The nine input examples and `app/drag_and_drop` print Bevy's output under scripted input (`.out` files); `window/clear_color`, `window/window_settings` and the eight shader examples (`shader_material`, `shader_defs`, `animate_shader`, `fallback_image`, `custom_vertex_attribute`, `custom_shader_instancing`, `specialized_mesh_pipeline`, `custom_phase_item`) pass the screenshot gate.
 - **D6 — performance:** shader build time recorded (all engine variants, clean: 10.7 s; unchanged: 1.5 s); the render benchmarks are deferred to CI (`benchmark.md`).
-- **D7 — checks:** `tools/check.vsh` on macOS running at the time of writing; CI pending the next push.
+- **D7 — checks:** `tools/check.vsh` green on macOS (all ten steps, 535 V files); CI pending the next push.
 
 Divergences from Bevy are listed in [`render/README.md`](../../render/README.md): sokol's immutable or transient buffers, sRGB encoding in the upscaling blit (swapchains are not sRGB), the GL y-flip and depth remap (D18), render state in one `RenderContext` heap object, nested tonemapping variants, and a camera driver in code instead of a render graph. The first instance of a draw goes through uniform block 2 on every backend: sokol rejects a base instance for pipelines without per-instance vertex buffers.
 
