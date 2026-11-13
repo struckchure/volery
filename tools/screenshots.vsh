@@ -10,6 +10,8 @@
 //   v run tools/screenshots.vsh --update        # write references (Metal, reviewed once)
 //   v run tools/screenshots.vsh --backend gl    # build with -d volery_gl
 //   v run tools/screenshots.vsh clear_color     # only the named examples
+//   --vflags '-cc gcc -subsystem console'       # extra V build flags (Windows CI)
+//   --copy-dlls DIR                             # copy DIR/*.dll next to each build
 //
 // Each config must end with `ScreenshotAndExit` (or `NamedScreenshot` +
 // `AppExit`); the newest `screenshot-*.png` the run writes is compared.
@@ -66,6 +68,8 @@ fn main() {
 	mut update := false
 	mut backend := $if macos { 'metal' } $else $if windows { 'd3d11' } $else { 'gl' }
 	mut only := []string{}
+	mut vflags := []string{}
+	mut dll_dirs := []string{}
 	args := os.args[1..]
 	mut i := 0
 	for i < args.len {
@@ -75,6 +79,14 @@ fn main() {
 			}
 			'--backend' {
 				backend = args[i + 1]
+				i++
+			}
+			'--vflags' {
+				vflags << args[i + 1].fields()
+				i++
+			}
+			'--copy-dlls' {
+				dll_dirs << args[i + 1]
 				i++
 			}
 			else {
@@ -107,7 +119,9 @@ fn main() {
 		os.rmdir_all(run_dir) or {}
 		os.mkdir_all(run_dir)!
 		bin := os.join_path(run_dir, name)
-		mut build := [@VEXE, '-W', '-o', bin]
+		mut build := [@VEXE, '-W']
+		build << vflags
+		build << ['-o', bin]
 		if backend == 'gl' {
 			build << ['-d', 'volery_gl']
 		}
@@ -117,6 +131,13 @@ fn main() {
 			eprintln('FAIL build ${name}\n${b.output}')
 			failed << name
 			continue
+		}
+		for dd in dll_dirs {
+			for dll in os.ls(dd) or { []string{} } {
+				if dll.to_lower().ends_with('.dll') {
+					os.cp(os.join_path(dd, dll), os.join_path(run_dir, dll)) or {}
+				}
+			}
 		}
 		os.setenv('CI_TESTING_CONFIG', os.join_path(ci_dir, f), true)
 		os.chdir(run_dir)!

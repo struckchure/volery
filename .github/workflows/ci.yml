@@ -160,6 +160,19 @@ jobs:
             echo "the broken pattern passed the readback check"; exit 1
           fi
 
+      # Phase 5 screenshot gate (T15): examples with examples/ci configs,
+      # compared with the Metal references at GL tolerances.
+      - name: Screenshot gate (GL)
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' v run tools/screenshots.vsh --backend gl
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux-gl
+          path: build/screenshots/**/*.png
+          if-no-files-found: warn
+
       - name: Upload readback images
         if: always()
         uses: actions/upload-artifact@v4
@@ -287,6 +300,27 @@ jobs:
           if build/gl/spike.exe --frames 3 --readback broken-gl.png --break-pattern; then
             echo "the broken pattern passed the readback check"; exit 1
           fi
+
+      # Phase 5 screenshot gate (T15) on D3D11 (WARP) and GL (llvmpipe).
+      - name: Screenshot gate (D3D11)
+        run: |
+          v run tools/screenshots.vsh --backend d3d11 --vflags '-cc gcc -subsystem console' \
+            --copy-dlls "$(cygpath -u "$SDL3_DIR")/bin"
+
+      - name: Screenshot gate (GL)
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          v run tools/screenshots.vsh --backend gl --vflags '-cc gcc -subsystem console' \
+            --copy-dlls "$(cygpath -u "$SDL3_DIR")/bin" --copy-dlls build/gl
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-windows
+          path: build/screenshots/**/*.png
+          if-no-files-found: warn
 
       - name: Upload readback images
         if: always()
