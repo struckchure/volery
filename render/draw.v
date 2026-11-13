@@ -107,7 +107,7 @@ pub fn set_item_pipeline(mut pass TrackedRenderPass, cache &PipelineCache, item 
 
 // draw_mesh binds a mesh's vertex and index buffers and draws the item's
 // instances through `instances` (Bevy's `DrawMesh`, CPU path).
-pub fn draw_mesh(mut pass TrackedRenderPass, m &GpuMesh, item &PhaseItem, instances &GpuArrayBuffer) {
+pub fn draw_mesh(mut pass TrackedRenderPass, m &GpuMesh, item &PhaseItem, mut instances GpuArrayBuffer) {
 	pass.set_vertex_buffer(0, m.vertex_buffer.handle, 0)
 	if ib := m.index_buffer {
 		pass.set_index_buffer(ib.handle, 0)

@@ -67,7 +67,11 @@ pub mut:
 	// uniform_blocks has a bit per uniform block slot the pipeline's
 	// shader declares, by pipeline id: sokol rejects uniforms for
 	// undeclared blocks.
-	uniform_blocks  map[u32]u8
+	uniform_blocks map[u32]u8
+	// luts has the tonemapping method of pipelines whose shader samples the
+	// tonemapping LUT, by pipeline id.
+	luts            map[u32]render.Tonemapping
+	tonemapping_lut ?render.TonemappingLuts
 	failed          map[u64]bool
 	layouts         mesh.MeshVertexBufferLayouts
 	layout_refs     map[string]mesh.MeshVertexBufferLayoutRef
@@ -76,10 +80,8 @@ pub mut:
 	mask_id         render.PhaseId
 	transparent_id  render.PhaseId
 	draw_fn         render.DrawFunctionId
-	// scratch holds per-draw uniform data until the draw.
-	first_instance [4]i32
-	batch_block    []u8
-	// the drawn view's uniform bytes and the globals'.
+	// view_uniform and globals_uniform hold the drawn view's uniform bytes
+	// and the globals' until the draw.
 	view_uniform    []u8
 	globals_uniform []u8
 mut:
@@ -247,10 +249,12 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vd.format = view_format(&v)
 		// An orthographic projection has w_axis.w == 1 (Bevy's check).
 		perspective := v.clip_from_view.w_axis.w != 1
-		vd.key = key_from_view(vd.format, perspective)
+		vd.key = MeshPipelineKey(u64(key_from_view(vd.format, perspective)) | u64(key_from_tonemapping(v.hdr,
+			v.tonemapping, v.deband)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
+			vd.uniform.set_color_grading(&v.grading)
 		}
 		mut opaque := phases.binned_phase(st.opaque_id)
 		mut mask := phases.binned_phase(st.mask_id)
@@ -356,6 +360,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, view_key 
 	for d in pm.shader_defs {
 		defs_text += d.str() + ','
 	}
+	for a in pm.vertex_attributes {
+		defs_text += '@${a.id}:${a.shader_location},'
+	}
 	h := fnv1a.sum64_string('${u64(key)}|${layout_ref}|${inst.material_type}|${pm.key}|${defs_text}')
 	if id := st.pipelines[h] {
 		return id
@@ -372,12 +379,26 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, view_key 
 	id := phases.pipeline_cache.queue_render_pipeline(desc.desc)
 	st.pipelines[h] = id
 	st.uniform_blocks[u32(id)] = desc.uniform_blocks
+	if m := key.tonemapping() {
+		if desc.samples_lut {
+			st.luts[u32(id)] = m
+			if _ := st.tonemapping_lut {
+			} else {
+				// Created here, outside any pass.
+				st.tonemapping_lut = ctx.tonemapping_luts() or {
+					log.error(err.msg())
+					return id
+				}
+			}
+		}
+	}
 	return id
 }
 
 struct MaterialPipeline {
 	desc           render.RenderPipelineDescriptor
 	uniform_blocks u8
+	samples_lut    bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial) !MaterialPipeline {
@@ -393,6 +414,16 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key
 	if key.has(mesh_key_may_discard) {
 		defs << shader.def_bool('MAY_DISCARD', true)
 	}
+	// In-shader tonemapping (Bevy's `MeshPipeline::specialize`): LDR views
+	// tonemap in their mesh shaders.
+	if m := key.tonemapping() {
+		defs << render.tonemap_in_shader_defs(false, m, key.has(mesh_key_deband_dither))
+	}
+	if pm.vertex_attributes.len > 0 {
+		// The material's `specialize` chose the vertex attributes (Bevy's
+		// `descriptor.vertex.buffers` override); the mesh defs stay.
+		descriptors = pm.vertex_attributes.clone()
+	}
 	defs << pm.shader_defs
 	dialect := ctx.shader_dialect() or { return error('no shader dialect') }
 	if dialect == .glsl410 {
@@ -406,6 +437,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key
 	for ub in variant.uniform_blocks {
 		ubs |= u8(1) << ub.slot
 	}
+	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
 	vb := layout.get_layout(descriptors)!
 	blend := key.blend()
 	transparent := blend == mesh_key_blend_alpha || blend == mesh_key_blend_premultiplied_alpha
@@ -440,6 +472,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key
 	}
 	return MaterialPipeline{
 		uniform_blocks: ubs
+		samples_lut:    samples_lut
 		desc:           render.RenderPipelineDescriptor{
 			label:         'material_${props.name}'
 			shader:        shd
@@ -511,12 +544,7 @@ fn new_mesh_uniform_buffer() &render.GpuArrayBuffer {
 	if path == .storage {
 		return render.GpuArrayBuffer.with_path(mesh_uniform_size, .storage, 'mesh_uniforms')
 	}
-	return &render.GpuArrayBuffer{
-		element_size: mesh_uniform_size
-		path:         .uniform_batch
-		batch_size:   64
-		label:        'mesh_uniforms'
-	}
+	return render.GpuArrayBuffer.with_batch_size(mesh_uniform_size, path, 64, 'mesh_uniforms')
 }
 
 fn (st &MeshMaterialState) write_uniform(main_entity ecs.Entity, mut out []u8) bool {
@@ -599,6 +627,14 @@ fn draw_material(mut pass render.TrackedRenderPass, _ render.ViewKey, item &rend
 		pass.set_uniforms(shader.ub_globals, st.globals_uniform)
 	}
 	pass.set_bind_group(3, &pm.bind_group)
+	if method := st.luts[u32(item.pipeline)] {
+		// The tonemapping LUT of the view's method (Bevy binds it in the
+		// mesh view bind group).
+		if luts := st.tonemapping_lut {
+			pass.set_view(render.tonemapping_lut_view_slot, luts.texture(method).view)
+			pass.set_sampler(render.tonemapping_lut_sampler_slot, luts.sampler.handle)
+		}
+	}
 	for u in pm.uniforms {
 		if ubs & (u8(1) << u.binding) != 0 {
 			pass.set_uniforms(u.binding, u.bytes)
@@ -612,35 +648,12 @@ fn draw_material(mut pass render.TrackedRenderPass, _ render.ViewKey, item &rend
 	if n == 0 {
 		return .skip
 	}
-	buf := st.instance_buffer
-	if buf.path == .storage {
-		// sokol rejects a base instance for pipelines without per-instance
-		// vertex buffers (VALIDATE_DRAW_EX_BASEINSTANCE_VS_INSTANCED), so
-		// the first instance goes through the uniform on every backend and
-		// the draw starts at instance 0.
-		st.first_instance = [i32(item.batch_start), 0, 0, 0]!
-		pass.set_uniforms(shader.ub_mesh, unsafe { (&u8(&st.first_instance[0])).vbytes(16) })
-		pass.set_view(shader.view_mesh_storage, buf.storage_view())
-		pass.draw(0, gm.element_count(), n)
-		return .success
-	}
-	// Uniform batch: the block is the first instance, then the batch's
-	// meshes.
-	batch := if item.extra_index == render.no_extra_index { 0 } else { int(item.extra_index) }
-	size := 16 + buf.batch_size * mesh_uniform_size
-	if st.batch_block.len != size {
-		st.batch_block = []u8{len: size}
-	}
-	first := [i32(item.batch_start), 0, 0, 0]!
-	unsafe { vmemcpy(st.batch_block.data, &first[0], 16) }
-	for j in 0 .. buf.batch_size {
-		el := buf.element(render.GpuArrayBufferIndex{
-			index:          u32(j)
-			dynamic_offset: u32(batch)
-		})
-		unsafe { vmemcpy(&u8(st.batch_block.data) + 16 + j * mesh_uniform_size, el.data, mesh_uniform_size) }
-	}
-	pass.set_uniforms(shader.ub_mesh, st.batch_block)
+	// The first instance goes through the uniform block on every backend
+	// (with the batch on the uniform path) and the draw starts at instance
+	// 0: sokol rejects a base instance for pipelines without per-instance
+	// vertex buffers.
+	mut buf := st.instance_buffer
+	buf.bind(mut pass, item.batch_start, item.extra_index)
 	pass.draw(0, gm.element_count(), n)
 	return .success
 }

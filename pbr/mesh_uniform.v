@@ -141,3 +141,12 @@ pub fn view_uniform(v &render.ExtractedView, frame_count u32) ViewUniformData {
 		floats: f
 	}
 }
+
+// set_color_grading writes a view's `ColorGrading` into the block (read by
+// `tone_mapping` in shaders with TONEMAP_IN_SHADER).
+pub fn (mut d ViewUniformData) set_color_grading(g &render.ColorGrading) {
+	f := g.uniform_floats()
+	for i, v in f {
+		d.floats[render.color_grading_offset / 4 + i] = v
+	}
+}

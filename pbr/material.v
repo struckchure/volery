@@ -11,6 +11,7 @@ import volery.asset
 import volery.ecs
 import volery.image
 import volery.material
+import volery.mesh
 import volery.render
 import volery.shader
 import volery.log as vlog
@@ -27,7 +28,8 @@ const log = vlog.target('volery.pbr')
 // stage (`pbr::render::mesh_vertex::mesh_vertex`). Without `fragment` the
 // engine's unlit mesh shader is used. A material may also have a method
 // `specialize(mut d pbr.MaterialSpecialization)` (Bevy's
-// `Material::specialize`) to add shader defs from its key fields.
+// `Material::specialize`) to add shader defs from its key fields or to
+// choose the mesh vertex attributes its vertex stage reads.
 @[attribute]
 pub struct Material {
 pub:
@@ -53,6 +55,11 @@ pub:
 pub struct MaterialSpecialization {
 pub mut:
 	shader_defs []shader.ShaderDefVal
+	// vertex_attributes, when set, replace the mesh pipeline's vertex
+	// attributes (Bevy's `descriptor.vertex.buffers = vec![layout.0.get_layout(&[...])?]`):
+	// the mesh attributes at the material's shader locations, which must
+	// be contiguous from 0 (sokol). The mesh's VERTEX_* defs are kept.
+	vertex_attributes []mesh.VertexAttributeDescriptor
 }
 
 // PreparedMaterial is a material in the render world, type-erased (Bevy's
@@ -66,6 +73,9 @@ pub:
 	key           u64
 	alpha_mode    material.AlphaMode
 	shader_defs   []shader.ShaderDefVal
+	// vertex_attributes are the material's own vertex attributes (empty:
+	// the mesh pipeline's).
+	vertex_attributes []mesh.VertexAttributeDescriptor
 }
 
 // phase returns the render phase the material's meshes go to.
@@ -253,15 +263,15 @@ pub fn texture_keys[M](m &M) []string {
 	return out
 }
 
-// material_shader_defs returns the defs `M`'s `specialize` method adds.
-fn material_shader_defs[M](m &M) []shader.ShaderDefVal {
+// material_specialization returns what `M`'s `specialize` method sets.
+fn material_specialization[M](m &M) MaterialSpecialization {
 	mut s := MaterialSpecialization{}
 	$for meth in M.methods {
 		$if meth.name == 'specialize' {
 			m.$method(mut s)
 		}
 	}
-	return s.shader_defs
+	return s
 }
 
 // prepare_material prepares a material (Bevy's `PreparedMaterial::prepare`
@@ -272,6 +282,7 @@ fn material_shader_defs[M](m &M) []shader.ShaderDefVal {
 fn prepare_material[M](m &M, material_type u16, mut ctx render.RenderContext) !PreparedMaterial {
 	props := material_properties(material_type)
 	_, textures := material.layout_of[M]()
+	spec := material_specialization(m)
 	keys := texture_keys(m)
 	fallback := ctx.fallback or { return render.RetryNextUpdate{} }
 	images := render.render_assets[render.GpuImage]()
@@ -279,7 +290,7 @@ fn prepare_material[M](m &M, material_type u16, mut ctx render.RenderContext) !P
 	mut samplers := []render.BindGroupSampler{}
 	for i, t in textures {
 		key := if i < keys.len { keys[i] } else { '' }
-		mut view := fallback.d2.view
+		mut view := fallback.texture(fallback_dimension(t.dimension)).view
 		mut smp := fallback.sampler.handle
 		if key != '' {
 			gi := images.get_by_key(key) or { return render.RetryNextUpdate{} }
@@ -305,12 +316,26 @@ fn prepare_material[M](m &M, material_type u16, mut ctx render.RenderContext) !P
 		}
 	}
 	return PreparedMaterial{
-		material_type: material_type
-		uniforms:      uniforms
-		bind_group:    render.BindGroup.new(views, samplers)
-		key:           material.material_key(m)
-		alpha_mode:    props.alpha_mode
-		shader_defs:   material_shader_defs(m)
+		material_type:     material_type
+		uniforms:          uniforms
+		bind_group:        render.BindGroup.new(views, samplers)
+		key:               material.material_key(m)
+		alpha_mode:        props.alpha_mode
+		shader_defs:       spec.shader_defs
+		vertex_attributes: spec.vertex_attributes
+	}
+}
+
+// fallback_dimension is the `FallbackImage` texture bound for a texture
+// field's dimension: 1D textures are 2D images of height 1 and cube arrays
+// 2D arrays (D14: sokol has neither), so shaders declare them as
+// `texture2D` and `texture2DArray`.
+fn fallback_dimension(d material.TextureDimension) render.TextureDimension {
+	return match d {
+		.d1, .d2 { .d2 }
+		.d2_array, .cube_array { .d2_array }
+		.cube { .cube }
+		.d3 { .d3 }
 	}
 }
 

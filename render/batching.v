@@ -8,9 +8,15 @@ import volery.sys.sokol_gfx as sg
 // - storage: a read-only storage buffer indexed by `instance_index`,
 //   drawn with a base instance (Metal, D3D11, GL 4.3);
 // - uniform batch: arrays of `batch_size` elements in a uniform block,
-//   one block per batch, plus a per-draw uniform holding the batch's first
-//   instance, for backends with neither storage buffers nor base instance
-//   (macOS GL 4.1, GLES3; Bevy's WebGL2 fallback).
+//   one block per batch, for backends without storage buffers (macOS GL
+//   4.1, GLES3; Bevy's WebGL2 fallback).
+// Both paths draw from instance 0 and pass the draw's first instance in
+// the first 16 bytes of the uniform block (`ivec4 first_instance`, see
+// shaders/pbr/render/mesh_bindings.glsl): sokol rejects a base instance
+// for pipelines without per-instance vertex buffers
+// (VALIDATE_DRAW_EX_BASEINSTANCE_VS_INSTANCED), and GL's gl_InstanceID and
+// D3D11's SV_InstanceID leave it out anyway. On the storage path the block
+// is only that header; on the uniform path the batch's elements follow it.
 
 // uniform_batch_bytes caps a uniform batch, Bevy's WebGL2 limit: GL
 // uploads uniform blocks as plain uniforms, and 4 KiB fits every GL
@@ -30,12 +36,15 @@ pub fn instance_path() InstancePath {
 }
 
 // uniform_batch_size returns the elements per uniform batch for
-// `element_size`-byte elements (std140 array stride); shaders declare
-// their batch arrays with this length (Bevy's
-// `PER_OBJECT_BUFFER_BATCH_SIZE`).
+// `element_size`-byte elements (std140 array stride), when the shaders do
+// not fix it; shaders declare their batch arrays with the buffer's
+// `batch_size` (Bevy's `PER_OBJECT_BUFFER_BATCH_SIZE`).
 pub fn uniform_batch_size(element_size int) int {
 	return uniform_batch_bytes / element_size
 }
+
+// first_instance_header is the size of the block's `first_instance`.
+pub const first_instance_header = 16
 
 // GpuArrayBufferIndex is where an element went: its index (in the batch
 // on the uniform-batch path) and its batch (`no_extra_index` on the
@@ -57,18 +66,21 @@ pub:
 	batch_size   int // elements per uniform batch; 0 on the storage path
 	label        string
 pub mut:
-	// uniform_slot is the uniform block of a batch; first_instance_slot
-	// the per-draw first-instance block (16 bytes). The binding-slot map
-	// (T10) fixes both.
-	uniform_slot        int = 2
-	first_instance_slot int = 6
-	// view_slot is the storage buffer's view slot on the storage path.
-	view_slot int = 16
+	// uniform_slot is the uniform block holding the first instance (and
+	// the batch, on the uniform path); view_slot the storage buffer's view
+	// on the storage path. The binding-slot map (T10, shader/slots.v)
+	// fixes both for the mesh bindings.
+	uniform_slot int = 2
+	view_slot    int = 16
 mut:
+	// data holds the elements; on the uniform path each batch is a whole
+	// block, header first.
 	data  []u8
 	count int
 	gpu   ?GpuBuffer
 	view  sg.View
+	// header is the storage path's per-draw block.
+	header [4]i32
 }
 
 // GpuArrayBuffer.new makes a buffer of `element_size`-byte elements on the
@@ -80,13 +92,27 @@ pub fn GpuArrayBuffer.new(element_size int, label string) &GpuArrayBuffer {
 // GpuArrayBuffer.with_path makes a buffer on a given path (tests, or a
 // backend override).
 pub fn GpuArrayBuffer.with_path(element_size int, path InstancePath, label string) &GpuArrayBuffer {
-	assert element_size > 0
+	return GpuArrayBuffer.with_batch_size(element_size, path, uniform_batch_size(element_size),
+		label)
+}
+
+// GpuArrayBuffer.with_batch_size makes a buffer whose uniform batches hold
+// `batch_size` elements, the length the shaders declare (the mesh
+// bindings' `PER_OBJECT_BUFFER_BATCH_SIZE`); ignored on the storage path.
+pub fn GpuArrayBuffer.with_batch_size(element_size int, path InstancePath, batch_size int, label string) &GpuArrayBuffer {
+	assert element_size > 0 && batch_size > 0
 	return &GpuArrayBuffer{
 		element_size: element_size
 		path:         path
-		batch_size:   if path == .uniform_batch { uniform_batch_size(element_size) } else { 0 }
+		batch_size:   if path == .uniform_batch { batch_size } else { 0 }
 		label:        label
 	}
+}
+
+// block_size is the size of one uniform batch block, header included.
+@[inline]
+fn (b &GpuArrayBuffer) block_size() int {
+	return first_instance_header + b.batch_size * b.element_size
 }
 
 // clear empties the buffer for a new frame, keeping its memory.
@@ -114,13 +140,14 @@ pub fn (mut b GpuArrayBuffer) push(data voidptr) GpuArrayBufferIndex {
 	}
 	batch := n / b.batch_size
 	i := n % b.batch_size
+	block := b.block_size()
 	if i == 0 {
 		// A new batch: the whole block, zeroed, so it can be applied as is.
 		old := b.data.len
-		unsafe { b.data.grow_len(b.batch_size * b.element_size) }
-		unsafe { vmemset(&u8(b.data.data) + old, 0, b.batch_size * b.element_size) }
+		unsafe { b.data.grow_len(block) }
+		unsafe { vmemset(&u8(b.data.data) + old, 0, block) }
 	}
-	off := (batch * b.batch_size + i) * b.element_size
+	off := batch * block + first_instance_header + i * b.element_size
 	unsafe { vmemcpy(&u8(b.data.data) + off, data, b.element_size) }
 	return GpuArrayBufferIndex{
 		index:          u32(i)
@@ -136,12 +163,12 @@ pub fn (mut b GpuArrayBuffer) push_value[T](v &T) GpuArrayBufferIndex {
 
 // element returns the bytes of an element.
 pub fn (b &GpuArrayBuffer) element(i GpuArrayBufferIndex) []u8 {
-	n := if b.path == .storage {
-		int(i.index)
+	off := if b.path == .storage {
+		int(i.index) * b.element_size
 	} else {
-		int(i.dynamic_offset) * b.batch_size + int(i.index)
+		int(i.dynamic_offset) * b.block_size() + first_instance_header + int(i.index) * b.element_size
 	}
-	return b.data[n * b.element_size..(n + 1) * b.element_size]
+	return b.data[off..off + b.element_size]
 }
 
 // batch_count returns the number of uniform batches.
@@ -182,26 +209,43 @@ pub fn (b &GpuArrayBuffer) storage_view() sg.View {
 	return b.view
 }
 
+// bind sets the instance data of a draw whose instances start at element
+// `first` of batch `batch` (`no_extra_index` on the storage path): the
+// uniform block with the first instance (and the batch on the uniform
+// path), and the storage view. Draws then start at instance 0. Custom
+// draw functions call it before drawing with their own instance count
+// (Bevy's `SetMeshBindGroup`).
+pub fn (mut b GpuArrayBuffer) bind(mut pass TrackedRenderPass, first u32, batch u32) {
+	if b.path == .storage {
+		b.header = [i32(first), 0, 0, 0]!
+		pass.set_uniforms(b.uniform_slot, unsafe { (&u8(&b.header[0])).vbytes(first_instance_header) })
+		pass.set_view(b.view_slot, b.view)
+		return
+	}
+	bi := if batch == no_extra_index { 0 } else { int(batch) }
+	block := b.block_size()
+	if (bi + 1) * block > b.data.len {
+		return
+	}
+	// The header lives in the batch's block; it is applied (copied) at the
+	// next draw, so rewriting it for the next draw is safe.
+	p := unsafe { &u8(b.data.data) + bi * block }
+	unsafe {
+		*(&i32(p)) = i32(first)
+	}
+	pass.set_uniforms(b.uniform_slot, unsafe { p.vbytes(block) })
+}
+
 // draw binds the item's instance data and draws its instances:
 // `num_elements` elements from `base_element` (Bevy's `DrawMesh` instance
-// handling). Storage path: the storage view and a base instance; uniform
-// path: the item's batch block and its first-instance block.
-pub fn (b &GpuArrayBuffer) draw(mut pass TrackedRenderPass, item &PhaseItem, base_element int, num_elements int) {
+// handling), from instance 0 with the first instance in the uniform
+// block.
+pub fn (mut b GpuArrayBuffer) draw(mut pass TrackedRenderPass, item &PhaseItem, base_element int, num_elements int) {
 	n := int(item.batch_len())
 	if n == 0 {
 		return
 	}
-	if b.path == .storage {
-		pass.set_view(b.view_slot, b.view)
-		pass.draw_ex(base_element, num_elements, n, 0, int(item.batch_start))
-		return
-	}
-	batch := if item.extra_index == no_extra_index { 0 } else { int(item.extra_index) }
-	block := b.batch_size * b.element_size
-	pass.set_uniforms_retained(b.uniform_slot, unsafe { &u8(b.data.data) + batch * block },
-		block)
-	fi := [item.batch_start, u32(0), 0, 0]!
-	pass.set_uniforms(b.first_instance_slot, unsafe { (&u8(&fi[0])).vbytes(16) })
+	b.bind(mut pass, item.batch_start, item.extra_index)
 	pass.draw(base_element, num_elements, n)
 }
 

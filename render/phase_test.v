@@ -305,6 +305,18 @@ fn test_binned_batching_uniform_path_splits_at_batch_ends() {
 	// The element data went where the indices say.
 	e := buf.element(GpuArrayBufferIndex{ index: 2, dynamic_offset: 1 })
 	assert unsafe { *(&u32(e.data)) } == 20
+	// A shader-fixed batch size; blocks start with the first-instance
+	// header.
+	mut fixed := GpuArrayBuffer.with_batch_size(16, .uniform_batch, 64, 'fixed')
+	assert fixed.batch_size == 64 && fixed.block_size() == 16 + 64 * 16
+	for i in 0 .. 65 {
+		v := [u32(i), 0, 0, 0]!
+		fixed.push(&v[0])
+	}
+	assert fixed.batch_count() == 2
+	last := fixed.element(GpuArrayBufferIndex{ index: 0, dynamic_offset: 1 })
+	assert unsafe { *(&u32(last.data)) } == 64
+	assert fixed.data.len == 2 * fixed.block_size()
 }
 
 fn test_binned_batching_storage_path_one_draw_per_bin() {
@@ -481,11 +493,7 @@ fn dummy_shader_desc(_ sg.Backend) &sg.ShaderDesc {
 	}
 	d.uniform_blocks[2] = C.sg_shader_uniform_block{
 		stage: .vertex
-		size:  u32(uniform_batch_bytes)
-	}
-	d.uniform_blocks[6] = C.sg_shader_uniform_block{
-		stage: .vertex
-		size:  16
+		size:  u32(first_instance_header + uniform_batch_bytes)
 	}
 	return d
 }
@@ -652,10 +660,9 @@ fn test_pipelines_phases_and_tracked_pass_on_dummy_device() ! {
 	// Batch 0, batch 1 (twice: the second time skipped), then batch 1
 	// again after the pipeline change.
 	assert st.bindings == 2 && st.bindings_skipped == 2
-	// Uniform blocks: 4 batch blocks applied (one skipped), 4 first-instance
-	// blocks minus one skipped repeat of first instance 6.
-	assert st.uniforms + st.uniforms_skipped == 8
-	assert st.uniforms_skipped >= 1
+	// Uniform blocks: one per draw (batch 0 from 0, batch 1 from 0, 6 and
+	// 7), each with a different first instance.
+	assert st.uniforms == 4 && st.uniforms_skipped == 0
 
 	// Bind groups: the same contents are not copied twice.
 	g := BindGroup.new([BindGroupView{0, target.view}], [])

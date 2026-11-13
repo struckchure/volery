@@ -14,12 +14,45 @@ pub:
 }
 
 // Texture binds an image handle field (Bevy's `#[texture(N)]`). Use as
-// `@[material.Texture(1)]`; the dimension is 2D (other dimensions come
-// with Phase 7's needs).
+// `@[material.Texture(1)]`; the dimension is 2D unless the field also has
+// `material.Dimension`.
 @[attribute]
 pub struct Texture {
 pub:
 	binding int
+}
+
+// Dimension is a texture field's dimension (Bevy's `#[texture(N,
+// dimension = "...")]`), one of Bevy's names: `1d`, `2d`, `2d_array`,
+// `cube`, `cube_array`, `3d`. Use as `@[material.Dimension: 'cube']`.
+@[attribute]
+pub struct Dimension {
+pub:
+	dimension string
+}
+
+// TextureDimension is a texture binding's dimension (Bevy's
+// `TextureViewDimension`).
+pub enum TextureDimension {
+	d1
+	d2
+	d2_array
+	cube
+	cube_array
+	d3
+}
+
+// texture_dimension_from returns the dimension of a Bevy dimension name.
+pub fn texture_dimension_from(name string) !TextureDimension {
+	return match name.trim('\'"') {
+		'1d' { .d1 }
+		'2d' { .d2 }
+		'2d_array' { .d2_array }
+		'cube' { .cube }
+		'cube_array' { .cube_array }
+		'3d' { .d3 }
+		else { error('material: unknown texture dimension `${name}`') }
+	}
 }
 
 // Sampler binds the sampler of the image in the same field (Bevy's
@@ -73,12 +106,13 @@ pub:
 }
 
 // TextureBinding is one texture field: its binding, its sampler binding
-// (-1 if none) and the image's asset key (empty when the field is none,
-// which binds the fallback image).
+// (-1 if none), its dimension and the image's asset key (empty when the
+// field is none, which binds the fallback image).
 pub struct TextureBinding {
 pub:
 	binding         int
-	sampler_binding int = -1
+	sampler_binding int              = -1
+	dimension       TextureDimension = .d2
 	image_key       string
 }
 
@@ -90,6 +124,7 @@ pub fn layout_of[M]() ([]int, []TextureBinding) {
 	$for f in M.fields {
 		mut tex := -1
 		mut smp := -1
+		mut dim := TextureDimension.d2
 		$for a in f.attributes {
 			$if a.name == 'Uniform' || a.name == 'material.Uniform' {
 				b := a.arg.int()
@@ -100,12 +135,15 @@ pub fn layout_of[M]() ([]int, []TextureBinding) {
 				tex = a.arg.int()
 			} $else $if a.name == 'Sampler' || a.name == 'material.Sampler' {
 				smp = a.arg.int()
+			} $else $if a.name == 'Dimension' || a.name == 'material.Dimension' {
+				dim = texture_dimension_from(a.arg) or { panic(err) }
 			}
 		}
 		if tex >= 0 {
 			textures << TextureBinding{
 				binding:         tex
 				sampler_binding: smp
+				dimension:       dim
 			}
 		}
 	}

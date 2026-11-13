@@ -84,3 +84,15 @@ fn test_alpha_mode_phases() {
 	assert AlphaMode.mask.phase() == .alpha_mask
 	assert AlphaMode.blend.phase() == .transparent
 }
+
+struct Dims {
+	a ?int @[material.Texture: 0; material.Sampler: 0; material.Dimension: '1d']
+	b ?int @[material.Texture: 1]
+	c ?int @[material.Texture: 2; material.Dimension: 'cube_array']
+}
+
+fn test_texture_dimensions() {
+	_, textures := layout_of[Dims]()
+	assert textures.map(it.dimension) == [TextureDimension.d1, .d2, .cube_array]
+	assert textures.map(it.sampler_binding) == [0, -1, -1]
+}

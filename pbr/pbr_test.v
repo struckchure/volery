@@ -103,8 +103,8 @@ fn test_material_texture_keys_and_specialize() {
 		is_red:    true
 	}
 	assert texture_keys(&with_tex) == [render.asset_key(h.id)]
-	assert material_shader_defs(&with_tex).len == 1
-	assert material_shader_defs(&none_tex).len == 0
+	assert material_specialization(&with_tex).shader_defs.len == 1
+	assert material_specialization(&none_tex).shader_defs.len == 0
 	assert material.material_key(&with_tex) != material.material_key(&none_tex)
 	assert material_uniform_slot(0) or { -1 } == 3
 	assert material_view_slot(1) or { -1 } == 21

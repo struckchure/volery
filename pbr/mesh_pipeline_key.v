@@ -170,6 +170,40 @@ pub fn key_from_view(f render.ViewTargetFormat, perspective bool) MeshPipelineKe
 	return MeshPipelineKey(u64(key_from_target_format(f.color)) | u64(key_from_depth_format(f.depth)) | u64(key_from_msaa_samples(f.sample_count)) | u64(proj))
 }
 
+// Tonemapping method codes in the key's method field (Bevy's
+// `TONEMAP_METHOD_*` values), in `render.Tonemapping` order from `linear`.
+const tonemap_methods = [render.Tonemapping.linear, .reinhard, .reinhard_luminance, .aces_fitted,
+	.agx, .somewhat_boring_display_transform, .tony_mc_mapface, .blender_filmic, .khronos_pbr_neutral]
+
+// key_from_tonemapping packs a view's in-shader tonemapping (Bevy's part of
+// `specialize_material_meshes`): LDR views whose method is enabled get
+// TONEMAP_IN_SHADER, the method and, with `deband`, DEBAND_DITHER; HDR
+// views are tonemapped by the camera's tonemapping pass instead.
+pub fn key_from_tonemapping(hdr bool, method render.Tonemapping, deband bool) MeshPipelineKey {
+	if hdr || !method.is_enabled() {
+		return mesh_key_none
+	}
+	code := u64(tonemap_methods.index(method))
+	mut k := u64(mesh_key_tonemap_in_shader) | ((code & mesh_key_tonemap_method_mask) << mesh_key_tonemap_method_shift)
+	if deband {
+		k |= u64(mesh_key_deband_dither)
+	}
+	return MeshPipelineKey(k)
+}
+
+// tonemapping returns the key's in-shader tonemapping method, none when
+// TONEMAP_IN_SHADER is not set.
+pub fn (k MeshPipelineKey) tonemapping() ?render.Tonemapping {
+	if !k.has(mesh_key_tonemap_in_shader) {
+		return none
+	}
+	code := int((u64(k) >> mesh_key_tonemap_method_shift) & mesh_key_tonemap_method_mask)
+	if code >= tonemap_methods.len {
+		return none
+	}
+	return tonemap_methods[code]
+}
+
 // key_from_primitive_topology_and_index packs the mesh's topology and
 // index format (Bevy's `from_primitive_topology_and_strip_index`; see the
 // type's note on index formats).
