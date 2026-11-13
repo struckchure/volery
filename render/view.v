@@ -35,6 +35,9 @@ pub:
 	clear ?[4]f32
 	hdr   bool
 	msaa  int = 4
+	// output is how the view's main texture is composited onto its target
+	// (Bevy's `CameraOutputMode`).
+	output camera.CameraOutputMode
 pub mut:
 	// format describes the pass the view's hooks draw into; pipelines must
 	// match its formats and sample count.
@@ -161,6 +164,7 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 		}
 		views << ExtractedView{
 			hdr:             main.get_by_id(e, hdr_id) != none
+			output:          cam.output_mode
 			msaa:            msaa
 			entity:          e
 			target:          te

@@ -23,7 +23,13 @@ layout(binding = 0) uniform sampler in_sampler;
 layout(location = 0) out vec4 frag_color;
 
 void main() {
-    vec4 color = texture(sampler2D(in_texture, in_sampler), fullscreen.uv);
+    vec2 uv = fullscreen.uv;
+#if SOKOL_GLSL
+    // D18: GL stores render targets bottom row first, so main textures are
+    // sampled upside down there.
+    uv.y = 1.0 - uv.y;
+#endif
+    vec4 color = texture(sampler2D(in_texture, in_sampler), uv);
     @if(SRGB_TO_LINEAR)
     color = vec4(srgb_to_linear(color.rgb), color.a);
     @if(OKLAB_TO_LINEAR)

@@ -1,5 +1,6 @@
 module render
 
+import volery.camera
 import volery.shader
 import volery.sys.sokol_gfx as sg
 
@@ -40,6 +41,9 @@ mut:
 	depth   Texture
 	cleared bool // cleared by a view this frame
 	format  ViewTargetFormat
+	// output is the output mode of the first view drawing into the
+	// textures; it decides how they are composited.
+	output camera.CameraOutputMode
 }
 
 // sampled returns the texture the upscaling pass samples.
@@ -101,8 +105,9 @@ mut:
 	pipelines map[int]sg.Pipeline
 }
 
-fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat) !sg.Pipeline {
-	key := int(color) * 1000 + int(depth)
+fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState) !sg.Pipeline {
+	blend_key := if bs := blend { int(bs) + 1 } else { 0 }
+	key := (int(color) * 1000 + int(depth)) * 8 + blend_key
 	if p := b.pipelines[key] {
 		return p
 	}
@@ -123,13 +128,7 @@ fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth 
 	}
 	desc.colors[0] = C.sg_color_target_state{
 		pixel_format: color
-		blend:        C.sg_blend_state{
-			enabled:          true
-			src_factor_rgb:   .src_alpha
-			dst_factor_rgb:   .one_minus_src_alpha
-			src_factor_alpha: .one
-			dst_factor_alpha: .one_minus_src_alpha
-		}
+		blend:        blend_state(blend)
 	}
 	desc.depth = C.sg_depth_state{
 		pixel_format: depth
@@ -141,6 +140,34 @@ fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth 
 	}
 	b.pipelines[key] = p
 	return p
+}
+
+// blend_state maps a camera output blend (none: replace, Bevy's default).
+fn blend_state(b ?camera.BlendState) C.sg_blend_state {
+	bs := b or { return C.sg_blend_state{} }
+	return match bs {
+		.replace {
+			C.sg_blend_state{}
+		}
+		.alpha_blending {
+			C.sg_blend_state{
+				enabled:          true
+				src_factor_rgb:   .src_alpha
+				dst_factor_rgb:   .one_minus_src_alpha
+				src_factor_alpha: .one
+				dst_factor_alpha: .one_minus_src_alpha
+			}
+		}
+		.premultiplied_alpha_blending {
+			C.sg_blend_state{
+				enabled:          true
+				src_factor_rgb:   .one
+				dst_factor_rgb:   .one_minus_src_alpha
+				src_factor_alpha: .one
+				dst_factor_alpha: .one_minus_src_alpha
+			}
+		}
+	}
 }
 
 fn color_action(c [4]f32) C.sg_color_attachment_action {
@@ -174,7 +201,9 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 			}
 		}
 		if ti < 0 {
-			targets << view_textures(mut ctx.texture_cache, w.width, w.height, v.format)!
+			mut nt := view_textures(mut ctx.texture_cache, w.width, w.height, v.format)!
+			nt.output = v.output
+			targets << nt
 			ti = targets.len - 1
 		}
 		mut t := unsafe { &targets[ti] }
@@ -234,10 +263,13 @@ fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelForma
 	if targets.len == 0 {
 		return
 	}
-	pip := ctx.blit.get(mut ctx, color, depth)!
 	sampler := ctx.default_sampler()!
-	sg.apply_pipeline(pip)
 	for t in targets {
+		if t.output.skip {
+			continue
+		}
+		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state)!
+		sg.apply_pipeline(pip)
 		mut b := sg.Bindings{}
 		b.views[0] = t.sampled().view
 		b.samplers[0] = sampler.handle
