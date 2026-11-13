@@ -338,6 +338,18 @@ pub fn (ec EntityCommands) commands() Commands {
 	}
 }
 
+// world_ref returns the world the commands read from (for building other
+// `Commands` over a queue of your own).
+pub fn (c &Commands) world_ref() &World {
+	return c.world
+}
+
+// append moves every command of `q` into these commands (Bevy's
+// `Commands::append`).
+pub fn (mut c Commands) append(mut q CommandQueue) {
+	c.queue.append(mut q)
+}
+
 // id returns the entity (reserved immediately for a queued spawn).
 pub fn (ec EntityCommands) id() Entity {
 	return ec.entity

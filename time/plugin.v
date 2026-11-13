@@ -16,6 +16,13 @@ pub struct TimeSystems {}
 
 // build adds the resources and systems.
 pub fn (p TimePlugin) build(mut a app.App) {
+	// Instantiate the condition systems: the pinned V leaves the C type of
+	// an unused generic-instance field (`Res[Time[Real]]`) undeclared.
+	_ = ecs.condition(OnTimerCond{})
+	_ = ecs.condition(OnRealTimerCond{})
+	_ = ecs.condition(RepeatAfterCond{})
+	_ = ecs.condition(RepeatAfterRealCond{})
+	_ = ecs.condition(PausedCond{})
 	a.init_resource[Time[Empty]]()
 		.init_resource[Time[Real]]()
 		.init_resource[Time[Virtual]]()
@@ -27,6 +34,7 @@ pub fn (p TimePlugin) build(mut a app.App) {
 	a.add_systems(app.first, ecs.system(TimeSystem{}).in_set(ecs.system_set[TimeSystems]()))
 		.add_systems(app.run_fixed_main_loop, ecs.system(RunFixedMainSchedule{}).in_set(ecs.set(app.RunFixedMainLoopSystems.fixed_main_loop)))
 		.add_systems(app.fixed_post_update, ecs.signal_message_update_system())
+		.add_systems(app.pre_update, ecs.system(CheckDelayedCommandQueues{}))
 	// Start waiting, so messages are not updated until the first fixed
 	// update.
 	mut r := w.message_registry()
@@ -69,11 +77,16 @@ pub fn (mut s RunFixedMainSchedule) run() ! {
 	virt := *w.resource[Time[Virtual]]()
 	delta := virt.delta()
 	mut fixed := w.resource_mut[Time[Fixed]]()
-	fixed.get_mut().accumulate_overstep(delta)
+	// Locals, not `fixed.get_mut().accumulate_overstep(…)`: a mut method
+	// of a generic struct called on a chained `&T` result runs on a copy
+	// (pinned V bug, spikes/v_capabilities).
+	mut fp := fixed.get_mut()
+	fp.accumulate_overstep(delta)
 	has_fixed_main := w.schedules().contains(app.fixed_main)
 	for has_fixed_main {
 		mut f := w.resource_mut[Time[Fixed]]()
-		if !f.get_mut().expend() {
+		mut ft := f.get_mut()
+		if !ft.expend() {
 			break
 		}
 		fixed_now := *w.resource[Time[Fixed]]()

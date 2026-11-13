@@ -238,3 +238,68 @@ fn test_generic_time_is_fixed_inside_fixed_main() {
 	assert a.world().resource[SeenDeltas]().v == [step, step, step]
 	assert a.world().resource[vtime.Time[vtime.Empty]]().delta() == 3 * step
 }
+
+// Phase 3: time run conditions and delayed commands (bevy_time
+// `common_conditions.rs`, `delayed_commands.rs`
+// `delayed_queues_should_run_with_time_plugin_enabled`).
+
+struct TickCount {
+mut:
+	n int
+}
+
+struct CountTicks {
+mut:
+	c ecs.ResMut[TickCount]
+}
+
+fn (mut s CountTicks) run() ! {
+	s.c.get_mut().n++
+}
+
+fn test_on_timer_condition() {
+	mut a := app.App.new()
+	a.add_plugins(vtime.TimePlugin{})
+	a.init_resource[TickCount]()
+	a.insert_resource(vtime.TimeUpdateStrategy(vtime.ManualDuration{time.millisecond * 100}))
+	a.add_systems(app.update, ecs.system(CountTicks{}).run_if(vtime.on_timer(time.millisecond * 250)))
+	for _ in 0 .. 11 {
+		a.update()
+	}
+	// 1.0 s of virtual time (the first update has a zero delta) → 4 ticks.
+	assert a.world().resource[TickCount]().n == 4
+}
+
+struct Marker3 {}
+
+struct QueueDelayed {
+mut:
+	commands ecs.Commands
+	done     bool
+}
+
+fn (mut s QueueDelayed) run() ! {
+	if s.done {
+		return
+	}
+	s.done = true
+	vtime.delayed_secs(mut s.commands, 0.5, fn (mut c ecs.Commands) {
+		c.spawn(Marker3{})
+	})
+}
+
+fn test_delayed_commands() {
+	mut a := app.App.new()
+	a.add_plugins(vtime.TimePlugin{})
+	a.insert_resource(vtime.TimeUpdateStrategy(vtime.ManualDuration{time.millisecond * 100}))
+	a.add_systems(app.update, ecs.system(QueueDelayed{}))
+	mut w := a.world_mut()
+	for i in 0 .. 8 {
+		a.update()
+		n := w.entities_with_id(w.register_component[Marker3]()).len
+		if i < 5 {
+			assert n == 0, 'frame ${i}'
+		}
+	}
+	assert w.entities_with_id(w.register_component[Marker3]()).len == 1
+}
