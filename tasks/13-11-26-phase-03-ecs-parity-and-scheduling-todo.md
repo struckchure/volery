@@ -7,7 +7,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T3 — run conditions.** Accept: `run_if`, combinators, `distributive_run_if`, weak edges, `chain_ignore_deferred`, `FallbackErrorHandler`.
 - [x] **T4 — system extras.** Accept: pipes and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, stepping.
 - [x] **T5 — hooks, required, immutable, removal detection, `Name`.**
-- [ ] **T6 — observers and events.**
+- [x] **T6 — observers and events.**
 - [ ] **T7 — entity access, cloning, remote reservation.**
 - [ ] **T8 — relationships and hierarchy.**
 - [ ] **T9 — query extras.**

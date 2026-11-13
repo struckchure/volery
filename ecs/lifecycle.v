@@ -403,6 +403,3 @@ pub fn (n Name) str() string {
 pub fn (n &Name) as_str() string {
 	return n.name
 }
-
-// trigger_lifecycle_observers runs observers of lifecycle events (T6).
-fn (mut w World) trigger_lifecycle_observers(kind LifecycleKind, e Entity, ids []ComponentId) {}

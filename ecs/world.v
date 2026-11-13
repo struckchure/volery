@@ -28,6 +28,10 @@ mut:
 	hook_queue &CommandQueue = &CommandQueue{}
 	flushing   bool
 	removed    RemovedTracker
+	observers  Observers
+	// parent_fn returns an entity's `ChildOf` parent, for propagating
+	// events (set by the relationship code).
+	parent_fn ?fn (w &World, e Entity) ?Entity
 	// change_tick is the world's clock for change detection (D9). It starts
 	// at 1, as Bevy's does; `last_change_tick` at 0.
 	change_tick      u32 = 1

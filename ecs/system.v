@@ -22,6 +22,8 @@ mut:
 pub mut:
 	// input_fn sets the system's `In` field (one-shot `run_system_with`).
 	input_fn ?fn (p voidptr)
+	// trigger_fn gives an observer its trigger (its `On[E]` field).
+	trigger_fn ?fn (p voidptr)
 }
 
 // name returns the system's name (its V type name).
@@ -51,19 +53,22 @@ pub fn system[S](s S) SystemConfig {
 	}
 	return SystemConfig{
 		system: &BoxedSystem{
-			meta:     SystemMeta{
+			meta:       SystemMeta{
 				name: S.name
 			}
-			type_idx: typeof[S]().idx
-			init_fn:  fn [mut state] (mut w World, mut meta SystemMeta) ! {
+			type_idx:   typeof[S]().idx
+			init_fn:    fn [mut state] (mut w World, mut meta SystemMeta) ! {
 				init_params(mut state, mut w, mut meta, '')!
 			}
-			run_fn:   fn [mut state] (mut w World, meta &SystemMeta) ! {
+			run_fn:     fn [mut state] (mut w World, meta &SystemMeta) ! {
 				fetch_params(mut state, mut w, meta, '')!
 				state.run()!
 			}
-			input_fn: fn [mut state] [S](p voidptr) {
+			input_fn:   fn [mut state] [S](p voidptr) {
 				set_system_input(mut state, p)
+			}
+			trigger_fn: fn [mut state] [S](p voidptr) {
+				set_observer_trigger(mut state, p)
 			}
 		}
 	}

@@ -255,6 +255,12 @@ pub fn (mut a App) add_systems(label ecs.ScheduleLabel, configs ...ecs.IntoSyste
 	return a
 }
 
+// add_observer adds an observer (Bevy's `App::add_observer`).
+pub fn (mut a App) add_observer(o ecs.ObserverConfig) &App {
+	a.s.world.add_observer(o)
+	return a
+}
+
 // configure_sets configures sets in schedule `label`, creating the
 // schedule if it does not exist.
 pub fn (mut a App) configure_sets(label ecs.ScheduleLabel, configs ...ecs.IntoSetConfigs) &App {
