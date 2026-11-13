@@ -82,7 +82,7 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T4 — systems extras**: piped systems and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, `SystemParamBuilder`, stepping.
 - [x] **T5 — hooks, required and immutable components, removal detection, `Name`**.
 - [x] **T6 — observers and events**: `Event`, `EntityEvent`, `On[E]`, lifecycle events `Add` / `Insert` / `Discard` / `Remove` / `Despawn`, propagation, observer run conditions.
-- [ ] **T7 — entity access**: `EntityRef`, `EntityMut`, `EntityWorldMut` API, cloning, remote reservation, spawn API.
+- [x] **T7 — entity access**: `EntityRef`, `EntityMut`, `EntityWorldMut` API, cloning, remote reservation, spawn API.
 - [ ] **T8 — relationships and hierarchy**: `ChildOf`, `Children`, custom relationships, linked despawn, `SpawnWith`, propagation (`bevy_app::propagate`).
 - [ ] **T9 — queries**: `AnyOf`, `Spawned`, `Allow`, `EntityRef` data, nested queries, combinations, sort, transmute, join, `QueryBuilder`.
 - [ ] **T10 — state**.

@@ -61,3 +61,5 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 3. **Field classification goes through interfaces.** `With[T]`, `Changed[T]` and the other markers implement small interfaces; `$if f.typ is Filter` picks them out. Confirms the approach in the D1 notes.
 4. **User code writes `@[ecs.Bundle]`**, not `@[Bundle]`: attribute schemas are module-qualified like types. The roadmap's D10 example changes accordingly.
 5. **`$compile_error` works in generic branches**, so the immutable-component check can be a compile error. D10's duplicate-component check cannot: comparing two field types at compile time is unsupported (and silently false in generics), so it runs at a bundle type's first use (spike T6).
+
+- **Chained call on a returned `&T` from a `mut` closure parameter (2026-11-13, Phase 3 T7).** Inside `fn (mut c EntityCloner) { c.deny_all().allow[B]() }`, where `deny_all` returns `unsafe { c }` as `&EntityCloner`, the change made by `allow` is lost; separate statements work. Volery's builder methods that may be called on parameters return nothing instead of chaining.

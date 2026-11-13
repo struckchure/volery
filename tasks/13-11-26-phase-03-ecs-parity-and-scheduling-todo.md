@@ -8,7 +8,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T4 — system extras.** Accept: pipes and `In`, one-shot systems, `run_system_cached`, `Deferred`, custom commands, stepping.
 - [x] **T5 — hooks, required, immutable, removal detection, `Name`.**
 - [x] **T6 — observers and events.**
-- [ ] **T7 — entity access, cloning, remote reservation.**
+- [x] **T7 — entity access, cloning, remote reservation.**
 - [ ] **T8 — relationships and hierarchy.**
 - [ ] **T9 — query extras.**
 - [ ] **T10 — state.**
