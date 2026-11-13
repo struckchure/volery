@@ -12,6 +12,7 @@ import volery.asset
 import volery.assets.shaders.gen
 import volery.camera
 import volery.color
+import volery.dev_tools.ci_testing
 import volery.ecs
 import volery.image
 import volery.input
@@ -46,6 +47,7 @@ fn main() {
 	a.add_plugins(render.ShaderVariantsPlugin{
 		variants: gen.variants()
 	})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{
 			script: sdl.ScriptedInput{
 				exit_after: 5

@@ -98,6 +98,8 @@ fn main() {
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
 	os.setenv('VOLERY_INTERACTIVE', '1', true)
 	os.setenv('VOLERY_SINGLE_THREADED', '1', true)
+	// Examples run in their build directory; assets load from the repo.
+	os.setenv('VOLERY_ASSET_ROOT', root, true)
 	os.mkdir_all(out_dir)!
 	os.mkdir_all(ref_dir)!
 	tol := tolerance(backend)
