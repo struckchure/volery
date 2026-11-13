@@ -69,3 +69,16 @@ V_MACOS_V3_NO_FALLBACK=1 v -W test spikes/v_capabilities
 - **Generic call inside a closure in module `volery.time` breaks other code (2026-11-13, Phase 3 T12).** Adding `w.resource[Time[Empty]]()` inside a closure in `time/conditions.v` made existing `Time[Fixed]` / `Time[Virtual]` mut methods (`expend`, the `max_delta` clamp) run on copies in every program that called that function, so `RunFixedMainSchedule` looped forever. Likely the `time` name shared with vlib's `time.Time`. Workaround: no generic `Time` access from closures in that module; the deadline is set by the system instead.
 - **Chained mut call on `get_mut()` result (again).** `fixed.get_mut().expend()` ran on a copy once the above appeared; `time/plugin.v` now uses locals.
 - **Resource type ids diverging within one module (2026-11-13, Phase 5 T11).** In `volery.render`, a resource inserted with `sw.insert_resource(X{})` in the plugin's `build` was registered (`component_id[X]` = 6) but `component_id[X]` returned none when called from a module function used as the sub-app's extract closure, in the same world. Workaround: render-internal state lives in one heap `RenderContext` captured as a `voidptr`.
+
+## Cross-module consts in field defaults dropped (found 2026-11-13, Phase 5 T8)
+
+In a large module graph (camera tests importing app, asset, image, mesh, window), the C code for
+`transform.GlobalTransform{}` used `math__affine3a_identity`, and after a first workaround
+`math__vec3_one`, but neither const was emitted (`use of undeclared identifier`). The const's only
+use in that build was the default of a field in another module. Workaround: field defaults that
+cross modules use literals or function calls on literals
+(`math.affine3a_from_scale(math.Vec3{1, 1, 1})`).
+
+Related: when a build fails on macOS, V retries with an older bundled compiler (`v1-fallback`), which
+can take 7+ minutes and reports unrelated parse errors. Set `V_MACOS_V3_NO_FALLBACK=1` for manual
+runs (`tools/check.vsh` already does).

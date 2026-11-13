@@ -244,10 +244,11 @@ pub fn (t &Transform) is_finite() bool {
 // propagation (Bevy's `GlobalTransform`, an `Affine3A`).
 pub struct GlobalTransform {
 pub mut:
-	// A constructor call, not `math.affine3a_identity`: in larger module
-	// graphs the pinned V drops that const as unused when its only use is a
-	// cross-module field default (undeclared C identifier).
-	affine math.Affine3A = math.affine3a_from_scale(math.vec3_one)
+	// A constructor on a literal, not `math.affine3a_identity` or
+	// `math.vec3_one`: in larger module graphs the pinned V drops a const
+	// whose only use is a cross-module field default (undeclared C
+	// identifier).
+	affine math.Affine3A = math.affine3a_from_scale(math.Vec3{1, 1, 1})
 }
 
 // GlobalTransform.from returns the global transform of a root transform.

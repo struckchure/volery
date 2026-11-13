@@ -9,7 +9,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T5 — input examples** (track A). `window/clear_color` and `window/window_settings` moved to T13: they need a camera's clear colour.
 - [x] **T6 — sub-apps and extract** (track B).
 - [x] **T7 — mesh** (track B).
-- [ ] **T8 — camera** (track B).
+- [x] **T8 — camera** (track B).
 - [ ] **T9 — shader preprocessor** (track B).
 - [ ] **T10 — shader build and slot map.**
 - [ ] **T11 — render core.**
