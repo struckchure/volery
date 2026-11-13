@@ -55,6 +55,7 @@ pub fn World.new() &World {
 	}
 	w.is_resource = w.components.register_component[IsResource]()
 	w.init_resource[DefaultQueryFilters]()
+	w.parent_fn = hierarchy_parent
 	return w
 }
 
@@ -377,6 +378,7 @@ fn (mut w World) remove_parts(e Entity, info &BundleInfo) ! {
 	if m := marker {
 		w.apply_is_resource_rules(e, false, m)
 	}
+	w.flush_hook_commands()
 }
 
 // remove_ids removes components `ids` from `e` (any order), without an
@@ -397,6 +399,7 @@ fn (mut w World) remove_ids(e Entity, ids []ComponentId) ! {
 	if m := marker {
 		w.apply_is_resource_rules(e, false, m)
 	}
+	w.flush_hook_commands()
 }
 
 // resource_marker returns `e`'s `IsResource` when `ids` would remove it.
@@ -513,6 +516,7 @@ pub fn (mut w World) try_despawn(e Entity) ! {
 	w.try_despawn_no_free(e)!
 	next := w.entities.mark_free(e.index(), 1)
 	w.allocator.free_entity(next)
+	w.flush_hook_commands()
 }
 
 // try_despawn_no_free removes `e`'s components and location without freeing

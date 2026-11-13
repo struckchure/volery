@@ -64,7 +64,7 @@ The scope is the roadmap's Phase 3 list. The modules are those of the [capabilit
 - **Run conditions** are struct systems whose `run() !bool` returns the result; combinators (`and`, `or`, `nand`, `nor`, `xor`, `xnor`, `not`) wrap them. Conditions are evaluated once per schedule run per system or set, as in Bevy.
 - **Observers and hooks.** Hooks are methods on the component (`on_add`, `on_insert`, `on_discard`, `on_remove`, `on_despawn`), found at comptime when the component is registered. Observers are entities holding an erased runner. An observer is a struct system whose first field is `ecs.On[E]`, or a closure.
 - **Required components** come from a `required()` method returning `[ecs.require(T{...}), …]`: typed values instead of Bevy's `#[require(T = expr)]` (a struct attribute can only name types, not construct them).
-- **Relationships** are components holding `Entity` fields marked with attributes (`@[ecs.Relationship: 'Children']`), maintained by hooks as in Bevy.
+- **Relationships** are pairs of components declared by methods returning each other's zero value (`fn (c ChildOf) relationship_target() Children`, `fn (c Children) relationship() ChildOf`, optional `linked_spawn()`); hooks generated at registration keep both sides in sync, as in Bevy.
 - **State** uses V enums or structs as `States`. `StateTransition` runs once before `PreStartup` (already in `Main` since Phase 2). `in_state(s)` is a run condition.
 - **Transform** follows Bevy's propagation, with the static-scene optimisation (dirty bits per subtree), and parallel over roots through `par_iter`.
 
@@ -83,7 +83,7 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T5 — hooks, required and immutable components, removal detection, `Name`**.
 - [x] **T6 — observers and events**: `Event`, `EntityEvent`, `On[E]`, lifecycle events `Add` / `Insert` / `Discard` / `Remove` / `Despawn`, propagation, observer run conditions.
 - [x] **T7 — entity access**: `EntityRef`, `EntityMut`, `EntityWorldMut` API, cloning, remote reservation, spawn API.
-- [ ] **T8 — relationships and hierarchy**: `ChildOf`, `Children`, custom relationships, linked despawn, `SpawnWith`, propagation (`bevy_app::propagate`).
+- [x] **T8 — relationships and hierarchy**: `ChildOf`, `Children`, custom relationships, linked despawn, `SpawnWith`, propagation (`bevy_app::propagate`).
 - [ ] **T9 — queries**: `AnyOf`, `Spawned`, `Allow`, `EntityRef` data, nested queries, combinations, sort, transmute, join, `QueryBuilder`.
 - [ ] **T10 — state**.
 - [ ] **T11 — transform**.

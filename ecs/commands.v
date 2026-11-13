@@ -330,6 +330,14 @@ mut:
 	entity Entity
 }
 
+// commands returns the `Commands` the entity commands queue into.
+pub fn (ec EntityCommands) commands() Commands {
+	return Commands{
+		queue: ec.queue
+		world: ec.world
+	}
+}
+
 // id returns the entity (reserved immediately for a queued spawn).
 pub fn (ec EntityCommands) id() Entity {
 	return ec.entity

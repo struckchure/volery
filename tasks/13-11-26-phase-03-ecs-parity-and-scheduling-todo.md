@@ -9,7 +9,7 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T5 — hooks, required, immutable, removal detection, `Name`.**
 - [x] **T6 — observers and events.**
 - [x] **T7 — entity access, cloning, remote reservation.**
-- [ ] **T8 — relationships and hierarchy.**
+- [x] **T8 — relationships and hierarchy.**
 - [ ] **T9 — query extras.**
 - [ ] **T10 — state.**
 - [ ] **T11 — transform.**

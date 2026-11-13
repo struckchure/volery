@@ -92,6 +92,7 @@ fn component_hooks[K]() ComponentHooks {
 			}
 		}
 	}
+	add_relationship_hooks[K](mut h)
 	return h
 }
 
