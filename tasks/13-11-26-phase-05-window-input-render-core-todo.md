@@ -4,7 +4,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 
 - [ ] **T1 — inventory** (folded into each task; deferred tests in `benchmark.md`).
 - [ ] **T2 — window** (track A).
-- [ ] **T3 — input** (track A).
+- [x] **T3 — input** (track A).
 - [ ] **T4 — SDL backend** (track A).
 - [ ] **T5 — input examples** (track A).
 - [x] **T6 — sub-apps and extract** (track B).
