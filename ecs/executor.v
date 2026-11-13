@@ -72,15 +72,19 @@ fn (mut s Schedule) build_exec_plan() ! {
 		main_only: []bool{len: n}
 		indeg:     []int{len: n}
 	}
+	mut access := []SystemAccess{cap: n}
 	for i, sys in s.executable {
 		plan.main_only[i] = s.system_is_main_only(sys)
+		mut a := sys.meta.access
+		a.extend(s.condition_access(i))
+		access << a
 	}
 	for i in 0 .. n {
 		for j in i + 1 .. n {
 			a := s.executable[i]
 			b := s.executable[j]
 			conflict := is_apply_deferred(a) || is_apply_deferred(b)
-				|| !a.meta.access.is_compatible(&b.meta.access)
+				|| !access[i].is_compatible(unsafe { &access[j] })
 			if conflict {
 				bit_set(mut plan.conflicts[i], j)
 				bit_set(mut plan.conflicts[j], i)
@@ -222,6 +226,7 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 	}
 	me := pool.current_worker()
 	handler := s.error_handler
+	mut set_results := map[int]bool{}
 	for {
 		st.mu.lock()
 		if st.completed == n {
@@ -233,9 +238,18 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 		mut keep := []int{cap: st.ready.len}
 		mut launched := []int{}
 		mut ticks := []u32{}
+		mut skipped := []int{}
 		for i in st.ready {
 			if bits_intersect(s.plan.conflicts[i], st.running) {
 				keep << i
+				continue
+			}
+			// Conditions run here, on the scheduling thread, once nothing
+			// conflicting with the system or its conditions is running.
+			if !is_apply_deferred(s.executable[i])
+				&& (s.exec_conds[i].len > 0 || s.exec_sets[i].len > 0)
+				&& !s.should_run(i, mut w, mut set_results, handler) {
+				skipped << i
 				continue
 			}
 			if s.plan.main_only[i] {
@@ -253,6 +267,15 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 			st.nrunning++
 		}
 		st.ready = keep
+		for i in skipped {
+			st.completed++
+			for t in s.succ[i] {
+				st.indeg[t]--
+				if st.indeg[t] == 0 {
+					st.ready << t
+				}
+			}
+		}
 		local_tick := if local >= 0 { w.increment_change_tick().tick } else { u32(0) }
 		st.mu.unlock()
 		for k, i in launched {
@@ -274,7 +297,7 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 			st.finish(local, s.succ[local], sys.meta.has_deferred && !is_apply_deferred(sys))
 			continue
 		}
-		if launched.len == 0 {
+		if launched.len == 0 && skipped.len == 0 {
 			if !pool.help(me) {
 				st.wake.timed_wait(50 * time.microsecond)
 			}

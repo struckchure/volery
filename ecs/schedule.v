@@ -36,6 +36,7 @@ pub const default_schedule_label = ScheduleLabel{'DefaultSchedule'}
 pub enum SystemSetKind {
 	named       // a value: an enum variant or a unit struct
 	system_type // every system of one type (Bevy's `SystemTypeSet`)
+	anonymous   // a group's own set, for its collective `run_if`
 }
 
 // SystemSet names a group of systems (Bevy's `SystemSet`).
@@ -119,6 +120,36 @@ pub fn (c SystemConfig) in_set(s SystemSet) SystemConfig {
 	return out
 }
 
+// run_if runs the system only when `cond` is true (Bevy's `run_if`).
+pub fn (c SystemConfig) run_if(cond Condition) SystemConfig {
+	mut out := c
+	out.conditions << cond
+	return out
+}
+
+// before_weak orders the system before `s` only where their accesses
+// conflict (Bevy's `before_ignore_deferred`-free weak edge, 0.20).
+pub fn (c SystemConfig) before_weak(s SystemSet) SystemConfig {
+	mut out := c
+	out.before_weak << s
+	return out
+}
+
+// after_weak orders the system after `s` only where their accesses
+// conflict.
+pub fn (c SystemConfig) after_weak(s SystemSet) SystemConfig {
+	mut out := c
+	out.after_weak << s
+	return out
+}
+
+// ambiguous_with_all hides the system from ambiguity reports.
+pub fn (c SystemConfig) ambiguous_with_all() SystemConfig {
+	mut out := c
+	out.system.meta.ambiguous_with_all = true
+	return out
+}
+
 // IntoSystemConfigs is a system or a group of them.
 pub type IntoSystemConfigs = SystemConfig | SystemConfigs
 
@@ -128,9 +159,15 @@ pub struct SystemConfigs {
 pub mut:
 	items   []IntoSystemConfigs
 	chained bool
-	in_sets []SystemSet
-	before  []SystemSet
-	after   []SystemSet
+	// weak makes the chain's edges weak (`chain_weak`); ignore_deferred
+	// keeps sync points off them (`chain_ignore_deferred`).
+	weak            bool
+	ignore_deferred bool
+	in_sets         []SystemSet
+	before          []SystemSet
+	after           []SystemSet
+	conditions      []Condition // collective: evaluated once for the group
+	distributive    []Condition // copied to every member
 }
 
 // chain runs `items` in order (Bevy's `(a, b, c).chain()`).
@@ -139,6 +176,42 @@ pub fn chain(items []IntoSystemConfigs) SystemConfigs {
 		items:   items
 		chained: true
 	}
+}
+
+// chain_weak orders `items` only where neighbours conflict (Bevy 0.20's
+// `chain_weak`).
+pub fn chain_weak(items []IntoSystemConfigs) SystemConfigs {
+	return SystemConfigs{
+		items:   items
+		chained: true
+		weak:    true
+	}
+}
+
+// chain_ignore_deferred orders `items` without sync points between them
+// (Bevy's `chain_ignore_deferred`).
+pub fn chain_ignore_deferred(items []IntoSystemConfigs) SystemConfigs {
+	return SystemConfigs{
+		items:           items
+		chained:         true
+		ignore_deferred: true
+	}
+}
+
+// run_if runs the whole group only when `cond` is true; the condition is
+// evaluated once per schedule run (Bevy's collective `run_if`).
+pub fn (c SystemConfigs) run_if(cond Condition) SystemConfigs {
+	mut out := c
+	out.conditions << cond
+	return out
+}
+
+// distributive_run_if gives every system of the group its own copy of
+// `cond` (Bevy's `distributive_run_if`).
+pub fn (c SystemConfigs) distributive_run_if(cond Condition) SystemConfigs {
+	mut out := c
+	out.distributive << cond
+	return out
 }
 
 // group gathers `items` without ordering them (a Rust tuple of systems).
@@ -172,10 +245,24 @@ pub fn (c SystemConfigs) in_set(s SystemSet) SystemConfigs {
 // SetConfig configures one set: its parent sets and its ordering.
 pub struct SetConfig {
 pub mut:
-	set     SystemSet
-	in_sets []SystemSet
-	before  []SystemSet
-	after   []SystemSet
+	set        SystemSet
+	in_sets    []SystemSet
+	before     []SystemSet
+	after      []SystemSet
+	conditions []Condition
+}
+
+// run_if runs the set's systems only when `cond` is true, evaluated once
+// per schedule run.
+pub fn (c SetConfig) run_if(cond Condition) SetConfig {
+	mut out := c
+	out.conditions << cond
+	return out
+}
+
+// run_if is `set.config().run_if(cond)`.
+pub fn (s SystemSet) run_if(cond Condition) SetConfig {
+	return s.config().run_if(cond)
 }
 
 // before orders the set before `s`.
@@ -307,6 +394,24 @@ mut:
 	hierarchy  Dag
 	dependency Dag
 	errors     []ScheduleBuildError // configuration errors raised at build
+	// Conditions by system index and by set index.
+	system_conds map[int][]&BoxedCondition
+	set_conds    map[int][]&BoxedCondition
+	// Node-level edges that become system edges only where accesses
+	// conflict, and edges that never get a sync point.
+	weak_edges    [][]u64
+	no_sync_edges [][]u64
+	anon_sets     int
+	groups        map[u64][]u64 // set node -> member systems, after build
+}
+
+// members returns the systems of a node: itself for a system, its
+// members for a set.
+fn (g &ScheduleGraph) members(n u64, groups map[u64][]u64) []u64 {
+	if node_is_set(n) {
+		return groups[n] or { []u64{} }
+	}
+	return [n]
 }
 
 fn (mut g ScheduleGraph) set_node(s SystemSet) u64 {
@@ -334,7 +439,7 @@ fn (mut g ScheduleGraph) add_system_node(sys &BoxedSystem) u64 {
 }
 
 // add_configs adds systems with inherited options and returns their nodes.
-fn (mut g ScheduleGraph) add_configs(c IntoSystemConfigs, in_sets []SystemSet, before []SystemSet, after []SystemSet) []u64 {
+fn (mut g ScheduleGraph) add_configs(c IntoSystemConfigs, in_sets []SystemSet, before []SystemSet, after []SystemSet, distributive []Condition) []u64 {
 	match c {
 		SystemConfig {
 			n := g.add_system_node(c.system)
@@ -356,11 +461,40 @@ fn (mut g ScheduleGraph) add_configs(c IntoSystemConfigs, in_sets []SystemSet, b
 			for s in c.after {
 				g.dependency.add_edge(g.set_node(s), n)
 			}
+			for s in c.before_weak {
+				g.weak_edges << [n, g.set_node(s)]
+			}
+			for s in c.after_weak {
+				g.weak_edges << [g.set_node(s), n]
+			}
+			mut conds := []&BoxedCondition{}
+			for cond in c.conditions {
+				conds << cond.instance()
+			}
+			for cond in distributive {
+				conds << cond.instance()
+			}
+			if conds.len > 0 {
+				g.system_conds[node_index(n)] = conds
+			}
 			return [n]
 		}
 		SystemConfigs {
 			mut sets := in_sets.clone()
 			sets << c.in_sets
+			if c.conditions.len > 0 {
+				g.anon_sets++
+				anon := SystemSet{
+					key:  'anon:${g.anon_sets}'
+					name: 'AnonymousSet(${g.anon_sets})'
+					kind: .anonymous
+				}
+				sn := g.set_node(anon)
+				g.set_conds[node_index(sn)] = c.conditions.map(it.instance())
+				sets << anon
+			}
+			mut dist := distributive.clone()
+			dist << c.distributive
 			mut bs := before.clone()
 			bs << c.before
 			mut as_ := after.clone()
@@ -368,11 +502,18 @@ fn (mut g ScheduleGraph) add_configs(c IntoSystemConfigs, in_sets []SystemSet, b
 			mut all := []u64{}
 			mut prev := []u64{}
 			for item in c.items {
-				nodes := g.add_configs(item, sets, bs, as_)
+				nodes := g.add_configs(item, sets, bs, as_, dist)
 				if c.chained {
 					for a in prev {
 						for b in nodes {
-							g.dependency.add_edge(a, b)
+							if c.weak {
+								g.weak_edges << [a, b]
+							} else {
+								g.dependency.add_edge(a, b)
+								if c.ignore_deferred {
+									g.no_sync_edges << [a, b]
+								}
+							}
 						}
 					}
 				}
@@ -399,6 +540,13 @@ fn (mut g ScheduleGraph) add_set_configs(c IntoSetConfigs) []u64 {
 				return []
 			}
 			n := g.set_node(c.set)
+			if c.conditions.len > 0 {
+				mut list := g.set_conds[node_index(n)] or { []&BoxedCondition{} }
+				for cond in c.conditions {
+					list << cond.instance()
+				}
+				g.set_conds[node_index(n)] = list
+			}
 			for s in c.in_sets {
 				g.hierarchy.add_edge(g.set_node(s), n)
 			}
@@ -515,11 +663,30 @@ fn (mut g ScheduleGraph) build(settings ScheduleBuildSettings) !([]&BoxedSystem,
 		}
 	}
 	mut flat := g.flatten_dependencies(set_groups)
+	// Weak edges become system edges only between conflicting systems.
+	for e in g.weak_edges {
+		for x in g.members(e[0], groups) {
+			for y in g.members(e[1], groups) {
+				if x != y && !g.systems[node_index(x)].meta.access.is_compatible(&g.systems[node_index(y)].meta.access) {
+					flat.add_edge(x, y)
+				}
+			}
+		}
+	}
+	mut no_sync := map[string]bool{}
+	for e in g.no_sync_edges {
+		for x in g.members(e[0], groups) {
+			for y in g.members(e[1], groups) {
+				no_sync['${x}-${y}'] = true
+			}
+		}
+	}
+	g.groups = groups.clone()
 	flat.toposort() or {
 		return g.sort_error(err, .flat_dependency_cycle, .flat_dependency_cycle, 'flattened dependency')
 	}
 	if settings.auto_insert_apply_deferred {
-		g.insert_sync_points(mut flat)!
+		g.insert_sync_points(mut flat, no_sync)!
 	}
 	order := flat.toposort() or {
 		return g.sort_error(err, .flat_dependency_cycle, .flat_dependency_cycle, 'flattened dependency')
@@ -569,7 +736,7 @@ fn (g &ScheduleGraph) flatten_dependencies(groups map[u64][]u64) DiGraph {
 // gets a distance (sync points before it); an edge between different
 // distances gets the sync point of the target's distance, reusing an
 // explicit `ApplyDeferred` at that distance.
-fn (mut g ScheduleGraph) insert_sync_points(mut flat DiGraph) ! {
+fn (mut g ScheduleGraph) insert_sync_points(mut flat DiGraph, no_sync map[string]bool) ! {
 	topo := flat.toposort()!
 	mut distance := map[u64]int{}
 	mut explicit := map[int]u64{}
@@ -583,7 +750,12 @@ fn (mut g ScheduleGraph) insert_sync_points(mut flat DiGraph) ! {
 			needs_sync = sys.meta.has_deferred
 		}
 		for t in flat.neighbors(n) {
-			weight := if needs_sync || is_apply_deferred(g.systems[node_index(t)]) { 1 } else { 0 }
+			ignored := no_sync['${n}-${t}']
+			weight := if (needs_sync && !ignored) || is_apply_deferred(g.systems[node_index(t)]) {
+				1
+			} else {
+				0
+			}
 			td := distance[t] or { 0 }
 			if d + weight > td {
 				distance[t] = d + weight
@@ -595,7 +767,7 @@ fn (mut g ScheduleGraph) insert_sync_points(mut flat DiGraph) ! {
 		d := distance[n] or { 0 }
 		for t in flat.neighbors(n).clone() {
 			td := distance[t] or { 0 }
-			if d == td || is_apply_deferred(g.systems[node_index(t)]) {
+			if d == td || is_apply_deferred(g.systems[node_index(t)]) || no_sync['${n}-${t}'] {
 				continue
 			}
 			sync := explicit[td] or {
@@ -633,6 +805,10 @@ mut:
 	graph      ScheduleGraph
 	executable []&BoxedSystem
 	succ       [][]int // successors of each executable system
+	// Per executable system: its own conditions, and the sets (indices
+	// into set_conds) whose conditions gate it.
+	exec_conds [][]&BoxedCondition
+	exec_sets  [][]int
 	plan       ExecPlan
 	changed    bool = true
 }
@@ -647,7 +823,7 @@ pub fn Schedule.new(label ScheduleLabel) &Schedule {
 // add_systems adds systems (a system, a `chain` or a `group`).
 pub fn (mut s Schedule) add_systems(configs ...IntoSystemConfigs) &Schedule {
 	for c in configs {
-		s.graph.add_configs(c, [], [], [])
+		s.graph.add_configs(c, [], [], [], [])
 	}
 	s.changed = true
 	return s
@@ -688,10 +864,21 @@ pub fn (mut s Schedule) initialize(mut w World) ! {
 	for mut sys in s.graph.systems {
 		sys.initialize(mut w)!
 	}
+	for _, mut list in s.graph.system_conds {
+		for mut c in list {
+			c.initialize(mut w)!
+		}
+	}
+	for _, mut list in s.graph.set_conds {
+		for mut c in list {
+			c.initialize(mut w)!
+		}
+	}
 	s.executable, s.succ = s.graph.build(s.settings)!
 	for mut sys in s.executable {
 		sys.initialize(mut w)!
 	}
+	s.collect_conditions()
 	s.build_exec_plan()!
 	s.changed = false
 }
@@ -704,6 +891,21 @@ pub fn (mut s Schedule) run(mut w World) {
 	s.initialize(mut w) or {
 		panic('Error when initializing schedule ${s.label}: ${err.msg()}')
 	}
+	// The world's `FallbackErrorHandler` wins over the schedule's handler,
+	// read once per run as in Bevy.
+	saved_handler := s.error_handler
+	if w.contains_resource[FallbackErrorHandler]() {
+		h := w.resource[FallbackErrorHandler]().handler
+		s.error_handler = fn [h] (err IError, system string) {
+			h(err, ErrorContext{
+				kind: .system
+				name: system
+			})
+		}
+	}
+	defer {
+		s.error_handler = saved_handler
+	}
 	if s.executor == .multi_threaded {
 		mut pool := tasks.compute_pool()
 		if pool.thread_num() > 0 && s.executable.len > 1 {
@@ -712,7 +914,13 @@ pub fn (mut s Schedule) run(mut w World) {
 		}
 	}
 	mut pending := []&BoxedSystem{}
-	for mut sys in s.executable {
+	mut set_results := map[int]bool{}
+	handler := s.error_handler
+	for i, mut sys in s.executable {
+		if !is_apply_deferred(sys) && (s.exec_conds[i].len > 0 || s.exec_sets[i].len > 0)
+			&& !s.should_run(i, mut w, mut set_results, handler) {
+			continue
+		}
 		if is_apply_deferred(sys) {
 			for mut p in pending {
 				p.apply_deferred(mut w)

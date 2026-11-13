@@ -1,5 +1,7 @@
 module ecs
 
+import log
+
 // Severity says how serious an `EcsError` is; the default handler panics on
 // `.panic` (D8). Bevy's default severity is `panic`.
 pub enum Severity {
@@ -98,3 +100,78 @@ pub fn ensure(cond bool, message string, severity Severity) ! {
 pub fn handler_message(err IError, system string) string {
 	return 'Encountered an error in system `${system}`: ${err.msg()}'
 }
+
+// ErrorContextKind says where an error came from (Bevy's `ErrorContext`
+// variants).
+pub enum ErrorContextKind {
+	system
+	run_condition
+	command
+	observer
+}
+
+// ErrorContext names the source of an error passed to a handler.
+pub struct ErrorContext {
+pub:
+	kind ErrorContextKind
+	name string
+}
+
+// ErrorHandler handles an error with its context.
+pub type ErrorHandler = fn (err IError, ctx ErrorContext)
+
+// FallbackErrorHandler is the world's error handler (Bevy's resource of the
+// same name). Schedules read it once per run; without it they use
+// `default_error_handler`.
+pub struct FallbackErrorHandler {
+pub:
+	handler ErrorHandler = default_handler
+}
+
+// default_handler is `default_error_handler` with a context.
+pub fn default_handler(err IError, ctx ErrorContext) {
+	default_error_handler(err, ctx.name)
+}
+
+fn log_handler(err IError, ctx ErrorContext, level Severity) {
+	if err is Skipped {
+		return
+	}
+	msg := handler_message(err, ctx.name)
+	match level {
+		.panic { panic(msg) }
+		.error { log.error(msg) }
+		.warning { log.warn(msg) }
+		.info { log.info(msg) }
+		.debug, .trace { log.debug(msg) }
+		.ignore {}
+	}
+}
+
+// panic_handler panics on every error but `Skipped` (Bevy's `panic`).
+pub fn panic_handler(err IError, ctx ErrorContext) {
+	log_handler(err, ctx, .panic)
+}
+
+// error_handler logs errors at error level (Bevy's `error`).
+pub fn error_handler(err IError, ctx ErrorContext) {
+	log_handler(err, ctx, .error)
+}
+
+// warn_handler logs errors at warn level (Bevy's `warn`).
+pub fn warn_handler(err IError, ctx ErrorContext) {
+	log_handler(err, ctx, .warning)
+}
+
+// info_handler logs errors at info level (Bevy's `info`).
+pub fn info_handler(err IError, ctx ErrorContext) {
+	log_handler(err, ctx, .info)
+}
+
+// debug_handler logs errors at debug level (Bevy's `debug`).
+pub fn debug_handler(err IError, ctx ErrorContext) {
+	log_handler(err, ctx, .debug)
+}
+
+// ignore_handler drops errors (Bevy's `ignore`).
+pub fn ignore_handler(_ IError, _ ErrorContext) {}

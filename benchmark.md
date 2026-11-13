@@ -58,3 +58,5 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `-d volery_access_check` ownership checker (per-column writer recording) | 3 | Part of the exit-criterion stress run; the executor's conflict bitsets already enforce access | deferred to T14 |
 | `schedule/executor/*` Bevy tests beyond the ported parallelism, ordering, exclusive, main-thread and ambiguity tests (`multi_threaded.rs` internals, `check_spawn_exclusive_system_task_miri`) | 3 | Executor behaviour is covered by own tests; the rest exercise Bevy internals | deferred |
 | `ambiguity_detection` Bevy tests (`schedule/mod.rs` ambiguity module, ~30) | 3 | Basic detection ported; `ambiguous_with` sets and ignore lists come with T3 | deferred |
+| Bevy condition tests beyond the ported ones (`schedule/condition.rs` combinator-name tests, `system_conditions_and_change_detection` variants, `mixed_conditions_and_change_detection`) | 3 | Core semantics ported (gating, set evaluated once, collective vs distributive, change detection, combinators) | deferred |
+| `ScheduleBuilt` event | 3 | Needs events (T6) | moved to T6 |

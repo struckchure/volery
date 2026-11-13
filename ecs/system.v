@@ -30,10 +30,13 @@ pub fn (s &BoxedSystem) name() string {
 // and the sets it runs before and after (schedule.v).
 pub struct SystemConfig {
 pub mut:
-	system  &BoxedSystem
-	in_sets []SystemSet
-	before  []SystemSet
-	after   []SystemSet
+	system      &BoxedSystem
+	in_sets     []SystemSet
+	before      []SystemSet
+	after       []SystemSet
+	before_weak []SystemSet
+	after_weak  []SystemSet
+	conditions  []Condition
 }
 
 // system turns a struct system into a `SystemConfig`. The struct's fields
