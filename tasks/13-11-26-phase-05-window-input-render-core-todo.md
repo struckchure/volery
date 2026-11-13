@@ -21,5 +21,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
   - [x] T14a: `volery.material`: `Uniform` / `Texture` / `Sampler` / `Key` attributes, std140 packer, `layout_of`, `pack_uniforms`, `material_key`, `AlphaMode` and phase routing.
   - [ ] T14b: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipeline` and key, mesh and view bindings, fallback textures, `RetryNextUpdate` (needs T10 and T12).
 - [ ] **T15 — screenshots and CI harness.**
+  - [x] T15a: `dev_tools.ci_testing` (Bevy's config format through the RON reader, fixed frame time, events by frame, `ScreenshotRequest` and custom messages), `tools/imgdiff.vsh`.
+  - [ ] T15b: `Screenshot` capture through view-target readback, saving PNGs, reference images, CI jobs on Metal, D3D11, GL (needs T13b).
 - [ ] **T16 — render acceptance examples.**
 - [ ] **T17 — report.**
