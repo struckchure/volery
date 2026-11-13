@@ -1,0 +1,44 @@
+module mesh
+
+import volery.app
+import volery.asset
+import volery.ecs
+import volery.image
+import volery.transform
+
+fn image_default_usage() image.RenderAssetUsages {
+	return image.RenderAssetUsages{}
+}
+
+// Mesh2d draws a mesh in 2D (Bevy's `Mesh2d`); it requires a `Transform`.
+pub struct Mesh2d {
+pub:
+	handle asset.Handle[Mesh]
+}
+
+// required returns the components `Mesh2d` requires.
+pub fn (m Mesh2d) required() []ecs.Required {
+	return [ecs.require(transform.Transform{})]
+}
+
+// Mesh3d draws a mesh in 3D (Bevy's `Mesh3d`); it requires a `Transform`.
+// `volery.camera` adds the visibility components.
+pub struct Mesh3d {
+pub:
+	handle asset.Handle[Mesh]
+}
+
+// required returns the components `Mesh3d` requires.
+pub fn (m Mesh3d) required() []ecs.Required {
+	return [ecs.require(transform.Transform{})]
+}
+
+// MeshPlugin registers the `Mesh` asset and the layout interner (Bevy's
+// `MeshPlugin`).
+pub struct MeshPlugin {}
+
+// build registers the asset and resource.
+pub fn (p MeshPlugin) build(mut a app.App) {
+	asset.init_asset[Mesh](mut a)
+	a.init_resource[MeshVertexBufferLayouts]()
+}
