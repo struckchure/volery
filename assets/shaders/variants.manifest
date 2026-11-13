@@ -26,3 +26,6 @@ dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
 root specialized_mesh_pipeline.glsl
 axis - | VERTEX_COLORS
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# shader_advanced/custom_phase_item: one variant, no defs.
+root custom_phase_item.glsl
