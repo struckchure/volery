@@ -79,3 +79,12 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `@[TypePath]` on `Transform` / `GlobalTransform` | 4 | Attribute schema comes with `volery.reflect` | Phase 4 |
 | Delayed commands: deadline counted from the `PreUpdate` after the commands apply (Bevy: from the apply itself, usually one frame earlier) | 3 | V bug workaround (see `spikes/v_capabilities`) | divergence, recorded |
 | `bevy_diagnostic` (3), D7 memory diagnostic, system-info diagnostics, `FrameCount` move to `diagnostic` | 3 | Store, frame-time, entity-count and log plugins ported; `FrameCount` stays in `app` (no re-exports in V); memory diagnostic not yet written | deferred |
+
+## Phase 4 deferred tests
+
+| Test | Phase | Reason | Status |
+|---|---|---|---|
+| `bevy_reflect` lib.rs / display / serde / enums / path tests beyond the ported core (~280) | 4 | Registry, type paths, RON round trip, missing/unknown fields, paths and `.meta` parsing ported | deferred |
+| Sum types (Bevy enums with data) through comptime reflection | 4 | Comptime iteration over sum-type variants miscompiles on the pinned V; such types implement `to_ron` / `from_ron` | divergence |
+| `?T` fields of struct type | 4 | Option fields of primitive types and strings supported | deferred |
+| f32 / f64 shortest formatting against Rust's | 4 | V's `f32.str()` used; check against Bevy fixtures | deferred |
