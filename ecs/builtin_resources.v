@@ -13,13 +13,6 @@ module ecs
 // `component_id`) are not affected. So the ECS reaches its own resources
 // through their component ids, and other modules use these accessors too.
 
-// resource_ptr_by_id returns a pointer to resource `id`'s live value, or
-// none. It does not mark the resource changed (as `Mut.bypass`).
-fn (w &World) resource_ptr_by_id(id ComponentId) ?voidptr {
-	e := w.resource_entities[id] or { return none }
-	return w.get_by_id(e, id)
-}
-
 // schedules returns the world's `Schedules`, creating it if needed,
 // without marking it changed.
 pub fn (mut w World) schedules() &Schedules {

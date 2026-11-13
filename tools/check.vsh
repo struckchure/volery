@@ -16,9 +16,10 @@ import runtime
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
-// Directories never scanned: reference checkouts, downloads, vendored C
+// Directories never scanned: reference checkouts, other tools' worktrees
+// (`.delta`), downloads, vendored C
 // code, generated files, and test fixtures that are meant to fail.
-const skip_dirs = ['.git', '.ref', '.cache', '.claude', 'thirdparty', 'shaders/gen']
+const skip_dirs = ['.git', '.ref', '.cache', '.claude', '.delta', 'thirdparty', 'shaders/gen']
 const skip_parts = ['/testdata/']
 
 fn rel(path string) string {
