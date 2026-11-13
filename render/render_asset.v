@@ -75,6 +75,16 @@ mut:
 	pending []PendingAsset[A]
 }
 
+// render_assets_opt returns the prepared assets of type `G`, if a
+// `RenderAssetPlugin` prepares `G`. Look stores up only through these
+// generic functions: `typeof[G]().name` is `render.GpuImage` inside a
+// generic function but `GpuImage` outside one (pinned V), so a key built
+// in plain code would not match.
+pub fn render_assets_opt[G]() ?&RenderAssets[G] {
+	p := render_asset_stores[typeof[G]().name] or { return none }
+	return unsafe { &RenderAssets[G](p) }
+}
+
 // render_assets returns the prepared assets of type `G`; it panics when no
 // `RenderAssetPlugin` prepares `G`.
 pub fn render_assets[G]() &RenderAssets[G] {

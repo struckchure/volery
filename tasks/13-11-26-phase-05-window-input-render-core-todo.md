@@ -14,10 +14,10 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T10 — shader build and slot map.**
 - [x] **T11 — render core.** Slab allocator and bytes-per-frame budget deferred (benchmark.md).
 - [x] **T12 — pipelines, phases, batching.** `GpuComponentArrayBufferPlugin` (main-world sync, `ShaderBuffer`), GPU preprocessing and multidraw deferred (benchmark.md).
-- [ ] **T13 — views and core pipeline.**
+- [x] **T13 — views and core pipeline.**
   - [x] T13a: camera extraction into `ExtractedView` (order, Core2d/Core3d, viewport, clear colour), `ViewUniform`, per-window camera driver (clear to the first camera's colour or `ClearColor`, view draw hooks in each viewport), `window/clear_color`.
   - [x] T13b: view targets (main texture rgba8 sRGB or rgba16 float for `Hdr`, `Msaa` samples with resolve, per-view depth, first-use clear shared across cameras), upscaling blit with sRGB output encoding onto the swapchain; runs on Metal without validation errors.
-  - [ ] T13c: tonemapping (embedded LUTs), output-mode blend per camera, image render targets, GL render-target y-flip, `window/window_settings`, the cube checkpoint.
+  - [x] T13c: tonemapping pass for HDR cameras with Bevy's camera defaults (Camera3d TonyMcMapface + deband, Camera2d linear) and `ColorGrading`; output-mode blend per camera; image render targets (render-attachment texture replaces the image's `GpuImage`; linear values as Bevy writes); sRGB encoding only for windows and screenshots; GL render-target y-flip; `window/window_settings`; cube checkpoint met by T14b. Verified on Metal by readback: image target (54, 54, 200) for linear (0.214, 0.214, 0.787); HDR Reinhard (213, 156, 85) for (2, 0.5, 0.1).
 - [x] **T14 — materials and mesh pipeline.**
   - [x] T14a: `volery.material`: `Uniform` / `Texture` / `Sampler` / `Key` attributes, std140 packer, `layout_of`, `pack_uniforms`, `material_key`, `AlphaMode` and phase routing.
   - [x] T14b: `volery.pbr`: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipelineKey` (Bevy's bits), mesh uniforms through `GpuArrayBuffer`, view and mesh bindings, `None` textures on `FallbackImage`, `RetryNextUpdate`; extraction, specialise, queue (Opaque3d / AlphaMask3d / Transparent3d), draw as a view hook; `examples/shader/shader_material`, `shader_defs` (program shaders in `assets/shaders`, `render.ShaderVariantsPlugin`). Deferred: material bind-group reuse across frames, mesh layouts with gaps in attribute locations (sokol needs contiguous slots), image changes re-preparing their materials.

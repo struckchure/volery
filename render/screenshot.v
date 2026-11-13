@@ -43,7 +43,7 @@ fn (mut ctx RenderContext) capture(targets []ViewTextures, width int, height int
 	pass.attachments.colors[0] = t.attachment_view
 	pass.action.colors[0] = color_action(ctx.clear_color)
 	sg.begin_pass(&pass)
-	ctx.composite(targets, .rgba8, .none)!
+	ctx.composite(targets, .rgba8, .none, true)!
 	sg.end_pass()
 	return t
 }

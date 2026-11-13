@@ -44,10 +44,19 @@ mut:
 	// output is the output mode of the first view drawing into the
 	// textures; it decides how they are composited.
 	output camera.CameraOutputMode
+	// view is the first view drawing into the textures (its tonemapping
+	// applies to HDR textures).
+	view ExtractedView
+	// tonemapped is the LDR result of the tonemapping pass, composited
+	// instead of the main texture.
+	tonemapped ?Texture
 }
 
 // sampled returns the texture the upscaling pass samples.
 fn (t &ViewTextures) sampled() Texture {
+	if tm := t.tonemapped {
+		return tm
+	}
 	if r := t.resolve {
 		return r
 	}
@@ -101,23 +110,32 @@ fn view_textures(mut cache TextureCache, width int, height int, f ViewTargetForm
 // BlitPipelines holds the upscaling pipelines per output colour format.
 struct BlitPipelines {
 mut:
-	shader    ?sg.Shader
+	// shaders by output encoding: [0] writes linear, as Bevy does into
+	// images (sRGB formats encode on store); [1] encodes to sRGB for
+	// windows, whose sokol swapchains are not sRGB formats (Bevy's are).
+	shaders   [2]?sg.Shader
 	pipelines map[int]sg.Pipeline
 }
 
-fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState) !sg.Pipeline {
+fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState, encode_srgb bool) !sg.Pipeline {
 	blend_key := if bs := blend { int(bs) + 1 } else { 0 }
-	key := (int(color) * 1000 + int(depth)) * 8 + blend_key
+	encode := if encode_srgb { 1 } else { 0 }
+	key := ((int(color) * 1000 + int(depth)) * 8 + blend_key) * 2 + encode
 	if p := b.pipelines[key] {
 		return p
 	}
 	shaders := ctx.shaders or { return error('render: no shaders for backend ${ctx.device.backend}') }
 	mut shd := sg.Shader{}
-	if s := b.shader {
+	if s := b.shaders[encode] {
 		shd = s
 	} else {
-		shd = shaders.make_shader('core_pipeline::blit', [shader.def_bool('OUTPUT_SRGB', true)])!
-		b.shader = shd
+		defs := if encode == 1 {
+			[shader.def_bool('OUTPUT_SRGB', true)]
+		} else {
+			[]shader.ShaderDefVal{}
+		}
+		shd = shaders.make_shader('core_pipeline::blit', defs)!
+		b.shaders[encode] = shd
 	}
 	mut desc := sg.PipelineDesc{
 		shader:         shd
@@ -177,22 +195,13 @@ fn color_action(c [4]f32) C.sg_color_attachment_action {
 	}
 }
 
-// draw_window renders every view targeting window `w` into its main
-// texture, then composites the main textures onto the swapchain (Bevy's
-// `camera_driver` followed by `upscaling`).
-fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
-	mut dev := &ctx.device
-	views := ctx.views_of(w.entity)
-	swap_color := color_format(w.handles)
-	// Main textures used this frame, in first-use order.
+// render_views draws `views` (one target, `width` × `height`) into their
+// main textures and returns those textures in first-use order (Bevy's
+// main passes driven by `camera_driver`).
+fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height int) ![]ViewTextures {
 	mut targets := []ViewTextures{}
 	for view in views {
-		mut v := view
-		v.format = ViewTargetFormat{
-			color:        if v.hdr { TextureFormat.rgba16_float } else { .rgba8_unorm_srgb }
-			sample_count: v.msaa
-			hdr:          v.hdr
-		}
+		v := view
 		mut ti := -1
 		for i, t in targets {
 			if t.format == v.format {
@@ -201,8 +210,9 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 			}
 		}
 		if ti < 0 {
-			mut nt := view_textures(mut ctx.texture_cache, w.width, w.height, v.format)!
+			mut nt := view_textures(mut ctx.texture_cache, width, height, v.format)!
 			nt.output = v.output
+			nt.view = v
 			targets << nt
 			ti = targets.len - 1
 		}
@@ -214,12 +224,11 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 		}
 		pass.attachments.depth_stencil = t.depth.attachment_view
 		if !t.cleared {
-			// Bevy's first-use clear; a camera that does not clear still
-			// starts from the default colour rather than garbage.
+			// Bevy's first-use clear, shared by every view on the texture: only
+			// the first view's clear colour applies. A first view that does
+			// not clear starts from the default colour rather than garbage.
 			pass.action.colors[0] = color_action(v.clear or { ctx.clear_linear })
 			t.cleared = true
-		} else if c := v.clear {
-			pass.action.colors[0] = color_action(c)
 		} else {
 			pass.action.colors[0] = C.sg_color_attachment_action{
 				load_action: .load
@@ -237,6 +246,36 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 		}
 		sg.end_pass()
 	}
+	// Tonemapping (Bevy's `tonemapping` node): HDR main textures are mapped
+	// into an LDR texture; LDR views tonemap in their shaders.
+	for mut t in targets {
+		if !t.format.hdr || !t.view.tonemapping.is_enabled() {
+			continue
+		}
+		dst := ctx.texture_cache.get(TextureDescriptor{
+			label:  'tonemapped_texture'
+			width:  width
+			height: height
+			format: .rgba8_unorm_srgb
+			usage:  TextureUsages{
+				render_attachment: true
+			}
+		})!
+		ctx.tonemap_graded(t.sampled(), dst, &t.view, t.view.tonemapping, t.view.deband,
+			t.view.grading)!
+		t.tonemapped = dst
+	}
+	return targets
+}
+
+// draw_window renders every view targeting window `w` into its main
+// texture, then composites the main textures onto the swapchain (Bevy's
+// `camera_driver` followed by `upscaling`).
+fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
+	mut dev := &ctx.device
+	swap_color := color_format(w.handles)
+	ctx.draw_image_targets()!
+	targets := ctx.render_views(ctx.views_of(w.entity), w.width, w.height)!
 	// Upscaling: composite the main textures onto the window.
 	sc, pool := dev.swapchain()
 	mut pass := sg.Pass{
@@ -244,7 +283,7 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 	}
 	pass.action.colors[0] = color_action(ctx.clear_color)
 	sg.begin_pass(&pass)
-	ctx.composite(targets, swap_color, .depth_stencil)!
+	ctx.composite(targets, swap_color, .depth_stencil, true)!
 	sg.end_pass()
 	mut shot := ?Texture(none)
 	if ctx.pending_screenshots.len > 0 {
@@ -259,7 +298,7 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 
 // composite blits every main texture into the current pass (Bevy's
 // `upscaling`).
-fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelFormat, depth sg.PixelFormat) ! {
+fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelFormat, depth sg.PixelFormat, encode_srgb bool) ! {
 	if targets.len == 0 {
 		return
 	}
@@ -268,12 +307,72 @@ fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelForma
 		if t.output.skip {
 			continue
 		}
-		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state)!
+		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state, encode_srgb)!
 		sg.apply_pipeline(pip)
 		mut b := sg.Bindings{}
 		b.views[0] = t.sampled().view
 		b.samplers[0] = sampler.handle
 		sg.apply_bindings(&b)
 		sg.draw(0, 3, 1)
+	}
+}
+
+// draw_image_targets renders the cameras that draw to images, before the
+// windows (Bevy runs every camera in order; image cameras usually have a
+// lower order). Each image gets a render-attachment texture of its size
+// and format that replaces its prepared `GpuImage` texture, so materials
+// sampling the image see what the camera drew. Images not prepared yet
+// are skipped this frame.
+fn (mut ctx RenderContext) draw_image_targets() ! {
+	views := ctx.image_views()
+	if views.len == 0 {
+		return
+	}
+	mut store := render_assets_opt[GpuImage]() or { return }
+	mut keys := []string{}
+	for v in views {
+		if v.image_key !in keys {
+			keys << v.image_key
+		}
+	}
+	for key in keys {
+		gi := store.assets[key] or { continue }
+		d := gi.texture.descriptor
+		mut fresh := true
+		if old := ctx.image_targets[key] {
+			od := old.descriptor
+			if od.width == d.width && od.height == d.height && od.format == d.format {
+				fresh = false
+			} else {
+				old.destroy()
+			}
+		}
+		if fresh {
+			ctx.image_targets[key] = create_texture(TextureDescriptor{
+				label:  'image_render_target'
+				width:  d.width
+				height: d.height
+				format: d.format
+				usage:  TextureUsages{
+					render_attachment: true
+				}
+			}, [])!
+		}
+		rt := ctx.image_targets[key] or { continue }
+		if gi.texture.image.id != rt.image.id {
+			store.assets[key] = GpuImage{
+				texture: rt
+				sampler: gi.sampler
+				width:   gi.width
+				height:  gi.height
+			}
+		}
+		targets := ctx.render_views(views.filter(it.image_key == key), d.width, d.height)!
+		mut pass := sg.Pass{}
+		pass.attachments.colors[0] = rt.attachment_view
+		pass.action.colors[0] = color_action([f32(0), 0, 0, 0]!)
+		sg.begin_pass(&pass)
+		ctx.composite(targets, d.format.pixel_format(), .none, false)!
+		sg.end_pass()
 	}
 }

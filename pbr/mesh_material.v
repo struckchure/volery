@@ -217,12 +217,8 @@ fn (mut s ExtractMeshMaterials) run() ! {
 // rule in render/view_target.v: an rgba8 sRGB or, with `Hdr`, rgba16
 // float main texture with the camera's MSAA and depth24/stencil8).
 fn view_format(v &render.ExtractedView) render.ViewTargetFormat {
-	return render.ViewTargetFormat{
-		color:        if v.hdr { render.TextureFormat.rgba16_float } else { .rgba8_unorm_srgb }
-		depth:        .depth24_plus_stencil8
-		sample_count: v.msaa
-		hdr:          v.hdr
-	}
+	// Set by render at extraction.
+	return v.format
 }
 
 // QueueMeshMaterials specialises and queues every visible mesh into its

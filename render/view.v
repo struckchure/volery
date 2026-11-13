@@ -21,8 +21,11 @@ pub enum CorePipeline {
 // `ExtractedCamera` + `ExtractedView`).
 pub struct ExtractedView {
 pub:
-	entity          ecs.Entity // the camera in the main world
-	target          ecs.Entity // the window it draws to
+	entity ecs.Entity // the camera in the main world
+	target ecs.Entity // the window it draws to
+	// image_key is the asset key (`asset_key`) of the image it draws to;
+	// empty for window targets.
+	image_key       string
 	order           int
 	core            CorePipeline
 	clip_from_view  math.Mat4
@@ -38,9 +41,17 @@ pub:
 	// output is how the view's main texture is composited onto its target
 	// (Bevy's `CameraOutputMode`).
 	output camera.CameraOutputMode
+	// tonemapping, deband and grading are the camera's `Tonemapping`,
+	// `DebandDither` and `ColorGrading`. Without the components, `Camera3d`
+	// gets TonyMcMapface with debanding and `Camera2d` linear without, as
+	// Bevy's required components give.
+	tonemapping Tonemapping
+	deband      bool
+	grading     ColorGrading
 pub mut:
-	// format describes the pass the view's hooks draw into; pipelines must
-	// match its formats and sample count.
+	// format describes the pass the view's hooks draw into, set at
+	// extraction (so queue systems can key pipelines on it); pipelines
+	// must match its formats and sample count.
 	format ViewTargetFormat
 }
 
@@ -130,6 +141,7 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 		}
 		info := cam.computed.target_info or { continue }
 		mut target := primary
+		mut image_key := ''
 		if rp := main.get_by_id(e, rt_id) {
 			rt := unsafe { &camera.RenderTarget(rp) }
 			match rt.kind {
@@ -138,12 +150,18 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 						target = w
 					}
 				}
-				.image, .none {
-					continue // image targets come with view targets (T13b)
+				.image {
+					image_key = asset_key(rt.image.id)
+				}
+				.none {
+					continue
 				}
 			}
 		}
-		te := target or { continue }
+		mut te := ecs.Entity{}
+		if image_key == '' {
+			te = target or { continue }
+		}
 		mut gt := transform.GlobalTransform{}
 		if gp := main.get_by_id(e, gt_id) {
 			gt = *unsafe { &transform.GlobalTransform(gp) }
@@ -158,16 +176,39 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 			.custom { ?[4]f32(linear_array(cam.clear_color.color)) }
 			.none { ?[4]f32(none) }
 		}
+		is_2d := main.get_by_id(e, c2_id) != none
+		mut tm := if is_2d { Tonemapping.linear } else { Tonemapping.tony_mc_mapface }
+		if tp := main.get_by_id(e, ctx.ids.tonemapping) {
+			tm = *unsafe { &Tonemapping(tp) }
+		}
+		mut deband := !is_2d
+		if dp := main.get_by_id(e, ctx.ids.deband) {
+			deband = *unsafe { &DebandDither(dp) } == .enabled
+		}
+		mut grading := ColorGrading{}
+		if gp := main.get_by_id(e, ctx.ids.grading) {
+			grading = *unsafe { &ColorGrading(gp) }
+		}
+		is_hdr := main.get_by_id(e, hdr_id) != none
 		mut msaa := 4
 		if mp := main.get_by_id(e, msaa_id) {
 			msaa = unsafe { &Msaa(mp) }.samples()
 		}
 		views << ExtractedView{
-			hdr:             main.get_by_id(e, hdr_id) != none
+			hdr:             is_hdr
 			output:          cam.output_mode
+			tonemapping:     tm
+			deband:          deband
+			grading:         grading
+			format:          ViewTargetFormat{
+				color:        if is_hdr { TextureFormat.rgba16_float } else { .rgba8_unorm_srgb }
+				sample_count: msaa
+				hdr:          is_hdr
+			}
 			msaa:            msaa
 			entity:          e
 			target:          te
+			image_key:       image_key
 			order:           cam.order
 			core:            if main.get_by_id(e, c2_id) != none { .core_2d } else { .core_3d }
 			clip_from_view:  cam.computed.clip_from_view
@@ -183,5 +224,10 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 
 // views_of returns the views drawing to window `e`, in camera order.
 pub fn (c &RenderContext) views_of(e ecs.Entity) []ExtractedView {
-	return c.views.filter(it.target == e)
+	return c.views.filter(it.image_key == '' && it.target == e)
+}
+
+// image_views returns the views drawing to images, in camera order.
+pub fn (c &RenderContext) image_views() []ExtractedView {
+	return c.views.filter(it.image_key != '')
 }

@@ -81,6 +81,9 @@ pub mut:
 	// registered in `build`: from the extract closure, the pinned V
 	// resolves generic calls on this module's types to the wrong type.
 	ids RenderComponentIds
+	// image_targets are the render-attachment textures of images that
+	// cameras draw to, by asset key.
+	image_targets map[string]Texture
 	// pending_screenshots are the paths of screenshots to take this frame.
 	pending_screenshots []string
 mut:
@@ -127,9 +130,12 @@ pub fn (mut c RenderContext) init_headless() ! {
 // `RenderContext.ids`).
 pub struct RenderComponentIds {
 pub mut:
-	screenshot ecs.ComponentId
-	msaa       ecs.ComponentId
-	hdr        ecs.ComponentId
+	screenshot  ecs.ComponentId
+	msaa        ecs.ComponentId
+	hdr         ecs.ComponentId
+	tonemapping ecs.ComponentId
+	deband      ecs.ComponentId
+	grading     ecs.ComponentId
 }
 
 // RenderPlugin creates the render sub-app (Bevy's `RenderPlugin`).
@@ -162,9 +168,12 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 	{
 		mut w := a.world_mut()
 		ctx.ids = RenderComponentIds{
-			screenshot: w.register_component[Screenshot]()
-			msaa:       w.register_component[Msaa]()
-			hdr:        w.register_component[Hdr]()
+			screenshot:  w.register_component[Screenshot]()
+			msaa:        w.register_component[Msaa]()
+			hdr:         w.register_component[Hdr]()
+			tonemapping: w.register_component[Tonemapping]()
+			deband:      w.register_component[DebandDither]()
+			grading:     w.register_component[ColorGrading]()
 		}
 	}
 	ctx_ptr := voidptr(ctx)
