@@ -247,3 +247,14 @@ pub fn (mut w World) register_disabling_component[K]() {
 	mut filters := w.default_query_filters_mut()
 	filters.register_disabling_component(id)
 }
+
+// resource_ptr returns resource `H` for writing as a plain pointer and
+// marks it changed. Modules outside `ecs` use it where `resource_mut`'s
+// `Mut[H]` hits the pinned V's cross-module generic bug (undeclared C
+// type); it panics when the resource is missing.
+pub fn (mut w World) resource_ptr[H]() &H {
+	id := w.components.component_id[H]() or { panic(missing_resource_message(H.name)) }
+	e := w.resource_entities[id] or { panic(missing_resource_message(H.name)) }
+	p := w.get_mut_by_id(e, id) or { panic(missing_resource_message(H.name)) }
+	return unsafe { &H(p) }
+}

@@ -13,6 +13,6 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T9 — query extras.**
 - [x] **T10 — state.**
 - [x] **T11 — transform.**
-- [ ] **T12 — time-ecs and diagnostic.**
+- [x] **T12 — time-ecs and diagnostic.**
 - [ ] **T13 — acceptance examples.**
 - [ ] **T14 — stress test, benchmarks, deferred tests, report.**
