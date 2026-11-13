@@ -11,6 +11,7 @@ pub const max_vertex_attributes = 16
 pub const max_vertexbuffer_bindslots = 8
 pub const max_view_bindslots = 32
 pub const max_sampler_bindslots = 12
+pub const max_uniformblock_bindslots = 8
 pub const num_inflight_frames = 2
 
 // --- handles ---------------------------------------------------------------
@@ -329,9 +330,17 @@ pub mut:
 }
 
 @[typedef]
+pub struct C.sg_buffer_view_desc {
+pub mut:
+	buffer C.sg_buffer
+	offset int
+}
+
+@[typedef]
 pub struct C.sg_view_desc {
 pub mut:
 	texture                  C.sg_texture_view_desc
+	storage_buffer           C.sg_buffer_view_desc
 	color_attachment         C.sg_image_view_desc
 	resolve_attachment       C.sg_image_view_desc
 	depth_stencil_attachment C.sg_image_view_desc
@@ -361,12 +370,22 @@ pub mut:
 // SamplerDesc describes a sampler for `make_sampler`.
 pub type SamplerDesc = C.sg_sampler_desc
 
-// C.sg_shader_desc is filled by the C code sokol-shdc generates (T11);
-// V only passes it through.
+@[typedef]
+pub struct C.sg_shader_uniform_block {
+pub mut:
+	stage  ShaderStage
+	size   u32
+	layout UniformLayout
+}
+
+// C.sg_shader_desc is filled by the C code sokol-shdc generates (T10);
+// V only passes it through. `uniform_blocks` is declared for tests that
+// build a stand-in shader on the dummy backend.
 @[typedef]
 pub struct C.sg_shader_desc {
 pub mut:
-	label &char = unsafe { nil }
+	uniform_blocks [max_uniformblock_bindslots]C.sg_shader_uniform_block
+	label          &char = unsafe { nil }
 }
 
 // ShaderDesc describes a shader for `make_shader`.
@@ -398,9 +417,32 @@ pub mut:
 @[typedef]
 pub struct C.sg_depth_state {
 pub mut:
-	pixel_format  PixelFormat
+	pixel_format     PixelFormat
+	compare          CompareFunc
+	write_enabled    bool
+	bias             f32
+	bias_slope_scale f32
+	bias_clamp       f32
+}
+
+@[typedef]
+pub struct C.sg_stencil_face_state {
+pub mut:
 	compare       CompareFunc
-	write_enabled bool
+	fail_op       StencilOp
+	depth_fail_op StencilOp
+	pass_op       StencilOp
+}
+
+@[typedef]
+pub struct C.sg_stencil_state {
+pub mut:
+	enabled    bool
+	front      C.sg_stencil_face_state
+	back       C.sg_stencil_face_state
+	read_mask  u8
+	write_mask u8
+	ref        u8
 }
 
 @[typedef]
@@ -426,18 +468,21 @@ pub mut:
 @[typedef]
 pub struct C.sg_pipeline_desc {
 pub mut:
-	compute        bool
-	shader         C.sg_shader
-	layout         C.sg_vertex_layout_state
-	depth          C.sg_depth_state
-	color_count    int
-	colors         [max_color_attachments]C.sg_color_target_state
-	primitive_type PrimitiveType
-	index_type     IndexType
-	cull_mode      CullMode
-	face_winding   FaceWinding
-	sample_count   int
-	label          &char = unsafe { nil }
+	compute                   bool
+	shader                    C.sg_shader
+	layout                    C.sg_vertex_layout_state
+	depth                     C.sg_depth_state
+	stencil                   C.sg_stencil_state
+	color_count               int
+	colors                    [max_color_attachments]C.sg_color_target_state
+	primitive_type            PrimitiveType
+	index_type                IndexType
+	cull_mode                 CullMode
+	face_winding              FaceWinding
+	sample_count              int
+	blend_color               C.sg_color
+	alpha_to_coverage_enabled bool
+	label                     &char = unsafe { nil }
 }
 
 // PipelineDesc describes a pipeline for `make_pipeline`.
@@ -448,8 +493,10 @@ pub type PipelineDesc = C.sg_pipeline_desc
 @[typedef]
 pub struct C.sg_features {
 pub:
-	origin_top_left bool
-	compute         bool
+	origin_top_left    bool
+	compute            bool
+	draw_base_vertex   bool
+	draw_base_instance bool
 }
 
 // Features are the capabilities of the active backend.

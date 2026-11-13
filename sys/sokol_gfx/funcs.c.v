@@ -16,6 +16,7 @@ fn C.sg_apply_pipeline(pip C.sg_pipeline)
 fn C.sg_apply_bindings(bindings &C.sg_bindings)
 fn C.sg_apply_uniforms(ub_slot int, data &C.sg_range)
 fn C.sg_draw(base_element int, num_elements int, num_instances int)
+fn C.sg_draw_ex(base_element int, num_elements int, num_instances int, base_vertex int, base_instance int)
 fn C.sg_query_backend() Backend
 fn C.sg_query_features() C.sg_features
 fn C.sg_query_buffer_info(buf C.sg_buffer) C.sg_buffer_info
@@ -255,6 +256,13 @@ pub fn apply_uniforms(slot int, data &Range) {
 @[inline]
 pub fn draw(base_element int, num_elements int, num_instances int) {
 	C.sg_draw(base_element, num_elements, num_instances)
+}
+
+// draw_ex issues a draw call with a base vertex and base instance; check
+// `Features.draw_base_vertex` / `draw_base_instance` first.
+@[inline]
+pub fn draw_ex(base_element int, num_elements int, num_instances int, base_vertex int, base_instance int) {
+	C.sg_draw_ex(base_element, num_elements, num_instances, base_vertex, base_instance)
 }
 
 // commit ends the frame.

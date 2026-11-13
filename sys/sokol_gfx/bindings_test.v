@@ -10,6 +10,7 @@ fn test_limits_match_c() {
 	assert max_vertexbuffer_bindslots == int(C.SG_MAX_VERTEXBUFFER_BINDSLOTS)
 	assert max_view_bindslots == int(C.SG_MAX_VIEW_BINDSLOTS)
 	assert max_sampler_bindslots == int(C.SG_MAX_SAMPLER_BINDSLOTS)
+	assert max_uniformblock_bindslots == int(C.SG_MAX_UNIFORMBLOCK_BINDSLOTS)
 	assert num_inflight_frames == int(C.SG_NUM_INFLIGHT_FRAMES)
 }
 

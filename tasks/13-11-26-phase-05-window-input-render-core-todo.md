@@ -13,7 +13,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T9 — shader preprocessor** (track B).
 - [ ] **T10 — shader build and slot map.**
 - [x] **T11 — render core.** Slab allocator and bytes-per-frame budget deferred (benchmark.md).
-- [ ] **T12 — pipelines, phases, batching.**
+- [x] **T12 — pipelines, phases, batching.** `GpuComponentArrayBufferPlugin` (main-world sync, `ShaderBuffer`), GPU preprocessing and multidraw deferred (benchmark.md).
 - [ ] **T13 — views and core pipeline.**
   - [x] T13a: camera extraction into `ExtractedView` (order, Core2d/Core3d, viewport, clear colour), `ViewUniform`, per-window camera driver (clear to the first camera's colour or `ClearColor`, view draw hooks in each viewport), `window/clear_color`.
   - [ ] T13b: view targets (main texture, depth), HDR, MSAA, tonemapping LUTs, upscaling blit, image targets, `window/window_settings`, the cube checkpoint (needs T10 shaders and T12 phases).

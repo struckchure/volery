@@ -47,7 +47,11 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 | Extract, 10k entities unchanged | bench | ≤ 0.5 ms | — |
 | Shader build time, all engine variants | bench | recorded | — |
 | Mesh slab allocator (Bevy's `MeshAllocator`): one buffer per mesh until batching needs shared buffers; sokol buffers are immutable, so a slab is rebuilt to grow | perf | before Phase 6 batching benchmarks | deferred (T11) |
-| Bevy `allocator`, `gpu_component_array_buffer` and storage-buffer tests | test | port with the slab allocator | deferred (T11) |
+| Bevy `allocator` and storage-buffer tests | test | port with the slab allocator | deferred (T11) |
+| `gpu_component_array_buffer` tests | test | ported (T12, data structure); `GpuComponentArrayBufferPlugin` main-world sync needs `ShaderBuffer` and `MeshTag` | done (T12) |
+| Phase batching, 10k binned entities: batch + render CPU time, uniform-batch vs storage path | bench | recorded | deferred (T12) |
+| Storage-buffer instance path (`GpuArrayBuffer.write`, base-instance draws) on Metal, D3D11, GL 4.3: dummy backend has neither | CI | draws match | deferred (T12) |
+| GPU preprocessing and multidraw (`RenderMultidrawableBatchSet`, indirect draws): sokol has no indirect draws; multidrawable meshes are drawn as batchable | feature | when sokol gains indirect draws | deferred (T12) |
 | Render-asset bytes-per-frame budget (`RenderAssetBytesPerFrame`) | feature | when asset streaming matters | deferred (T11) |
 
 ## Deferred tests
