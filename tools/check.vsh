@@ -389,6 +389,7 @@ fn main() {
 	steps := [
 		'version',
 		'layout',
+		'shaders',
 		'imports',
 		'format',
 		'vet',
@@ -401,6 +402,9 @@ fn main() {
 		ok := match step {
 			'version' { check_version() }
 			'layout' { check_layout() }
+			// Engine shader variants and shaders/gen/variants.v, which
+			// `volery.render` imports (spec §3.5); unchanged ones are skipped.
+			'shaders' { run('shaders', ['run', os.join_path(root, 'tools', 'shaders.vsh')]) }
 			'imports' { check_imports(files) }
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }

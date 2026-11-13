@@ -11,7 +11,7 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T7 — mesh** (track B).
 - [x] **T8 — camera** (track B).
 - [x] **T9 — shader preprocessor** (track B).
-- [ ] **T10 — shader build and slot map.**
+- [x] **T10 — shader build and slot map.**
 - [x] **T11 — render core.** Slab allocator and bytes-per-frame budget deferred (benchmark.md).
 - [x] **T12 — pipelines, phases, batching.** `GpuComponentArrayBufferPlugin` (main-world sync, `ShaderBuffer`), GPU preprocessing and multidraw deferred (benchmark.md).
 - [ ] **T13 — views and core pipeline.**

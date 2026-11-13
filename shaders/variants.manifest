@@ -1,0 +1,19 @@
+# Engine shader variants (tools/shaders.vsh, spec §3.5). Each root's
+# variants are the product of its axes; see volery.shader.build's
+# parse_manifest. The render world must ask for exactly these def sets
+# (plus the dialect defs) or `VariantTable.get` reports the missing one.
+
+# Blit / upscaling compositing (Bevy's `BlitPipelineKey`).
+root core_pipeline/blit.glsl
+axis - | SRGB_TO_LINEAR | OKLAB_TO_LINEAR
+
+# Default mesh pipeline (unlit): the vertex layouts of Phase 5's meshes.
+# Tangents, second UVs, view projection and material keys are added by T14
+# with the mesh pipeline key.
+root pbr/render/mesh.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_COLORS
+# GL 4.1 has no storage buffers: Bevy's uniform-batch path.
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u

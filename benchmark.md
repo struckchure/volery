@@ -45,7 +45,9 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 | 10k cubes, 1 % changing material | bench | ≤ 3 ms | — |
 | Frustum culling, 100k AABBs | bench | ≤ 1 ms | — |
 | Extract, 10k entities unchanged | bench | ≤ 0.5 ms | — |
-| Shader build time, all engine variants | bench | recorded | — |
+| Shader build time, all engine variants | bench | recorded | 44 variants × dialects, clean: 10.7 s (M4, incl. building the tool); unchanged: 1.5 s |
+| `shader/build` test (all engine variants for every dialect, D18 check, generated table compiles; ~15 s, needs sokol-shdc) on Linux and Windows | CI | pass | — |
+| `glsl300es` dialect (GLES3 / WebGL2) in the shader build | feature | when a GLES target exists | deferred (T10) |
 | Mesh slab allocator (Bevy's `MeshAllocator`): one buffer per mesh until batching needs shared buffers; sokol buffers are immutable, so a slab is rebuilt to grow | perf | before Phase 6 batching benchmarks | deferred (T11) |
 | Bevy `allocator` and storage-buffer tests | test | port with the slab allocator | deferred (T11) |
 | `gpu_component_array_buffer` tests | test | ported (T12, data structure); `GpuComponentArrayBufferPlugin` main-world sync needs `ShaderBuffer` and `MeshTag` | done (T12) |
