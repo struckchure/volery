@@ -1,6 +1,7 @@
 // Port of bevy_core_pipeline/src/blit/blit.wesl (Bevy 0.20.1), with the
 // fullscreen vertex stage. Defs: SRGB_TO_LINEAR, OKLAB_TO_LINEAR
-// (`CompositingSpace`).
+// (`CompositingSpace`), and OUTPUT_SRGB (Volery: encodes linear colour to
+// sRGB when the target is a non-sRGB swapchain).
 
 @vs blit_vs
 import core_pipeline::fullscreen_vertex_shader::fullscreen_vertex_shader;
@@ -14,6 +15,7 @@ void main() {
 import core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 @if(SRGB_TO_LINEAR) import render::color_operations::srgb_to_linear;
 @if(OKLAB_TO_LINEAR) import render::color_operations::oklab_to_linear_rgb;
+@if(OUTPUT_SRGB) import render::color_operations::linear_to_srgb;
 
 layout(binding = 0) uniform texture2D in_texture;
 layout(binding = 0) uniform sampler in_sampler;
@@ -26,6 +28,8 @@ void main() {
     color = vec4(srgb_to_linear(color.rgb), color.a);
     @if(OKLAB_TO_LINEAR)
     color = vec4(oklab_to_linear_rgb(color.rgb), color.a);
+    @if(OUTPUT_SRGB)
+    color = vec4(linear_to_srgb(color.rgb), color.a);
     frag_color = color;
 }
 @end

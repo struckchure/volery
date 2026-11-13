@@ -58,8 +58,11 @@ pub:
 @[heap]
 pub struct RenderContext {
 pub mut:
-	windows       []ExtractedWindow
+	windows []ExtractedWindow
+	// clear_color is `ClearColor` sRGB-encoded (for swapchains),
+	// clear_linear the same in linear RGBA (for main textures).
 	clear_color   [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
+	clear_linear  [4]f32 = [f32(0.01), 0.01, 0.013, 1.0]!
 	device        RenderDevice
 	globals       GlobalsUniform
 	texture_cache TextureCache
@@ -73,6 +76,7 @@ pub mut:
 	// shaders are the engine's generated shader variants for the device's
 	// dialect; none on backends without one (the dummy backend).
 	shaders ?ShaderVariants
+	blit    BlitPipelines
 mut:
 	sampler ?Sampler
 }
@@ -369,38 +373,5 @@ pub fn (mut s PresentWindows) run() ! {
 		ctx.on_device_ready()!
 	}
 	dev.resize(first.width, first.height)
-	sc, pool := dev.swapchain()
-	mut pass := sg.Pass{
-		swapchain: sc
-	}
-	// The camera driver for the window: clear to the first camera's colour
-	// (or `ClearColor` when no camera targets the window, or the first
-	// camera does not clear), then each view's hooks in its viewport.
-	views := ctx.views_of(first.entity)
-	mut c := ctx.clear_color
-	if views.len > 0 {
-		if vc := views[0].clear {
-			c = vc
-		}
-	}
-	pass.action.colors[0] = C.sg_color_attachment_action{
-		load_action: .clear
-		clear_value: sg.Color{c[0], c[1], c[2], c[3]}
-	}
-	sg.begin_pass(&pass)
-	target := ViewTargetFormat{
-		color: if first.handles is window.GlSurface { .rgba8_unorm } else { .bgra8_unorm }
-	}
-	for view in views {
-		mut v := view
-		v.format = target
-		vp := v.viewport
-		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], true)
-		for h in ctx.view_hooks {
-			h(&v, mut ctx)
-		}
-	}
-	sg.end_pass()
-	sg.commit()
-	dev.present(pool)
+	ctx.draw_window(first)!
 }

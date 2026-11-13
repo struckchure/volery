@@ -7,13 +7,8 @@ import volery.math
 import volery.transform
 import volery.window
 
-// Views (Bevy's `bevy_render::view` and the camera driver, T13 first
-// slice): every active camera is extracted into an `ExtractedView`; each
-// window is drawn in one swapchain pass that clears to its first camera's
-// clear colour (or `ClearColor` when no camera targets it, Bevy's
-// "clear uncovered windows"), then every view on it runs its draw hooks
-// in its viewport, in camera order. Intermediate view targets, HDR, MSAA,
-// tonemapping and the upscaling blit come when shaders land (T10, T13b).
+// Views (Bevy's `view` module): every active camera is extracted into an
+// `ExtractedView`, drawn by the camera driver in `view_target.v`.
 
 // CorePipeline is the camera's core pipeline (Bevy's `Core2d` / `Core3d`
 // render graphs).
@@ -35,21 +30,22 @@ pub:
 	world_position  math.Vec3
 	// viewport is x, y, width, height in physical pixels.
 	viewport [4]int
-	// clear is the clear colour (sRGB-encoded RGBA, as the swapchain is not
-	// an sRGB format); none loads what earlier cameras drew.
+	// clear is the clear colour in linear RGBA (main textures are sRGB
+	// formats); none loads what earlier cameras drew.
 	clear ?[4]f32
+	hdr   bool
+	msaa  int = 4
 pub mut:
 	// format describes the pass the view's hooks draw into; pipelines must
 	// match its formats and sample count.
 	format ViewTargetFormat
 }
 
-// ViewTargetFormat describes the pass a view draws into (Bevy's
-// `ViewTarget` formats and `Msaa`). Today the window's swapchain; with
-// view targets (T13b) the view's main texture.
+// ViewTargetFormat describes the pass a view draws into: its main texture
+// (Bevy's `ViewTarget` formats and `Msaa`).
 pub struct ViewTargetFormat {
 pub mut:
-	color        TextureFormat = .bgra8_unorm
+	color        TextureFormat = .rgba8_unorm_srgb
 	depth        TextureFormat = .depth24_plus_stencil8
 	sample_count int           = 1
 	hdr          bool
@@ -95,6 +91,11 @@ fn srgba_array(c color.Color) [4]f32 {
 	return [s.red, s.green, s.blue, s.alpha]!
 }
 
+fn linear_array(c color.Color) [4]f32 {
+	l := c.to_linear()
+	return [l.red, l.green, l.blue, l.alpha]!
+}
+
 // extract_views copies active cameras into the context (Bevy's
 // `extract_cameras`), through component ids like `extract_windows`.
 fn extract_views(mut main ecs.World, mut ctx RenderContext) {
@@ -109,6 +110,9 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 		default_clear = unsafe { &camera.ClearColor(p) }.color
 	}
 	ctx.clear_color = srgba_array(default_clear)
+	ctx.clear_linear = linear_array(default_clear)
+	msaa_id := main.register_component[Msaa]()
+	hdr_id := main.register_component[Hdr]()
 	mut primary := ?ecs.Entity(none)
 	for e in main.entities_with_id(pw_id) {
 		primary = e
@@ -147,11 +151,17 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 				int(v.physical_size.y)]!
 		}
 		clear := match cam.clear_color.kind {
-			.default_color { ?[4]f32(srgba_array(default_clear)) }
-			.custom { ?[4]f32(srgba_array(cam.clear_color.color)) }
+			.default_color { ?[4]f32(linear_array(default_clear)) }
+			.custom { ?[4]f32(linear_array(cam.clear_color.color)) }
 			.none { ?[4]f32(none) }
 		}
+		mut msaa := 4
+		if mp := main.get_by_id(e, msaa_id) {
+			msaa = unsafe { &Msaa(mp) }.samples()
+		}
 		views << ExtractedView{
+			hdr:             main.get_by_id(e, hdr_id) != none
+			msaa:            msaa
 			entity:          e
 			target:          te
 			order:           cam.order

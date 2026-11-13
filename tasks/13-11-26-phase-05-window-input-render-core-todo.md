@@ -16,7 +16,8 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T12 — pipelines, phases, batching.** `GpuComponentArrayBufferPlugin` (main-world sync, `ShaderBuffer`), GPU preprocessing and multidraw deferred (benchmark.md).
 - [ ] **T13 — views and core pipeline.**
   - [x] T13a: camera extraction into `ExtractedView` (order, Core2d/Core3d, viewport, clear colour), `ViewUniform`, per-window camera driver (clear to the first camera's colour or `ClearColor`, view draw hooks in each viewport), `window/clear_color`.
-  - [ ] T13b: view targets (main texture, depth), HDR, MSAA, tonemapping LUTs, upscaling blit, image targets, `window/window_settings`, the cube checkpoint (needs T10 shaders and T12 phases).
+  - [x] T13b: view targets (main texture rgba8 sRGB or rgba16 float for `Hdr`, `Msaa` samples with resolve, per-view depth, first-use clear shared across cameras), upscaling blit with sRGB output encoding onto the swapchain; runs on Metal without validation errors.
+  - [ ] T13c: tonemapping (embedded LUTs), output-mode blend per camera, image render targets, GL render-target y-flip, `window/window_settings`, the cube checkpoint.
 - [ ] **T14 — materials and mesh pipeline.**
   - [x] T14a: `volery.material`: `Uniform` / `Texture` / `Sampler` / `Key` attributes, std140 packer, `layout_of`, `pack_uniforms`, `material_key`, `AlphaMode` and phase routing.
   - [ ] T14b: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipeline` and key, mesh and view bindings, fallback textures, `RetryNextUpdate` (needs T10 and T12).

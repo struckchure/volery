@@ -6,6 +6,9 @@
 # Blit / upscaling compositing (Bevy's `BlitPipelineKey`).
 root core_pipeline/blit.glsl
 axis - | SRGB_TO_LINEAR | OKLAB_TO_LINEAR
+# Volery: sokol swapchains are not sRGB formats, so the final blit to a
+# window encodes linear colour to sRGB itself.
+axis - | OUTPUT_SRGB
 
 # Default mesh pipeline (unlit): the vertex layouts of Phase 5's meshes.
 # Tangents, second UVs, view projection and material keys are added by T14

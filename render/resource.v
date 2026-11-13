@@ -208,6 +208,7 @@ pub struct TextureUsages {
 pub:
 	texture_binding   bool = true
 	render_attachment bool
+	resolve_target    bool // the resolve target of a multisampled attachment
 	storage_binding   bool
 	transient         bool // written every frame
 }
@@ -230,7 +231,7 @@ pub:
 // key identifies descriptors that can share a texture.
 pub fn (d &TextureDescriptor) key() string {
 	u := d.usage
-	return '${d.width}x${d.height}x${d.layers}:${d.mip_levels}:${d.sample_count}:${int(d.format)}:${int(d.dimension)}:${u.texture_binding}${u.render_attachment}${u.storage_binding}${u.transient}'
+	return '${d.width}x${d.height}x${d.layers}:${d.mip_levels}:${d.sample_count}:${int(d.format)}:${int(d.dimension)}:${u.texture_binding}${u.render_attachment}${u.resolve_target}${u.storage_binding}${u.transient}'
 }
 
 // Texture is a GPU image with the views its usage needs (Bevy's
@@ -263,6 +264,7 @@ pub fn create_texture(d TextureDescriptor, data []u8) !Texture {
 			storage_image:            d.usage.storage_binding
 			color_attachment:         d.usage.render_attachment && !depth
 			depth_stencil_attachment: d.usage.render_attachment && depth
+			resolve_attachment:       d.usage.resolve_target
 			write_transient:          d.usage.transient
 		}
 	}
@@ -283,7 +285,14 @@ pub fn create_texture(d TextureDescriptor, data []u8) !Texture {
 		view = sg.make_view(&vd)
 	}
 	mut att := sg.View{}
-	if d.usage.render_attachment {
+	if d.usage.resolve_target {
+		vd := sg.ViewDesc{
+			resolve_attachment: C.sg_image_view_desc{
+				image: img
+			}
+		}
+		att = sg.make_view(&vd)
+	} else if d.usage.render_attachment {
 		mut vd := sg.ViewDesc{}
 		if depth {
 			vd.depth_stencil_attachment = C.sg_image_view_desc{
