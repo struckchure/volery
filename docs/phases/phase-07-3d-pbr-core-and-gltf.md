@@ -70,7 +70,7 @@ Examples: `testbed/3d`, `3d/3d_scene`, `3d/3d_shapes`, `3d/pbr`, `3d/lighting`, 
 
 ## 8. Open questions and risks
 
-1. **glTF in pure V instead of cgltf** (roadmap). Recommended per the pure-V rule; cgltf would need your approval as a new C dependency.
-2. **Screenshot parity** uses Volery's own reviewed references (Phase 5 decision), so the white-furnace scenes are checked for energy conservation numerically (mean luminance against the furnace colour), not against Bevy images. OK?
+1. ~~glTF loader~~ **Decided 2026-11-13:** pure V.
+2. ~~White-furnace check~~ **Decided 2026-11-13:** the scenes are checked numerically (mean luminance against the furnace colour).
 3. Risk (high): view-group packing may force shader changes Bevy doesn't have; budgeted in T1.
 4. Risk: CPU clustering cost with many lights; benchmark deferred to CI.

@@ -61,6 +61,6 @@ Examples: `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `anima
 
 ## 8. Open questions and risks
 
-1. **Audio decoders in pure V?** The roadmap named stb_vorbis and dr_wav/flac/mp3 (C). Under the pure-V rule: WAV is small; Ogg Vorbis is a large decoder (~5k lines in C) to port; FLAC and MP3 can stay deferred behind flags. Recommended: pure-V WAV and Vorbis, FLAC/MP3 later. Approve, or allow stb_vorbis as a C dependency?
+1. ~~Audio decoders~~ **Decided 2026-11-13:** pure V. WAV and Ogg Vorbis come first; FLAC and MP3 come later behind flags.
 2. **Audio track timing:** start audio (T1–T3) right after Phase 5 lands `volery.sdl`, in parallel with Phases 6–7? Recommended, as the roadmap's media track.
 3. Risk: real-time audio thread and Boehm GC — the audio callback must never allocate or touch GC memory; enforced by design and a debug allocation check.

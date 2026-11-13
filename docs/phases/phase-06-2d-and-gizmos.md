@@ -20,7 +20,7 @@ s.gizmos.circle_2d(math.Vec2{0, 0}, 50, color.red) // drawn this frame
 | Module | What | Bevy tests (approx.) |
 |---|---|---|
 | `sprite` | `Sprite` (image, texture atlas + index, rect, flip_x/y, anchor, color, custom_size, `SpriteImageMode` auto / scale / sliced / tiled), `TextureSlicer`, `Anchor`, `SpritePlugin`, picking-free bounds (`calculate_bounds_2d`) | `bevy_sprite` tests |
-| `sprite_render` | 0.20's path: sprites become `Mesh2d` + a cached `SpriteMaterial` (identical sprites share one material; cache entries freed with D11 or `Assets.remove`); 9-slice and tiling in the fragment shader; `Mesh2d`, `ColorMaterial`, `Material2d` / `Material2dPlugin[M]`, 2D phases (`Opaque2d`, `AlphaMask2d`, `Transparent2d`) fed by the mesh2d pipeline; `TilemapChunk`; the older instanced sprite pipeline that 0.20 still uses for `Text2d` (Phase 8 needs it); barycentric wireframe for `Wireframe2d` | `bevy_sprite_render` tests |
+| `sprite_render` | 0.20's path: sprites become `Mesh2d` + a cached `SpriteMaterial` (identical sprites share one material; cache entries freed by D11 reference counts or `Assets.remove`); 9-slice and tiling in the fragment shader; `Mesh2d`, `ColorMaterial`, `Material2d` / `Material2dPlugin[M]`, 2D phases (`Opaque2d`, `AlphaMask2d`, `Transparent2d`) fed by the mesh2d pipeline; `TilemapChunk`; the older instanced sprite pipeline that 0.20 still uses for `Text2d` (Phase 8 needs it); barycentric wireframe for `Wireframe2d` | `bevy_sprite_render` tests |
 | `gizmos` | `Gizmos` system param with immediate lines, line strips, rays, arrows, circles, ellipses, arcs, rectangles, rounded rects, grids (2D/3D), spheres, cuboids, AABBs (`ShowAabbGizmo`), axes; gizmo config groups (`GizmoConfigStore`, line width, joints, depth bias, render layers); retained gizmos (`GizmoAsset` + `Gizmo` component). Bevy's builders draw on `Drop`; Volery's draw on an explicit `.draw()` call or immediately from `@[params]` structs | `bevy_gizmos` tests |
 | `gizmos_render` | Line pipelines (instanced quads, joints), 2D and 3D, depth / HDR / MSAA aware | via screenshots |
 
@@ -30,7 +30,7 @@ s.gizmos.circle_2d(math.Vec2{0, 0}, 50, color.red) // drawn this frame
 
 ## 3. Design
 
-- **Sprites as meshes (0.20).** `Sprite` extraction produces a quad `Mesh2d` (shared unit quad) and a `SpriteMaterial` key (image, atlas rect, flip, slice/tile params, color). A `SpriteMaterialCache` maps the key to one material asset; entries with no users are removed by the D11 sweep (Phase 4 deferred it: until then the cache drops entries whose last sprite despawned, tracked by reference counts updated in `Sprite` hooks).
+- **Sprites as meshes (0.20).** `Sprite` extraction produces a quad `Mesh2d` (shared unit quad) and a `SpriteMaterial` key (image, atlas rect, flip, slice/tile params, color). A `SpriteMaterialCache` maps the key to one material asset; an entry is freed when its count reaches zero. Counting uses D11's hybrid reference counting (component hooks and asset dependencies), which is built as T0 of this phase for every asset type.
 - **Material2d** mirrors Phase 5's `Material`: attribute schemas (`Uniform`, `Texture`, `Sampler`, `Key`), generated std140 packer, one generic registration edge (`Material2dPlugin[M]`), non-generic specialise and queue systems, material bind group in slot range 3.
 - **Gizmos** buffer line segments per config group in the main world each frame (cleared in `Last`), extracted as one vertex buffer per group per frame; retained gizmos are assets drawn by their transform. `Gizmos` is a system param holding a pointer to the frame's buffers (no `Drop`).
 - **Wireframe:** barycentric coordinates generated per triangle (duplicated vertices) and a fragment shader edge test, because sokol has no line polygon mode (D14).
@@ -42,6 +42,14 @@ Phase 5 (render core, mesh, camera, material, shader build, screenshots), Phase 
 
 ## 5. Tasks
 
+- [ ] **T0 — D11 asset lifetime**: hybrid reference counting in `volery.asset`:
+  - component-hook counting through compile-time handle fields;
+  - asset dependency counting with cascade;
+  - `StrongHandle[T]`, `pin` / `unpin`;
+  - the one-frame grace period;
+  - a queue applied in `PreUpdate`;
+  - a debug audit;
+  - Bevy's handle-lifetime tests listed in D11.
 - [ ] **T1 — sprite data**: `Sprite`, `Anchor`, image modes, `TextureSlicer`, bounds; tests.
 - [ ] **T2 — Mesh2d and ColorMaterial**: 2D mesh pipeline, `Material2d` / plugin, 2D phases; `2d/2d_shapes`, `2d/mesh2d`.
 - [ ] **T3 — sprite rendering**: sprite → mesh2d + cached material, 9-slice and tiling shader; `2d/sprite`, `sprite_sheet`, `texture_atlas`, `sprite_slice`, `sprite_tile`, `sprite_flipping`.
@@ -67,9 +75,9 @@ Examples (present in `.ref/bevy/examples`): `2d/sprite`, `2d/sprite_sheet`, `2d/
 |---|---|
 | `Gizmos` builders drawing on `Drop` | Explicit `.draw()` or immediate drawing from a `@[params]` struct |
 | `Material2d` trait + `AsBindGroup` derive | Attribute schemas + generated packer (as Phase 5) |
-| Sprite material cache entries freed by handle drop | D11 sweep; reference counts in `Sprite` hooks until the sweep exists |
+| Sprite material cache entries freed by handle drop | D11 hybrid reference counting (component hooks, asset dependencies, `StrongHandle`) |
 
 ## 8. Open questions and risks
 
-1. **Sprite material cache lifetime** depends on D11, deferred in Phase 4. The spec uses hook-maintained counts meanwhile; OK, or implement the D11 sweep first?
+1. ~~Sprite material cache lifetime~~ **Decided 2026-11-13:** D11 is revised to hybrid reference counting with no polling sweep. It is built first (T0) for all assets.
 2. Risk: line width beyond 1 px needs instanced quads (no wide lines in sokol) — as Bevy does; low risk.

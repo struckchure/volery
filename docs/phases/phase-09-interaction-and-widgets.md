@@ -61,5 +61,5 @@ Examples: `picking/mesh_picking`, `picking/sprite_picking`, `picking/simple_pick
 
 ## 8. Open questions and risks
 
-1. **Accessibility bridge.** Bevy uses AccessKit (Rust, with a C API). Options: (a) build only the accessibility tree data in Phase 9 and defer the platform bridge (no screen reader yet); (b) bind AccessKit's C API (new C dependency, needs approval); (c) write pure-V platform bridges (macOS NSAccessibility needs Objective-C runtime calls). Recommended: (a).
+1. ~~Accessibility bridge~~ **Decided 2026-11-13:** (a) build the accessibility tree data only. The platform bridge is deferred.
 2. Risk: Feathers is large and evolving; budget the gallery first, other widgets after.
