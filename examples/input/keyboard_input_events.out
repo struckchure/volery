@@ -1,0 +1,4 @@
+INFO keyboard_input_events: KeyboardInput { key_code: KeyA, logical_key: Character("a"), state: Pressed, text: Some("a"), repeat: false, window: 32v0 }
+INFO keyboard_input_events: KeyboardInput { key_code: KeyA, logical_key: Character("a"), state: Released, text: None, repeat: false, window: 32v0 }
+INFO keyboard_input_events: KeyboardInput { key_code: Enter, logical_key: Enter, state: Pressed, text: None, repeat: false, window: 32v0 }
+INFO keyboard_input_events: KeyboardInput { key_code: Enter, logical_key: Enter, state: Released, text: None, repeat: false, window: 32v0 }

@@ -1,0 +1,2 @@
+INFO char_input_events: KeyboardInput { key_code: KeyH, logical_key: Character("h"), state: Pressed, text: Some("h"), repeat: false, window: 32v0 }: 'h'
+INFO char_input_events: KeyboardInput { key_code: KeyI, logical_key: Character("i"), state: Pressed, text: Some("i"), repeat: false, window: 32v0 }: 'i'

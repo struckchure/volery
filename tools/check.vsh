@@ -339,9 +339,20 @@ fn under(dir string, roots []string) bool {
 }
 
 // sdl3_installed reports whether pkg-config finds SDL3 (volery.sys.sdl3
-// links it through #pkgconfig).
+// links it through #pkgconfig). A pkg-config that does not search
+// Homebrew's directory gets it added to `PKG_CONFIG_PATH`, for this run and
+// the builds it starts.
 fn sdl3_installed() bool {
-	return os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0
+	if os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0 {
+		return true
+	}
+	brew := '/opt/homebrew/lib/pkgconfig'
+	if os.is_dir(brew) {
+		old := os.getenv('PKG_CONFIG_PATH')
+		os.setenv('PKG_CONFIG_PATH', if old == '' { brew } else { '${old}:${brew}' }, true)
+		return os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0
+	}
+	return false
 }
 
 // needs_sdl3 reports whether a test directory is the SDL3 binding or
@@ -372,6 +383,8 @@ fn main() {
 		os.setenv('VJOBS', '${runtime.nr_cpus()}', true)
 	}
 	os.chdir(root)!
+	// Sets PKG_CONFIG_PATH before any example that imports volery.sdl builds.
+	sdl3_installed()
 	files := v_files()
 	steps := [
 		'version',
