@@ -88,3 +88,5 @@ Tests skipped locally because they don't block implementation. Each row names th
 | Sum types (Bevy enums with data) through comptime reflection | 4 | Comptime iteration over sum-type variants miscompiles on the pinned V; such types implement `to_ron` / `from_ron` | divergence |
 | `?T` fields of struct type | 4 | Option fields of primitive types and strings supported | deferred |
 | f32 / f64 shortest formatting against Rust's | 4 | V's `f32.str()` used; check against Bevy fixtures | deferred |
+| Components register for reflection explicitly (`app.register_type[T]()`), not on first spawn | 4 | First-use registration would compile reflection for engine-internal components holding pointers and closures; also keeps compile time down | divergence |
+| Compile cost: `ecs` now imports `reflect` (and `math`); ecs test compiles rose to ~22 s | 4 | Measure in the compile-cost benchmark; consider moving the bridge to a submodule | deferred |

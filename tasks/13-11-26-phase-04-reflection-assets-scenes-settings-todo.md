@@ -7,7 +7,7 @@ Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases
 - [x] **T3 — registry and type info.** Verify: `v -W test reflect/`.
 - [x] **T4 — RON reader and writer.**
 - [x] **T5 — access, paths, dynamic values.**
-- [ ] **T6 — reflect serde and ECS bridge.**
+- [x] **T6 — reflect serde and ECS bridge.**
 - [ ] **T7 — assets core** (handles, ids, `Assets`, events, D11 sweep).
 - [ ] **T8 — asset server and loading.**
 - [ ] **T9 — hot reload (polling, `-live`) and saving.**

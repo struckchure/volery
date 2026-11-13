@@ -255,6 +255,19 @@ pub fn (mut a App) add_systems(label ecs.ScheduleLabel, configs ...ecs.IntoSyste
 	return a
 }
 
+// register_type registers component `T` for reflection (Bevy's
+// `App::register_type`), so scenes and BRP can read and write it.
+pub fn (mut a App) register_type[T]() &App {
+	a.s.world.register_reflect[T]()
+	return a
+}
+
+// register_resource_type registers resource `T` for reflection.
+pub fn (mut a App) register_resource_type[T]() &App {
+	a.s.world.register_reflect_resource[T]()
+	return a
+}
+
 // add_observer adds an observer (Bevy's `App::add_observer`).
 pub fn (mut a App) add_observer(o ecs.ObserverConfig) &App {
 	a.s.world.add_observer(o)

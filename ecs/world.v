@@ -1,5 +1,6 @@
 module ecs
 
+import volery.reflect
 import log
 
 // World holds every entity, component and resource (Bevy's world/mod.rs).
@@ -29,6 +30,9 @@ mut:
 	flushing   bool
 	removed    RemovedTracker
 	observers  Observers
+	// type_registry_ptr is the world's reflection registry
+	// (reflect_bridge.v).
+	type_registry_ptr &reflect.TypeRegistry = unsafe { nil }
 	// stepping_state is the world's stepping (stepping.v).
 	stepping_state &Stepping = unsafe { nil }
 	// parent_fn returns an entity's `ChildOf` parent, for propagating
