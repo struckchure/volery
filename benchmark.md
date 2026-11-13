@@ -59,6 +59,7 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 | Image render targets sampled by materials on GL: main textures are flipped in the blit (D18), but an image target sampled directly by a material is stored bottom row first | bug | GL draws match Metal | open, check with the first GL CI screenshots |
 | `read_image` handles RGBA8 only (not sRGB or float formats), so screenshots go through an RGBA8 copy | feature | read back any format | deferred (T15) |
 | D3D11 and GL renders of the Phase 5 examples (only Metal ran locally) | CI | screenshot gate passes | pending first CI run |
+| Material shader variants cover only the default in-shader tonemapping (TonyMcMapface with deband) and none: variant lookup matches def sets exactly, so an LDR camera with another method finds no compiled variant. Either more manifest axes or a lookup that drops defs a root never reads | feature | any tonemapping method draws materials | open |
 
 ## Deferred tests
 

@@ -2,7 +2,7 @@
 
 Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05-window-input-render-core.md) · Plan: [13-11-26-phase-05-window-input-render-core-plan.md](13-11-26-phase-05-window-input-render-core-plan.md)
 
-- [ ] **T1 — inventory** (folded into each task; deferred tests in `benchmark.md`).
+- [x] **T1 — inventory** (folded into each task; deferred tests in `benchmark.md`).
 - [x] **T2 — window** (track A).
 - [x] **T3 — input** (track A).
 - [x] **T4 — SDL backend** (track A).
@@ -21,9 +21,9 @@ Spec: [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05
 - [x] **T14 — materials and mesh pipeline.**
   - [x] T14a: `volery.material`: `Uniform` / `Texture` / `Sampler` / `Key` attributes, std140 packer, `layout_of`, `pack_uniforms`, `material_key`, `AlphaMode` and phase routing.
   - [x] T14b: `volery.pbr`: `MaterialProperties`, `MaterialPlugin[M]`, `MeshMaterial3d`, `MeshPipelineKey` (Bevy's bits), mesh uniforms through `GpuArrayBuffer`, view and mesh bindings, `None` textures on `FallbackImage`, `RetryNextUpdate`; extraction, specialise, queue (Opaque3d / AlphaMask3d / Transparent3d), draw as a view hook; `examples/shader/shader_material`, `shader_defs` (program shaders in `assets/shaders`, `render.ShaderVariantsPlugin`). Deferred: material bind-group reuse across frames, mesh layouts with gaps in attribute locations (sokol needs contiguous slots), image changes re-preparing their materials.
-- [ ] **T15 — screenshots and CI harness.**
+- [x] **T15 — screenshots and CI harness.**
   - [x] T15a: `dev_tools.ci_testing` (Bevy's config format through the RON reader, fixed frame time, events by frame, `ScreenshotRequest` and custom messages), `tools/imgdiff.vsh`.
   - [x] T15b: `render.Screenshot` (spawn with a path; the composited window is drawn into an RGBA8 texture, read back after commit and saved as PNG), ci_testing spawns screenshots (`ScreenshotAndExit` exits the next frame); verified on Metal: a cleared window reads back sRGB (127, 127, 229) for (0.5, 0.5, 0.9).
-  - [ ] T15c: reference images reviewed, CI jobs on Metal, D3D11, GL running examples with `CI_TESTING_CONFIG` and `tools/imgdiff.vsh`.
-- [ ] **T16 — render acceptance examples.**
-- [ ] **T17 — report.**
+  - [x] T15c: reference images reviewed, CI jobs on Metal, D3D11, GL running examples with `CI_TESTING_CONFIG` and `tools/imgdiff.vsh`. `tools/screenshots.vsh` with Metal references for all ten render examples; the Linux GL and Windows D3D11 / GL jobs run it (first results with the next push).
+- [x] **T16 — render acceptance examples.** `shader/animate_shader`, `shader/fallback_image`, `shader_advanced/custom_vertex_attribute`, `custom_shader_instancing`, `specialized_mesh_pipeline`, `custom_phase_item`, each with a screenshot gate.
+- [x] **T17 — report.** `render/README.md`, `docs/modules.md`, roadmap status, spec results; open items in `benchmark.md`.

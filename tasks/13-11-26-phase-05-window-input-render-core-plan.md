@@ -13,6 +13,6 @@ Then T10–T17 (shader build, render core, pipelines and phases, core pipeline, 
 
 ## Task list
 
-- [ ] T1 inventory (folded into tasks) · [x] T2 window · [x] T3 input · [x] T4 SDL backend · [x] T5 input examples · [x] T6 extract · [x] T7 mesh · [x] T8 camera · [x] T9 shader preprocessor · [x] T10 shader build · [x] T11 render core · [x] T12 pipelines and phases · [x] T13 core pipeline · [x] T14 materials · [ ] T15 screenshots · [ ] T16 examples · [ ] T17 report
+- [x] T1 inventory (folded into tasks) · [x] T2 window · [x] T3 input · [x] T4 SDL backend · [x] T5 input examples · [x] T6 extract · [x] T7 mesh · [x] T8 camera · [x] T9 shader preprocessor · [x] T10 shader build · [x] T11 render core · [x] T12 pipelines and phases · [x] T13 core pipeline · [x] T14 materials · [x] T15 screenshots · [x] T16 examples · [x] T17 report
 
 Checkpoints: A after T5, B after T13, end.

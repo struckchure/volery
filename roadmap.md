@@ -209,6 +209,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** screenshot tests pass on Metal, D3D11 and GL; render module is the only importer of sokol_gfx (checked in CI).
 
+**Status: done on macOS, D3D11 and GL screenshots pending CI (2026-11-13).** Spec and results: [docs/phases/phase-05-window-input-render-core.md](docs/phases/phase-05-window-input-render-core.md). Window and input on SDL3, sub-apps and extract, mesh, camera, the shader preprocessor and build, the render core (pipelines, retained phases, batching, views, MSAA, HDR, tonemapping, output modes, image targets, screenshots), `material` and the `pbr` mesh pipeline work with their core tests. 20 examples run: the ten input and drag-and-drop examples against `.out` files, the window and shader examples through the screenshot gate (`tools/screenshots.vsh`) against reviewed Metal references. The gate is wired into the Linux GL and Windows D3D11 / GL jobs; their first run, the benchmarks, the remaining Bevy tests and the open items (worker panic hang, GL image-target orientation) are in [benchmark.md](benchmark.md).
+
 **Acceptance examples (indicative):** `window/window_settings`, `window/clear_color`, `window/window_resizing`, `window/screenshot`, `window/custom_cursor_image`, `input/keyboard_input`, `input/mouse_input`, `shader/shader_material`, `shader/shader_defs`, `shader/animate_shader`. (`3d/3d_shapes`, `3d/render_to_texture` and `3d/split_screen` need `StandardMaterial` and lights, so they move to Phase 7.)
 
 ## Phase 6 — 2D and gizmos
