@@ -2,8 +2,11 @@ module render
 
 import volery.app
 import volery.asset
+import volery.camera
+import volery.color
 import volery.mesh
 import volery.shape
+import volery.transform
 import volery.window
 
 // Render plugin tests without a GPU: the sub-app, its schedule and window
@@ -87,4 +90,29 @@ fn test_resources_and_render_assets_on_dummy_device() {
 	gm := render_assets[GpuMesh]().get_by_key(asset_key(h.id)) or { panic('mesh not prepared') }
 	assert gm.vertex_count == 24
 	assert gm.element_count() == 36
+}
+
+fn test_cameras_are_extracted_as_views() {
+	mut a := app.App.new()
+	a.add_plugins(transform.TransformPlugin{})
+	a.add_plugins(camera.CameraPlugin{})
+	a.add_plugins(RenderPlugin{})
+	mut w := a.world_mut()
+	win := w.spawn(window.Window{})
+	w.insert(win, window.PrimaryWindow{}) or { panic(err) }
+	cam2 := w.spawn(camera.Camera2d{})
+	w.insert(cam2, camera.Camera{
+		order:       1
+		clear_color: camera.clear_custom(color.srgb(1, 0, 0))
+	}) or { panic(err) }
+	w.spawn(camera.Camera3d{})
+	a.update()
+	a.update()
+	views := context().views
+	assert views.len == 2
+	assert views[0].core == .core_3d // order 0 first
+	assert views[1].core == .core_2d
+	c := views[1].clear or { panic('the 2D camera clears') }
+	assert c == [f32(1), 0, 0, 1]!
+	assert views[0].viewport[2] > 0
 }

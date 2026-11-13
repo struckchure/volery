@@ -65,6 +65,9 @@ pub mut:
 	// its transparent black variant; both exist once the device is ready.
 	fallback      ?FallbackImage
 	fallback_zero ?FallbackImage
+	// views are the extracted cameras, in camera order (T13).
+	views      []ExtractedView
+	view_hooks []ViewDrawHook
 mut:
 	sampler ?Sampler
 }
@@ -137,6 +140,7 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 		pre_extract:    fn [ctx_ptr] (mut main ecs.World, mut sub ecs.World) {
 			mut c := unsafe { &RenderContext(ctx_ptr) }
 			extract_windows(mut main, mut c)
+			extract_views(mut main, mut c)
 		}
 	})
 	mut sub := a.sub_app_mut(render_app)
@@ -356,12 +360,28 @@ pub fn (mut s PresentWindows) run() ! {
 	mut pass := sg.Pass{
 		swapchain: sc
 	}
-	c := first.clear_color
+	// The camera driver for the window: clear to the first camera's colour
+	// (or `ClearColor` when no camera targets the window, or the first
+	// camera does not clear), then each view's hooks in its viewport.
+	views := ctx.views_of(first.entity)
+	mut c := ctx.clear_color
+	if views.len > 0 {
+		if vc := views[0].clear {
+			c = vc
+		}
+	}
 	pass.action.colors[0] = C.sg_color_attachment_action{
 		load_action: .clear
 		clear_value: sg.Color{c[0], c[1], c[2], c[3]}
 	}
 	sg.begin_pass(&pass)
+	for v in views {
+		vp := v.viewport
+		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], true)
+		for h in ctx.view_hooks {
+			h(&v, mut ctx)
+		}
+	}
 	sg.end_pass()
 	sg.commit()
 	dev.present(pool)

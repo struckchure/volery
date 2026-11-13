@@ -116,6 +116,13 @@ pub fn (w &World) resource_entity[H]() ?Entity {
 	return w.resource_entities[id] or { return none }
 }
 
+// resource_ptr_by_id returns the data of the resource with component id
+// `id`, if present (for code that works with ids instead of types).
+pub fn (w &World) resource_ptr_by_id(id ComponentId) ?voidptr {
+	e := w.resource_entities[id] or { return none }
+	return w.get_by_id(e, id)
+}
+
 // get_resource returns resource `R`, if present.
 pub fn (w &World) get_resource[H]() ?&H {
 	id := w.components.component_id[H]()?
