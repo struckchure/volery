@@ -9,6 +9,8 @@ module render
 
 import volery.app
 import volery.ecs
+import volery.shader
+import volery.shaders.gen
 import volery.extract
 import volery.sys.sokol_gfx as sg
 import volery.time as vtime
@@ -68,6 +70,9 @@ pub mut:
 	// views are the extracted cameras, in camera order (T13).
 	views      []ExtractedView
 	view_hooks []ViewDrawHook
+	// shaders are the engine's generated shader variants for the device's
+	// dialect; none on backends without one (the dummy backend).
+	shaders ?ShaderVariants
 mut:
 	sampler ?Sampler
 }
@@ -85,6 +90,12 @@ pub fn (mut c RenderContext) default_sampler() !Sampler {
 
 // on_device_ready creates the resources that need a device.
 fn (mut c RenderContext) on_device_ready() ! {
+	if d := dialect_for(c.device.backend) {
+		c.shaders = ShaderVariants{
+			table:   shader.VariantTable.new(gen.variants())
+			dialect: d
+		}
+	}
 	c.fallback = FallbackImage.new([u8(255), 255, 255, 255])!
 	c.fallback_zero = FallbackImage.new([u8(0), 0, 0, 0])!
 }

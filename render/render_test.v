@@ -7,6 +7,8 @@ import volery.color
 import volery.mesh
 import volery.shape
 import volery.transform
+import volery.shader
+import volery.shaders.gen
 import volery.window
 
 // Render plugin tests without a GPU: the sub-app, its schedule and window
@@ -115,4 +117,21 @@ fn test_cameras_are_extracted_as_views() {
 	c := views[1].clear or { panic('the 2D camera clears') }
 	assert c == [f32(1), 0, 0, 1]!
 	assert views[0].viewport[2] > 0
+}
+
+// Every engine variant converts to a sokol description for its dialect,
+// with its stages, uniform blocks and pairs in place.
+fn test_shader_variants_convert_to_sokol_descriptions() {
+	for v in gen.variants() {
+		d := shader_desc(&v) or { panic('${v.module} ${v.dialect}: ${err}') }
+		assert !isnil(d.vertex_func.source) || !isnil(d.compute_func.source)
+		for ub in v.uniform_blocks {
+			assert d.uniform_blocks[ub.slot].size == u32(ub.size)
+		}
+	}
+	t := shader.VariantTable.new(gen.variants())
+	blit := t.get('core_pipeline::blit', .metal_macos, []) or { panic(err) }
+	d := shader_desc(blit) or { panic(err) }
+	assert d.views[0].texture.stage == .fragment
+	assert d.samplers[0].stage == .fragment
 }

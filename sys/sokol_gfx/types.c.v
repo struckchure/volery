@@ -371,21 +371,108 @@ pub mut:
 pub type SamplerDesc = C.sg_sampler_desc
 
 @[typedef]
-pub struct C.sg_shader_uniform_block {
+pub struct C.sg_shader_function {
 pub mut:
-	stage  ShaderStage
-	size   u32
-	layout UniformLayout
+	source       &char = unsafe { nil }
+	entry        &char = unsafe { nil }
+	d3d11_target &char = unsafe { nil }
 }
 
-// C.sg_shader_desc is filled by the C code sokol-shdc generates (T10);
-// V only passes it through. `uniform_blocks` is declared for tests that
-// build a stand-in shader on the dummy backend.
+@[typedef]
+pub struct C.sg_shader_vertex_attr {
+pub mut:
+	base_type      ShaderAttrBaseType
+	glsl_name      &char = unsafe { nil }
+	hlsl_sem_name  &char = unsafe { nil }
+	hlsl_sem_index u8
+}
+
+@[typedef]
+pub struct C.sg_glsl_shader_uniform {
+pub mut:
+	@type       UniformType
+	array_count u16
+	glsl_name   &char = unsafe { nil }
+}
+
+// max_uniformblock_members is SG_MAX_UNIFORMBLOCK_MEMBERS.
+pub const max_uniformblock_members = 16
+
+// max_texture_sampler_pairs is SG_MAX_TEXTURE_SAMPLER_PAIRS.
+pub const max_texture_sampler_pairs = 32
+
+@[typedef]
+pub struct C.sg_shader_uniform_block {
+pub mut:
+	stage             ShaderStage
+	size              u32
+	hlsl_register_b_n u8
+	msl_buffer_n      u8
+	layout            UniformLayout
+	glsl_uniforms     [max_uniformblock_members]C.sg_glsl_shader_uniform
+}
+
+@[typedef]
+pub struct C.sg_shader_texture_view {
+pub mut:
+	stage             ShaderStage
+	image_type        ImageType
+	sample_type       ImageSampleType
+	multisampled      bool
+	hlsl_register_t_n u8
+	msl_texture_n     u8
+}
+
+@[typedef]
+pub struct C.sg_shader_storage_buffer_view {
+pub mut:
+	stage             ShaderStage
+	readonly          bool
+	hlsl_register_t_n u8
+	hlsl_register_u_n u8
+	msl_buffer_n      u8
+	glsl_binding_n    u8
+}
+
+@[typedef]
+pub struct C.sg_shader_view {
+pub mut:
+	texture        C.sg_shader_texture_view
+	storage_buffer C.sg_shader_storage_buffer_view
+}
+
+@[typedef]
+pub struct C.sg_shader_sampler {
+pub mut:
+	stage             ShaderStage
+	sampler_type      SamplerType
+	hlsl_register_s_n u8
+	msl_sampler_n     u8
+}
+
+@[typedef]
+pub struct C.sg_shader_texture_sampler_pair {
+pub mut:
+	stage        ShaderStage
+	view_slot    u8
+	sampler_slot u8
+	glsl_name    &char = unsafe { nil }
+}
+
+// C.sg_shader_desc describes a shader; render fills it from the shader
+// variants the build generates (T10).
 @[typedef]
 pub struct C.sg_shader_desc {
 pub mut:
-	uniform_blocks [max_uniformblock_bindslots]C.sg_shader_uniform_block
-	label          &char = unsafe { nil }
+	vertex_func           C.sg_shader_function
+	fragment_func         C.sg_shader_function
+	compute_func          C.sg_shader_function
+	attrs                 [max_vertex_attributes]C.sg_shader_vertex_attr
+	uniform_blocks        [max_uniformblock_bindslots]C.sg_shader_uniform_block
+	views                 [max_view_bindslots]C.sg_shader_view
+	samplers              [max_sampler_bindslots]C.sg_shader_sampler
+	texture_sampler_pairs [max_texture_sampler_pairs]C.sg_shader_texture_sampler_pair
+	label                 &char = unsafe { nil }
 }
 
 // ShaderDesc describes a shader for `make_shader`.
