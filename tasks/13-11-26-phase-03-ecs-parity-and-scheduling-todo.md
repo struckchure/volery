@@ -14,5 +14,5 @@ Spec: [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-0
 - [x] **T10 — state.**
 - [x] **T11 — transform.**
 - [x] **T12 — time-ecs and diagnostic.**
-- [ ] **T13 — acceptance examples.**
-- [ ] **T14 — stress test, benchmarks, deferred tests, report.**
+- [x] **T13 — acceptance examples.**
+- [x] **T14 — stress test, benchmarks, deferred tests, report.**

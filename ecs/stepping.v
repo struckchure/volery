@@ -226,29 +226,43 @@ fn (mut s Stepping) advance(next int, len int) {
 // stepping_skips asks the world's `Stepping` (if any) which systems of `s`
 // to skip this run.
 fn (mut s Schedule) stepping_skips(mut w World) ?[]bool {
-	if !w.contains_resource[Stepping]() {
+	if w.stepping_state == unsafe { nil } {
 		return none
 	}
-	mut st := w.resource_mut[Stepping]()
 	names := s.executable.map(it.meta.name)
 	sync := s.executable.map(is_apply_deferred(it))
-	mut sp := st.bypass()
+	mut sp := w.stepping_state
 	return sp.skipped(s.label, names, sync)
 }
 
 // stepping_begin_frame runs `Stepping.begin_frame` when the world has a
 // `Stepping` resource (Bevy runs it in `Main` before `run_main`).
 pub fn stepping_begin_frame(mut w World) {
-	if w.contains_resource[Stepping]() {
-		mut st := w.resource_mut[Stepping]()
-		mut sp := st.bypass()
+	if w.stepping_state != unsafe { nil } {
+		mut sp := w.stepping_state
 		sp.begin_frame()
 	}
 }
 
-// stepping returns the world's `Stepping` resource for changes (Bevy's
-// `world.resource_mut::<Stepping>()`). It panics when there is none.
+// set_stepping installs stepping on the world (Bevy inserts a `Stepping`
+// resource). Volery keeps it in a world field: looking the resource up by
+// type from schedules mixed up type ids on the pinned V.
+pub fn (mut w World) set_stepping(s Stepping) {
+	w.stepping_state = &Stepping{
+		...s
+	}
+}
+
+// remove_stepping removes stepping from the world.
+pub fn (mut w World) remove_stepping() {
+	w.stepping_state = unsafe { nil }
+}
+
+// stepping returns the world's stepping for changes; it panics when
+// `set_stepping` was not called.
 pub fn (mut w World) stepping() &Stepping {
-	mut st := w.resource_mut[Stepping]()
-	return st.bypass()
+	if w.stepping_state == unsafe { nil } {
+		panic('ecs: no stepping; call World.set_stepping first')
+	}
+	return w.stepping_state
 }

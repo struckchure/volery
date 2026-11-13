@@ -29,6 +29,8 @@ mut:
 	flushing   bool
 	removed    RemovedTracker
 	observers  Observers
+	// stepping_state is the world's stepping (stepping.v).
+	stepping_state &Stepping = unsafe { nil }
 	// parent_fn returns an entity's `ChildOf` parent, for propagating
 	// events (set by the relationship code).
 	parent_fn ?fn (w &World, e Entity) ?Entity

@@ -80,3 +80,14 @@ Raw C bindings live in `volery.sys.<lib>` (or, for an adopted third-party V bind
 | `volery.sys.sokol_gfx` | `render` |
 | `volery.sys.sdl3` | `sdl`, `audio` |
 <!-- allowlist:end -->
+
+## Submodules and notes (Phase 3)
+
+| Module | Holds |
+|---|---|
+| `volery.tasks` | D12 task pools (`tasks/` also holds the plan files) |
+| `volery.state` | `bevy_state` |
+| `volery.transform` | `bevy_transform` |
+| `volery.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`) |
+
+Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.

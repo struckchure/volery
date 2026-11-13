@@ -1,0 +1,3 @@
+index: ['foo', 'bar']
+get_mut on an immutable component: false
+index after replacing: ['bar', 'baz']

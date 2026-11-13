@@ -167,6 +167,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** executor runs non-conflicting systems in parallel with no data races (stress test under `-prod` and a sanitizer build).
 
+**Status: done on macOS, stress test and deferred tests pending CI (2026-11-13).** Spec and results: [docs/phases/phase-03-ecs-parity-and-scheduling.md](docs/phases/phase-03-ecs-parity-and-scheduling.md). All modules of the capability map are implemented with core tests; the 24 acceptance examples run against `.out` files; the data-race stress test, benchmarks and the remaining Bevy tests are listed in [benchmark.md](benchmark.md) for CI. The sanitizer build is replaced by a `-d volery_access_check` ownership checker (Boehm GC and ThreadSanitizer do not mix).
+
 **Acceptance examples (indicative):** `ecs/observers`, `ecs/component_hooks`, `ecs/relationships`, `ecs/hierarchy`, `ecs/one_shot_systems`, `ecs/run_conditions`, `ecs/fixed_timestep`, `ecs/parallel_query`, `ecs/error_handling`, `ecs/fallible_params`, `ecs/removal_detection`, `ecs/entity_disabling`, `ecs/immutable_components`, `ecs/delayed_commands`, `ecs/system_stepping`, `state/states`, `state/sub_states`, `state/computed_states`, `state/custom_transitions`, `time/time`, `time/timers`, `time/virtual_time`, `async_tasks/async_compute`, `diagnostics/log_diagnostics`.
 
 ## Phase 4 — Reflection, assets, scenes, settings · M2

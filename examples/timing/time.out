@@ -1,0 +1,10 @@
+real delta 0.0000 | virtual elapsed 0.0000
+  fixed elapsed 0.0156
+  fixed elapsed 0.0313
+real delta 0.0333 | virtual elapsed 0.0333
+  fixed elapsed 0.0469
+  fixed elapsed 0.0625
+real delta 0.0333 | virtual elapsed 0.0667
+  fixed elapsed 0.0781
+  fixed elapsed 0.0938
+real delta 0.0333 | virtual elapsed 0.1000

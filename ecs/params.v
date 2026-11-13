@@ -57,6 +57,11 @@ mut:
 	q Query[Q]
 }
 
+// count returns the number of matching entities.
+pub fn (mut p Populated[Q]) count() int {
+	return p.q.count()
+}
+
 // init_param records the access of the underlying query.
 pub fn (mut p Populated[Q]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	p.q.init_param(mut w, mut meta, field)!

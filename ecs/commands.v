@@ -61,7 +61,17 @@ pub fn (mut q CommandQueue) apply(mut w World) {
 	cmds := q.cmds.clone()
 	q.cmds.clear()
 	for cmd in cmds {
-		w.apply_command(cmd) or { default_command_error_handler(err, cmd.name) }
+		w.apply_command(cmd) or {
+			if w.contains_resource[FallbackErrorHandler]() {
+				h := w.resource[FallbackErrorHandler]().handler
+				h(err, ErrorContext{
+					kind: .command
+					name: cmd.name
+				})
+			} else {
+				default_command_error_handler(err, cmd.name)
+			}
+		}
 	}
 }
 

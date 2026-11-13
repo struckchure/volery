@@ -309,9 +309,12 @@ pub fn (d DespawnOnEnter[S]) scoped_state() S {
 
 fn despawn_scoped[S, D](mut w ecs.World, s S) {
 	mut doomed := []ecs.Entity{}
-	for it in w.entities_with[D]() {
-		if it.component.scoped_state() == s {
-			doomed << it.entity
+	id := w.register_component[D]()
+	for e in w.entities_with_id(id) {
+		p := w.get_by_id(e, id) or { continue }
+		d := unsafe { &D(p) }
+		if d.scoped_state() == s {
+			doomed << e
 		}
 	}
 	for e in doomed {

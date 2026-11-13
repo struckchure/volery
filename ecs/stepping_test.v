@@ -49,7 +49,7 @@ fn test_stepping() {
 	s.add_systems(chain([IntoSystemConfigs(system(StepA{})), system(StepB{}), system(StepC{})]))
 	mut st := Stepping.new()
 	st.add_schedule(label).enable()
-	w.insert_resource(st)
+	w.set_stepping(st)
 	// Enabled, no action: nothing runs.
 	assert step_frame_run(mut w, mut s) == []
 	w.stepping().step_frame()

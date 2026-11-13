@@ -88,8 +88,8 @@ Ordered; each lands with its core tests. Others go to `benchmark.md` → Deferre
 - [x] **T10 — state**.
 - [x] **T11 — transform**.
 - [x] **T12 — time-ecs and diagnostic**: `on_timer` conditions, delayed commands, diagnostics plugins, `FrameCountPlugin` move, memory diagnostic.
-- [ ] **T13 — acceptance examples** (§6).
-- [ ] **T14 — stress test, benchmarks, deferred tests** (batched; CI), report, roadmap update.
+- [x] **T13 — acceptance examples** (§6).
+- [x] **T14 — stress test, benchmarks, deferred tests** (batched; CI), report, roadmap update.
 
 ## 6. Acceptance
 
@@ -123,3 +123,13 @@ Examples: `ecs/observers`, `ecs/component_hooks`, `ecs/relationships`, `ecs/hier
 | V generic bugs across modules (Phase 2 found seven) | Thin shims, builtin accessors by id |
 | Data races in the executor | Access checker, stress test |
 | Scope too large for the session budget | Core tests only; the rest deferred to CI via `benchmark.md` |
+
+## Results (2026-11-13)
+
+- **E1 — features: met.** Every module of §2 is implemented with its core tests: `tasks/`, `ecs/` (executor, conditions, system extras, stepping, lifecycle, observers, entity access, relationships, query extras), `state/`, `transform/`, `time/` (conditions, delayed commands), `diagnostic/`.
+- **E2 — examples: met.** The 24 examples run and are checked against `.out` files by `examples-run` (single-threaded for deterministic output). They are Volery adaptations, as agreed: headless, frame-limited, printing instead of drawing. Bevy's `examples/time/` live in `examples/timing/`, because a directory named `time` under `examples/` shadows vlib's `time` for every example program.
+- **E3 — exit criterion: deferred to CI** (stress test under `-prod`, `-d volery_access_check`), tracked in [`benchmark.md`](../../benchmark.md).
+- **E4 — deferred tests and benchmarks:** listed in `benchmark.md`, to run in CI.
+- **E5 — checks: met** on macOS.
+
+Divergences found while building, all recorded in module comments and `benchmark.md`: required components come from a `required()` method; relationships pair by methods; stepping lives in a `World` field (`set_stepping`) rather than a resource; `InitState[S]` as a plugin hits a V generic bug from `main`, so programs call `state.insert_state`; delayed-command deadlines start one frame later; `FrameCount` stays in `app`. Seven more pinned-V bugs are in `spikes/v_capabilities/README.md`.
