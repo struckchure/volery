@@ -277,7 +277,7 @@ The pins stay unless a Phase 5 task needs a newer sokol; a re-pin is its own tas
 Ordered; each lands with its tests. Parts too big for one session get letter suffixes in the plan. Tasks T2–T5 (window and input) and T6–T9 (render data) can run in parallel.
 
 - [ ] **T1 — Inventory and examples**: classify every `#[test]` in the crates of §2 (Phase 5 / later phase / not applicable, with a reason); check the §6 examples against `.ref/bevy/examples` and list the shaders and assets each needs; fix the gate counts.
-- [ ] **T2 — Window**: `Window`, `CursorOptions`, cursor icons, messages, `WindowPlugin`, exit conditions, `SurfaceHandles`; `window.rs` tests.
+- [x] **T2 — Window**: `Window`, `CursorOptions`, cursor icons, messages, `WindowPlugin`, exit conditions, `SurfaceHandles`; `window.rs` tests.
 - [x] **T3 — Input**: `ButtonInput` (bitsets), `Axis`, keyboard (codes, logical keys, focus loss), mouse (buttons, motion, wheel units, accumulation), touch, gestures, conditions, `InputPlugin`; the 32 tests.
 - [ ] **T4 — SDL backend**: `SdlPlugin` runner, event buffering and conversion (keys, mouse, touch, window, IME, drag and drop), `SdlSettings` and update modes, window creation and component → OS sync, cursor grab and icons, modifier reconciliation; the `state.rs` tests as backend-independent message-pipeline tests.
 - [ ] **T5 — Input examples**: `window/clear_color` (clear only), `window/window_settings`, the keyboard, mouse and touch examples, `app/drag_and_drop`, with scripted input and `.out` files. Checkpoint A.
