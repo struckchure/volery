@@ -31,6 +31,9 @@ pub:
 	remove fn (mut w World, e Entity) ! @[required]
 	// map_entities rewrites the `Entity` fields of `e`'s component.
 	map_entities fn (mut w World, e Entity, mapper &EntityMapper) @[required]
+	// insert_resource and get_resource are set for resources.
+	insert_resource ?fn (mut w World, v reflect.Value) !
+	get_resource    ?fn (w &World) ?reflect.Value
 	// is_resource is true for types registered as resources.
 	is_resource bool
 }
@@ -87,6 +90,14 @@ pub fn (mut w World) register_reflect_resource[T]() &reflect.TypeRegistration {
 		mut c := unsafe { rc }
 		unsafe {
 			c.is_resource = true
+			c.insert_resource = fn [T](mut w World, v reflect.Value) ! {
+				val := reflect.from_value[T](v)!
+				w.insert_resource(val)
+			}
+			c.get_resource = fn [T](w &World) ?reflect.Value {
+				p := w.get_resource[T]()?
+				return reflect.to_value(p)
+			}
 		}
 	}
 	return reg
@@ -124,4 +135,26 @@ pub fn (e Entity) to_ron() reflect.Value {
 // from_ron reads an entity from its bits.
 pub fn (mut e Entity) from_ron(v reflect.Value) ! {
 	e = Entity.from_bits(v.text.u64())
+}
+
+// type_registry_ptr_get returns the registry, or nil before any
+// registration (read-only access for scene extraction).
+pub fn (w &World) type_registry_ptr_get() &reflect.TypeRegistry {
+	return w.type_registry_ptr
+}
+
+// is_resource_entity reports whether `e` holds a resource.
+pub fn (w &World) is_resource_entity(e Entity) bool {
+	return w.get_by_id(e, w.is_resource) != none
+}
+
+// all_entities returns every spawned entity, in archetype order.
+pub fn (w &World) all_entities() []Entity {
+	mut out := []Entity{}
+	for a in w.archetypes.all() {
+		for ae in a.entities() {
+			out << ae.entity
+		}
+	}
+	return out
 }

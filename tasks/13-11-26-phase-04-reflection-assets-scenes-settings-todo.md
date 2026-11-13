@@ -13,7 +13,7 @@ Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases
 - [x] **T9 — hot reload (polling, `-live`) and saving.**
 - [x] **T10 — image asset.**
 - [x] **T11 — decoders.**
-- [ ] **T12 — world serialization.**
+- [x] **T12 — world serialization.**
 - [ ] **T13 — settings.**
 - [ ] **T14 — round-trip gate.**
 - [ ] **T15 — acceptance examples.**

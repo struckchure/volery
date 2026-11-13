@@ -98,3 +98,5 @@ Tests skipped locally because they don't block implementation. Each row names th
 | EXR decoder | 4 | Large format; deferred until a scene needs it | deferred |
 | Decoder parity fixtures (PNG suite, JPEG ±1 vs Bevy) and decoder benchmarks vs `stbi` | 4 | vlib's pure-V PNG / JPEG / BMP decoders used as is | deferred |
 | `DynamicTextureAtlasBuilder`, `TextureAtlasBuilder`, image conversion tests | 4 | Grid layouts ported | deferred |
+| `bevy_world_serialization` (39) beyond layout, round trip, mapping and unregistered-type errors: `WorldAsset` (whole-world copy), spawner despawn / hot-respawn / parent-despawned cases, two-frame debounce, `WorldAssetRoot` | 4 | `DynamicWorld` + `DynamicWorldRoot` spawner ported | deferred |
+| One archetype move per scene entity (spec §3.5) | 4 | Components inserted one by one for now | deferred |

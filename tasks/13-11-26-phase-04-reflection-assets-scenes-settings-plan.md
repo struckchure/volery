@@ -9,6 +9,6 @@ Development speed first: build in the spec's order (reflect → ecs bridge → a
 
 ## Task list
 
-- [x] T1 inventory · [x] T2 spikes · [x] T3 registry · [x] T4 RON · [x] T5 access · [x] T6 serde + ECS bridge · [x] T7 assets core · [x] T8 server · [x] T9 hot reload + saving · [x] T10 image · [x] T11 decoders · [ ] T12 world serialization · [ ] T13 settings · [ ] T14 round trip · [ ] T15 examples · [ ] T16 report
+- [x] T1 inventory · [x] T2 spikes · [x] T3 registry · [x] T4 RON · [x] T5 access · [x] T6 serde + ECS bridge · [x] T7 assets core · [x] T8 server · [x] T9 hot reload + saving · [x] T10 image · [x] T11 decoders · [x] T12 world serialization · [ ] T13 settings · [ ] T14 round trip · [ ] T15 examples · [ ] T16 report
 
 Checkpoints: after T6, after T10, at the end.
