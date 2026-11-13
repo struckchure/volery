@@ -123,6 +123,15 @@ pub fn (mut p TrackedRenderPass) set_render_pipeline(pip sg.Pipeline) {
 	p.stats.pipelines++
 	// sokol needs bindings and uniforms again after a pipeline change.
 	p.bindings_valid = false
+	// Vertex and index buffers are the item's, set after its pipeline:
+	// sokol rejects an index buffer for a non-indexed pipeline
+	// (VALIDATE_ABND_EXPECTED_NO_IBUF) and extra vertex buffers.
+	p.pending.index_buffer = sg.Buffer{}
+	p.pending.index_buffer_offset = 0
+	for i in 0 .. p.pending.vertex_buffers.len {
+		p.pending.vertex_buffers[i] = sg.Buffer{}
+		p.pending.vertex_buffer_offsets[i] = 0
+	}
 	for mut u in p.uniforms {
 		u.valid = false
 	}
