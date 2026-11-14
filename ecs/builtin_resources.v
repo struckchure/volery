@@ -41,7 +41,9 @@ pub fn (mut w World) message_registry() &MessageRegistry {
 // get_message_registry returns the world's `MessageRegistry`, if it
 // exists.
 pub fn (w &World) get_message_registry() ?&MessageRegistry {
-	id := w.components.component_id[MessageRegistry]()?
+	// Keep this built-in accessor nongeneric: the pinned compiler can omit
+	// the component_id[MessageRegistry] C instance across module boundaries.
+	id := w.components.by_type[typeof[MessageRegistry]().idx] or { return none }
 	p := w.resource_ptr_by_id(id)?
 	return unsafe { &MessageRegistry(p) }
 }

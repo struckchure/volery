@@ -6,3 +6,7 @@
 *.vsh linguist-language=V
 v.mod linguist-language=V
 .vdocignore linguist-language=ignore
+
+# Preserve reviewed patch context and upstream fixture bytes verbatim.
+tools/compiler-patches/*.patch -whitespace
+assets/fixtures/khronos/Triangle/Triangle.gltf -whitespace

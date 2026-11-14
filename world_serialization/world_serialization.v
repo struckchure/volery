@@ -261,7 +261,7 @@ pub fn (l &DynamicWorldLoader) load(bytes []u8, _ &SceneSettings, mut _ asset.Lo
 // (Bevy's `DynamicWorldRoot`).
 pub struct DynamicWorldRoot {
 pub:
-	handle asset.Handle[DynamicWorld]
+	handle asset.Handle[world_serialization.DynamicWorld]
 }
 
 // WorldInstanceReady is triggered on the root entity once its scene is
@@ -272,7 +272,11 @@ pub:
 }
 
 // WorldInstance marks a root whose scene was spawned.
-pub struct WorldInstance {}
+pub struct WorldInstance {
+pub:
+	// Top-level entities created beneath a WorldAssetRoot.
+	entities []ecs.Entity
+}
 
 // WorldSerializationPlugin registers the scene asset, its loader and the
 // spawner (Bevy's `WorldSerializationPlugin`).
@@ -280,9 +284,12 @@ pub struct WorldSerializationPlugin {}
 
 // build registers the asset type, loader and spawner.
 pub fn (p WorldSerializationPlugin) build(mut a app.App) {
+	a.insert_resource(WorldAssetDiagnostics{})
 	asset.init_asset[DynamicWorld](mut a)
+	asset.init_asset[WorldAsset](mut a)
 	asset.register_loader[DynamicWorldLoader, DynamicWorld, SceneSettings](mut a, DynamicWorldLoader{})
 	a.add_systems(app.spawn_scene, ecs.system(SpawnDynamicWorlds{}))
+	a.add_systems(app.spawn_scene, ecs.system(SpawnWorldAssets{}))
 }
 
 // SpawnDynamicWorlds spawns loaded scenes under their roots, re-queuing
@@ -298,6 +305,10 @@ fn (mut s SpawnDynamicWorlds) run() ! {
 	inst_id := w.register_component[WorldInstance]()
 	scenes := w.resource[asset.Assets[DynamicWorld]]()
 	for e in w.entities_with_id(root_id) {
+		if _ := w.get[WorldAssetRoot](e) {
+			set_world_asset_error(mut w, e.to_bits(), 'WorldAssetRoot and DynamicWorldRoot are mutually exclusive')
+			continue
+		}
 		if _ := w.get_by_id(e, inst_id) {
 			continue
 		}

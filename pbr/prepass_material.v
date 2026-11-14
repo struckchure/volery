@@ -1,0 +1,150 @@
+module pbr
+
+import volery.math
+import volery.mesh
+import volery.render
+import volery.shader
+
+struct PrepassVertexUniform {
+	clip_from_local   [16]f32
+	world_from_local  [16]f32
+	normal_from_local [16]f32
+	options           [4]f32
+}
+
+struct PrepassMaterialUniform {
+	base           [4]f32
+	flags          [4]f32
+	uv_rows        [4][4]f32
+	normal_options [4]f32
+}
+
+fn prepass_material_uniform(m &StandardMaterial, normal bool) PrepassMaterialUniform {
+	c := m.base_color.to_linear()
+	mut rows := [4][4]f32{}
+	for i, texture in [m.base_color_texture, m.normal_map_texture] {
+		mut transform := m.uv_transform
+		mut channel := UvChannel.uv0
+		mut present := false
+		if t := texture {
+			transform = transform * t.transform
+			channel = t.channel
+			present = true
+		}
+		tr := transform.to_cols_array()
+		rows[i * 2] = [tr[0], tr[2], tr[4], f32(channel)]!
+		rows[i * 2 + 1] = [tr[1], tr[3], tr[5],
+			if present && (i == 0 || normal) { f32(1) } else { f32(0) }]!
+	}
+	return PrepassMaterialUniform{
+		base:           [c.red, c.green, c.blue, c.alpha]!
+		flags:          [f32(m.alpha_mode), m.alpha_cutoff,
+			if m.double_sided { f32(1) } else { f32(0) }, 0]!
+		uv_rows:        rows
+		normal_options: [m.normal_map_scale, if m.flip_normal_map_y { f32(-1) } else { f32(1) },
+			0, 0]!
+	}
+}
+
+fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView) !PrepassVertexUniform {
+	transform := draw.world_from_local
+	if !transform.is_finite() || transform.matrix3.determinant() == 0 {
+		return error('prepass: finite invertible mesh transform required')
+	}
+	world := math.mat4_from_affine3a(transform)
+	clip := view.clip_from_view * view.world_from_view.inverse()
+	if !clip.is_finite() { return error('prepass: finite view projection required') }
+	return PrepassVertexUniform{
+		clip_from_local:   (clip * world).to_cols_array()
+		world_from_local:  world.to_cols_array()
+		normal_from_local: world.inverse().transpose().to_cols_array()
+		options:           [
+			if transform.matrix3.determinant() < 0 { f32(-1) } else { f32(1) },
+			0,
+			0,
+			0,
+		]!
+	}
+}
+
+fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal bool) !render.RenderPipelineDescriptor {
+	mut attributes := [mesh.attribute_position.at_shader_location(0)]
+	mut defs := []shader.ShaderDefVal{}
+	if normal {
+		if !gpu.layout.contains(mesh.attribute_normal.id) {
+			return error('prepass: normal output requires NORMAL')
+		}
+		attributes << mesh.attribute_normal.at_shader_location(u32(attributes.len))
+		defs << shader.def_bool('NORMAL_PREPASS', true)
+		if draw.material.normal_map_texture != none && !gpu.layout.contains(mesh.attribute_tangent.id) {
+			return error('prepass: normal map requires TANGENT')
+		}
+	}
+	for attribute in [mesh.attribute_uv_0, mesh.attribute_uv_1, mesh.attribute_color,
+		mesh.attribute_tangent] {
+		if attribute.id == mesh.attribute_tangent.id && !normal { continue }
+		if gpu.layout.contains(attribute.id) {
+			attributes << attribute.at_shader_location(u32(attributes.len))
+			name := if attribute.id == mesh.attribute_uv_0.id {
+				'VERTEX_UVS_A'
+			} else if attribute.id == mesh.attribute_uv_1.id {
+				'VERTEX_UVS_B'
+			} else if attribute.id == mesh.attribute_color.id {
+				'VERTEX_COLORS'
+			} else {
+				'VERTEX_TANGENTS'
+			}
+			defs << shader.def_bool(name, true)
+		}
+	}
+	for i, slot in [draw.material.base_color_texture, draw.material.normal_map_texture] {
+		if i == 0 && !draw.material.alpha_mode.may_discard(1) { continue }
+		if i == 1 && !normal { continue }
+		if texture := slot {
+			id := if texture.channel == .uv1 {
+				mesh.attribute_uv_1.id
+			} else {
+				mesh.attribute_uv_0.id
+			}
+			if !gpu.layout.contains(id) {
+				return error('prepass: texture requires selected UV attribute')
+			}
+		}
+	}
+	bias := draw.material.depth_bias
+	if !math.Vec2{bias, 0}.is_finite() {
+		return error('prepass: finite material depth bias required')
+	}
+	cull := match draw.material.cull_mode {
+		.back { ?render.Face(.back) }
+		.front { ?render.Face(.front) }
+		.none { none }
+	}
+	return render.RenderPipelineDescriptor{
+		label:         'mesh_prepass'
+		shader_module: 'pbr::render::prepass'
+		shader_defs:   defs
+		vertex:        render.VertexState{ buffers: [gpu.layout.get_layout(attributes)!] }
+		primitive:     render.PrimitiveState{
+			topology:     gpu.topology
+			index_format: if _ := gpu.index_buffer {
+				?mesh.IndexFormat(gpu.index_format)
+			} else {
+				none
+			}
+			front_face:   if draw.world_from_local.matrix3.determinant() < 0 { .cw } else { .ccw }
+			cull_mode:    cull
+		}
+		depth_stencil: render.DepthStencilState{
+			format:              .depth32_float
+			depth_write_enabled: true
+			depth_compare:       .greater_equal
+			bias:                render.DepthBiasState{ constant_f32: bias }
+		}
+		fragment:      if normal {
+			?render.FragmentState(render.FragmentState{ targets: [render.ColorTargetState{ format: .rgba16_float }] })
+		} else {
+			none
+		}
+	}
+}

@@ -25,7 +25,7 @@ V_MACOS_V3_NO_FALLBACK=1 v -W -d volery_scalar_math test color   # pure-V sqrt/p
 | `range.v` | `ColorRange[T]` (Bevy's `ColorRange` for `Range<T>`) |
 | `gradient.v` | `ColorCurve[T]`, a `curve.Curve[T]` through evenly spaced colours on `curve.EvenCore`, and `EvenCoreError` (an alias of `curve.EvenCoreError`) |
 | `primaries.v` | `Chromaticity`, `RgbPrimaries` (BT.709, BT.2020, Display P3, ACEScg) and `matrix_to` |
-| `test_colors.v` | Bevy's `test_colors.rs` fixture (test builds only) and `assert_approx_eq` |
+| `reference_colors.v` | Bevy's `test_colors.rs` fixture (test builds only) and `assert_approx_eq` |
 | `palettes/basic/` | `volery.color.palettes.basic`: Bevy's 16 CSS1 colours (`basic.red`, …) |
 | `palettes/css/` | `volery.color.palettes.css`: Bevy's 132 CSS4 / X11 colours, plus the 15 `basic` colours css.rs re-exports |
 | `palettes/tailwind/` | `volery.color.palettes.tailwind`: Bevy's 242 Tailwind 3.4.1 colours (`tailwind.amber_50`, …) |
@@ -75,7 +75,7 @@ Bevy 0.20 `bevy_color/src/srgba.rs`, `linear_rgba.rs`, `hsla.rs`, `hsva.rs`, `hw
 
 - **API coverage:** every public item of the six types: constructors, constants, `with_*`, `Luminance`, `Mix`, `Gray`, `Alpha`, `Hue`, `Saturation`, `EuclideanDistance`, `ColorToComponents`, `ColorToPacked`, the component-wise vector space, `StableInterpolate`, the `From` conversions among these six, `Srgba::hex` / `to_hex` / `rgb_u8` / `rgba_u8` / `gamma_function(_inverse)`, `LinearRgba::as_u32`, `Hsla::sequential_dispersed`, `HexColorError`.
 - **Hex:** `srgba_hex` returns `!Srgba` with a `HexColorError` whose `kind` is `.parse`, `.length` or `.char`, and whose `msg()` is Bevy's message. It reproduces Rust's `from_str_radix`, so a leading `+` is accepted (`"+ff"`) as in Bevy. `.char` exists for parity; neither Bevy nor `srgba_hex` produces it.
-- **Fixture:** `test_colors.v` is `test_colors.rs` converted by script, values verbatim, 20 colours. It compiles to an empty list outside test builds (`$if test`), as Bevy's is `#[cfg(test)]`.
+- **Fixture:** `reference_colors.v` is `test_colors.rs` converted by script, values verbatim, 20 colours. It compiles to an empty list outside test builds (`$if test`), as Bevy's is `#[cfg(test)]`. The filename avoids V's reserved `test_` prefix for a non-test module.
 - **Tests:** Bevy's 19 for these files, with the same names (prefixed `hsla_` / `hsva_` / `hwba_` where three files' tests share `hsx_test.v`) and cited lines:
 
   | Bevy file | Tests | V file |

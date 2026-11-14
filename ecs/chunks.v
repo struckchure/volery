@@ -33,6 +33,9 @@ mut:
 pub fn (c &Chunk) column[K]() []K {
 	id := c.world.components.component_id[K]() or { return []K{} }
 	col := c.table.get_column(id) or { return []K{} }
+	for entity in c.entities {
+		c.world.mark_reference_write(entity, id)
+	}
 	return array_view[K](col.data, c.len)
 }
 

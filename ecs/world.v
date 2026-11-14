@@ -26,10 +26,11 @@ mut:
 	command_queue &CommandQueue = &CommandQueue{}
 	// hook_queue holds commands from hooks and observers, applied when the
 	// world operation that ran them ends.
-	hook_queue &CommandQueue = &CommandQueue{}
-	flushing   bool
-	removed    RemovedTracker
-	observers  Observers
+	hook_queue       &CommandQueue = &CommandQueue{}
+	flushing         bool
+	removed          RemovedTracker
+	observers        Observers
+	reference_writes &ReferenceWrites = &ReferenceWrites{}
 	// type_registry_ptr is the world's reflection registry
 	// (reflect_bridge.v).
 	type_registry_ptr &reflect.TypeRegistry = unsafe { nil }
@@ -321,6 +322,23 @@ pub fn (mut w World) insert[K](e Entity, b K) ! {
 	w.insert_parts(e, info, &b)!
 }
 
+// insert_by_id adds or replaces exactly one already registered component.
+// The non-null value must point to a live value of that component's type,
+// outside ECS storage, for the duration of this call. Bundle-marked component
+// types are not flattened. Requirements, hooks, claims and ticks follow insert.
+// Invalid ids, null values and entities that are not spawned return errors.
+pub fn (mut w World) insert_by_id(e Entity, id ComponentId, value voidptr) ! {
+	if u64(id) >= u64(w.components.infos.len) {
+		return EcsError{ message: 'insert_by_id requires a registered component id' }
+	}
+	if isnil(value) {
+		return EcsError{ message: 'insert_by_id requires a non-null component value' }
+	}
+	w.entities.get_spawned(e)!
+	info := w.component_bundle_info(id)
+	w.insert_parts(e, info, value)!
+}
+
 // insert_parts is the non-generic body of `insert`.
 fn (mut w World) insert_parts(e Entity, info &BundleInfo, src voidptr) ! {
 	w.insert_parts_mode(e, info, src, .replace)!
@@ -329,21 +347,31 @@ fn (mut w World) insert_parts(e Entity, info &BundleInfo, src voidptr) ! {
 // insert_parts_mode inserts a bundle; with `.keep`, components `e` already
 // has are left untouched (Bevy's `InsertMode::Keep`).
 fn (mut w World) insert_parts_mode(e Entity, info &BundleInfo, src voidptr, mode InsertMode) ! {
-	loc := w.entities.get_spawned(e)!
-	from := w.archetypes.get(loc.archetype_id)
-	fresh := info.parts.map(!from.contains(it.id))
+	w.entities.get_spawned(e)!
 	if mode != .keep {
-		mut replaced := []ComponentId{}
-		for i, p in info.parts {
-			if !fresh[i] {
-				replaced << p.id
+		mut discarded := []ComponentId{}
+		for {
+			loc := w.entities.get_spawned(e)!
+			from := w.archetypes.get(loc.archetype_id)
+			mut replaced := []ComponentId{}
+			for p in info.parts {
+				if from.contains(p.id) && !discarded.contains(p.id) {
+					replaced << p.id
+				}
 			}
-		}
-		if replaced.len > 0 {
+			if replaced.len == 0 {
+				break
+			}
+			discarded << replaced
 			w.lifecycle(.discard, e, replaced)
 		}
+		// A callback may have reinserted an already discarded component.
+		w.release_component_claims(e, info.sorted)
 	}
-	to := w.insert_target(loc.archetype_id, info)
+	current := w.entities.get_spawned(e)!
+	from := w.archetypes.get(current.archetype_id)
+	fresh := info.parts.map(!from.contains(it.id))
+	to := w.insert_target(current.archetype_id, info)
 	w.move_entity(e, to)
 	if mode == .keep {
 		mut parts := []BundlePart{}
@@ -378,8 +406,11 @@ fn (mut w World) remove_parts(e Entity, info &BundleInfo) ! {
 	if present.len > 0 {
 		w.on_removing(e, present, false)
 	}
+	w.reconcile_removing(e, present, info.sorted, false)!
+	current := w.entities.get_spawned(e)!
+	w.release_component_claims(e, info.sorted)
 	marker := w.resource_marker(e, info.sorted)
-	to := w.remove_target(loc.archetype_id, info)
+	to := w.remove_target(current.archetype_id, info)
 	w.move_entity(e, to)
 	if m := marker {
 		w.apply_is_resource_rules(e, false, m)
@@ -397,8 +428,11 @@ fn (mut w World) remove_ids(e Entity, ids []ComponentId) ! {
 	if present.len > 0 {
 		w.on_removing(e, present, false)
 	}
+	w.reconcile_removing(e, present, sorted, false)!
+	current := w.entities.get_spawned(e)!
+	w.release_component_claims(e, sorted)
 	marker := w.resource_marker(e, sorted)
-	mut keep := w.archetypes.get(loc.archetype_id).components.clone()
+	mut keep := w.archetypes.get(current.archetype_id).components.clone()
 	sorted_remove(mut keep, sorted)
 	to := w.archetypes.get_id_or_insert(keep, &w.components, mut w.tables)
 	w.move_entity(e, to)
@@ -457,7 +491,15 @@ pub fn (mut w World) get_mut[K](e Entity) ?Mut[K] {
 	}
 	p := w.get_by_id(e, id)?
 	added, changed := w.tick_ptrs(e, id)?
-	return Mut.new[K](unsafe { &K(p) }, added, changed, w.last_change_tick, w.change_tick)
+	mut value := Mut.new[K](unsafe { &K(p) }, added, changed, w.last_change_tick, w.change_tick)
+	if w.components.infos[id].references != none {
+		value.reference_write = ReferenceWriteAccess{
+			writes: w.reference_writes
+			entity: e
+			id:     id
+		}
+	}
+	return value
 }
 
 // tick_ptrs returns pointers to `e`'s ticks for component `id`.
@@ -484,12 +526,17 @@ pub fn (w &World) get_by_id(e Entity, id ComponentId) ?voidptr {
 	return set.get(e)
 }
 
-// get_mut_by_id is `get_by_id` for writing; it marks the component changed.
+// get_mut_by_id is `get_by_id` for writing; immutable components return none.
+// Accepted writes mark the component changed, as the typed mutable accessor does.
 pub fn (mut w World) get_mut_by_id(e Entity, id ComponentId) ?voidptr {
 	loc := w.entities.get_spawned(e) or { return none }
 	if !w.archetypes.get(loc.archetype_id).contains(id) {
 		return none
 	}
+	if w.components.infos[id].immutable {
+		return none
+	}
+	w.mark_reference_write(e, id)
 	mut table := w.tables.get_mut(loc.table_id)
 	col := table.column_index(id)
 	if col >= 0 {
@@ -537,9 +584,11 @@ pub fn (mut w World) try_despawn_no_free(e Entity) ! {
 	if ids.len > 0 {
 		w.on_removing(e, ids, true)
 	}
+	w.reconcile_removing(e, ids, [], true)!
 	// Hooks and observers may have changed `e`'s location (inserts through
 	// the world); read it again.
 	loc := w.entities.get_spawned(e)!
+	w.release_component_claims(e, w.archetypes.get(loc.archetype_id).components.clone())
 	if marker := w.resource_marker(e, [w.is_resource]) {
 		log.warn('Resource entities are not supposed to be despawned.')
 		if w.resource_entities[marker.component_id] or { entity_placeholder } == e {
@@ -566,6 +615,18 @@ pub fn (mut w World) try_despawn_no_free(e Entity) ! {
 // clear_entities despawns every entity, resource entities included (so
 // resources, `DefaultQueryFilters` among them, are gone afterwards).
 pub fn (mut w World) clear_entities() {
+	mut writes := w.reference_writes
+	writes.take()
+	w.detach_reference_sources()
+	// Bulk clear bypasses lifecycle hooks, but still releases ownership.
+	for mut info in w.components.infos {
+		for _, claims in info.reference_claims {
+			for claim in claims {
+				claim.release()
+			}
+		}
+		info.reference_claims.clear()
+	}
 	w.resource_entities.clear()
 	w.tables.clear()
 	w.sparse_sets.clear_entities()

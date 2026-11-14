@@ -82,6 +82,9 @@ pub fn (a &App) world() &ecs.World {
 }
 
 // world_mut returns the app's world for changes.
+// Bind it before mutation (`mut w := a.world_mut(); w.spawn(...)`). On the
+// pinned compiler, chaining a mutable World method onto this call copies the
+// World header, sharing maps but losing array-header updates.
 pub fn (mut a App) world_mut() &ecs.World {
 	return a.s.world
 }

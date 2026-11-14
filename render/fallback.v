@@ -40,6 +40,15 @@ pub fn FallbackImage.new(pixel []u8) !FallbackImage {
 	}
 }
 
+// destroy releases the fallback textures and their shared sampler.
+pub fn (f &FallbackImage) destroy() {
+	f.d2.destroy()
+	f.d2_array.destroy()
+	f.cube.destroy()
+	f.d3.destroy()
+	f.sampler.destroy()
+}
+
 // texture returns the fallback of dimension `d`.
 pub fn (f &FallbackImage) texture(d TextureDimension) Texture {
 	return match d {

@@ -20,7 +20,9 @@ w.spawn(render.Screenshot{path: 'shot.png'}) // next frame saved as PNG
 |---|---|
 | `render.v` | `RenderPlugin`, the render sub-app and `Render` schedule with Bevy's `RenderSystems` sets, `RenderContext` (the render world's state, a heap object), `RenderDevice` set up from a window's surface (Metal, D3D11, GL), window extraction, `PresentWindows` |
 | `view.v` | Camera extraction into `ExtractedView` (order, Core2d / Core3d, viewport, clear colour, `Msaa`, `Hdr`, output mode, tonemapping, target format), `ViewUniform` |
-| `view_target.v` | The camera driver: main textures shared by cameras with equal formats (first-use clear), MSAA resolve, tonemapping of HDR textures, upscaling blit per `CameraOutputMode`, image render targets |
+| `view_target.v` | The camera driver: ordered compatible camera batches, scene-color load across batch boundaries, MSAA resolve, canonical tone pass, viewport-scissored output/clears and image targets |
+| `view_hooks.v` | Outside-pass preparation, ordered background/scene/overlay draws and resolved-color batch postprocessing before/after tonemapping |
+| `lifecycle.v` | Pre-device cleanup, neutral window-surface teardown callbacks, resource release and reopen |
 | `tonemapping.v` | `Tonemapping` (all of Bevy's methods), `DebandDither`, `ColorGrading`, the embedded 3D LUTs (`assets/luts`, decoded once by `tools/luts.vsh`), the tonemapping pass, defs for tonemapping in mesh shaders |
 | `screenshot.v` | `Screenshot`: the composited window drawn into an RGBA8 texture, read back after commit, saved as PNG |
 | `resource.v` | `GpuBuffer` (immutable or transient), `TextureFormat`, `Texture` with sampling, attachment and resolve views, `Sampler` |
@@ -42,6 +44,41 @@ Each Bevy bind group owns a fixed range of every sokol slot kind, so a binding's
 | Samplers (12) | 0–5 (LUT sampler at 5) | — | 6–11 | — |
 
 Phase 7's full view group (about 48 bindings in Bevy) does not fit in 16 views; packing it is a Phase 7 design task.
+
+The concrete physical shader specializes that map without changing generic
+Phase 5 material slots:
+
+| Resource | Uniform block | View / sampler |
+|---|---|---|
+| Shared view bytes | Vertex 0, fragment mirror 7 | — |
+| Globals / mesh instances | 1 / 2 | Mesh storage 16 when supported |
+| Standard material | Fragment 3 | Material images 20–31 |
+| Combined directional/local shadow array | Fragment 4 | 1 / 1 |
+| Twelve-layer diffuse/specular environment | Fragment 5 | 2 / 2 |
+| Physical lights and CPU cluster masks | Fragment 6 | 0 / 0 |
+| Per-mesh lightmap | Material metadata | 14 / 3 |
+
+Uniform block 7 is a stage mirror of the **same view field source and packed
+bytes**, not another independently maintained view ABI. Dedicated auxiliary
+pass shaders use their own small blocks; they do not bind the full forward
+shader simultaneously.
+
+The complete physical shader has sixteen active sampled images, the GL limit:
+twelve material images, light/cluster table, shadow array, environment array and
+lightmap. Extension maps share the nearest sampler with explicit filtering
+metadata. A PBR/environment plugin opts the context's 3D views into a float
+scene-linear intermediate; canonical camera post-tonemapping therefore does
+not consume a seventeenth in-material LUT image. Generic-only Phase 5 apps keep
+their LDR in-shader tone path and original sampler slots.
+
+Prepared material image bindings retain asset keys and resolve current GPU
+views at draw. They do not own image textures or retain views invalidated by
+reload. Render-target textures have one owner in the context; prepared images
+borrow them, and active-target sampling is rejected as feedback. All resource
+owners release through the cleanup edge before Sokol/native surface shutdown.
+
+These are integration contracts, not a claim that the complete Phase 6–7
+native acceptance matrix has passed. See the dated integration task record.
 
 ## Divergences from Bevy
 

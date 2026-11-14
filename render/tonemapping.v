@@ -473,7 +473,7 @@ pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &Ex
 	variant := shaders.table.get('core_pipeline::tonemapping_frag', shaders.dialect, defs)!
 	mut ub_size := 0
 	for ub in variant.uniform_blocks {
-		if ub.slot == shader.ub_view {
+		if ub.slot == shader.ub_view_fragment {
 			ub_size = ub.size
 		}
 	}
@@ -539,7 +539,7 @@ pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &Ex
 	if ub_size > 0 {
 		data := tonemapping_view_uniform(view, g, ub_size)!
 		r := sg.array_range(data)
-		sg.apply_uniforms(shader.ub_view, &r)
+		sg.apply_uniforms(shader.ub_view_fragment, &r)
 	}
 	sg.draw(0, 3, 1)
 	sg.end_pass()

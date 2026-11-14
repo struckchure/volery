@@ -32,6 +32,9 @@ mut:
 	state    CachedPipelineState
 	pipeline sg.Pipeline
 	error    string
+	// A borrowed raw shader cannot survive device reset. Specializers must
+	// ask their owner for a fresh descriptor, even if numeric handles recycle.
+	device_lost bool
 	// uniform_blocks has a bit per uniform block slot the shader declares
 	// (all bits for a ready `sg.Shader`, whose blocks are unknown).
 	uniform_blocks u8 = 0xff
@@ -210,6 +213,34 @@ fn (mut p CachedPipeline) fail(msg string) {
 	log.error(msg)
 }
 
+// reset_device releases GPU state but preserves ids referenced by specializers.
+// Descriptor-backed pipelines are queued again on the next device.
+pub fn (mut c PipelineCache) reset_device() {
+	c.waiting.clear()
+	for i, mut p in c.pipelines {
+		if p.state == .ok {
+			sg.destroy_pipeline(p.pipeline)
+		}
+		p.pipeline = sg.Pipeline{}
+		p.error = ''
+		if p.descriptor.shader_module == '' && p.descriptor.shader_desc == none {
+			// A caller-owned raw shader belongs to the old device. Never
+			// feed that stale handle to the reopened device.
+			p.state = .err
+			p.error = 'render: caller-owned shader must be recreated after device shutdown'
+			p.device_lost = true
+			c.by_key.delete(p.descriptor.key())
+			continue
+		}
+		p.state = .queued
+		c.waiting << u32(i)
+	}
+	for _, shader in c.shaders {
+		sg.destroy_shader(shader)
+	}
+	c.shaders.clear()
+}
+
 // destroy frees every pipeline and the shaders the cache made.
 pub fn (mut c PipelineCache) destroy() {
 	for p in c.pipelines {
@@ -239,7 +270,9 @@ mut:
 // descriptor the first time.
 pub fn (mut s SpecializedRenderPipelines) specialize[S](mut cache PipelineCache, specializer &S, key u64) !CachedRenderPipelineId {
 	if id := s.cache[key] {
-		return id
+		if !cache.needs_recreation(id) {
+			return id
+		}
 	}
 	d := specializer.specialize(key)!
 	id := cache.queue_render_pipeline(d)
@@ -266,7 +299,9 @@ pub fn (mut s SpecializedMeshPipelines) specialize[S](mut cache PipelineCache, s
 	r := u32(layout_ref)
 	if r in s.cache {
 		if id := s.cache[r][key] {
-			return id
+			if !cache.needs_recreation(id) {
+				return id
+			}
 		}
 	} else {
 		s.cache[r] = map[u64]CachedRenderPipelineId{}
@@ -275,4 +310,8 @@ pub fn (mut s SpecializedMeshPipelines) specialize[S](mut cache PipelineCache, s
 	id := cache.queue_render_pipeline(d)
 	s.cache[r][key] = id
 	return id
+}
+
+fn (c &PipelineCache) needs_recreation(id CachedRenderPipelineId) bool {
+	return int(id) >= c.pipelines.len || c.pipelines[int(id)].device_lost
 }

@@ -108,6 +108,7 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 		multisample:   render.MultisampleState{
 			count:                     k.msaa_samples()
 			alpha_to_coverage_enabled: blend == mesh_key_blend_alpha_to_coverage
+				&& k.msaa_samples() > 1
 		}
 		fragment:      render.FragmentState{
 			targets: [
@@ -156,6 +157,7 @@ pub fn (st &MeshMaterialState) render_mesh_instance(main_entity_bits u64) ?Rende
 // of the phases pbr draws.
 pub fn (st &MeshMaterialState) set_mesh_view_bind_group(mut pass render.TrackedRenderPass) {
 	pass.set_uniforms(shader.ub_view, st.view_uniform)
+	pass.set_uniforms(shader.ub_view_fragment, st.view_uniform)
 	pass.set_uniforms(shader.ub_globals, st.globals_uniform)
 }
 

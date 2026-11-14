@@ -84,9 +84,23 @@ pub fn (s &StencilState) is_enabled() bool {
 // DepthBiasState is the depth bias of a pipeline.
 pub struct DepthBiasState {
 pub:
-	constant    int
-	slope_scale f32
-	clamp       f32
+	constant int
+	// Sokol accepts fractional bias. Preserve the integer API for existing
+	// clients, but let physical materials author an exact finite f32 override.
+	constant_f32 ?f32
+	slope_scale  f32
+	clamp        f32
+}
+
+// effective_constant resolves the optional fractional override or legacy integer.
+pub fn (bias &DepthBiasState) effective_constant() f32 {
+	return bias.constant_f32 or { f32(bias.constant) }
+}
+
+// key preserves the exact GPU bias values in pipeline cache identity.
+pub fn (bias &DepthBiasState) key() string {
+	constant := bias.effective_constant()
+	return '${f32_bits(if constant == 0 { f32(0) } else { constant })}:${f32_bits(bias.slope_scale)}:${f32_bits(bias.clamp)}'
 }
 
 // DepthStencilState is the depth and stencil state (wgpu's
@@ -259,7 +273,8 @@ pub fn (d &RenderPipelineDescriptor) key() string {
 		b.write_string(':c${int(c)}')
 	}
 	if ds := d.depth_stencil {
-		b.write_string('|d${ds}')
+		b.write_string('|d${int(ds.format)}:${ds.depth_write_enabled}:${int(ds.depth_compare)}:${ds.stencil}')
+		b.write_string('|bias${ds.bias.key()}')
 	}
 	b.write_string('|m${d.multisample.count}:${d.multisample.alpha_to_coverage_enabled}')
 	if f := d.fragment {
@@ -330,7 +345,7 @@ pub fn (d &RenderPipelineDescriptor) to_sg(shader sg.Shader) !sg.PipelineDesc {
 		desc.depth.pixel_format = ds.format.pixel_format()
 		desc.depth.compare = ds.depth_compare.sg()
 		desc.depth.write_enabled = ds.depth_write_enabled
-		desc.depth.bias = f32(ds.bias.constant)
+		desc.depth.bias = ds.bias.effective_constant()
 		desc.depth.bias_slope_scale = ds.bias.slope_scale
 		desc.depth.bias_clamp = ds.bias.clamp
 		s := ds.stencil
@@ -368,6 +383,11 @@ pub fn (d &RenderPipelineDescriptor) to_sg(shader sg.Shader) !sg.PipelineDesc {
 		}
 	} else {
 		desc.color_count = 0
+	}
+	// Sokol defaults a zero count back to one unless the first format is NONE.
+	// This applies both to absent fragment state and an explicitly empty list.
+	if desc.color_count == 0 {
+		desc.colors[0].pixel_format = .none
 	}
 	return desc
 }

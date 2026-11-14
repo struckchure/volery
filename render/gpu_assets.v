@@ -36,7 +36,10 @@ pub fn prepare_mesh(m &mesh.Mesh, mut _ RenderContext) !GpuMesh {
 	if idx := m.indices() {
 		fmt = idx.format
 		count = idx.len()
-		ib = create_buffer_with_data(.index, idx.get_bytes(), 'mesh_index_buffer')!
+		ib = create_buffer_with_data(.index, idx.get_bytes(), 'mesh_index_buffer') or {
+			vb.destroy()
+			return err
+		}
 	}
 	return GpuMesh{
 		vertex_buffer: vb
@@ -56,6 +59,10 @@ pub:
 	sampler Sampler
 	width   int
 	height  int
+	// Render-attachment replacements borrow their texture from image_targets.
+	owns_texture bool = true
+	// Default samplers belong to RenderContext, not the image.
+	owns_sampler bool
 }
 
 // prepare_image uploads an image; images with the default sampler use the
@@ -68,15 +75,22 @@ pub fn prepare_image(img &image.Image, mut ctx RenderContext) !GpuImage {
 		format: TextureFormat.from_image(img.format)
 	}, img.data)!
 	s := if img.sampler.is_default {
-		ctx.default_sampler()!
+		ctx.default_sampler() or {
+			t.destroy()
+			return err
+		}
 	} else {
-		create_sampler(SamplerDescriptor.from_image(img.sampler.descriptor))!
+		create_sampler(SamplerDescriptor.from_image(img.sampler.descriptor)) or {
+			t.destroy()
+			return err
+		}
 	}
 	return GpuImage{
-		texture: t
-		sampler: s
-		width:   int(img.width)
-		height:  int(img.height)
+		texture:      t
+		sampler:      s
+		width:        int(img.width)
+		height:       int(img.height)
+		owns_sampler: !img.sampler.is_default
 	}
 }
 
@@ -88,6 +102,7 @@ pub struct MeshRenderAssetPlugin {}
 pub fn (p MeshRenderAssetPlugin) build(mut a app.App) {
 	a.add_plugins(RenderAssetPlugin[mesh.Mesh, GpuMesh]{
 		prepare: prepare_mesh
+		destroy: destroy_mesh
 	})
 }
 
@@ -99,5 +114,22 @@ pub struct ImageRenderAssetPlugin {}
 pub fn (p ImageRenderAssetPlugin) build(mut a app.App) {
 	a.add_plugins(RenderAssetPlugin[image.Image, GpuImage]{
 		prepare: prepare_image
+		destroy: destroy_image
 	})
+}
+
+fn destroy_mesh(g &GpuMesh) {
+	g.vertex_buffer.destroy()
+	if buffer := g.index_buffer {
+		buffer.destroy()
+	}
+}
+
+fn destroy_image(g &GpuImage) {
+	if g.owns_texture {
+		g.texture.destroy()
+	}
+	if g.owns_sampler {
+		g.sampler.destroy()
+	}
 }

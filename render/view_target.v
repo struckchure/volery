@@ -8,7 +8,7 @@ import volery.sys.sokol_gfx as sg
 // `prepare_view_targets`, `camera_driver` and `upscaling`, T13b). Each
 // view draws into a main texture: rgba8 sRGB, or rgba16 float for `Hdr`
 // cameras, multisampled per `Msaa` and resolved. Views on the same window
-// with the same HDR and MSAA settings share one main texture, which is
+// with compatible output policies and viewports share one main texture, which is
 // cleared only by the first of them each frame (Bevy's `ColorAttachment`
 // first-use clear). Each view clears depth. The upscaling step then blits
 // every main texture onto the window's swapchain, encoding to sRGB there
@@ -41,22 +41,25 @@ mut:
 	depth   Texture
 	cleared bool // cleared by a view this frame
 	format  ViewTargetFormat
-	// output is the output mode of the first view drawing into the
-	// textures; it decides how they are composited.
+	// Every view sharing these textures has the same output policy.
 	output camera.CameraOutputMode
-	// view is the first view drawing into the textures (its tonemapping
-	// applies to HDR textures).
+	// view supplies the common viewport and postprocessing policy.
 	view ExtractedView
-	// tonemapped is the LDR result of the tonemapping pass, composited
-	// instead of the main texture.
-	tonemapped ?Texture
+	// processed is the batch's current resolved color, including tone mapping.
+	processed ?Texture
 }
 
 // sampled returns the texture the upscaling pass samples.
 fn (t &ViewTextures) sampled() Texture {
-	if tm := t.tonemapped {
-		return tm
+	if processed := t.processed {
+		return processed
 	}
+	return t.scene_color()
+}
+
+// scene_color is never a postprocessed output: clear:none cameras load the
+// preceding scene attachment, not a tone-mapped image that would be toned twice.
+fn (t &ViewTextures) scene_color() Texture {
 	if r := t.resolve {
 		return r
 	}
@@ -113,20 +116,21 @@ mut:
 	// shaders by output encoding: [0] writes linear, as Bevy does into
 	// images (sRGB formats encode on store); [1] encodes to sRGB for
 	// windows, whose sokol swapchains are not sRGB formats (Bevy's are).
-	shaders   [2]?sg.Shader
+	shaders   [4]?sg.Shader
 	pipelines map[int]sg.Pipeline
 }
 
-fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState, encode_srgb bool) !sg.Pipeline {
+fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState, encode_srgb bool, samples int, solid bool) !sg.Pipeline {
 	blend_key := if bs := blend { int(bs) + 1 } else { 0 }
 	encode := if encode_srgb { 1 } else { 0 }
-	key := ((int(color) * 1000 + int(depth)) * 8 + blend_key) * 2 + encode
+	mode := encode + if solid { 2 } else { 0 }
+	key := (((int(color) * 1000 + int(depth)) * 8 + blend_key) * 4 + mode) * 16 + samples
 	if p := b.pipelines[key] {
 		return p
 	}
 	shaders := ctx.shaders or { return error('render: no shaders for backend ${ctx.device.backend}') }
 	mut shd := sg.Shader{}
-	if s := b.shaders[encode] {
+	if s := b.shaders[mode] {
 		shd = s
 	} else {
 		defs := if encode == 1 {
@@ -134,14 +138,15 @@ fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth 
 		} else {
 			[]shader.ShaderDefVal{}
 		}
-		shd = shaders.make_shader('core_pipeline::blit', defs)!
-		b.shaders[encode] = shd
+		module_name := if solid { 'core_pipeline::clear' } else { 'core_pipeline::blit' }
+		shd = shaders.make_shader(module_name, defs)!
+		b.shaders[mode] = shd
 	}
 	mut desc := sg.PipelineDesc{
 		shader:         shd
 		primitive_type: .triangles
 		color_count:    1
-		sample_count:   1
+		sample_count:   samples
 		label:          c'upscaling'
 	}
 	desc.colors[0] = C.sg_color_target_state{
@@ -195,6 +200,20 @@ fn color_action(c [4]f32) C.sg_color_attachment_action {
 	}
 }
 
+// Only adjacent views with the same policy may share attachments. Looking up
+// any earlier matching format changes A/B/A camera order into A/A/B, and using
+// the first camera's grading silently changes the later camera's output.
+fn compatible_view_targets(a &ExtractedView, b &ExtractedView) bool {
+	return a.format == b.format && a.viewport == b.viewport && a.output == b.output
+		&& a.tonemapping == b.tonemapping && a.deband == b.deband && a.grading == b.grading
+}
+
+fn (ctx &RenderContext) can_share_view_target(a &ExtractedView, b &ExtractedView) bool {
+	// Hooks may select their policy by camera entity or arbitrary extracted
+	// settings. Without a common extensible key, no cross-camera merging is safe.
+	return ctx.view_batch_hooks.len == 0 && compatible_view_targets(a, b)
+}
+
 // render_views draws `views` (one target, `width` × `height`) into their
 // main textures and returns those textures in first-use order (Bevy's
 // main passes driven by `camera_driver`).
@@ -203,19 +222,23 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 	for view in views {
 		v := view
 		mut ti := -1
-		for i, t in targets {
-			if t.format == v.format {
-				ti = i
-				break
-			}
+		if targets.len > 0 && ctx.can_share_view_target(&targets[targets.len - 1].view, &v) {
+			ti = targets.len - 1
 		}
+		mut previous := ?Texture(none)
 		if ti < 0 {
+			if v.clear == none && targets.len > 0 {
+				previous = targets[targets.len - 1].scene_color()
+			}
 			mut nt := view_textures(mut ctx.texture_cache, width, height, v.format)!
 			nt.output = v.output
 			nt.view = v
 			targets << nt
 			ti = targets.len - 1
 		}
+		// Auxiliary passes must finish before the canonical color pass opens.
+		// This driver remains the sole owner of main attachments/presentation.
+		ctx.prepare_view(&v, width, height)!
 		mut t := unsafe { &targets[ti] }
 		mut pass := sg.Pass{}
 		pass.attachments.colors[0] = t.color.attachment_view
@@ -239,17 +262,29 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 			clear_value: 0 // reverse-Z: far is 0
 		}
 		sg.begin_pass(&pass)
+		if source := previous {
+			// Carry the immediately preceding scene across a policy/format
+			// boundary. Different batches keep distinct attachments, so A/B/A
+			// ordering and clear:none work without adopting A's tone for B.
+			ctx.copy_scene_color(source, t, width, height) or {
+				sg.end_pass()
+				return err
+			}
+		}
 		vp := v.viewport
 		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], true)
-		for h in ctx.view_hooks {
-			h(&v, mut ctx)
-		}
+		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], true)
+		ctx.draw_view_hooks(&v)
 		sg.end_pass()
 	}
 	// Tonemapping (Bevy's `tonemapping` node): HDR main textures are mapped
 	// into an LDR texture; LDR views tonemap in their shaders.
 	for mut t in targets {
+		t.processed = ctx.process_view_batch(&t.view, width, height, .before_tonemapping,
+			t.sampled())!
 		if !t.format.hdr || !t.view.tonemapping.is_enabled() {
+			t.processed = ctx.process_view_batch(&t.view, width, height, .after_tonemapping,
+				t.sampled())!
 			continue
 		}
 		dst := ctx.texture_cache.get(TextureDescriptor{
@@ -263,9 +298,25 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 		})!
 		ctx.tonemap_graded(t.sampled(), dst, &t.view, t.view.tonemapping, t.view.deband,
 			t.view.grading)!
-		t.tonemapped = dst
+		t.processed = ctx.process_view_batch(&t.view, width, height, .after_tonemapping,
+			dst)!
 	}
 	return targets
+}
+
+// copy_scene_color runs inside the destination's already-open canonical pass.
+fn (mut ctx RenderContext) copy_scene_color(source Texture, target &ViewTextures, width int, height int) ! {
+	pipeline := ctx.blit.get(mut ctx, target.format.color.pixel_format(),
+		target.format.depth.pixel_format(), none, false, target.format.sample_count, false)!
+	sampler := ctx.default_sampler()!
+	sg.apply_pipeline(pipeline)
+	sg.apply_viewport(0, 0, width, height, true)
+	sg.apply_scissor_rect(0, 0, width, height, true)
+	mut bindings := sg.Bindings{}
+	bindings.views[0] = source.view
+	bindings.samplers[0] = sampler.handle
+	sg.apply_bindings(&bindings)
+	sg.draw(0, 3, 1)
 }
 
 // draw_window renders every view targeting window `w` into its main
@@ -290,6 +341,7 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 		shot = ctx.capture(targets, w.width, w.height)!
 	}
 	sg.commit()
+	ctx.save_texture_screenshots()
 	if t := shot {
 		ctx.save_screenshots(t, w.width, w.height)
 	}
@@ -307,13 +359,42 @@ fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelForma
 		if t.output.skip {
 			continue
 		}
-		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state, encode_srgb)!
+		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state, encode_srgb, 1,
+			false)!
 		sg.apply_pipeline(pip)
+		// The source is a full-size attachment. Keep its UV mapping full-size,
+		// but write only this batch's viewport so an isolated split-screen
+		// camera cannot overwrite another camera with its cleared margins.
+		d := t.color.descriptor
+		sg.apply_viewport(0, 0, d.width, d.height, true)
+		vp := t.view.viewport
+		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], true)
+		if clear := output_clear_color(t.output.clear_color, ctx.clear_linear) {
+			clear_pipeline := ctx.blit.get(mut ctx, color, depth, none, encode_srgb, 1,
+				true)!
+			sg.apply_pipeline(clear_pipeline)
+			sg.apply_bindings(&sg.Bindings{})
+			sg.apply_uniforms(0, &sg.Range{
+				// Sokol copies these stack bytes synchronously.
+				ptr:  unsafe { &clear[0] }
+				size: uint(4 * sizeof(f32))
+			})
+			sg.draw(0, 3, 1)
+			sg.apply_pipeline(pip)
+		}
 		mut b := sg.Bindings{}
 		b.views[0] = t.sampled().view
 		b.samplers[0] = sampler.handle
 		sg.apply_bindings(&b)
 		sg.draw(0, 3, 1)
+	}
+}
+
+fn output_clear_color(config camera.ClearColorConfig, default_color [4]f32) ?[4]f32 {
+	return match config.kind {
+		.none { none }
+		.default_color { default_color }
+		.custom { linear_array(config.color) }
 	}
 }
 
@@ -324,11 +405,19 @@ fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelForma
 // sampling the image see what the camera drew. Images not prepared yet
 // are skipped this frame.
 fn (mut ctx RenderContext) draw_image_targets() ! {
+	mut store := render_assets_opt[GpuImage]() or { return }
+	// Removed images must release their render-target allocation even when no
+	// camera remains. Prepared images borrow these textures; this map owns them.
+	for key, texture in ctx.image_targets {
+		if key !in store.assets {
+			texture.destroy()
+			ctx.image_targets.delete(key)
+		}
+	}
 	views := ctx.image_views()
 	if views.len == 0 {
 		return
 	}
-	mut store := render_assets_opt[GpuImage]() or { return }
 	mut keys := []string{}
 	for v in views {
 		if v.image_key !in keys {
@@ -360,11 +449,16 @@ fn (mut ctx RenderContext) draw_image_targets() ! {
 		}
 		rt := ctx.image_targets[key] or { continue }
 		if gi.texture.image.id != rt.image.id {
+			if gi.owns_texture {
+				gi.texture.destroy()
+			}
 			store.assets[key] = GpuImage{
-				texture: rt
-				sampler: gi.sampler
-				width:   gi.width
-				height:  gi.height
+				texture:      rt
+				sampler:      gi.sampler
+				width:        gi.width
+				height:       gi.height
+				owns_texture: false
+				owns_sampler: gi.owns_sampler
 			}
 		}
 		targets := ctx.render_views(views.filter(it.image_key == key), d.width, d.height)!

@@ -221,6 +221,33 @@ fn (mut w World) lifecycle(kind LifecycleKind, e Entity, ids []ComponentId) {
 			world: unsafe { w }
 		}
 		for id in ids {
+			// Insert/discard bracket structural replacement; remove must
+			// not release the same claim twice.
+			if kind == .discard {
+				w.release_component_claims(e, [id])
+			} else if kind == .remove {
+				if detach := w.components.infos[id].reference_source_removed {
+					if value := w.get_by_id(e, id) {
+						w.invalidate_reference_source(detach(value, mut dw))
+					}
+				}
+			} else if kind == .insert {
+				if source := w.components.infos[id].reference_source {
+					if value := w.get_by_id(e, id) {
+						w.refresh_component_claims(source(value, mut dw))
+					}
+				}
+				// An Add observer may already have replaced this value.
+				w.release_component_claims(e, [id])
+				if visit := w.components.infos[id].references {
+					if value := w.get_by_id(e, id) {
+						claims := visit(value, mut dw)
+						if claims.len > 0 {
+							w.components.infos[id].reference_claims[e.to_bits()] = claims
+						}
+					}
+				}
+			}
 			h := w.components.infos[id].hooks
 			f := match kind {
 				.add { h.on_add }
@@ -280,6 +307,22 @@ fn (mut w World) on_removing(e Entity, ids []ComponentId, despawn bool) {
 	w.lifecycle(.remove, e, ids)
 	for id in ids {
 		w.removed.record(id, e)
+	}
+}
+
+// Removal observers can add more components the outer operation will drop.
+// Process newly encountered ids, but never retrigger a reinserted trigger id.
+fn (mut w World) reconcile_removing(e Entity, initial []ComponentId, targets []ComponentId, despawn bool) ! {
+	mut processed := initial.clone()
+	for {
+		loc := w.entities.get_spawned(e)!
+		current := w.archetypes.get(loc.archetype_id).components
+		additional := current.filter(!processed.contains(it) && (despawn || targets.contains(it)))
+		if additional.len == 0 {
+			return
+		}
+		processed << additional
+		w.on_removing(e, additional, despawn)
 	}
 }
 

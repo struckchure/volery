@@ -1,0 +1,93 @@
+# PBR data and conversion foundations
+
+This module keeps the canonical Phase 5 generic material stack (`Material`,
+`MaterialPlugin[M]`, `MeshMaterial3d[M]` and the mesh material pipeline).
+The concrete `StandardMaterial`, texture/extension settings and `Lightmap`
+added here are **renderer-independent data only**. They do not install a
+renderer adapter, GPU bindings, shaders, extraction or a plugin. Using
+`MeshMaterial3d[StandardMaterial]` only stores a typed handle; it does not
+enable PBR rendering.
+
+`pbr.AlphaMode` is deliberately distinct from the generic renderer's
+`material.AlphaMode`. Its mask threshold lives in
+`StandardMaterial.alpha_cutoff`. No second generic material stack is introduced.
+
+## Concrete material data
+
+- Base color, emissive, metallic/roughness, reflectance/specular tint;
+  base/emissive/metallic-roughness/normal/occlusion/specular/depth maps with UV0/UV1.
+- Seven alpha modes, mask cutoff, transparent classification and the
+  single-sample alpha-to-coverage discard classification.
+- Unlit/fog intent, normal-Y flip, independent double-sided lighting and culling,
+  depth bias, UV transform and lightmap exposure.
+- Anisotropy, clearcoat and parallax settings, including extension textures.
+- `Lightmap` stores a baked irradiance image, UV1 atlas rectangle and sampling
+  preference; no lightmap binding or sampling is enabled.
+
+`StandardMaterial.pipeline_key(samples)!` describes local material data
+specialization. It is **not** Bevy's bit layout, a complete mesh/view pipeline
+key, or a promise that any permutation has a shader. It rejects nonfinite depth
+bias and sample counts other than 1, 2, 4, 8 or 16; negative zero bias is
+canonicalized. Texture identity, color, cutoff and ordinary scalar values do
+not create permutations. Authored scalar inputs are not silently clamped.
+
+## Explicit glTF material conversion
+
+`insert_gltf_materials(&model, mut materials, mut images, handlers)!` consumes
+decoded `gltf.Gltf` and inserts `StandardMaterial` and `image.Image` assets.
+Use the App's stores registered with `asset.init_asset[StandardMaterial]` and
+`asset.init_asset[image.Image]` for automatic nested dependency ownership.
+Standalone stores keep the result's explicit leases but have no automatic
+dependency registry.
+
+The result maps material indices to handles and image labels
+`TextureN/sRGB` / `TextureN/Linear` to handles. These labels belong to the
+conversion result, **not** AssetServer's label namespace. Conversion and handler
+validation finish before insertion begins. Only referenced images are created.
+Uses of the same texture index and color space share an asset; different
+texture indices preserve different samplers even with the same source image.
+
+Conversion semantics:
+
+- glTF base-color RGBA and emissive RGB factors are already linear. Emissive
+  strength multiplies RGB without clamping HDR values.
+- Metallic and roughness retain glTF defaults of 1, unlike a new
+  `StandardMaterial`. Packed roughness uses G, metallic B and occlusion R.
+- OPAQUE/MASK/BLEND, cutoff, normal scale and occlusion strength are preserved.
+  Double-sided sets lighting intent and disables culling; unlit is preserved.
+  glTF's normal Y convention is not flipped.
+- Base/emissive and specular-color images use sRGB format interpretation;
+  normal/metallic-roughness/occlusion and other extension data images use linear
+  formats. Encoded pixel values are not transfer-converted. Sampler settings
+  come from `Gltf.texture_image`.
+- `KHR_materials_anisotropy` maps strength, rotation and its linear texture.
+  `KHR_materials_clearcoat` maps factors, linear coat R/roughness G textures,
+  normal texture and scale. glTF clearcoat roughness defaults to 0.
+- `KHR_materials_ior` establishes dielectric F0 as
+  `((ior - 1) / (ior + 1))^2`. `KHR_materials_specular` multiplies that by
+  linear scalar/color factors. Reflectance and tint store square-root factors
+  for the representation `0.16 * (reflectance * tint)^2`.
+  `SpecularTextureEncoding.khronos` distinguishes linear F0-alpha modulation
+  from legacy Bevy reflectance-alpha semantics.
+- Every texture slot keeps its own affine transform, applied before the
+  material-wide transform. `KHR_texture_transform.texCoord` overrides the slot
+  UV set. Only UV0 and UV1 are supported.
+- Unsupported material, texture-info and texture-source extensions fail
+  conversion, even when optional. Source-less used textures fail. There is no
+  Khronos parallax height-map conversion; volume thickness is not a depth map.
+
+Each `GltfMaterialHandler` owns one extension name and validates its complete
+payload. Handlers run in registration order after core factors and built-in
+extensions, before core texture assignment and asset insertion. Empty/duplicate
+names and replacement of built-in conversions fail. Final validation includes
+callback-populated scalar values and optional texture transforms.
+
+`GltfPbrAssets` holds strong leases for inserted images/materials. Call
+`release()` after consumers establish ownership. Plain handle copies do not
+own assets; result copies share leases. Releasing the result does not remove
+assets or consumer claims. In registered App stores, materials retain nested
+image dependencies until the material is removed.
+
+This conversion performs no GPU upload, mipmap/tangent generation, scene
+instantiation or rendering. Scene integration and renderer adapters are separate
+work; no rendering acceptance is claimed here.

@@ -130,6 +130,7 @@ fn run(mut a app.App, settings SdlSettings, surfaces bool, script_opt ?ScriptedI
 		}
 	}
 	defer {
+		window.prepare_backend_shutdown()
 		for _, mut nw in st.natives {
 			nw.destroy()
 		}
@@ -277,6 +278,7 @@ fn (mut s SdlState) sync_windows(mut w ecs.World) {
 		e := ecs.Entity.from_bits(bits)
 		s.conv.windows.delete(nw.id)
 		s.conv.focused.delete(bits)
+		window.prepare_surface_destruction(e)
 		nw.destroy()
 		s.natives.delete(bits)
 		w.write_message(window.WindowClosed{e})
