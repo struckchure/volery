@@ -20,7 +20,8 @@ jobs:
   checks:
     name: Checks (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Includes isolated compiler bootstrap and the complete shader manifests.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +66,7 @@ jobs:
     name: Graphics (Linux, GL)
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       SDL3_TAG: release-3.4.20
       LIBGL_ALWAYS_SOFTWARE: "1"
@@ -137,18 +138,24 @@ jobs:
           pkg-config --modversion sdl3
           xvfb-run -a -s '-screen 0 1280x1024x24' glxinfo -B | grep -E 'renderer|version'
 
+      - name: Resolve approved project compiler
+        run: |
+          compiler="$(v run tools/bootstrap_v.vsh)"
+          "$compiler" version
+          echo "VOLERY_V=$compiler" >> "$GITHUB_ENV"
+
       - name: Compile shaders
         run: |
-          v run tools/deps.vsh
-          v run tools/shaders.vsh
+          "$VOLERY_V" run tools/deps.vsh
+          "$VOLERY_V" run tools/shaders.vsh
 
       - name: SDL3 binding tests
-        run: xvfb-run -a -s '-screen 0 1280x1024x24' v -W test sys/sdl3
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' "$VOLERY_V" -W test sys/sdl3
 
       - name: Build the spike (GL)
         run: |
           mkdir -p build/gl
-          v -d volery_gl -o build/gl/spike spikes/sdl3_sokol
+          "$VOLERY_V" -d volery_gl -o build/gl/spike spikes/sdl3_sokol
 
       - name: GL 4.3 core (Mesa llvmpipe)
         run: |
@@ -163,7 +170,7 @@ jobs:
       # Phase 5 screenshot gate (T15): examples with examples/ci configs,
       # compared with the Metal references at GL tolerances.
       - name: Screenshot gate (GL)
-        run: xvfb-run -a -s '-screen 0 1280x1024x24' v run tools/screenshots.vsh --backend gl
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' "$VOLERY_V" run tools/screenshots.vsh --backend gl
 
       - name: Upload screenshots
         if: always()
@@ -189,7 +196,7 @@ jobs:
     name: Graphics (Windows, D3D11 + GL)
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -252,6 +259,13 @@ jobs:
             test -f "$inc/$h" || { echo "$h missing in $inc"; exit 1; }
           done
 
+      - name: Resolve approved project compiler
+        run: |
+          compiler="$(v run tools/bootstrap_v.vsh)"
+          compiler="$(cygpath -u "$compiler")"
+          "$compiler" version
+          echo "VOLERY_V=$compiler" >> "$GITHUB_ENV"
+
       - name: Fetch SDL3 (mingw release archive, sha256-checked)
         run: |
           f="SDL3-devel-${SDL3_VERSION}-mingw.tar.gz"
@@ -269,14 +283,14 @@ jobs:
 
       - name: Compile shaders
         run: |
-          v run tools/deps.vsh
-          v run tools/shaders.vsh
+          "$VOLERY_V" run tools/deps.vsh
+          "$VOLERY_V" run tools/shaders.vsh
 
       - name: Build the spike (D3D11 and GL)
         run: |
           mkdir -p build/d3d11 build/gl
-          v -cc gcc -subsystem console -o build/d3d11/spike.exe spikes/sdl3_sokol
-          v -cc gcc -subsystem console -d volery_gl -o build/gl/spike.exe spikes/sdl3_sokol
+          "$VOLERY_V" -cc gcc -subsystem console -o build/d3d11/spike.exe spikes/sdl3_sokol
+          "$VOLERY_V" -cc gcc -subsystem console -d volery_gl -o build/gl/spike.exe spikes/sdl3_sokol
           cp "$(cygpath -u "$SDL3_DIR")/bin/SDL3.dll" build/d3d11/
           cp "$(cygpath -u "$SDL3_DIR")/bin/SDL3.dll" build/gl/
           # The mingw build of mesa-dist-win carries the GL DLLs; the msvc build
@@ -304,14 +318,14 @@ jobs:
       # Phase 5 screenshot gate (T15) on D3D11 (WARP) and GL (llvmpipe).
       - name: Screenshot gate (D3D11)
         run: |
-          v run tools/screenshots.vsh --backend d3d11 --vflags '-cc gcc -subsystem console' \
+          "$VOLERY_V" run tools/screenshots.vsh --backend d3d11 --vflags '-cc gcc -subsystem console' \
             --copy-dlls "$(cygpath -u "$SDL3_DIR")/bin"
 
       - name: Screenshot gate (GL)
         env:
           GALLIUM_DRIVER: llvmpipe
         run: |
-          v run tools/screenshots.vsh --backend gl --vflags '-cc gcc -subsystem console' \
+          "$VOLERY_V" run tools/screenshots.vsh --backend gl --vflags '-cc gcc -subsystem console' \
             --copy-dlls "$(cygpath -u "$SDL3_DIR")/bin" --copy-dlls build/gl
 
       - name: Upload screenshots

@@ -13,8 +13,9 @@
 //   --vflags '-cc gcc -subsystem console'       # extra V build flags (Windows CI)
 //   --copy-dlls DIR                             # copy DIR/*.dll next to each build
 //
-// Each config must end with `ScreenshotAndExit` (or `NamedScreenshot` +
-// `AppExit`); the newest `screenshot-*.png` the run writes is compared.
+// Configs use ScreenshotAndExit, or NamedScreenshot with an explicit exit
+// or the example's own bounded exit. Keep bounded numeric oracles in control
+// of termination; the newest screenshot-*.png the run writes is compared.
 // Tolerances per backend: Metal is the reference; D3D11 (WARP) and GL
 // (llvmpipe) rasterise and filter slightly differently.
 import os
@@ -145,6 +146,13 @@ fn main() {
 		os.chdir(run_dir)!
 		r := os.exec([bin])
 		os.chdir(root)!
+		// A capture is not proof that later numeric or lifecycle checks
+		// passed. Reject failed examples before comparison OR --update.
+		if r.exit_code != 0 {
+			eprintln('FAIL run ${name} (exit ${r.exit_code})\n${r.output}')
+			failed << name
+			continue
+		}
 		shot := newest_screenshot(run_dir) or {
 			eprintln('FAIL ${name}: no screenshot (exit ${r.exit_code})\n${r.output}')
 			failed << name

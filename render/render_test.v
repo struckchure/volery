@@ -87,6 +87,12 @@ fn test_resources_and_render_assets_on_dummy_device() {
 	mut res := w.resource_mut[asset.Assets[mesh.Mesh]]()
 	mut meshes := res.get_mut()
 	h := meshes.add(mesh.cuboid(shape.Cuboid{}))
+	// This fixture has no Mesh3d component. Keep its source asset owned
+	// while testing asynchronous render-asset preparation across updates.
+	owner := meshes.retain(h) or { panic(err) }
+	defer {
+		owner.release() or { panic(err) }
+	}
 	a.update()
 	a.update()
 	gm := render_assets[GpuMesh]().get_by_key(asset_key(h.id)) or { panic('mesh not prepared') }

@@ -1,0 +1,190 @@
+module light
+
+import math as stdmath
+import volery.camera
+import volery.math
+
+// max_uniform_buffer_point_lights is Bevy's GLES uniform-list limit, shared
+// by point and spot lights. Directional/ambient lights are not clustered.
+pub const max_uniform_buffer_point_lights = 256
+
+// ClusterDimensions defaults to the Phase 7 grid. Flattening is x + X*(y+Y*z),
+// with x left-to-right, y bottom-to-top, z near-to-far in camera view space.
+pub struct ClusterDimensions {
+pub:
+	x int = 16
+	y int = 9
+	z int = 24
+}
+
+// ClusterBounds encloses one view-space frustum cell. f64 intermediates and
+// bounds avoid f32 overflow/underflow for otherwise finite camera/light data.
+pub struct ClusterBounds {
+pub:
+	min math.DVec3
+	max math.DVec3
+}
+
+// ClusterGrid is built from an already updated camera projection. Perspective
+// depth slices are logarithmic; orthographic slices are linear. Bounds are
+// conservative AABBs, not exact frustum-cell intersections: false positives
+// near slanted cell edges are expected, but intersecting lights are not lost.
+pub struct ClusterGrid {
+pub:
+	dimensions ClusterDimensions
+	cells      []ClusterBounds
+}
+
+// cluster_grid builds a finite CPU grid; no GPU buffers or shader layouts.
+// Custom and oblique projections are explicitly unsupported. Orthographic
+// depths may include zero/negative values (behind the eye).
+pub fn cluster_grid(projection camera.Projection, dimensions ClusterDimensions) !ClusterGrid {
+	validate_dimensions(dimensions)!
+	mut near := f64(0)
+	mut far := f64(0)
+	mut left := f64(0)
+	mut right := f64(0)
+	mut bottom := f64(0)
+	mut top := f64(0)
+	perspective := projection.kind == .perspective
+	match projection.kind {
+		.perspective {
+			p := projection.perspective
+			if !finite(p.near) || !finite(p.far) || p.near <= 0 || p.far <= p.near
+				|| !finite(p.fov) || p.fov <= 0 || f64(p.fov) >= stdmath.pi
+				|| !finite(p.aspect_ratio) || p.aspect_ratio <= 0 {
+				return error('light: invalid finite perspective cluster volume')
+			}
+			if !p.near_clip_plane.is_finite() || p.near_clip_plane.x != 0
+				|| p.near_clip_plane.y != 0 || p.near_clip_plane.z != -1 {
+				return error('light: oblique cluster projections are unsupported')
+			}
+			near, far = f64(p.near), f64(p.far)
+			top = stdmath.tan(f64(p.fov) / 2)
+			bottom = -top
+			right = top * f64(p.aspect_ratio)
+			left = -right
+		}
+		.orthographic {
+			p := projection.orthographic
+			if !finite(p.near) || !finite(p.far) || p.far <= p.near
+				|| !p.area.min.is_finite() || !p.area.max.is_finite()
+				|| p.area.min.x >= p.area.max.x || p.area.min.y >= p.area.max.y {
+				return error('light: invalid finite orthographic cluster volume')
+			}
+			near, far = f64(p.near), f64(p.far)
+			left, right = f64(p.area.min.x), f64(p.area.max.x)
+			bottom, top = f64(p.area.min.y), f64(p.area.max.y)
+		}
+		.custom {
+			return error('light: custom cluster projections are unsupported')
+		}
+	}
+	// Compute each shared boundary once; adjacent cells use identical values.
+	mut depths := []f64{len: dimensions.z + 1}
+	depths[0], depths[dimensions.z] = near, far
+	for z in 1 .. dimensions.z {
+		t := f64(z) / f64(dimensions.z)
+		depths[z] = if perspective {
+			near * stdmath.pow(far / near, t)
+		} else {
+			near + (far - near) * t
+		}
+	}
+	mut cells := []ClusterBounds{cap: dimensions.x * dimensions.y * dimensions.z}
+	for z in 0 .. dimensions.z {
+		zn, zf := depths[z], depths[z + 1]
+		for y in 0 .. dimensions.y {
+			y0 := bottom + (top - bottom) * f64(y) / f64(dimensions.y)
+			y1 := bottom + (top - bottom) * f64(y + 1) / f64(dimensions.y)
+			for x in 0 .. dimensions.x {
+				x0 := left + (right - left) * f64(x) / f64(dimensions.x)
+				x1 := left + (right - left) * f64(x + 1) / f64(dimensions.x)
+				cells << if perspective {
+					ClusterBounds{
+						min: math.dvec3(stdmath.min(x0 * zn, x0 * zf),
+							stdmath.min(y0 * zn, y0 * zf), -zf)
+						max: math.dvec3(stdmath.max(x1 * zn, x1 * zf),
+							stdmath.max(y1 * zn, y1 * zf), -zn)
+					}
+				} else {
+					ClusterBounds{
+						min: math.dvec3(x0, y0, -zf)
+						max: math.dvec3(x1, y1, -zn)
+					}
+				}
+			}
+		}
+	}
+	return ClusterGrid{dimensions, cells}
+}
+
+fn validate_dimensions(d ClusterDimensions) ! {
+	// Bound both allocation and arithmetic before multiplication.
+	if d.x <= 0 || d.y <= 0 || d.z <= 0 || d.x > 65536 || d.y > 65536
+		|| d.z > 65536 || i64(d.x) * i64(d.y) * i64(d.z) > 65536 {
+		return error('light: cluster grid must contain 1..65536 cells')
+	}
+}
+
+// index returns a checked flat index.
+pub fn (g ClusterGrid) index(x int, y int, z int) !int {
+	d := g.dimensions
+	if x < 0 || y < 0 || z < 0 || x >= d.x || y >= d.y || z >= d.z {
+		return error('light: cluster coordinate out of range')
+	}
+	return x + d.x * (y + d.y * z)
+}
+
+// ClusterAssignment stores original input indices, ascending and without
+// duplicates in each cell. Even empty cells have an entry. No truncation,
+// nearest-light selection, packed GPU offsets, or persistent IDs are implied.
+pub struct ClusterAssignment {
+pub:
+	light_indices [][]int
+}
+
+// assign_lights conservatively intersects view-space influence spheres.
+// Errors are atomic: invalid spheres, malformed grids or >256 local lights
+// produce no partial result. A zero-radius sphere is a point; touching counts.
+pub fn (g ClusterGrid) assign_lights(lights []camera.Sphere) !ClusterAssignment {
+	validate_dimensions(g.dimensions)!
+	if g.cells.len != g.dimensions.x * g.dimensions.y * g.dimensions.z {
+		return error('light: malformed cluster grid')
+	}
+	if lights.len > max_uniform_buffer_point_lights {
+		return error('light: local light list exceeds uniform baseline limit (256)')
+	}
+	for s in lights {
+		validate_sphere(s)!
+	}
+	mut indices := [][]int{len: g.cells.len}
+	for i, cell in g.cells {
+		if !cell.min.is_finite() || !cell.max.is_finite()
+			|| cell.min.x > cell.max.x || cell.min.y > cell.max.y
+			|| cell.min.z > cell.max.z {
+			return error('light: cluster bounds must be finite and ordered')
+		}
+		for j, sphere in lights {
+			if cell.intersects(sphere) {
+				indices[i] << j
+			}
+		}
+	}
+	return ClusterAssignment{indices}
+}
+
+fn (b ClusterBounds) intersects(s camera.Sphere) bool {
+	c := math.dvec3(f64(s.center.x), f64(s.center.y), f64(s.center.z))
+	closest := c.clamp(b.min, b.max)
+	// A scaled distance test also handles externally constructed f64 bounds
+	// near their finite maximum, without squaring them into infinity.
+	delta := (c - closest).abs()
+	scale := stdmath.max(f64(s.radius), delta.max_element())
+	if scale == 0 {
+		return true
+	}
+	v := delta.div_scalar(scale)
+	r := f64(s.radius) / scale
+	return v.length_squared() <= r * r
+}

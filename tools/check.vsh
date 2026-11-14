@@ -13,6 +13,7 @@
 import arrays
 import os
 import runtime
+import volery.tools.toolchain
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
@@ -70,6 +71,13 @@ fn collect(dir string, mut files []string) {
 // run executes `v <args>` and reports a failure under `label`.
 fn run(label string, args []string) bool {
 	mut cmd := [@VEXE]
+	// The pinned compiler can reuse a module object without the generic
+	// specializations needed by the current program. Check every actual
+	// compilation cold, rather than retrying or exempting individual tests.
+	// Formatting and vet do not compile programs and reject this flag.
+	if args.len > 0 && args[0] !in ['fmt', 'vet', 'version'] {
+		cmd << '-nocache'
+	}
 	cmd << args
 	res := os.exec(cmd)
 	if res.exit_code != 0 {
@@ -375,6 +383,22 @@ fn needs_sdl3(dir string) bool {
 }
 
 fn main() {
+	// Do not let ambient compiler flags/root redirects reach the reexec or gates.
+	for key in ['VFLAGS', 'VEXE', 'VROOT'] {
+		os.unsetenv(key)
+	}
+	// This must precede every gate (including version/shaders) and child V.
+	// A path plus a fully checked receipt, never an environment marker, decides
+	// whether this is already the effective compiler.
+	effective := toolchain.resolve(root, @VEXE) or {
+		eprintln('FAIL toolchain: ${err}')
+		exit(1)
+	}
+	// Also applies while compiling the second checker, before its main runs.
+	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
+	if os.real_path(@VEXE) != effective {
+		exit(os.system_args([effective, '-nocache', 'run', @FILE]))
+	}
 	// On macOS, V's driver retries a failed build with an older bundled
 	// compiler. That hides regressions, so checks always run without it.
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)

@@ -1,0 +1,362 @@
+@[has_globals]
+module pbr
+
+import log
+import volery.app
+import volery.camera
+import volery.ecs
+import volery.extract
+import volery.math
+import volery.mesh
+import volery.render
+import volery.shader
+
+struct ShadowViewSnapshot {
+	requests []ShadowRequest
+	layers   camera.RenderLayers
+}
+
+struct ShadowView {
+mut:
+	target  ?render.DepthArray
+	uniform ShadowUniform
+	bytes   []u8
+	ready   bool
+}
+
+struct ShadowDraw {
+	mesh        AuxiliaryMesh
+	pipeline    render.CachedRenderPipelineId
+	alpha       ShadowAlphaUniform
+	texture_key string
+}
+
+struct ShadowClipUniform {
+	clip    [16]f32
+	options [4]f32
+}
+
+struct ShadowAlphaUniform {
+	options [4]f32
+	row0    [4]f32
+	row1    [4]f32
+}
+
+// ShadowState owns auxiliary snapshots and shadow attachments, never a device,
+// mesh/image upload store, shader store, pipeline cache or frame submission.
+@[heap]
+pub struct ShadowState {
+	context voidptr
+	ids     ShadowExtractIds
+mut:
+	meshes    []AuxiliaryMesh
+	snapshots map[u64]ShadowViewSnapshot
+	views     map[u64]&ShadowView
+	draws     []ShadowDraw
+	sampler   ?render.Sampler
+}
+
+__global shadow_state_ptr = unsafe { nil }
+
+// shadow_state returns the auxiliary/shadow owner for the current context only,
+// rejecting a stale global pointer left by a previous application's context.
+pub fn shadow_state() ?&ShadowState {
+	if shadow_state_ptr == unsafe { nil } { return none }
+	st := unsafe { &ShadowState(shadow_state_ptr) }
+	if st.context != voidptr(render.context()) { return none }
+	return st
+}
+
+// auxiliary_meshes borrows this frame's extracted ALL-mesh CPU snapshot.
+pub fn (st &ShadowState) auxiliary_meshes() []AuxiliaryMesh {
+	return st.meshes
+}
+
+pub struct ShadowPlugin {}
+
+// build registers shared auxiliary extraction, canonical pipeline preparation,
+// an outside-pass shadow hook and cleanup before the device is destroyed.
+pub fn (p ShadowPlugin) build(mut a app.App) {
+	mut world := a.world_mut()
+	st := &ShadowState{
+		context: voidptr(render.context())
+		ids:     register_shadow_ids(mut world)
+	}
+	ptr := voidptr(st)
+	shadow_state_ptr = ptr
+	mut ctx := render.context()
+	ctx.register_device_cleanup(fn [ptr] (mut _ render.RenderContext) {
+		mut state := unsafe { &ShadowState(ptr) }
+		state.destroy()
+	})
+	ctx.add_before_view_hook(fn [ptr] (view &render.ExtractedView, _ &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
+		mut state := unsafe { &ShadowState(ptr) }
+		state.render_view(view, mut ctx)!
+	})
+	mut sub := a.sub_app_mut(render.render_app)
+	sub.add_systems(extract.extract_schedule, ecs.system(ExtractShadows{ state: ptr }).after(ecs.system_set[ExtractPhysicalLighting]()))
+	sub.add_systems(render.render_schedule, ecs.system(PrepareShadows{ state: ptr }).in_set(ecs.set(render.RenderSystems.prepare_views)))
+}
+
+struct ExtractShadows {
+	state voidptr
+mut:
+	main    ecs.MainThread
+	extract ecs.Res[extract.ExtractContext]
+}
+
+fn (mut s ExtractShadows) run() ! {
+	mut st := unsafe { &ShadowState(s.state) }
+	main := s.extract.get().main_world()
+	st.meshes = snapshot_auxiliary_meshes(main, st.ids.auxiliary)
+	st.snapshots.clear()
+	for _, mut view in st.views { view.ready = false }
+	lighting := physical_lighting_state() or { return }
+	for view in render.context().views {
+		if view.core != .core_3d { continue }
+		physical := lighting.snapshot(render.ViewKey(view.entity.to_bits())) or { continue }
+		requests := snapshot_shadow_requests(main, st.ids, view.entity, physical.lights) or {
+			log.error(err.msg())
+			continue
+		}
+		mut layers := camera.RenderLayers{}
+		if p := main.get_by_id(view.entity, st.ids.physical.layers) {
+			layers = unsafe { *&camera.RenderLayers(p) }
+		}
+		st.snapshots[view.entity.to_bits()] = ShadowViewSnapshot{requests, layers}
+	}
+}
+
+struct PrepareShadows {
+	state voidptr
+mut:
+	main ecs.MainThread
+}
+
+fn (mut s PrepareShadows) run() ! {
+	mut st := unsafe { &ShadowState(s.state) }
+	if !render.context().device.ready { return }
+	mut dead := []u64{}
+	for key, _ in st.views {
+		if key !in st.snapshots { dead << key }
+	}
+	for key in dead {
+		view := st.views[key] or { continue }
+		if target := view.target { target.destroy() }
+		st.views.delete(key)
+	}
+	st.draws.clear()
+	meshes := render.render_assets[render.GpuMesh]()
+	mut cache := render.pipeline_cache()
+	for mesh in st.meshes {
+		if !mesh.casts_shadows { continue }
+		mut requested := false
+		for _, snapshot in st.snapshots {
+			if !mesh.layers.intersects(&snapshot.layers) { continue }
+			for request in snapshot.requests {
+				if mesh.layers.intersects(&request.layers) {
+					requested = true
+					break
+				}
+			}
+			if requested { break }
+		}
+		if !requested { continue }
+		gpu := meshes.get_by_key(mesh.mesh_key) or { continue }
+		desc := shadow_pipeline_descriptor(&gpu, &mesh)!
+		st.draws << ShadowDraw{
+			mesh:        mesh
+			pipeline:    cache.queue_render_pipeline(desc)
+			alpha:       shadow_alpha_uniform(&mesh.material)
+			texture_key: if t := mesh.material.base_color_texture {
+				render.asset_key(t.handle.id)
+			} else {
+				''
+			}
+		}
+	}
+}
+
+// Layout is selected from canonical GpuMesh attribute IDs, never a hard-coded
+// repacked shadow vertex buffer. Missing UVs/color use shader constants.
+fn shadow_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh) !render.RenderPipelineDescriptor {
+	mut attributes := [mesh.attribute_position.at_shader_location(0)]
+	mut defs := []shader.ShaderDefVal{}
+	for pair in [
+		mesh.attribute_uv_0,
+		mesh.attribute_uv_1,
+		mesh.attribute_color,
+	] {
+		if gpu.layout.contains(pair.id) {
+			attributes << pair.at_shader_location(u32(attributes.len))
+			name := if pair.id == mesh.attribute_uv_0.id {
+				'VERTEX_UVS_A'
+			} else if pair.id == mesh.attribute_uv_1.id {
+				'VERTEX_UVS_B'
+			} else {
+				'VERTEX_COLORS'
+			}
+			defs << shader.def_bool(name, true)
+		}
+	}
+	// A textured mask must have its requested UV set, not an accidental UV0.
+	if t := draw.material.base_color_texture {
+		if draw.material.alpha_mode.may_discard(1) {
+			required := if t.channel == .uv1 {
+				mesh.attribute_uv_1.id
+			} else {
+				mesh.attribute_uv_0.id
+			}
+			if !gpu.layout.contains(required) {
+				return error('shadow: alpha mask texture requires its selected mesh UV attribute')
+			}
+		}
+	}
+	cull := match draw.material.cull_mode {
+		.back { ?render.Face(.back) }
+		.front { ?render.Face(.front) }
+		.none { none }
+	}
+	return render.RenderPipelineDescriptor{
+		label:         'shadow_depth'
+		shader_module: 'pbr::render::shadow'
+		shader_defs:   defs
+		vertex:        render.VertexState{ buffers: [gpu.layout.get_layout(attributes)!] }
+		primitive:     render.PrimitiveState{
+			topology:     gpu.topology
+			index_format: if _ := gpu.index_buffer {
+				?mesh.IndexFormat(gpu.index_format)
+			} else {
+				none
+			}
+			front_face:   if draw.world_from_local.matrix3.determinant() < 0 { .cw } else { .ccw }
+			cull_mode:    cull
+		}
+		depth_stencil: render.DepthStencilState{
+			format:              .depth32_float
+			depth_write_enabled: true
+			depth_compare:       .greater_equal
+		}
+	}
+}
+
+fn shadow_alpha_uniform(m &StandardMaterial) ShadowAlphaUniform {
+	mut transform := m.uv_transform
+	mut channel := UvChannel.uv0
+	if t := m.base_color_texture {
+		transform = transform * t.transform
+		channel = t.channel
+	}
+	tr := transform.to_cols_array()
+	return ShadowAlphaUniform{
+		options: [m.alpha_cutoff, m.base_color.to_linear().alpha,
+			if m.alpha_mode.may_discard(1) { f32(1) } else { f32(0) }, f32(channel)]!
+		row0:    [tr[0], tr[2], tr[4], 0]!
+		row1:    [tr[1], tr[3], tr[5], 0]!
+	}
+}
+
+fn (mut st ShadowState) render_view(view &render.ExtractedView, mut ctx render.RenderContext) ! {
+	if view.core != .core_3d { return }
+	key := view.entity.to_bits()
+	snapshot := st.snapshots[key] or { return }
+	mut state := st.views[key] or {
+		entry := &ShadowView{}
+		st.views[key] = entry
+		entry
+	}
+	state.ready = false
+	mut plan := plan_shadows(view, snapshot.requests)!
+	plan.uniform.options[0] = if render.depth_sampling_flip_y() { 1 } else { 0 }
+	// A valid cleared fallback is still required for fixed-superset receivers.
+	count := if plan.count == 0 { 1 } else { plan.count }
+	if old := state.target {
+		if old.layers.len != count || old.texture.descriptor.width != plan.size {
+			next := render.create_depth_array(plan.size, count)!
+			old.destroy()
+			state.target = next
+		}
+	} else {
+		state.target = render.create_depth_array(plan.size, count)!
+	}
+	if st.sampler == none {
+		st.sampler = render.create_sampler(render.SamplerDescriptor{ compare: .greater_equal })!
+	}
+	target := state.target or { return error('shadow: missing depth target') }
+	for layer in 0 .. count {
+		mut pass := target.begin_layer(layer)!
+		if layer < plan.count {
+			st.draw_layer(mut pass, &plan, layer, snapshot.layers, mut ctx) or {
+				pass.end()
+				return err
+			}
+		}
+		pass.end()
+	}
+	state.uniform = plan.uniform
+	state.bytes = state.uniform.bytes().clone()
+	state.ready = true
+}
+
+fn (st &ShadowState) draw_layer(mut pass render.TrackedRenderPass, plan &ShadowPlan, layer int, view_layers camera.RenderLayers, mut ctx render.RenderContext) ! {
+	fallback := ctx.fallback or { return error('shadow: canonical fallback image unavailable') }
+	meshes := render.render_assets[render.GpuMesh]()
+	images := render.render_assets[render.GpuImage]()
+	for draw in st.draws {
+		if !draw.mesh.layers.intersects(&view_layers) || !draw.mesh.layers.intersects(&plan.caster_layers[layer]) {
+			continue
+		}
+		gpu := meshes.get_by_key(draw.mesh.mesh_key) or { continue }
+		if !pass.set_cached_pipeline(render.pipeline_cache(), draw.pipeline) {
+			return error('shadow: depth pipeline not ready')
+		}
+		mut texture := fallback.d2.view
+		mut sampler := fallback.sampler.handle
+		if draw.texture_key != '' && draw.mesh.material.alpha_mode.may_discard(1) {
+			image := images.get_by_key(draw.texture_key) or {
+				return error('shadow: alpha mask image not prepared')
+			}
+			texture = image.texture.view
+			sampler = image.sampler.handle
+		}
+		pass.set_view(20, texture)
+		pass.set_sampler(6, sampler)
+		clip := ShadowClipUniform{
+			clip:    (plan.uniform.matrices[layer] * math.mat4_from_affine3a(draw.mesh.world_from_local)).to_cols_array()
+			options: [if plan.directional[layer] { f32(1) } else { f32(0) }, 0, 0, 0]!
+		}
+		pass.set_uniforms(0, unsafe { (&u8(&clip)).vbytes(int(sizeof(ShadowClipUniform))) })
+		pass.set_uniforms(3, unsafe { (&u8(&draw.alpha)).vbytes(int(sizeof(ShadowAlphaUniform))) })
+		pass.set_vertex_buffer(0, gpu.vertex_buffer.handle, 0)
+		if index := gpu.index_buffer { pass.set_index_buffer(index.handle, 0) }
+		pass.draw(0, gpu.element_count(), 1)
+	}
+}
+
+// bind_shadows binds the ready camera's UB4 metadata and comparison depth array.
+// It performs no allocation, pass creation or submission inside the main pass.
+pub fn bind_shadows(key render.ViewKey, mut pass render.TrackedRenderPass) render.DrawResult {
+	st := shadow_state() or { return .skip }
+	view := st.views[u64(key)] or { return .skip }
+	if !view.ready { return .skip }
+	target := view.target or { return .skip }
+	sampler := st.sampler or { return .skip }
+	pass.set_uniforms(shadow_uniform_slot, view.bytes)
+	pass.set_view(shadow_view_slot, target.texture.view)
+	pass.set_sampler(shadow_sampler_slot, sampler.handle)
+	return .success
+}
+
+// destroy releases shadow attachments and sampler while the device is alive.
+// Canonical mesh/image render assets and the pipeline cache retain their owners.
+pub fn (mut st ShadowState) destroy() {
+	for _, view in st.views {
+		if target := view.target { target.destroy() }
+	}
+	if sampler := st.sampler { sampler.destroy() }
+	st.views.clear()
+	st.snapshots.clear()
+	st.meshes.clear()
+	st.draws.clear()
+	st.sampler = none
+}

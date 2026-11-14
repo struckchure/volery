@@ -5,6 +5,7 @@
 module asset
 
 import sync
+import volery.ecs
 
 // AssetIndex is a generational index into an asset type's storage.
 pub struct AssetIndex {
@@ -67,9 +68,15 @@ pub fn handle_from_uuid[A](uuid string) Handle[A] {
 @[heap]
 pub struct IndexAllocator {
 mut:
-	mu    &sync.Mutex = sync.new_mutex()
-	next  u32
-	freed []AssetIndex
+	mu       &sync.Mutex = sync.new_mutex()
+	next     u32         = 1 // Index zero is the invalid/default handle.
+	freed    []AssetIndex
+	active   map[u32]u32
+	reserved []AssetIndex
+	records  map[u32]&AssetReferences
+	queue    &ReferenceQueue = &ReferenceQueue{}
+	frame    u64
+	domain   &sync.Mutex = sync.new_mutex()
 }
 
 // reserve returns a fresh or recycled index.
@@ -80,18 +87,50 @@ pub fn (mut a IndexAllocator) reserve() AssetIndex {
 	}
 	if a.freed.len > 0 {
 		f := a.freed.pop()
-		return AssetIndex{f.generation + 1, f.index}
+		i := AssetIndex{f.generation + 1, f.index}
+		a.active[i.index] = i.generation
+		a.reserved << i
+		a.create_reference(i)
+		return i
 	}
 	i := a.next
 	a.next++
+	a.active[i] = 0
+	a.reserved << AssetIndex{0, i}
+	a.create_reference(AssetIndex{0, i})
 	return AssetIndex{0, i}
 }
 
 // release returns an index for reuse.
 pub fn (mut a IndexAllocator) release(i AssetIndex) {
 	a.mu.lock()
+	if i.index !in a.active || a.active[i.index] != i.generation {
+		a.mu.unlock()
+		return
+	}
+	a.active.delete(i.index)
+	if refs := a.records[i.index] {
+		refs.invalidate()
+	}
+	a.records.delete(i.index)
 	a.freed << i
 	a.mu.unlock()
+}
+
+// Explicit insertion removes an index from the reusable pool.
+fn (mut a IndexAllocator) claim(i AssetIndex) {
+	a.mu.lock()
+	defer { a.mu.unlock() }
+	a.freed = a.freed.filter(it.index != i.index)
+	if i.index !in a.active || a.active[i.index] != i.generation {
+		a.create_reference(i)
+		a.reserved << i
+	}
+	a.active[i.index] = i.generation
+	if i.index >= a.next {
+		assert i.index < u32(0xffff_ffff), 'asset index exceeds allocator capacity'
+		a.next = i.index + 1
+	}
 }
 
 // AssetEventKind is the kind of an `AssetEvent` (Bevy's variants).
@@ -115,6 +154,7 @@ mut:
 	generation u32
 	present    bool
 	value      A
+	revision   u64
 }
 
 // Store holds the assets of one type. `Assets[A]` (the resource) and the
@@ -123,11 +163,21 @@ mut:
 @[heap]
 pub struct Store[A] {
 mut:
-	entries   []Entry[A]
-	by_uuid   map[string]A
-	allocator &IndexAllocator = &IndexAllocator{}
-	queued    []AssetEvent[A]
-	count     int
+	entries            []Entry[A]
+	by_uuid            map[string]A
+	allocator          &IndexAllocator = &IndexAllocator{}
+	queued             []AssetEvent[A]
+	count              int
+	uuid_revisions     map[string]u64
+	pins               map[string]&AssetReferences
+	dependency_server  &ServerState = unsafe { nil }
+	dependencies       map[string][]ecs.ComponentClaim
+	dirty_dependencies map[string]AssetId[A]
+	cache_identity     u64 = next_asset_store_id()
+	next_revision      u64
+	candidates         map[string]AssetId[A]
+	lifetime_frame     u64
+	source_available   bool = true
 }
 
 // add stores a new asset and returns its handle.
@@ -141,18 +191,29 @@ pub fn (mut s Store[A]) add(value A) Handle[A] {
 }
 
 fn (mut s Store[A]) insert_at(i AssetIndex, value A) {
+	assert i.index != 0, 'asset: index zero is an invalid handle'
 	for s.entries.len <= int(i.index) {
 		s.entries << Entry[A]{}
 	}
+	if s.entries[i.index].present && s.entries[i.index].generation != i.generation {
+		old := AssetId[A]{ index: AssetIndex{s.entries[i.index].generation, i.index} }
+		s.invalidate(old)
+		s.count--
+	}
 	existed := s.entries[i.index].present && s.entries[i.index].generation == i.generation
+	s.next_revision++
+	revision := s.next_revision
 	s.entries[i.index] = Entry[A]{
 		generation: i.generation
 		present:    true
 		value:      value
+		revision:   revision
 	}
 	id := AssetId[A]{
 		index: i
 	}
+	s.track(id)
+	s.update_dependencies(id, &value)
 	if existed {
 		s.queued << AssetEvent[A]{.modified, id}
 	} else {
@@ -166,12 +227,18 @@ pub fn (mut s Store[A]) insert(id AssetId[A], value A) {
 	if id.is_uuid() {
 		existed := id.uuid in s.by_uuid
 		s.by_uuid[id.uuid] = value
+		s.next_revision++
+		s.uuid_revisions[id.uuid] = s.next_revision
 		if !existed {
 			s.count++
 		}
+		s.track(id)
+		s.update_dependencies(id, &value)
 		s.queued << AssetEvent[A]{if existed { .modified } else { .added }, id}
 		return
 	}
+	mut allocator := s.allocator
+	allocator.claim(id.index)
 	s.insert_at(id.index, value)
 }
 
@@ -202,13 +269,18 @@ pub fn (s &Store[A]) get_handle(h Handle[A]) ?&A {
 // `AssetMut`, which queues it when written through).
 pub fn (mut s Store[A]) get_mut(id AssetId[A]) ?&A {
 	p := s.get(id)?
+	s.mark_revision(id)
+	s.dirty_dependencies[ownership_key(id)] = id
 	s.queued << AssetEvent[A]{.modified, id}
 	return p
 }
 
 // get_mut_untracked returns an asset for changing without an event.
 pub fn (mut s Store[A]) get_mut_untracked(id AssetId[A]) ?&A {
-	return s.get(id)
+	value := s.get(id)?
+	s.mark_revision(id)
+	s.dirty_dependencies[ownership_key(id)] = id
+	return value
 }
 
 // contains reports whether an asset exists.
@@ -219,18 +291,22 @@ pub fn (s &Store[A]) contains(id AssetId[A]) bool {
 // remove removes an asset now and returns it; `Unused` then `Removed` are
 // queued (Bevy's `Assets::remove`).
 pub fn (mut s Store[A]) remove(id AssetId[A]) ?A {
-	p := s.get(id)?
+	p := s.get(id) or {
+		if !id.is_uuid() && s.allocator.is_active(id.index) {
+			s.invalidate(id)
+		}
+		return none
+	}
 	v := *p
 	if id.is_uuid() {
 		s.by_uuid.delete(id.uuid)
+		s.uuid_revisions.delete(id.uuid)
 	} else {
-		s.entries[id.index.index].present = false
-		mut alloc := s.allocator
-		alloc.release(id.index)
+		// Do not keep removed payloads rooted until the slot is recycled.
+		s.entries[id.index.index] = Entry[A]{ generation: id.index.generation }
 	}
+	s.invalidate(id)
 	s.count--
-	s.queued << AssetEvent[A]{.unused, id}
-	s.queued << AssetEvent[A]{.removed, id}
 	return v
 }
 
@@ -313,7 +389,8 @@ pub fn (mut a Assets[A]) get_mut(id AssetId[A]) ?&A {
 
 // get_mut_untracked returns an asset for changing without an event.
 pub fn (mut a Assets[A]) get_mut_untracked(id AssetId[A]) ?&A {
-	return a.store.get(id)
+	mut store := a.store
+	return store.get_mut_untracked(id)
 }
 
 // contains reports whether an asset exists.

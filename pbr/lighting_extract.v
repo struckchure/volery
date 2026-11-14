@@ -1,0 +1,204 @@
+// Extraction helpers only: no plugin, source callback, schedule or GPU state.
+module pbr
+
+import math as stdmath
+import volery.camera
+import volery.ecs
+import volery.light
+import volery.math
+import volery.transform
+
+// PhysicalLightingIds are registered in the main world during plugin build.
+// Extraction only reads the main world; it must not lazily register types.
+pub struct PhysicalLightingIds {
+pub:
+	ambient          ecs.ComponentId
+	global_ambient   ecs.ComponentId
+	layers           ecs.ComponentId
+	inherited        ecs.ComponentId
+	visibility       ecs.ComponentId
+	global_transform ecs.ComponentId
+	directional      ecs.ComponentId
+	point            ecs.ComponentId
+	spot             ecs.ComponentId
+	projection       ecs.ComponentId
+}
+
+// register_physical_lighting_ids resolves all main-world IDs before extraction.
+pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
+	return PhysicalLightingIds{
+		ambient:          world.register_component[light.AmbientLight]()
+		global_ambient:   world.register_component[light.GlobalAmbientLight]()
+		layers:           world.register_component[camera.RenderLayers]()
+		inherited:        world.register_component[camera.InheritedVisibility]()
+		visibility:       world.register_component[camera.Visibility]()
+		global_transform: world.register_component[transform.GlobalTransform]()
+		directional:      world.register_component[light.DirectionalLight]()
+		point:            world.register_component[light.PointLight]()
+		spot:             world.register_component[light.SpotLight]()
+		projection:       world.register_component[camera.Projection]()
+	}
+}
+
+// extract_physical_lighting snapshots the actual ECS for one canonical view.
+// projection MUST match the extracted clip matrix (updated aspect/ortho area),
+// not a fresh default projection. No second camera exposure extraction occurs.
+pub fn extract_physical_lighting(mut world ecs.World, view_entity ecs.Entity, projection camera.Projection, world_from_view math.Mat4) !PhysicalLighting {
+	ids := register_physical_lighting_ids(mut world)
+	return snapshot_physical_lighting(&world, ids, view_entity, projection, world_from_view)
+}
+
+// snapshot_physical_lighting is the read-only canonical extraction edge.
+pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, view_entity ecs.Entity, projection camera.Projection, world_from_view math.Mat4) !PhysicalLighting {
+	mut ambient := light.GlobalAmbientLight{}
+	if value := world.resource_ptr_by_id(ids.global_ambient) {
+		ambient = unsafe { *&light.GlobalAmbientLight(value) }
+	}
+	if value := world.get_by_id(view_entity, ids.ambient) {
+		a := unsafe { &light.AmbientLight(value) }
+		ambient = light.GlobalAmbientLight{
+			color:                      a.color
+			brightness:                 a.brightness
+			affects_lightmapped_meshes: a.affects_lightmapped_meshes
+		}
+	}
+	ac := ambient.color.to_linear()
+	ambient_rgb := math.Vec3{ac.red, ac.green, ac.blue}.mul_scalar(ambient.brightness)
+	if !ambient_rgb.is_finite() || ambient_rgb.min_element() < 0 {
+		return error('pbr: ambient luminance must be finite and nonnegative')
+	}
+	mut view_layers := camera.RenderLayers{}
+	if value := world.get_by_id(view_entity, ids.layers) {
+		view_layers = unsafe { *&camera.RenderLayers(value) }
+	}
+	pose := transform.GlobalTransform{
+		affine: math.affine3a_from_mat4(world_from_view)
+	}
+	frustum := projection.compute_frustum(&pose)
+	mut lights := []PhysicalLight{}
+	for kind, id in [ids.directional, ids.point, ids.spot] {
+		for entity in world.entities_with_id(id) {
+			if value := world.get_by_id(entity, ids.inherited) {
+				inherited := unsafe { &camera.InheritedVisibility(value) }
+				if !inherited.get() {
+					continue
+				}
+			}
+			if value := world.get_by_id(entity, ids.visibility) {
+				if unsafe { *&camera.Visibility(value) } == .hidden {
+					continue
+				}
+			}
+			mut layers := camera.RenderLayers{}
+			if value := world.get_by_id(entity, ids.layers) {
+				layers = unsafe { *&camera.RenderLayers(value) }
+			}
+			if !view_layers.intersects(&layers) {
+				continue
+			}
+			mut gt := transform.GlobalTransform{}
+			if value := world.get_by_id(entity, ids.global_transform) {
+				gt = unsafe { *&transform.GlobalTransform(value) }
+			}
+			position := gt.affine.translation.to_vec3()
+			direction := gt.affine.transform_vector3(math.Vec3{0, 0, -1}).normalize()
+			value := world.get_by_id(entity, id) or { continue }
+			mut extracted := PhysicalLight{}
+			if kind == 0 {
+				l := unsafe { &light.DirectionalLight(value) }
+				c := l.color.to_linear()
+				extracted = PhysicalLight{
+					direction: direction.neg()
+					radiance:  math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.illuminance)
+				}
+			} else if kind == 1 {
+				l := unsafe { &light.PointLight(value) }
+				bounds := l.cluster_bounds(gt.affine.translation)!
+				if l.range == 0 || !frustum.intersects_sphere(&bounds, true) {
+					continue
+				}
+				c := l.color.to_linear()
+				extracted = PhysicalLight{
+					kind:                  .point
+					position:              position
+					radiance:              math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.luminous_intensity()!)
+					inverse_range_squared: 1 / (l.range * l.range)
+					radius:                l.radius
+				}
+			} else {
+				l := unsafe { &light.SpotLight(value) }
+				bounds := l.cluster_bounds(gt.affine.translation)!
+				if l.range == 0 || !frustum.intersects_sphere(&bounds, true) {
+					continue
+				}
+				c := l.color.to_linear()
+				cone := l.cone()!
+				extracted = PhysicalLight{
+					kind:                  .spot
+					position:              position
+					direction:             direction
+					radiance:              math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.luminous_intensity()!)
+					inverse_range_squared: 1 / (l.range * l.range)
+					spot_scale:            cone.scale
+					spot_offset:           cone.offset
+					radius:                l.radius
+				}
+			}
+			validate_physical_light(extracted)!
+			lights << PhysicalLight{
+				...extracted
+				entity: entity
+			}
+			if lights.len > 256 {
+				return error('pbr: physical light table exceeds 256 lights')
+			}
+		}
+	}
+	clusters := physical_clusters(projection, world_from_view.inverse(), lights,
+		light.ClusterDimensions{})!
+	return PhysicalLighting{
+		ambient:                     ambient_rgb
+		ambient_affects_lightmapped: ambient.affects_lightmapped_meshes
+		lights:                      lights
+		clusters:                    clusters
+	}
+}
+
+// physical_clusters reuses the renderer-independent CPU cluster implementation.
+pub fn physical_clusters(projection camera.Projection, view_from_world math.Mat4, lights []PhysicalLight, dimensions light.ClusterDimensions) !PhysicalClusters {
+	if lights.len > 256 {
+		return error('pbr: physical light table exceeds 256 lights')
+	}
+	grid := light.cluster_grid(projection, dimensions)!
+	mut spheres := []camera.Sphere{}
+	mut ids := []int{}
+	for i, l in lights {
+		validate_physical_light(l)!
+		if l.kind == .directional {
+			continue
+		}
+		// cluster_bounds validates finite positive ranges during extraction;
+		// this public helper also validates manually constructed snapshots.
+		range := f32(1 / stdmath.sqrt(l.inverse_range_squared))
+		spheres << camera.Sphere{view_from_world.transform_point3(l.position).to_vec3a(), range}
+		ids << i
+	}
+	assignment := grid.assign_lights(spheres)!
+	perspective := projection.kind == .perspective
+	return PhysicalClusters{
+		dimensions:  dimensions
+		near:        if perspective {
+			projection.perspective.near
+		} else {
+			projection.orthographic.near
+		}
+		far:         if perspective {
+			projection.perspective.far
+		} else {
+			projection.orthographic.far
+		}
+		perspective: perspective
+		assignment:  assignment
+		local_ids:   ids
+	}
+}

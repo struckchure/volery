@@ -33,7 +33,7 @@ struct ResourceBundle[H] {
 fn (mut w World) resource_bundle_info[H](b &ResourceBundle[H]) &BundleInfo {
 	idx := typeof[ResourceBundle[H]]().idx
 	if id := w.bundles.by_type[idx] {
-		return &w.bundles.infos[id]
+		return w.bundles.infos[id]
 	}
 	base := u64(voidptr(b))
 	parts := [

@@ -73,6 +73,9 @@ struct PendingAsset[A] {
 struct RenderAssetQueue[A] {
 mut:
 	pending []PendingAsset[A]
+	// Latest extracted CPU values survive device loss without requiring a new
+	// AssetEvent. Removed values never reappear when the window is reopened.
+	source map[string]A
 }
 
 // render_assets_opt returns the prepared assets of type `G`, if a
@@ -99,6 +102,8 @@ pub fn render_assets[G]() &RenderAssets[G] {
 pub struct RenderAssetPlugin[A, G] {
 pub:
 	prepare fn (a &A, mut ctx RenderContext) !G @[required]
+	// destroy releases only resources owned by G; omitted for borrowed/CPU data.
+	destroy ?fn (g &G)
 }
 
 // is_unique is true: one plugin per asset pair.
@@ -118,8 +123,28 @@ pub fn (p RenderAssetPlugin[A, G]) build(mut a app.App) {
 	ctx_ptr := contexts[render_app.name] or { panic('render: add RenderPlugin first') }
 	mut sub := a.sub_app_mut(render_app)
 	holder := &PrepareFn[A, G]{
-		f: p.prepare
+		f:       p.prepare
+		destroy: p.destroy
 	}
+	queue_ptr := voidptr(queue)
+	store_ptr := voidptr(store)
+	holder_ptr := voidptr(holder)
+	mut ctx := unsafe { &RenderContext(ctx_ptr) }
+	ctx.register_device_cleanup(fn [queue_ptr, store_ptr, holder_ptr] [A, G](mut _ RenderContext) {
+		mut q := unsafe { &RenderAssetQueue[A](queue_ptr) }
+		mut assets := unsafe { &RenderAssets[G](store_ptr) }
+		callback := unsafe { &PrepareFn[A, G](holder_ptr) }
+		for _, value in assets.assets {
+			if destroy := callback.destroy {
+				destroy(&value)
+			}
+		}
+		assets.assets.clear()
+		q.pending.clear()
+		for key, value in q.source {
+			q.pending << PendingAsset[A]{ key: key, value: value }
+		}
+	})
 	sub.add_systems(render_schedule, ecs.system(PrepareRenderAssets[A, G]{
 		queue:   voidptr(queue)
 		store:   voidptr(store)
@@ -145,6 +170,7 @@ fn (mut s CollectRenderAssets[A]) run() ! {
 		match ev.kind {
 			.added, .modified {
 				if v := assets.get(ev.id) {
+					q.source[key] = *v
 					q.pending << PendingAsset[A]{
 						key:   key
 						value: *v
@@ -152,6 +178,7 @@ fn (mut s CollectRenderAssets[A]) run() ! {
 				}
 			}
 			.removed, .unused {
+				q.source.delete(key)
 				q.pending << PendingAsset[A]{
 					key: key
 				}
@@ -168,7 +195,8 @@ fn (mut s CollectRenderAssets[A]) run() ! {
 // generic instances in the C output).
 @[heap]
 struct PrepareFn[A, G] {
-	f fn (a &A, mut ctx RenderContext) !G @[required]
+	f       fn (a &A, mut ctx RenderContext) !G @[required]
+	destroy ?fn (g &G)
 }
 
 struct PrepareRenderAssets[A, G] {
@@ -189,8 +217,23 @@ fn (mut s PrepareRenderAssets[A, G]) run() ! {
 	}
 	pending := q.pending.clone()
 	q.pending.clear()
-	for p in pending {
+	// A retried version precedes newer events in the queue. Process only the
+	// last event per key so an old retry cannot resurrect a removed asset.
+	mut latest := map[string]int{}
+	for i, p in pending {
+		latest[p.key] = i
+	}
+	for i, p in pending {
+		if latest[p.key] != i {
+			continue
+		}
 		v := p.value or {
+			if old := store.assets[p.key] {
+				callback := unsafe { &PrepareFn[A, G](s.prepare) }
+				if destroy := callback.destroy {
+					destroy(&old)
+				}
+			}
 			store.assets.delete(p.key)
 			continue
 		}
@@ -202,6 +245,11 @@ fn (mut s PrepareRenderAssets[A, G]) run() ! {
 				log.error('preparing ${typeof[G]().name} failed: ${err}')
 			}
 			continue
+		}
+		if old := store.assets[p.key] {
+			if destroy := pf.destroy {
+				destroy(&old)
+			}
 		}
 		store.assets[p.key] = g
 	}

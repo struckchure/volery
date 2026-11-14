@@ -93,7 +93,13 @@ fn test_load_files() {
 	h := server.load[Text]('hello.txt')
 	assert server.load[Text]('hello.txt') == h
 	hm := server.load[Text]('meta.txt')
-	server.load[Text]('bad.txt')
+	hb := server.load[Text]('bad.txt')
+	// Plain locals do not own asynchronous requests or independent labels.
+	upper := server.load[Text]('hello.txt#Upper')
+	server.pin(h.id)!
+	server.pin(hm.id)!
+	server.pin(hb.id)!
+	server.pin(upper.id)!
 	wait_loaded(mut a, 'hello.txt')
 	wait_loaded(mut a, 'meta.txt')
 	wait_loaded(mut a, 'bad.txt')
@@ -106,6 +112,7 @@ fn test_load_files() {
 	// Embedded source.
 	server.embed('e.txt', 'embedded!'.bytes())
 	he := server.load[Text]('embedded://e.txt')
+	server.pin(he.id)!
 	wait_loaded(mut a, 'embedded://e.txt')
 	assert assets.get_handle(he)?.text == 'embedded!'
 }

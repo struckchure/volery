@@ -17,6 +17,24 @@ pub:
 	path string @[required]
 }
 
+struct TextureScreenshot {
+	texture Texture
+	path    string
+}
+
+// request_texture_screenshot queues a raw numeric RGBA8 capture at the shared
+// frame's commit boundary. No tone, exposure, transfer or extra submit is
+// applied. The caller must retain the texture through that commit (the
+// canonical texture cache and per-view prepass state satisfy this contract).
+pub fn (mut ctx RenderContext) request_texture_screenshot(texture Texture, path string) ! {
+	d := texture.descriptor
+	if path == '' || d.width <= 0 || d.height <= 0 || d.sample_count != 1
+		|| d.format != .rgba8_unorm {
+		return error('render: raw screenshots require a path and single-sampled RGBA8 numeric texture')
+	}
+	ctx.pending_texture_screenshots << TextureScreenshot{texture, path}
+}
+
 // extract_screenshots takes the pending screenshots out of the main world.
 fn extract_screenshots(mut main ecs.World, mut ctx RenderContext) {
 	id := ctx.ids.screenshot
@@ -55,6 +73,19 @@ fn (mut ctx RenderContext) save_screenshots(t Texture, width int, height int) {
 	defer {
 		t.destroy()
 	}
+	write_screenshot(t, paths, width, height)
+}
+
+fn (mut ctx RenderContext) save_texture_screenshots() {
+	requests := ctx.pending_texture_screenshots.clone()
+	ctx.pending_texture_screenshots.clear()
+	for request in requests {
+		d := request.texture.descriptor
+		write_screenshot(request.texture, [request.path], d.width, d.height)
+	}
+}
+
+fn write_screenshot(t Texture, paths []string, width int, height int) {
 	pixels := sg.read_image(t.image, width, height) or {
 		log.error('screenshot failed: ${err}')
 		return

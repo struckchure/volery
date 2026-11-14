@@ -1,0 +1,122 @@
+module pbr
+
+import volery.app
+import volery.anti_alias
+import volery.environment_render
+import volery.material
+import volery.post_process
+import volery.render
+import volery.shader
+
+// PbrPlugin registers StandardMaterial with the canonical generic material
+// pipeline and per-view physical light preparation. It owns no device, pass,
+// pipeline cache or presentation.
+pub struct PbrPlugin {}
+
+// build registers the concrete adapter with the existing material pipeline.
+pub fn (p PbrPlugin) build(mut a app.App) {
+	mut ctx := render.context()
+	ctx.linear_3d = true
+	if !a.is_plugin_added[environment_render.EnvironmentPlugin]() {
+		a.add_plugins(environment_render.EnvironmentPlugin{})
+	}
+	if !a.is_plugin_added[PhysicalLightingPlugin]() {
+		a.add_plugins(PhysicalLightingPlugin{})
+	}
+	if !a.is_plugin_added[ShadowPlugin]() { a.add_plugins(ShadowPlugin{}) }
+	if !a.is_plugin_added[PrepassPlugin]() { a.add_plugins(PrepassPlugin{}) }
+	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
+	if !a.is_plugin_added[anti_alias.FxaaPlugin]() { a.add_plugins(anti_alias.FxaaPlugin{}) }
+	a.add_plugins(MaterialPlugin[StandardMaterial]{
+		shader_module: 'pbr::render::standard_material'
+		prepare:       prepare_standard_material
+		bind_view:     bind_standard_view
+		bind_mesh:     bind_standard_mesh
+	})
+}
+
+// Full I4 UB3: 41 std140 vec4s/656B, first four retain the constant-slice offsets.
+// The rest are normal/occlusion/face controls, specular tint/encoding, thirteen
+// two-row UV transforms, extensions/parallax/lightmap/flags and five CURRENT
+// extended-image sampler descriptors. No view/light/shadow/environment data is
+// duplicated here. Per-view/per-mesh patches never mutate the prepared asset.
+struct StandardMaterialUniform {
+mut:
+	base_color       [4]f32
+	alpha            [4]f32
+	surface          [4]f32
+	emissive         [4]f32
+	normal_occlusion [4]f32
+	specular         [4]f32
+	uv_rows          [26][4]f32
+	extensions       [4]f32
+	parallax         [4]f32
+	lightmap_info    [4]f32
+	extension_flags  [4]f32
+	extra_samplers   [5][4]f32
+}
+
+fn standard_material_uniform(m &StandardMaterial) !StandardMaterialUniform {
+	c := m.base_color.to_linear()
+	tint := m.specular_tint.to_linear()
+	return StandardMaterialUniform{
+		base_color:       [c.red, c.green, c.blue, c.alpha]!
+		alpha:            [m.alpha_cutoff, f32(m.alpha_mode), if m.unlit { f32(1) } else { f32(0) },
+			f32(0)]!
+		surface:          [m.perceptual_roughness, m.metallic, m.reflectance, f32(0)]!
+		emissive:         [m.emissive.red, m.emissive.green, m.emissive.blue, m.emissive.alpha]!
+		normal_occlusion: [m.normal_map_scale, if m.flip_normal_map_y { f32(-1) } else { f32(1) },
+			m.occlusion_strength, if m.double_sided { f32(1) } else { f32(0) }]!
+		specular:         [tint.red, tint.green, tint.blue, f32(m.specular_texture_encoding)]!
+		uv_rows:          standard_uv_rows(m)!
+		extensions:       [m.anisotropy_strength, m.anisotropy_rotation, m.clearcoat,
+			m.clearcoat_perceptual_roughness]!
+		parallax:         [m.parallax_depth_scale, m.max_parallax_layer_count,
+			f32(m.relief_mapping_search_steps), f32(m.parallax_mapping_method)]!
+		lightmap_info:    [m.lightmap_exposure, f32(0), f32(0), f32(0)]!
+		extension_flags:  [m.clearcoat_normal_scale, if m.fog_enabled { f32(1) } else { f32(0) },
+			f32(0), f32(0)]!
+	}
+}
+
+// Map explicitly: the data enum and renderer enum are independent contracts.
+fn standard_alpha_mode(mode AlphaMode) material.AlphaMode {
+	return match mode {
+		.opaque { .opaque }
+		.mask { .mask }
+		.blend { .blend }
+		.premultiplied { .premultiplied }
+		.add { .add }
+		.multiply { .multiply }
+		.alpha_to_coverage { .alpha_to_coverage }
+	}
+}
+
+fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !PreparedMaterial {
+	validate_standard_inputs(m)!
+	bindings := standard_image_bindings(m)!
+	u := standard_material_uniform(m)!
+	bytes := unsafe { (&u8(&u)).vbytes(int(sizeof(StandardMaterialUniform))).clone() }
+	return PreparedMaterial{
+		uniforms:                   [
+			material.UniformBlock{
+				binding: shader.ub_material_first
+				bytes:   bytes
+			},
+		]
+		bind_group:                 render.BindGroup.new([], [])
+		image_bindings:             bindings
+		required_vertex_attributes: standard_required_attributes(m)
+		raster_state:               MaterialRasterState{
+			cull_mode:  match m.cull_mode {
+				.back { ?render.Face(.back) }
+				.front { ?render.Face(.front) }
+				.none { none }
+			}
+			depth_bias: render.DepthBiasState{ constant_f32: m.depth_bias }
+		}
+		// Feature values are dynamic uniforms in one fixed superset shader.
+		// Canonical view/alpha/layout/raster keys already describe the pipeline.
+		alpha_mode:                 standard_alpha_mode(m.alpha_mode)
+	}
+}

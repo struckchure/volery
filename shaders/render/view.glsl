@@ -1,6 +1,6 @@
 // Port of bevy_render/src/view.wesl (Bevy 0.20.1) plus the `view` binding
 // of bevy_pbr's mesh_view_bindings (group 0, binding 0 → uniform block
-// slot 0, Volery's slot map in shader/slots.v).
+// slot0 vertex / slot7 fragment, Volery's slot map in shader/slots.v).
 //
 // sokol uniform blocks hold only float / int members and no structs, and a
 // block with mixed types is limited to 16 members on GL, so the block is
@@ -10,7 +10,16 @@
 // u32). The byte layout is Bevy's `ViewUniform` (WGSL uniform layout,
 // which is std140 here), including the padding that ends ColorGrading.
 
-layout(binding = 0) uniform View {
+// sokol-shdc assigns each block to ONE stage. Select the name/slot, never
+// duplicate the canonical field list or independently pack fragment view data.
+@if(VOLERY_FRAGMENT) {
+#define VOLERY_VIEW_BINDING 7
+#define VOLERY_VIEW_BLOCK ViewFragment
+} @else {
+#define VOLERY_VIEW_BINDING 0
+#define VOLERY_VIEW_BLOCK View
+}
+layout(binding = VOLERY_VIEW_BINDING) uniform VOLERY_VIEW_BLOCK {
     mat4 clip_from_world;
     mat4 unjittered_clip_from_world;
     mat4 world_from_clip;
@@ -43,3 +52,5 @@ layout(binding = 0) uniform View {
     float mip_bias;
     float frame_count;
 } view;
+#undef VOLERY_VIEW_BINDING
+#undef VOLERY_VIEW_BLOCK

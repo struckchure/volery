@@ -65,6 +65,17 @@ pub fn (mut c TextureCache) update() {
 }
 
 // len returns the number of cached textures.
+// destroy releases all cached view textures, including those taken this frame.
+pub fn (mut c TextureCache) destroy() {
+	for _, list in c.entries {
+		for entry in list {
+			entry.texture.destroy()
+		}
+	}
+	c.entries.clear()
+}
+
+// len returns the number of cached textures.
 pub fn (c &TextureCache) len() int {
 	mut n := 0
 	for _, list in c.entries {

@@ -3,11 +3,37 @@
 # parse_manifest. The render world must ask for exactly these def sets
 # (plus the dialect defs) or `VariantTable.get` reports the missing one.
 
+# CPU-clipped gizmo bodies and joints: target formats/MSAA are pipeline state.
+root gizmos_render/line.glsl
+root gizmos_render/joint.glsl
+
+# Auxiliary mesh passes have dedicated uniforms, not a second scene renderer.
+root pbr/render/shadow.glsl
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_COLORS
+
+root environment/skybox.glsl
+
+root pbr/render/prepass.glsl
+axis - | NORMAL_PREPASS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_COLORS
+axis - | VERTEX_TANGENTS
+
+root pbr/render/prepass_copy.glsl
+root pbr/render/prepass_debug.glsl
+
 # Blit / upscaling compositing (Bevy's `BlitPipelineKey`).
 root core_pipeline/blit.glsl
 axis - | SRGB_TO_LINEAR | OKLAB_TO_LINEAR
 # Volery: sokol swapchains are not sRGB formats, so the final blit to a
 # window encodes linear colour to sRGB itself.
+axis - | OUTPUT_SRGB
+
+# Output clears are scissored draws, not whole-target attachment clears.
+root core_pipeline/clear.glsl
 axis - | OUTPUT_SRGB
 
 # Default mesh pipeline (unlit): the vertex layouts of Phase 5's meshes.
@@ -21,6 +47,80 @@ axis - | VERTEX_COLORS
 # GL 4.1 has no storage buffers: Bevy's uniform-batch path.
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
 
+# Full StandardMaterial always writes scene-linear HDR under PbrPlugin policy.
+# The canonical post pass owns tone/dither: adding its LUT here would exceed
+# GL's sixteen-image limit. Retain every actual layout/discard combination.
+root pbr/render/standard_material.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | MAY_DISCARD
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# ColorMaterial Mesh2d: canonical mesh vertex/tonemap ABI.
+root sprite_render/color_material.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | COLOR_TEXTURE
+axis - | MAY_DISCARD
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_LINEAR | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_IN_SHADER+TONEMAP_METHOD_ACES_FITTED | TONEMAP_IN_SHADER+TONEMAP_METHOD_AGX | TONEMAP_IN_SHADER+TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_IN_SHADER+TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_IN_SHADER+TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# Sprite materials use the shared mesh/instance path. Slice/tile parameters
+# are uniforms rather than a combinatorial shader key.
+root sprite_render/sprite_material.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_LINEAR | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_IN_SHADER+TONEMAP_METHOD_ACES_FITTED | TONEMAP_IN_SHADER+TONEMAP_METHOD_AGX | TONEMAP_IN_SHADER+TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_IN_SHADER+TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_IN_SHADER+TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+root sprite_render/wireframe2d.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_LINEAR | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_IN_SHADER+TONEMAP_METHOD_ACES_FITTED | TONEMAP_IN_SHADER+TONEMAP_METHOD_AGX | TONEMAP_IN_SHADER+TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_IN_SHADER+TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_IN_SHADER+TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+root sprite_render/custom_material2d.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | CHECKERED
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_LINEAR | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_IN_SHADER+TONEMAP_METHOD_ACES_FITTED | TONEMAP_IN_SHADER+TONEMAP_METHOD_AGX | TONEMAP_IN_SHADER+TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_IN_SHADER+TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_IN_SHADER+TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+root pbr/render/wireframe.glsl
+axis VERTEX_POSITIONS
+axis - | VERTEX_NORMALS
+axis - | VERTEX_UVS_A
+axis - | VERTEX_UVS_B
+axis - | VERTEX_TANGENTS
+axis - | VERTEX_COLORS
+axis - | TONEMAP_IN_SHADER+TONEMAP_METHOD_LINEAR | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD | TONEMAP_IN_SHADER+TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_IN_SHADER+TONEMAP_METHOD_ACES_FITTED | TONEMAP_IN_SHADER+TONEMAP_METHOD_AGX | TONEMAP_IN_SHADER+TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_IN_SHADER+TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_IN_SHADER+TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_IN_SHADER+TONEMAP_METHOD_PBR_NEUTRAL
+axis - | DEBAND_DITHER
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
 # Tonemapping pass (Bevy's `TonemappingPipelineKey`; render/tonemapping.v).
 # `Tonemapping::None` and `Linear` both use TONEMAP_METHOD_LINEAR. Bevy's
 # three colour-grading flags are independent; Volery builds four nested
@@ -30,3 +130,9 @@ root core_pipeline/tonemapping_frag.glsl
 axis TONEMAP_METHOD_LINEAR | TONEMAP_METHOD_REINHARD | TONEMAP_METHOD_REINHARD_LUMINANCE | TONEMAP_METHOD_ACES_FITTED | TONEMAP_METHOD_AGX | TONEMAP_METHOD_SOMEWHAT_BORING_DISPLAY_TRANSFORM | TONEMAP_METHOD_TONY_MC_MAPFACE | TONEMAP_METHOD_BLENDER_FILMIC | TONEMAP_METHOD_PBR_NEUTRAL
 axis - | DEBAND_DITHER
 axis - | SECTIONAL_COLOR_GRADING | WHITE_BALANCE+SECTIONAL_COLOR_GRADING | HUE_ROTATE+WHITE_BALANCE+SECTIONAL_COLOR_GRADING
+
+# Canonical batch effects: linear HDR bloom and display-space FXAA.
+root post_process/bloom.glsl
+
+root anti_alias/fxaa.glsl
+axis - | FXAA_ENCODE

@@ -160,11 +160,12 @@ pub fn (_ Ref[K]) term(mut w World, write bool) Term {
 // `mut p := m.pos.get_mut()` then `p.x += 1`.
 pub struct Mut[K] {
 mut:
-	value    &K   = unsafe { nil }
-	added    &u32 = unsafe { nil }
-	changed  &u32 = unsafe { nil }
-	last_run u32
-	this_run u32
+	value           &K   = unsafe { nil }
+	added           &u32 = unsafe { nil }
+	changed         &u32 = unsafe { nil }
+	last_run        u32
+	this_run        u32
+	reference_write ReferenceWriteAccess
 }
 
 // Mut.new builds a `Mut` from a value and its ticks (Bevy's `Mut::new`).
@@ -185,6 +186,7 @@ pub fn (m &Mut[K]) get() &K {
 
 // get_mut returns the value for writing and marks it changed.
 pub fn (mut m Mut[K]) get_mut() &K {
+	m.reference_write.mark()
 	unsafe {
 		*m.changed = m.this_run
 	}
@@ -194,11 +196,13 @@ pub fn (mut m Mut[K]) get_mut() &K {
 // bypass returns the value for writing without marking it (Bevy's
 // `bypass_change_detection`).
 pub fn (mut m Mut[K]) bypass() &K {
+	m.reference_write.mark()
 	return m.value
 }
 
 // set_changed marks the value changed.
 pub fn (mut m Mut[K]) set_changed() {
+	m.reference_write.mark()
 	unsafe {
 		*m.changed = m.this_run
 	}
@@ -210,6 +214,7 @@ pub fn (mut m Mut[K]) set_if_neq(value K) bool {
 	if *m.value == value {
 		return false
 	}
+	m.reference_write.mark()
 	unsafe {
 		*m.value = value
 		*m.changed = m.this_run
@@ -239,6 +244,7 @@ pub fn (m &Mut[K]) added() Tick {
 
 // advance_by moves the field `n` rows along its table.
 pub fn (mut m Mut[K]) advance_by(n int) {
+	m.reference_write.row += n
 	unsafe {
 		m.value = m.value + n
 		m.added = m.added + n
@@ -253,6 +259,7 @@ pub fn (mut m Mut[K]) reset(c ColumnView) {
 	m.changed = c.changed
 	m.last_run = c.last_run
 	m.this_run = c.this_run
+	m.reference_write = c.reference_write
 }
 
 // term describes this field to `Query[Q]`: a write access.

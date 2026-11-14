@@ -306,23 +306,25 @@ fn (plan &QueryPlan) view(w &World, s Slot, e Entity, loc EntityLocation, last_r
 	if !s.sparse {
 		if col := w.tables.get(loc.table_id).get_column(s.id) {
 			return ColumnView{
-				data:     col.ptr(loc.table_row)
-				added:    unsafe { &col.added[loc.table_row] }
-				changed:  unsafe { &col.changed[loc.table_row] }
-				present:  true
-				last_run: last_run
-				this_run: this_run
+				data:            col.ptr(loc.table_row)
+				added:           unsafe { &col.added[loc.table_row] }
+				changed:         unsafe { &col.changed[loc.table_row] }
+				present:         true
+				last_run:        last_run
+				this_run:        this_run
+				reference_write: w.reference_write_access(e, s.id, unsafe { nil }, 0)
 			}
 		}
 	} else if set := w.sparse_sets.get(s.id) {
 		if row := set.dense_row(e) {
 			return ColumnView{
-				data:     set.dense.ptr(row)
-				added:    unsafe { &set.dense.added[row] }
-				changed:  unsafe { &set.dense.changed[row] }
-				present:  true
-				last_run: last_run
-				this_run: this_run
+				data:            set.dense.ptr(row)
+				added:           unsafe { &set.dense.added[row] }
+				changed:         unsafe { &set.dense.changed[row] }
+				present:         true
+				last_run:        last_run
+				this_run:        this_run
+				reference_write: w.reference_write_access(e, s.id, unsafe { nil }, 0)
 			}
 		}
 	}
@@ -348,18 +350,19 @@ fn (plan &QueryPlan) entity_views(w &World, e Entity, loc EntityLocation, last_r
 }
 
 // table_views returns the column view of every slot at `row` of table `t`.
-fn (plan &QueryPlan) table_views(t &Table, row u32, last_run u32, this_run u32) []ColumnView {
+fn (plan &QueryPlan) table_views(w &World, t &Table, row u32, last_run u32, this_run u32) []ColumnView {
 	mut views := []ColumnView{cap: plan.slots.len}
 	for s in plan.slots {
 		if !s.entity {
 			if col := t.get_column(s.id) {
 				views << ColumnView{
-					data:     col.ptr(row)
-					added:    unsafe { &col.added[row] }
-					changed:  unsafe { &col.changed[row] }
-					present:  true
-					last_run: last_run
-					this_run: this_run
+					data:            col.ptr(row)
+					added:           unsafe { &col.added[row] }
+					changed:         unsafe { &col.changed[row] }
+					present:         true
+					last_run:        last_run
+					this_run:        this_run
+					reference_write: w.reference_write_access(entity_placeholder, s.id, unsafe { &Entity(t.entities.data) }, int(row))
 				}
 				continue
 			}
@@ -606,6 +609,7 @@ fn (mut q Query[Q]) get_item(e Entity, mark bool) !Q {
 	mut item := zeroed[Q]()
 	fill_item[Q](mut item, q.plan, q.plan.entity_views(q.world, e, loc, q.last_run, q.this_run),
 		e)
+	q.plan.mark_reference_entity(q.world, e)
 	if mark {
 		q.plan.mark_entity(mut q.world, e, loc, q.this_run)
 	}

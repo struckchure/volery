@@ -130,7 +130,7 @@ fn general_item[Q](c &IterCold) Q {
 @[noinline]
 fn table_base[Q](c &IterCold, t &Table) Q {
 	mut base := zeroed[Q]()
-	fill_item[Q](mut base, c.plan, c.plan.table_views(t, 0, c.last_run, c.this_run), entity_placeholder)
+	fill_item[Q](mut base, c.plan, c.plan.table_views(c.world, t, 0, c.last_run, c.this_run), entity_placeholder)
 	return base
 }
 
@@ -141,6 +141,7 @@ fn table_base[Q](c &IterCold, t &Table) Q {
 @[direct_array_access; inline]
 fn (mut it QueryIter[Q]) finish_row() Q {
 	row := it.row
+	it.cold.plan.mark_reference_entity(it.cold.world, unsafe { it.ents[row] })
 	mut item := it.base
 	$for f in Q.fields {
 		$if f.typ is Entity {
@@ -234,6 +235,7 @@ fn (mut c IterCold) next_general() bool {
 			continue
 		}
 		c.views = c.plan.entity_views(c.world, e, loc, c.last_run, c.this_run)
+		c.plan.mark_reference_entity(c.world, e)
 		if c.mark {
 			c.plan.mark_entity(mut c.world, e, loc, c.this_run)
 		}

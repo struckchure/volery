@@ -1,6 +1,5 @@
 module pbr
 
-import volery.camera
 import volery.math
 import volery.render
 
@@ -124,7 +123,7 @@ pub fn view_uniform(v &render.ExtractedView, frame_count u32) ViewUniformData {
 	put_mat4(mut f, 320, v.clip_from_view)
 	put_mat4(mut f, 384, v.clip_from_view.inverse())
 	p := v.world_position
-	put_f32s(mut f, 448, [p.x, p.y, p.z, camera.Exposure{}.exposure()])
+	put_f32s(mut f, 448, [p.x, p.y, p.z, v.exposure])
 	vp := [f32(v.viewport[0]), v.viewport[1], v.viewport[2], v.viewport[3]]
 	put_f32s(mut f, 464, vp)
 	put_f32s(mut f, 480, vp)

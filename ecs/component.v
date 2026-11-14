@@ -46,7 +46,12 @@ pub:
 	storage   StorageType
 	immutable bool
 pub mut:
-	hooks ComponentHooks
+	hooks                    ComponentHooks
+	references               ?ComponentReferenceVisitor
+	reference_audit          ?ComponentReferenceAuditVisitor
+	reference_source         ?ComponentReferenceSourceType
+	reference_source_removed ?ComponentReferenceSourceType
+	reference_claims         map[u64][]ComponentClaim
 	// required lists the components this one requires (its `required()`
 	// method), resolved on first insert.
 	required_fn ?fn () []Required
@@ -56,14 +61,18 @@ pub mut:
 // non-generic registry.
 pub struct ComponentDescriptor {
 pub:
-	name        string
-	size        int
-	type_idx    int
-	scanned     bool
-	storage     StorageType
-	immutable   bool
-	hooks       ComponentHooks
-	required_fn ?fn () []Required
+	name                     string
+	size                     int
+	type_idx                 int
+	scanned                  bool
+	storage                  StorageType
+	immutable                bool
+	hooks                    ComponentHooks
+	references               ?ComponentReferenceVisitor
+	reference_audit          ?ComponentReferenceAuditVisitor
+	reference_source         ?ComponentReferenceSourceType
+	reference_source_removed ?ComponentReferenceSourceType
+	required_fn              ?fn () []Required
 }
 
 // Components is the per-world component registry.
@@ -105,14 +114,18 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 		}
 	}
 	return ComponentDescriptor{
-		name:        K.name
-		size:        size
-		type_idx:    typeof[K]().idx
-		scanned:     isreftype(K)
-		storage:     storage
-		immutable:   immutable
-		hooks:       component_hooks[K]()
-		required_fn: required_of[K]()
+		name:                     K.name
+		size:                     size
+		type_idx:                 typeof[K]().idx
+		scanned:                  isreftype(K)
+		storage:                  storage
+		immutable:                immutable
+		hooks:                    component_hooks[K]()
+		references:               component_reference_visitor[K]()
+		reference_audit:          component_reference_audit_visitor[K]()
+		reference_source:         component_reference_source[K]()
+		reference_source_removed: component_reference_source_removal[K]()
+		required_fn:              required_of[K]()
 	}
 }
 
@@ -137,15 +150,19 @@ pub fn (mut c Components) register_descriptor(d ComponentDescriptor) ComponentId
 	}
 	id := ComponentId(c.infos.len)
 	c.infos << ComponentInfo{
-		id:          id
-		name:        d.name
-		size:        d.size
-		type_idx:    d.type_idx
-		scanned:     d.scanned
-		storage:     d.storage
-		immutable:   d.immutable
-		hooks:       d.hooks
-		required_fn: d.required_fn
+		id:                       id
+		name:                     d.name
+		size:                     d.size
+		type_idx:                 d.type_idx
+		scanned:                  d.scanned
+		storage:                  d.storage
+		immutable:                d.immutable
+		hooks:                    d.hooks
+		references:               d.references
+		reference_audit:          d.reference_audit
+		reference_source:         d.reference_source
+		reference_source_removed: d.reference_source_removed
+		required_fn:              d.required_fn
 	}
 	c.by_type[d.type_idx] = id
 	return id

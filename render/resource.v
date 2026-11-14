@@ -119,6 +119,12 @@ pub fn (b &GpuBuffer) write(data []u8, offset int) ! {
 	sg.write_buffer_transient(&desc)
 }
 
+// is_valid queries this handle on the current device only. Numeric handles may
+// recycle after reopen; this is not an identity check across device epochs.
+pub fn (b &GpuBuffer) is_valid() bool {
+	return sg.is_valid() && b.handle.id != 0 && sg.query_buffer_state(b.handle) == .valid
+}
+
 // destroy frees the buffer.
 pub fn (b &GpuBuffer) destroy() {
 	sg.destroy_buffer(b.handle)
@@ -315,15 +321,35 @@ pub fn create_texture(d TextureDescriptor, data []u8) !Texture {
 	}
 }
 
+// is_valid checks the image and descriptor-required views on the current device.
+// Numeric handles may recycle after reopen; never use an old wrapper to prove
+// identity or destruction after a new device has already been set up.
+pub fn (t &Texture) is_valid() bool {
+	if !sg.is_valid() || t.image.id == 0 || sg.query_image_state(t.image) != .valid {
+		return false
+	}
+	if t.descriptor.usage.texture_binding
+		&& (t.view.id == 0 || sg.query_view_state(t.view) != .valid) {
+		return false
+	}
+	if (t.descriptor.usage.render_attachment || t.descriptor.usage.resolve_target)
+		&& (t.attachment_view.id == 0 || sg.query_view_state(t.attachment_view) != .valid) {
+		return false
+	}
+	return true
+}
+
 // destroy frees the texture and its views.
 pub fn (t &Texture) destroy() {
-	if t.descriptor.usage.texture_binding {
+	if t.view.id != 0 {
 		sg.destroy_view(t.view)
 	}
-	if t.descriptor.usage.render_attachment {
+	if t.attachment_view.id != 0 {
 		sg.destroy_view(t.attachment_view)
 	}
-	sg.destroy_image(t.image)
+	if t.image.id != 0 {
+		sg.destroy_image(t.image)
+	}
 }
 
 // SamplerDescriptor describes a sampler (Bevy's `ImageSamplerDescriptor`
@@ -429,6 +455,12 @@ pub fn create_sampler(d SamplerDescriptor) !Sampler {
 		handle:     h
 		descriptor: d
 	}
+}
+
+// is_valid queries this sampler on the current device only. Numeric handles may
+// recycle after reopen, so old wrappers cannot establish cross-epoch identity.
+pub fn (s &Sampler) is_valid() bool {
+	return sg.is_valid() && s.handle.id != 0 && sg.query_sampler_state(s.handle) == .valid
 }
 
 // destroy frees the sampler.

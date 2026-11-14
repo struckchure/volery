@@ -265,7 +265,7 @@ pub mut:
 
 // required returns the components a 3D camera requires.
 pub fn (c Camera3d) required() []ecs.Required {
-	return [ecs.require(Camera{}), ecs.require(Projection{}), ecs.require(Exposure{})]
+	return [ecs.require(Camera{}), ecs.require(Projection{}), ecs.require(camera.Exposure{})]
 }
 
 // Camera2d marks a 2D camera (Bevy's `Camera2d`); it requires a `Camera`

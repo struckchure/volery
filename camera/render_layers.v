@@ -31,6 +31,7 @@ pub fn RenderLayers.from_layers(layers []int) RenderLayers {
 
 // with returns the set with layer `n` added.
 pub fn (r RenderLayers) with(n int) RenderLayers {
+	assert n >= 0, 'render layer index must be nonnegative'
 	idx := n / 64
 	mut b := r.blocks.clone()
 	for b.len <= idx {
@@ -42,6 +43,7 @@ pub fn (r RenderLayers) with(n int) RenderLayers {
 
 // without returns the set with layer `n` removed.
 pub fn (r RenderLayers) without(n int) RenderLayers {
+	assert n >= 0, 'render layer index must be nonnegative'
 	idx := n / 64
 	mut b := r.blocks.clone()
 	if idx < b.len {
@@ -77,9 +79,9 @@ pub fn (r &RenderLayers) intersects(o &RenderLayers) bool {
 	return false
 }
 
-// bits returns the blocks.
+// bits returns an independent copy of the blocks.
 pub fn (r &RenderLayers) bits() []u64 {
-	return r.blocks
+	return r.blocks.clone()
 }
 
 fn (r RenderLayers) combine(o RenderLayers, f fn (a u64, b u64) u64) RenderLayers {
@@ -124,7 +126,15 @@ pub fn (r RenderLayers) symmetric_difference(o RenderLayers) RenderLayers {
 
 // == compares the sets.
 pub fn (r RenderLayers) == (o RenderLayers) bool {
-	return r.blocks == o.blocks
+	n := if r.blocks.len > o.blocks.len { r.blocks.len } else { o.blocks.len }
+	for i in 0 .. n {
+		a := if i < r.blocks.len { r.blocks[i] } else { u64(0) }
+		b := if i < o.blocks.len { o.blocks[i] } else { u64(0) }
+		if a != b {
+			return false
+		}
+	}
+	return true
 }
 
 // str prints `RenderLayers([0, 1])`, as Bevy's `Debug`.

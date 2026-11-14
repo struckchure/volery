@@ -67,23 +67,59 @@ mut:
 	server  &ServerState = unsafe { nil }
 	labeled []Labeled
 	deps    []string
+	request u64
 }
 
 struct Labeled {
 	label    string
 	type_idx int
 	value    voidptr
+	index    AssetIndex
 }
 
 // add_labeled_asset adds a sub-asset reachable as `path#label`.
+// Empty labels return the default handle, never a root self-claim.
 pub fn (mut c LoadContext) add_labeled_asset[B](label string, value B) Handle[B] {
-	mut p := &B{
-		...value
+	if label == '' {
+		return Handle[B]{}
 	}
-	c.labeled << Labeled{label, typeof[B]().idx, voidptr(p)}
 	sub := AssetPath{c.path.source, c.path.path, label}
 	mut st := c.server
-	idx := st.reserve_path(sub.str(), typeof[B]().idx)
+	st.mu.lock()
+	if !st.request_live_locked(c.path.str(), c.request) {
+		st.mu.unlock()
+		return Handle[B]{}
+	}
+	if sub.str() !in st.paths && !st.request_live_mode_locked(c.path.str(), c.request, false) {
+		st.mu.unlock()
+		return Handle[B]{}
+	}
+	mut idx := AssetIndex{}
+	for {
+		idx = st.reserve_path_locked(sub.str(), typeof[B]().idx)
+		entry := st.types[typeof[B]().idx] or { panic('asset: label type unregistered') }
+		mut allocator := entry.alloc
+		if hold := allocator.hold(idx) {
+			st.publish_pending_locked(PendingDependency{
+				parent:  c.path.str()
+				request: c.request
+				id:      UntypedAssetId{ type_idx: typeof[B]().idx, index: idx }
+				hold:    hold
+			})
+			break
+		}
+		st.paths.delete(sub.str())
+		st.index_paths.delete('${typeof[B]().idx}:${idx.to_bits()}')
+	}
+	mut info := st.paths[sub.str()]
+	if info.producer != c.request {
+		st.request_labels[c.request] << sub.str()
+	}
+	info.producer = c.request
+	st.paths[sub.str()] = info
+	st.mu.unlock()
+	mut p := &B{ ...value }
+	c.labeled << Labeled{label, typeof[B]().idx, voidptr(p), idx}
 	return Handle[B]{AssetId[B]{
 		index: idx
 	}}
@@ -97,10 +133,17 @@ pub fn (mut c LoadContext) read_asset_bytes(path string) ![]u8 {
 }
 
 // load requests another asset as a dependency and returns its handle.
+// Self-root loads cannot keep abandoned jobs alive via pending self-claims.
 pub fn (mut c LoadContext) load[B](path string) Handle[B] {
+	if path == c.path.str() {
+		return Handle[B]{}
+	}
 	c.deps << path
 	mut st := c.server
-	return st.load_typed[B](path)
+	if !st.request_live(c.path.str(), c.request) {
+		return Handle[B]{}
+	}
+	return st.load_dependency[B](path, c.path.str(), c.request)
 }
 
 type LoaderRun = fn (bytes []u8, meta ?reflect.Value, mut ctx LoadContext) !voidptr
@@ -113,9 +156,22 @@ struct LoaderEntry {
 }
 
 struct AssetType {
-	type_idx int
-	insert   fn (index AssetIndex, value voidptr) = unsafe { nil }
-	alloc    &IndexAllocator                      = unsafe { nil }
+	type_idx             int
+	store_ptr            voidptr
+	insert               fn (index AssetIndex, value voidptr)       = unsafe { nil }
+	alloc                &IndexAllocator                            = unsafe { nil }
+	retain               fn (id UntypedAssetId) ?ecs.ComponentClaim = unsafe { nil }
+	flush_dependencies   fn ()                                = unsafe { nil }
+	refresh_dependencies fn ()                                = unsafe { nil }
+	detach_dependencies  fn ()                                = unsafe { nil }
+	begin_frame          fn ()                                = unsafe { nil }
+	collect              fn () int                            = unsafe { nil }
+	cancel_pending       fn (id UntypedAssetId)               = unsafe { nil }
+	pin                  fn (id UntypedAssetId) !             = unsafe { nil }
+	unpin                fn (id UntypedAssetId) !             = unsafe { nil }
+	reference_key        fn (id UntypedAssetId) string        = unsafe { nil }
+	audit_dependencies   fn () []string                       = unsafe { nil }
+	audit_counts         fn () map[string]ReferenceAuditCount = unsafe { nil }
 }
 
 struct PathInfo {
@@ -125,6 +181,8 @@ mut:
 	state    LoadState
 	mtime    i64
 	from_dir bool
+	request  u64
+	producer u64
 }
 
 struct LoadResult {
@@ -134,21 +192,33 @@ struct LoadResult {
 	value    voidptr
 	err      string
 	labeled  []Labeled
+	request  u64
 }
 
 // ServerState is the shared state of the asset server.
 @[heap]
 pub struct ServerState {
 mut:
-	mu        &sync.Mutex = sync.new_mutex()
-	root      string
-	embedded  map[string][]u8
-	loaders   []LoaderEntry
-	types     map[int]AssetType
-	paths     map[string]PathInfo
-	done      []LoadResult
-	watch     bool
-	last_scan i64
+	mu                   &sync.Mutex = sync.new_mutex()
+	root                 string
+	embedded             map[string][]u8
+	loaders              []LoaderEntry
+	types                map[int]AssetType
+	paths                map[string]PathInfo
+	done                 []LoadResult
+	watch                bool
+	last_scan            i64
+	next_request         u64
+	jobs                 map[string]u64
+	pending_dependencies []PendingDependency
+	pending_claims       map[u64][]ecs.ComponentClaim
+	pending_parents      map[u64]string
+	pending_ids          map[u64][]UntypedAssetId
+	index_paths          map[string]string
+	audit_done           bool
+	request_labels       map[u64][]string
+	request_holds        map[string]int
+	pending_owned_ids    map[u64][]UntypedAssetId
 }
 
 // AssetServer loads assets (Bevy's `AssetServer` resource).
@@ -188,6 +258,9 @@ pub fn (s &AssetServer) get_handle[A](path string) ?Handle[A] {
 		st.mu.unlock()
 	}
 	info := st.paths[path] or { return none }
+	if info.type_idx != typeof[A]().idx {
+		return none
+	}
 	return Handle[A]{AssetId[A]{
 		index: info.index
 	}}
@@ -219,7 +292,12 @@ fn (mut st ServerState) reserve_path(path string, type_idx int) AssetIndex {
 	defer {
 		st.mu.unlock()
 	}
+	return st.reserve_path_locked(path, type_idx)
+}
+
+fn (mut st ServerState) reserve_path_locked(path string, type_idx int) AssetIndex {
 	if info := st.paths[path] {
+		assert info.type_idx == type_idx, 'asset: path requested with a different asset type'
 		return info.index
 	}
 	t := st.types[type_idx] or { panic('asset: type ${type_idx} not initialised; call asset.init_asset first') }
@@ -230,6 +308,7 @@ fn (mut st ServerState) reserve_path(path string, type_idx int) AssetIndex {
 		index:    idx
 		state:    .loading
 	}
+	st.index_paths['${type_idx}:${idx.to_bits()}'] = path
 	return idx
 }
 
@@ -237,6 +316,7 @@ fn (mut st ServerState) load_typed[A](path string) Handle[A] {
 	type_idx := typeof[A]().idx
 	st.mu.lock()
 	if info := st.paths[path] {
+		assert info.type_idx == type_idx, 'asset: path requested with a different asset type'
 		st.mu.unlock()
 		return Handle[A]{AssetId[A]{
 			index: info.index
@@ -247,8 +327,27 @@ fn (mut st ServerState) load_typed[A](path string) Handle[A] {
 		return Handle[A]{}
 	}
 	idx := st.reserve_path(path, type_idx)
-	if AssetPath.parse(path).label == '' {
+	parsed := AssetPath.parse(path)
+	if parsed.label == '' {
 		st.spawn_load(path, type_idx, idx)
+	} else {
+		parent_path := AssetPath{parsed.source, parsed.path, ''}.str()
+		loader := st.find_loader(parsed, -1, none) or {
+			return Handle[A]{ id: AssetId[A]{ index: idx } }
+		}
+		parent_index := st.reserve_path(parent_path, loader.type_idx)
+		st.mu.lock()
+		running := parent_path in st.jobs
+		st.mu.unlock()
+		if !running {
+			st.spawn_load(parent_path, loader.type_idx, parent_index)
+		}
+		st.mu.lock()
+		mut info := st.paths[path]
+		info.producer = st.jobs[parent_path]
+		st.request_labels[info.producer] << path
+		st.paths[path] = info
+		st.mu.unlock()
 	}
 	return Handle[A]{AssetId[A]{
 		index: idx
@@ -309,19 +408,36 @@ fn (st &ServerState) find_loader(path AssetPath, type_idx int, meta ?reflect.Val
 }
 
 fn (mut st ServerState) spawn_load(path string, type_idx int, idx AssetIndex) {
+	st.mu.lock()
+	mut info := st.paths[path] or {
+		st.mu.unlock()
+		return
+	}
+	if info.index != idx || info.type_idx != type_idx {
+		st.mu.unlock()
+		return
+	}
+	st.next_request++
+	request := st.next_request
+	info.request = request
+	info.state = .loading
+	st.paths[path] = info
+	st.jobs[path] = request
+	st.mu.unlock()
 	mut pool := tasks.io_pool()
 	// A pointer, not `mut s := st`: that copies the struct, and results
 	// pushed to the copy are lost.
 	mut s := unsafe { &st }
-	pool.spawn(fn [mut s, path, type_idx, idx] (_ int) {
-		res := s.run_load(path, type_idx, idx)
+	pool.spawn(fn [mut s, path, type_idx, idx, request] (_ int) {
+		result := s.run_load(path, type_idx, idx, request)
+		res := LoadResult{ ...result, request: request }
 		s.mu.lock()
 		s.done << res
 		s.mu.unlock()
 	})
 }
 
-fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex) LoadResult {
+fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, request u64) LoadResult {
 	ap := AssetPath.parse(path)
 	bytes := st.read_bytes(ap) or {
 		return LoadResult{
@@ -351,8 +467,9 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex) Load
 		}
 	}
 	mut ctx := LoadContext{
-		path:   ap
-		server: st
+		path:    ap
+		server:  st
+		request: request
 	}
 	value := loader.run(bytes, meta, mut ctx) or {
 		return LoadResult{
@@ -380,23 +497,43 @@ fn (mut st ServerState) apply_results() []string {
 	st.mu.unlock()
 	mut failed := []string{}
 	for r in results {
+		st.mu.lock()
+		requested := st.paths[r.path] or { PathInfo{} }
+		current := requested.index == r.index && requested.type_idx == r.type_idx
+			&& requested.request == r.request && r.request != 0
+		producer_current := current || (requested.request == 0 && r.request != 0
+			&& st.jobs[r.path] == r.request)
+		st.mu.unlock()
+		// Independently owned labels can finish after parent cancellation.
+		for l in r.labeled {
+			sub := AssetPath{AssetPath.parse(r.path).source, AssetPath.parse(r.path).path, l.label}.str()
+			st.mu.lock()
+			sub_info := st.paths[sub] or { PathInfo{} }
+			valid := producer_current && sub_info.index == l.index && sub_info.type_idx == l.type_idx
+				&& sub_info.producer == r.request
+			st.mu.unlock()
+			if valid {
+				if t := st.types[l.type_idx] {
+					t.insert(l.index, l.value)
+				}
+				st.set_state(sub, .loaded)
+			}
+		}
+		if !current {
+			st.finish_job(r.path, r.request)
+			continue
+		}
 		if r.err != '' {
 			st.set_state(r.path, .failed)
 			failed << r.err
+			st.finish_job(r.path, r.request)
 			continue
-		}
-		for l in r.labeled {
-			sub := AssetPath{AssetPath.parse(r.path).source, AssetPath.parse(r.path).path, l.label}.str()
-			sidx := st.reserve_path(sub, l.type_idx)
-			if t := st.types[l.type_idx] {
-				t.insert(sidx, l.value)
-			}
-			st.set_state(sub, .loaded)
 		}
 		if t := st.types[r.type_idx] {
 			t.insert(r.index, r.value)
 		}
 		st.set_state(r.path, .loaded)
+		st.finish_job(r.path, r.request)
 		if r.path in st.paths {
 			ap := AssetPath.parse(r.path)
 			if ap.source == '' {
@@ -410,6 +547,16 @@ fn (mut st ServerState) apply_results() []string {
 		}
 	}
 	return failed
+}
+
+fn (mut st ServerState) finish_job(path string, request u64) {
+	st.mu.lock()
+	if st.jobs[path] == request {
+		st.jobs.delete(path)
+	}
+	st.request_labels.delete(request)
+	st.mu.unlock()
+	st.release_pending_claims(request)
 }
 
 fn (mut st ServerState) set_state(path string, s LoadState) {
@@ -483,14 +630,41 @@ pub fn (p AssetPlugin) build(mut a app.App) {
 // HandleInternalAssetEvents applies finished loads and hot reloads.
 pub struct HandleInternalAssetEvents {
 mut:
-	server ecs.Res[AssetServer]
+	world ecs.WorldAccess
 }
 
 // run applies the results of finished loads.
 pub fn (mut s HandleInternalAssetEvents) run() ! {
-	mut st := s.server.get().state
+	mut world := s.world.get_mut()
+	world.flush_component_references()
+	mut st := world.resource[AssetServer]().state
+	for _, entry in st.types {
+		entry.begin_frame()
+	}
+	for _, entry in st.types {
+		entry.flush_dependencies()
+	}
+	st.reconcile_pending_dependencies()
 	for msg in st.apply_results() {
 		eprintln('ERROR volery.asset: ${msg}')
+	}
+	$if !prod {
+		if !st.audit_done && os.getenv('VOLERY_ASSET_AUDIT') == '1' {
+			world.resource[AssetServer]().audit(world)!
+			st.audit_done = true
+		}
+	}
+	// Cascade until removals stop releasing dependencies, independent of
+	// registry iteration order.
+	for {
+		st.reconcile_pending_dependencies()
+		mut removed := 0
+		for _, entry in st.types {
+			removed += entry.collect()
+		}
+		if removed == 0 {
+			break
+		}
 	}
 	if st.watch {
 		st.scan_changes()
@@ -506,22 +680,9 @@ pub fn init_asset[A](mut a app.App) {
 		return
 	}
 	assets := Assets.new[A]()
-	store_ptr := voidptr(assets.store)
 	server := w.resource[AssetServer]()
 	mut st := server.state
-	st.mu.lock()
-	st.types[typeof[A]().idx] = AssetType{
-		type_idx: typeof[A]().idx
-		// The store is captured as a `voidptr`: a closure capturing a
-		// generic pointer miscompiles on the pinned V.
-		insert:   fn [store_ptr] [A](index AssetIndex, value voidptr) {
-			mut store := unsafe { &Store[A](store_ptr) }
-			v := unsafe { *(&A(value)) }
-			store.insert_at(index, v)
-		}
-		alloc:    assets.store.allocator
-	}
-	st.mu.unlock()
+	bind_store(mut st, assets.store)
 	a.insert_resource(assets)
 	a.add_message[AssetEvent[A]]()
 	a.add_systems(app.post_update, ecs.system(AssetEvents[A]{}))
@@ -531,13 +692,14 @@ pub fn init_asset[A](mut a app.App) {
 // `Assets::asset_events`).
 pub struct AssetEvents[A] {
 mut:
-	assets ecs.Res[Assets[A]]
+	assets ecs.Res[Assets[A]] @[optional]
 	writer ecs.MessageWriter[AssetEvent[A]]
 }
 
 // run writes the events.
 pub fn (mut s AssetEvents[A]) run() ! {
-	mut store := s.assets.get().store
+	assets := s.assets.opt() or { return }
+	mut store := assets.store
 	for ev in store.take_events() {
 		s.writer.write(ev)
 		if ev.kind == .added {

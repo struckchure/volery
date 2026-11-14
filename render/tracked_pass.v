@@ -66,13 +66,14 @@ pub mut:
 
 struct UniformSlot {
 mut:
-	applied     []u8
-	applied_ptr voidptr
-	valid       bool
-	dirty       bool
-	pending     voidptr
-	pending_len int
-	retained    bool // compare by pointer, not by bytes
+	applied       []u8
+	applied_ptr   voidptr
+	valid         bool
+	dirty         bool
+	pending       voidptr
+	pending_len   int
+	pending_owned []u8 // opt-in ownership for callback-produced temporary bytes
+	retained      bool // compare by pointer, not by bytes
 }
 
 // TrackedRenderPass is an open render pass with state tracking.
@@ -197,6 +198,19 @@ pub fn (mut p TrackedRenderPass) set_uniforms(slot int, data []u8) {
 	u.pending_len = data.len
 	u.retained = false
 	u.dirty = true
+}
+
+// set_uniforms_owned copies a temporary block immediately and keeps its bytes
+// alive through the next draw. Use this for callback-produced per-draw data;
+// stable view/material/instance buffers should keep the borrowed fast paths.
+pub fn (mut p TrackedRenderPass) set_uniforms_owned(slot int, data []u8) {
+	p.set_uniforms(slot, data)
+	mut u := &p.uniforms[slot]
+	if !u.dirty {
+		return
+	}
+	u.pending_owned = data.clone()
+	u.pending = u.pending_owned.data
 }
 
 // set_uniforms_retained sets uniform block `slot` to `size` bytes at

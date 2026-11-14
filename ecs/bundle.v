@@ -20,6 +20,8 @@ pub:
 }
 
 // BundleInfo is the flattened, cached description of a bundle type.
+// Cached infos have stable heap addresses across registrations and callbacks.
+@[heap]
 pub struct BundleInfo {
 pub:
 	id     int          // dense bundle id, the key of archetype edges
@@ -37,13 +39,14 @@ pub fn (b &BundleInfo) component_ids() []ComponentId {
 // Bundles caches bundle infos per type.
 pub struct Bundles {
 mut:
-	infos   []BundleInfo
-	by_type map[int]int
+	infos        []&BundleInfo
+	by_type      map[int]int
+	by_component map[ComponentId]int
 }
 
 // get returns the info of bundle `id`.
 pub fn (bs &Bundles) get(id int) &BundleInfo {
-	return &bs.infos[id]
+	return bs.infos[id]
 }
 
 // len returns the number of cached bundle types.
@@ -108,7 +111,7 @@ fn bundle_field[K](mut w World, v &K, base u64, mut parts []BundlePart) {
 pub fn (mut w World) bundle_info[K](b &K) !&BundleInfo {
 	idx := typeof[K]().idx
 	if id := w.bundles.by_type[idx] {
-		return &w.bundles.infos[id]
+		return w.bundles.infos[id]
 	}
 	mut parts := []BundlePart{}
 	if is_bundle[K]() {
@@ -137,14 +140,33 @@ fn (mut w World) register_bundle(name string, type_idx int, parts []BundlePart) 
 		}
 	}
 	id := w.bundles.infos.len
-	w.bundles.infos << BundleInfo{
+	w.bundles.infos << &BundleInfo{
 		id:     id
 		name:   name
 		parts:  parts
 		sorted: sorted
 	}
 	w.bundles.by_type[type_idx] = id
-	return &w.bundles.infos[id]
+	return w.bundles.infos[id]
+}
+
+// component_bundle_info caches a singleton independently of typed bundles.
+// A Bundle-marked type may itself be registered as one component; using its
+// type index here would corrupt the flattened bundle's cache and edges.
+fn (mut w World) component_bundle_info(component ComponentId) &BundleInfo {
+	if id := w.bundles.by_component[component] {
+		return w.bundles.infos[id]
+	}
+	descriptor := w.components.info(component)
+	id := w.bundles.infos.len
+	w.bundles.infos << &BundleInfo{
+		id:     id
+		name:   descriptor.name
+		parts:  [BundlePart{ id: component, size: descriptor.size }]
+		sorted: [component]
+	}
+	w.bundles.by_component[component] = id
+	return w.bundles.infos[id]
 }
 
 // warn_unmarked_bundle warns once per type, in debug and test builds only,

@@ -114,7 +114,7 @@ fn test_every_tonemapping_variant_exists() {
 				for d in dialects {
 					v := table.get('core_pipeline::tonemapping_frag', d, defs) or { panic(err) }
 					assert v.views.any(it.slot == tonemapping_lut_view_slot) == method.uses_lut()
-					assert v.uniform_blocks.any(it.slot == shader.ub_view && it.size >= color_grading_offset +
+					assert v.uniform_blocks.any(it.slot == shader.ub_view_fragment && it.size >= color_grading_offset +
 						color_grading_size)
 				}
 			}

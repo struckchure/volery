@@ -2,7 +2,7 @@
 // (`MeshPipeline`, `MeshPipelineKey`, mesh uniforms, the mesh and view
 // bindings) and custom materials (`Material`, `MaterialPlugin`,
 // `MeshMaterial3d`), unlit. Lights, shadows and `StandardMaterial` are
-// Phase 7.
+// Phase 7 (the concrete unlit StandardMaterial adapter is additive).
 @[has_globals]
 module pbr
 
@@ -50,6 +50,21 @@ pub:
 	handle asset.Handle[M]
 }
 
+// mesh_material3d constructs a typed material component from its asset handle.
+// Keeping the handle in this generic edge also exposes its nested type
+// dependency when a concrete component's consuming systems are not emitted.
+pub fn mesh_material3d[M](handle asset.Handle[M]) MeshMaterial3d[M] {
+	return MeshMaterial3d[M]{ handle: handle }
+}
+
+// MaterialComponentReader attaches a domain's material component without
+// assuming it has MeshMaterial3d's layout. The adapter owns the typed reader.
+pub struct MaterialComponentReader {
+pub:
+	component ecs.ComponentId
+	asset_key fn (component voidptr) string @[required]
+}
+
 // MaterialSpecialization is what a material's `specialize` method may
 // change (Bevy's `Material::specialize` on the pipeline descriptor).
 pub struct MaterialSpecialization {
@@ -67,21 +82,36 @@ pub mut:
 // samplers as the material bind group, its pipeline key and defs.
 pub struct PreparedMaterial {
 pub:
-	material_type u16
-	uniforms      []material.UniformBlock // binding = uniform block slot
-	bind_group    render.BindGroup
-	key           u64
-	alpha_mode    material.AlphaMode
-	shader_defs   []shader.ShaderDefVal
+	material_type  u16
+	uniforms       []material.UniformBlock // binding = uniform block slot
+	bind_group     render.BindGroup
+	image_bindings []MaterialImageBinding
+	raster_state   ?MaterialRasterState
+	key            u64
+	alpha_mode     material.AlphaMode
+	shader_defs    []shader.ShaderDefVal
 	// vertex_attributes are the material's own vertex attributes (empty:
 	// the mesh pipeline's).
 	vertex_attributes []mesh.VertexAttributeDescriptor
+	// Required inputs are a subset check, never a replacement vertex layout.
+	// Missing normals/UVs/tangents must not silently become shader defaults.
+	required_vertex_attributes []mesh.MeshVertexAttributeId
 }
 
 // phase returns the render phase the material's meshes go to.
 pub fn (p &PreparedMaterial) phase() material.RenderPhaseType {
 	return p.alpha_mode.phase()
 }
+
+// MaterialViewBindFn binds already-prepared per-view resources inside the
+// canonical tracked pass. It must not allocate GPU resources in the pass.
+// The shared draw path invokes it after material uniforms and LUT bindings.
+pub type MaterialViewBindFn = fn (view render.ViewKey, prepared &PreparedMaterial, mut pass render.TrackedRenderPass) render.DrawResult
+
+// MaterialMeshBindFn binds entity-specific resources after view bindings. Its
+// CPU metadata participates in canonical material slots so incompatible
+// lightmap identities/settings cannot become one instanced draw.
+pub type MaterialMeshBindFn = fn (view render.ViewKey, instance &RenderMeshInstance, prepared &PreparedMaterial, mut pass render.TrackedRenderPass) render.DrawResult
 
 // MaterialProperties are one material type's erased data and functions
 // (Bevy's `MaterialProperties` and `ErasedMaterial`), indexed by
@@ -107,10 +137,33 @@ pub:
 	prepare fn (m voidptr, mut ctx render.RenderContext) !PreparedMaterial @[required]
 	// get_prepared returns the prepared material under an asset key.
 	get_prepared fn (key string) ?PreparedMaterial @[required]
+	// Typed callback holder, reached only at the generic preparation edge.
+	// A pointer avoids generic captured closures on the pinned V compiler.
+	custom_prepare voidptr
+	// None preserves the Phase 5 draw contract. View-aware concrete
+	// adapters may bind additional resources without a generic draw path.
+	bind_view ?MaterialViewBindFn
+	bind_mesh ?MaterialMeshBindFn
+pub mut:
+	// Domain attachment is independent of the one prepared asset store.
+	mesh3d_enabled bool
+	mesh2d         ?MaterialComponentReader
 }
 
-// material_types are the registered material types, by `material_type`.
+// material_types belong to the current canonical RenderContext, by
+// material_type. Like render.context(), this supports one current render app;
+// a sequential fresh App must not inherit the previous world's component ids
+// or skip installing its asset stores and preparation systems.
 __global material_types = []&MaterialProperties{}
+__global material_types_context = unsafe { nil }
+
+fn bind_material_registry() {
+	current := voidptr(render.context())
+	if material_types_context != current {
+		material_types.clear()
+		material_types_context = current
+	}
+}
 
 // material_properties returns the properties of material type `id`.
 pub fn material_properties(id u16) &MaterialProperties {
@@ -130,11 +183,63 @@ pub:
 // load), its `MaterialProperties`, and the mesh material pipeline the
 // first time. It is the only generic edge of materials. Add it after
 // `RenderPlugin`, `MeshPlugin` and `ImagePlugin`.
-pub struct MaterialPlugin[M] {}
+pub struct MaterialPlugin[M] {
+pub:
+	// Empty keeps the attribute/default mesh shader. Concrete adapters may
+	// name an engine module directly, without an asset-path bridge.
+	shader_module string
+	// None keeps the Phase 5 attribute-driven packing. A concrete adapter
+	// returns the same PreparedMaterial consumed by the shared mesh phases.
+	// material_type is assigned by registration, not by the callback.
+	prepare ?fn (m &M, mut ctx render.RenderContext) !PreparedMaterial
+	// Optional non-generic per-view binding of prepared resources.
+	bind_view ?MaterialViewBindFn
+	bind_mesh ?MaterialMeshBindFn
+	// Concrete 2D adapters opt out of the default 3D component and attach
+	// their own reader. Existing MaterialPlugin[M] calls remain 3D.
+	register_mesh3d bool = true
+	mesh2d          ?MaterialComponentReader
+}
+
+@[heap]
+struct MaterialPrepareFn[M] {
+	f fn (m &M, mut ctx render.RenderContext) !PreparedMaterial @[required]
+}
+
+// is_unique allows repeated registrations to attach another domain; build validates the
+// shared contract and returns without adding a second render asset plugin.
+pub fn (p MaterialPlugin[M]) is_unique() bool {
+	return false
+}
+
+fn (p MaterialPlugin[M]) validate_contract(existing &MaterialProperties, module string) ! {
+	mut same_prepare := existing.custom_prepare == unsafe { nil } && p.prepare == none
+	if custom := p.prepare {
+		if existing.custom_prepare != unsafe { nil } {
+			holder := unsafe { &MaterialPrepareFn[M](existing.custom_prepare) }
+			same_prepare = holder.f == custom
+		}
+	}
+	mut same_bind_view := existing.bind_view == none && p.bind_view == none
+	if bind_view := p.bind_view {
+		if old_bind_view := existing.bind_view {
+			same_bind_view = voidptr(old_bind_view) == voidptr(bind_view)
+		}
+	}
+	mut same_bind_mesh := existing.bind_mesh == none && p.bind_mesh == none
+	if bind_mesh := p.bind_mesh {
+		if old_bind_mesh := existing.bind_mesh {
+			same_bind_mesh = voidptr(old_bind_mesh) == voidptr(bind_mesh)
+		}
+	}
+	if existing.shader_module != module || !same_prepare || !same_bind_view || !same_bind_mesh {
+		return error('pbr: material ${M.name}: incompatible duplicate shader/prepare/bind_view/bind_mesh contract')
+	}
+}
 
 // build registers `M`.
 pub fn (p MaterialPlugin[M]) build(mut a app.App) {
-	asset.init_asset[M](mut a)
+	bind_material_registry()
 	if !a.is_plugin_added[MeshMaterialPlugin]() {
 		a.add_plugins(MeshMaterialPlugin{})
 	}
@@ -154,25 +259,58 @@ pub fn (p MaterialPlugin[M]) build(mut a app.App) {
 			alpha = alpha_mode_from(at.arg)
 		}
 	}
-	module := if fragment == '' {
+	module := if p.shader_module != '' {
+		p.shader_module
+	} else if fragment == '' {
 		'pbr::render::mesh'
 	} else {
 		shader.Shader.from_glsl('', fragment).module_key() or {
 			panic('pbr: material ${M.name}: malformed shader path `${fragment}`')
 		}
 	}
+	// One material type means one prepare/shader contract and one render
+	// asset store, even when both domains consume it. Do not silently let a
+	// second domain change the ABI used by the first.
+	for mut existing in material_types {
+		if existing.name != M.name {
+			continue
+		}
+		p.validate_contract(existing, module) or { panic(err) }
+		if reader := p.mesh2d {
+			if old := existing.mesh2d {
+				if old.component != reader.component || old.asset_key != reader.asset_key {
+					panic('pbr: material ${M.name}: incompatible duplicate Mesh2d component reader')
+				}
+			}
+			existing.mesh2d = reader
+		}
+		existing.mesh3d_enabled = existing.mesh3d_enabled || p.register_mesh3d
+		return
+	}
+	asset.init_asset[M](mut a)
 	id := u16(material_types.len)
+	mut custom_prepare := unsafe { nil }
+	if custom := p.prepare {
+		custom_prepare = voidptr(&MaterialPrepareFn[M]{
+			f: custom
+		})
+	}
 	props := &MaterialProperties{
-		material_type: id
-		name:          M.name
-		shader_module: module
-		alpha_mode:    alpha
-		component:     comp
-		asset_key:     mesh_material_asset_key[M]
-		pack_uniforms: pack_material_uniforms[M]
-		key:           erased_material_key[M]
-		prepare:       prepare_erased[M]
-		get_prepared:  get_prepared_material[M]
+		material_type:  id
+		name:           M.name
+		shader_module:  module
+		alpha_mode:     alpha
+		component:      comp
+		asset_key:      mesh_material_asset_key[M]
+		pack_uniforms:  pack_material_uniforms[M]
+		key:            erased_material_key[M]
+		prepare:        prepare_erased[M]
+		get_prepared:   get_prepared_material[M]
+		custom_prepare: custom_prepare
+		bind_view:      p.bind_view
+		bind_mesh:      p.bind_mesh
+		mesh3d_enabled: p.register_mesh3d
+		mesh2d:         p.mesh2d
 	}
 	material_types << props
 	a.add_plugins(render.RenderAssetPlugin[M, MaterialAsset[M]]{
@@ -203,7 +341,17 @@ fn material_type_of[M]() u16 {
 }
 
 fn prepare_erased[M](m voidptr, mut ctx render.RenderContext) !PreparedMaterial {
-	return prepare_material[M](unsafe { &M(m) }, material_type_of[M](), mut ctx)
+	id := material_type_of[M]()
+	props := material_properties(id)
+	if props.custom_prepare != unsafe { nil } {
+		holder := unsafe { &MaterialPrepareFn[M](props.custom_prepare) }
+		prepared := holder.f(unsafe { &M(m) }, mut ctx)!
+		return PreparedMaterial{
+			...prepared
+			material_type: id
+		}
+	}
+	return prepare_material[M](unsafe { &M(m) }, id, mut ctx)
 }
 
 fn get_prepared_material[M](key string) ?PreparedMaterial {
@@ -213,8 +361,9 @@ fn get_prepared_material[M](key string) ?PreparedMaterial {
 }
 
 fn prepare_material_asset[M](m &M, mut ctx render.RenderContext) !MaterialAsset[M] {
+	props := material_properties(material_type_of[M]())
 	return MaterialAsset[M]{
-		prepared: prepare_material[M](m, material_type_of[M](), mut ctx)!
+		prepared: props.prepare(voidptr(m), mut ctx)!
 	}
 }
 
@@ -281,31 +430,36 @@ fn material_specialization[M](m &M) MaterialSpecialization {
 // material next frame.
 fn prepare_material[M](m &M, material_type u16, mut ctx render.RenderContext) !PreparedMaterial {
 	props := material_properties(material_type)
+	prepared := prepare_material_data(m, props.alpha_mode, mut ctx)!
+	return PreparedMaterial{
+		...prepared
+		material_type: material_type
+	}
+}
+
+// prepare_material_data is the canonical schema preparation edge shared by
+// Material and Material2d. Registration assigns material_type to its result.
+pub fn prepare_material_data[M](m &M, alpha material.AlphaMode, mut ctx render.RenderContext) !PreparedMaterial {
 	_, textures := material.layout_of[M]()
 	spec := material_specialization(m)
 	keys := texture_keys(m)
-	fallback := ctx.fallback or { return render.RetryNextUpdate{} }
+	_ = ctx.fallback or { return render.RetryNextUpdate{} }
 	images := render.render_assets[render.GpuImage]()
-	mut views := []render.BindGroupView{}
-	mut samplers := []render.BindGroupSampler{}
+	mut bindings := []MaterialImageBinding{}
 	for i, t in textures {
 		key := if i < keys.len { keys[i] } else { '' }
-		mut view := fallback.texture(fallback_dimension(t.dimension)).view
-		mut smp := fallback.sampler.handle
 		if key != '' {
-			gi := images.get_by_key(key) or { return render.RetryNextUpdate{} }
-			view = gi.texture.view
-			smp = gi.sampler.handle
+			_ = images.get_by_key(key) or { return render.RetryNextUpdate{} }
 		}
-		views << render.BindGroupView{
-			slot: material_view_slot(t.binding)!
-			view: view
-		}
-		if t.sampler_binding >= 0 {
-			samplers << render.BindGroupSampler{
-				slot:    material_sampler_slot(t.sampler_binding)!
-				sampler: smp
+		bindings << MaterialImageBinding{
+			image_key:    key
+			view_slot:    material_view_slot(t.binding)!
+			sampler_slot: if t.sampler_binding >= 0 {
+				material_sampler_slot(t.sampler_binding)!
+			} else {
+				-1
 			}
+			dimension:    fallback_dimension(t.dimension)
 		}
 	}
 	mut uniforms := []material.UniformBlock{}
@@ -316,11 +470,10 @@ fn prepare_material[M](m &M, material_type u16, mut ctx render.RenderContext) !P
 		}
 	}
 	return PreparedMaterial{
-		material_type:     material_type
 		uniforms:          uniforms
-		bind_group:        render.BindGroup.new(views, samplers)
+		image_bindings:    bindings
 		key:               material.material_key(m)
-		alpha_mode:        props.alpha_mode
+		alpha_mode:        alpha
 		shader_defs:       spec.shader_defs
 		vertex_attributes: spec.vertex_attributes
 	}

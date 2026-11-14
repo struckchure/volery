@@ -71,8 +71,16 @@ pub mut:
 	fallback      ?FallbackImage
 	fallback_zero ?FallbackImage
 	// views are the extracted cameras, in camera order (T13).
-	views      []ExtractedView
-	view_hooks []ViewDrawHook
+	views []ExtractedView
+	// linear_3d requests scene-linear float intermediates for complete PBR.
+	// Plugins opt in before extraction; generic-only Phase 5 apps keep their
+	// original LDR/in-shader-tonemapping policy.
+	linear_3d             bool
+	before_view_hooks     []BeforeViewHook
+	background_view_hooks []ViewDrawHook
+	view_hooks            []ViewDrawHook
+	overlay_view_hooks    []ViewDrawHook
+	view_batch_hooks      []ViewBatchHook
 	// shaders are the engine's generated shader variants for the device's
 	// dialect; none on backends without one (the dummy backend).
 	shaders ?ShaderVariants
@@ -85,9 +93,11 @@ pub mut:
 	// cameras draw to, by asset key.
 	image_targets map[string]Texture
 	// pending_screenshots are the paths of screenshots to take this frame.
-	pending_screenshots []string
+	pending_screenshots         []string
+	pending_texture_screenshots []TextureScreenshot
 mut:
-	sampler ?Sampler
+	sampler              ?Sampler
+	device_cleanup_hooks []DeviceCleanupHook
 }
 
 // default_sampler returns the sampler of images that use the default
@@ -164,6 +174,13 @@ fn render_base_schedule() &ecs.Schedule {
 
 // build adds the render sub-app, window extraction and the frame loop.
 pub fn (p RenderPlugin) build(mut a app.App) {
+	// A sequential app must not inherit live resources or prepared stores.
+	shutdown()
+	render_asset_stores.clear()
+	window.set_surface_cleanup_hooks(window.SurfaceCleanupHooks{
+		before_destroy:  release_window
+		before_shutdown: shutdown
+	})
 	mut ctx := &RenderContext{}
 	{
 		mut w := a.world_mut()
@@ -187,6 +204,7 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 		pre_extract:    fn [ctx_ptr] (mut main ecs.World, mut sub ecs.World) {
 			mut c := unsafe { &RenderContext(ctx_ptr) }
 			extract_windows(mut main, mut c)
+			c.reconcile_device_window()
 			extract_views(mut main, mut c)
 			extract_screenshots(mut main, mut c)
 		}
@@ -290,11 +308,12 @@ fn extract_windows(mut main ecs.World, mut ctx RenderContext) {
 // the first window's surface. One surface per process for now (D2).
 pub struct RenderDevice {
 pub mut:
-	ready   bool
-	backend sg.Backend
-	surface ?window.SurfaceHandles
-	width   int
-	height  int
+	ready         bool
+	backend       sg.Backend
+	surface       ?window.SurfaceHandles
+	width         int
+	height        int
+	window_entity ecs.Entity
 }
 
 fn color_format(surface window.SurfaceHandles) sg.PixelFormat {
@@ -329,6 +348,7 @@ fn (mut d RenderDevice) init(w ExtractedWindow) ! {
 	d.surface = w.handles
 	d.width = w.width
 	d.height = w.height
+	d.window_entity = w.entity
 	d.ready = true
 }
 
@@ -400,7 +420,17 @@ pub fn (mut s PresentWindows) run() ! {
 		return
 	}
 	mut dev := &ctx.device
-	first := windows[0]
+	// Extraction order is not device ownership: keep presenting the surface
+	// that initialized the device until that window is removed.
+	mut first := windows[0]
+	if dev.ready {
+		for w in windows {
+			if w.entity == dev.window_entity {
+				first = w
+				break
+			}
+		}
+	}
 	if !dev.ready {
 		dev.init(first)!
 		ctx.on_device_ready()!

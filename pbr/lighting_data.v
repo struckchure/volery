@@ -1,0 +1,104 @@
+// Physical lighting snapshots and evaluation, with no renderer/GPU ownership.
+module pbr
+
+import math as stdmath
+import volery.ecs
+import volery.light
+import volery.math
+
+pub enum PhysicalLightKind {
+	directional
+	point
+	spot
+}
+
+// PhysicalLight stores unexposed linear illuminance (directional) or luminous
+// intensity (local). Directional direction points TO the source; spot direction
+// points FROM the emitter. The packed table preserves this distinction.
+pub struct PhysicalLight {
+pub:
+	entity                ecs.Entity
+	kind                  PhysicalLightKind
+	position              math.Vec3
+	direction             math.Vec3
+	radiance              math.Vec3
+	inverse_range_squared f32
+	spot_scale            f32
+	spot_offset           f32
+	radius                f32
+}
+
+// PhysicalClusters maps local indices back to indices in the full light table.
+// The projection is already updated by the canonical view extraction.
+pub struct PhysicalClusters {
+pub:
+	dimensions  light.ClusterDimensions
+	near        f32
+	far         f32
+	perspective bool
+	assignment  light.ClusterAssignment
+	local_ids   []int
+}
+
+// PhysicalLighting is a CPU snapshot. Absence of clusters means evaluate all
+// local lights, not zero lights. Empty snapshots are valid and black.
+pub struct PhysicalLighting {
+pub:
+	ambient                     math.Vec3
+	ambient_affects_lightmapped bool = true
+	lights                      []PhysicalLight
+	clusters                    ?PhysicalClusters
+}
+
+fn validate_physical_light(l PhysicalLight) ! {
+	if l.kind !in [.directional, .point, .spot]
+		|| !l.position.is_finite() || !l.direction.is_finite() || !l.radiance.is_finite()
+		|| !math.Vec4{l.inverse_range_squared, l.spot_scale, l.spot_offset, l.radius}.is_finite()
+		|| l.radiance.min_element() < 0 || l.radius < 0
+		|| (l.kind != .directional && l.inverse_range_squared <= 0)
+		|| (l.kind != .point && stdmath.abs(l.direction.length_squared() - 1) > 0.001) {
+		return error('pbr: invalid physical light')
+	}
+}
+
+// physical_light_at returns the incident direction and attenuation before BRDF.
+// Finite input validation happens at extraction/packing, not per sample.
+pub fn physical_light_at(l PhysicalLight, position math.Vec3) (math.Vec3, f32) {
+	if l.kind == .directional {
+		return l.direction, 1
+	}
+	delta := l.position - position
+	dist2 := f32(stdmath.max(delta.length_squared(), 0.0001))
+	direction := delta.div_scalar(f32(stdmath.sqrt(dist2)))
+	x := dist2 * l.inverse_range_squared
+	falloff := f32(stdmath.max(1 - x * x, 0))
+	mut attenuation := falloff * falloff / dist2
+	if l.kind == .spot {
+		cone := f32(stdmath.max(0, stdmath.min(1,
+			direction.neg().dot(l.direction) * l.spot_scale + l.spot_offset)))
+		attenuation *= cone * cone
+	}
+	return direction, attenuation
+}
+
+// physical_lighting_reference is the unexposed CPU oracle. It deliberately
+// evaluates all lights (not the conservative cluster culling optimization).
+// The caller applies canonical view exposure only for physical materials.
+pub fn physical_lighting_reference(data PhysicalLighting, position math.Vec3, n math.Vec3, v math.Vec3, base math.Vec3, metallic f32, pr f32, reflectance f32) math.Vec3 {
+	mut result := lighting_ambient_brdf(n.dot(v), base, metallic, pr, reflectance) * data.ambient
+	for l in data.lights {
+		direction, attenuation := physical_light_at(l, position)
+		radius := if l.kind == .directional { f32(0) } else { l.radius }
+		result += lighting_direct_brdf(n, v, direction, base, metallic, pr, reflectance,
+			l.position - position, radius) * l.radiance.mul_scalar(attenuation)
+	}
+	return result
+}
+
+// expose_physical_lighting preserves LinearRgba.emissive.alpha as exposure
+// weight. Unlit does not call this: its base color ignores both inputs.
+pub fn expose_physical_lighting(radiance math.Vec3, emissive math.Vec4, exposure f32) math.Vec3 {
+	weight := f32(stdmath.max(0, stdmath.min(emissive.w, 1)))
+	return radiance.mul_scalar(exposure) +
+		emissive.truncate().mul_scalar(1 + (exposure - 1) * weight)
+}

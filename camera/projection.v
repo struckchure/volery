@@ -203,8 +203,8 @@ pub enum ProjectionKind {
 pub struct Projection {
 pub mut:
 	kind         ProjectionKind
-	perspective  PerspectiveProjection
-	orthographic OrthographicProjection
+	perspective  PerspectiveProjection  = PerspectiveProjection{}
+	orthographic OrthographicProjection = OrthographicProjection{}
 	custom       ?CameraProjection
 }
 

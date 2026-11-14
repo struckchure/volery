@@ -49,12 +49,13 @@ mut:
 // tick pointers (nil when absent) and the ticks of the run.
 pub struct ColumnView {
 pub:
-	data     voidptr
-	added    &u32 = unsafe { nil }
-	changed  &u32 = unsafe { nil }
-	present  bool
-	last_run u32
-	this_run u32
+	data            voidptr
+	added           &u32 = unsafe { nil }
+	changed         &u32 = unsafe { nil }
+	present         bool
+	last_run        u32
+	this_run        u32
+	reference_write ReferenceWriteAccess
 }
 
 // With matches entities that have `T`.

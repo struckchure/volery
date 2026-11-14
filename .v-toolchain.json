@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/vlang/v",
+  "base_commit": "fe883631f954aac0f078e527e6a33a57c40fb983",
+  "patch": "tools/compiler-patches/fe883631-generic-source-scope.patch",
+  "patch_sha256": "4bd7dce10ef7aad73d663b300ae0cc731ff062c9933248b1645bfb70b8c538f0",
+  "patched_sources": {
+    "vlib/v/transform/monomorphize.v": "206ef419b4c6ccf636eeb74bdedf5268a7c4ea2244b05405786e42dc8863f293",
+    "vlib/v/transform/fn.v": "e6f0d5a89fbba10b4b3560c7ae07882d8c5d79ed0dbbb63b50643540ca30ec74"
+  }
+}

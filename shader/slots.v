@@ -10,7 +10,7 @@ module shader
 //
 // | sokol slot kind (limit) | Group 0 view   | Group 2 mesh       | Group 3 material | Reserved |
 // |-------------------------|----------------|--------------------|------------------|----------|
-// | Uniform blocks (8)      | 0 view, 1 globals | 2 mesh batch / first instance | 3-5 | 6-7 |
+// | Uniform blocks (8)      | 0 vertex view, 1 globals, 6 lighting, 7 fragment view | 2 mesh batch / first instance | 3-5 | - |
 // | Views (32)              | 0-15           | 16-19              | 20-31            | -        |
 // | Samplers (12)           | 0-5            | -                  | 6-11             | -        |
 //
@@ -21,6 +21,8 @@ module shader
 
 // Uniform block slots.
 pub const ub_view = 0
+// Same canonical view bytes, separate stage: sokol blocks cannot span stages.
+pub const ub_view_fragment = 7
 pub const ub_globals = 1
 pub const ub_mesh = 2
 pub const ub_material_first = 3
@@ -55,9 +57,10 @@ pub:
 	last  int
 }
 
-// slot_range returns the slots of Bevy bind group `group` (0 view, 2 mesh,
-// 3 material) for slot kind `kind`; none if the group has no slots of that
-// kind.
+// slot_range returns the primary contiguous range of Bevy bind group `group`
+// (0 view, 2 mesh, 3 material) for a slot kind; none when no range is assigned.
+// Group0's additional stage-specific view mirror (ub_view_fragment) and physical
+// lighting block6 are explicit bindings, not part of its legacy 0..1 range.
 pub fn slot_range(group int, kind SlotKind) ?SlotRange {
 	r := match kind {
 		.uniform_block {

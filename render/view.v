@@ -31,6 +31,9 @@ pub:
 	clip_from_view  math.Mat4
 	world_from_view math.Mat4
 	world_position  math.Vec3
+	// exposure is the camera's linear radiance multiplier, not its EV100.
+	// Extracted 2D cameras default to unity unless they author Exposure.
+	exposure f32 = default_view_exposure()
 	// viewport is x, y, width, height in physical pixels.
 	viewport [4]int
 	// clear is the clear colour in linear RGBA (main textures are sRGB
@@ -38,6 +41,8 @@ pub:
 	clear ?[4]f32
 	hdr   bool
 	msaa  int = 4
+	// Missing camera masks use layer zero, matching visibility and gizmos.
+	render_layers camera.RenderLayers
 	// output is how the view's main texture is composited onto its target
 	// (Bevy's `CameraOutputMode`).
 	output camera.CameraOutputMode
@@ -53,6 +58,10 @@ pub mut:
 	// extraction (so queue systems can key pipelines on it); pipelines
 	// must match its formats and sample count.
 	format ViewTargetFormat
+}
+
+fn default_view_exposure() f32 {
+	return camera.Exposure{}.exposure()
 }
 
 // ViewTargetFormat describes the pass a view draws into: its main texture
@@ -117,6 +126,8 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 	gt_id := main.register_component[transform.GlobalTransform]()
 	rt_id := main.register_component[camera.RenderTarget]()
 	c2_id := main.register_component[camera.Camera2d]()
+	layers_id := main.register_component[camera.RenderLayers]()
+	exposure_id := main.register_component[camera.Exposure]()
 	pw_id := main.register_component[window.PrimaryWindow]()
 	cc_id := main.register_component[camera.ClearColor]()
 	mut default_clear := camera.ClearColor{}.color
@@ -189,12 +200,21 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 		if gp := main.get_by_id(e, ctx.ids.grading) {
 			grading = *unsafe { &ColorGrading(gp) }
 		}
-		is_hdr := main.get_by_id(e, hdr_id) != none
+		mut exposure := if is_2d { f32(1) } else { default_view_exposure() }
+		if ep := main.get_by_id(e, exposure_id) {
+			exposure = unsafe { &camera.Exposure(ep) }.exposure()
+		}
+		is_hdr := main.get_by_id(e, hdr_id) != none || (!is_2d && ctx.linear_3d)
+		mut layers := camera.RenderLayers{}
+		if lp := main.get_by_id(e, layers_id) {
+			layers = *unsafe { &camera.RenderLayers(lp) }
+		}
 		mut msaa := 4
 		if mp := main.get_by_id(e, msaa_id) {
 			msaa = unsafe { &Msaa(mp) }.samples()
 		}
 		views << ExtractedView{
+			render_layers:   layers
 			hdr:             is_hdr
 			output:          cam.output_mode
 			tonemapping:     tm
@@ -214,6 +234,7 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 			clip_from_view:  cam.computed.clip_from_view
 			world_from_view: math.mat4_from_affine3a(gt.affine)
 			world_position:  gt.translation()
+			exposure:        exposure
 			viewport:        vp
 			clear:           clear
 		}

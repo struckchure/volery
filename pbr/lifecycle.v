@@ -1,0 +1,19 @@
+module pbr
+
+// release_device clears all borrowed material/view bindings before render frees
+// their textures. Pipeline ids remain stable in render's device-reset cache.
+fn (mut state MeshMaterialState) release_device() {
+	if state.instance_buffer != unsafe { nil } {
+		state.instance_buffer.destroy()
+	}
+	state.slots.clear()
+	state.slot_lookup.clear()
+	state.views.clear()
+	// Specialization acquires LUTs alongside pipeline reflection. Force that
+	// path again after reopen; render's descriptor cache still reuses ids.
+	state.pipelines.clear()
+	state.uniform_blocks.clear()
+	state.luts.clear()
+	state.tonemapping_lut = none
+	state.failed.clear()
+}

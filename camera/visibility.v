@@ -136,6 +136,8 @@ pub fn add_visibility_class[K](mut dw ecs.DeferredWorld, ctx ecs.HookContext) {
 }
 
 fn push_class(mut w ecs.World, e ecs.Entity, class int) ! {
+	// Resolve the concrete type in its defining module. Lookup, dynamic
+	// insertion and culling all use this same registered component id.
 	id := w.register_component[VisibilityClass]()
 	if p := w.get_mut_by_id(e, id) {
 		mut vc := unsafe { &VisibilityClass(p) }
@@ -144,7 +146,10 @@ fn push_class(mut w ecs.World, e ecs.Entity, class int) ! {
 		}
 		return
 	}
-	w.insert(e, VisibilityClass{[class]})!
+	// Keep hook insertion on the registered concrete id, with no generic
+	// inference boundary for an enclosing on-add component such as Frustum.
+	value := VisibilityClass{[class]}
+	w.insert_by_id(e, id, &value)!
 }
 
 // VisibleEntities lists, per class, the entities a view sees (Bevy's
@@ -271,14 +276,25 @@ fn parent_visible(w &ecs.World, e ecs.Entity, iv_id ecs.ComponentId) bool {
 }
 
 fn set_inherited(mut w ecs.World, e ecs.Entity, is_visible bool, v_id ecs.ComponentId, iv_id ecs.ComponentId) {
-	p := w.get_by_id(e, iv_id) or { return }
-	if unsafe { (&InheritedVisibility(p)).visible } == is_visible {
+	mut visited := map[u64]bool{}
+	propagate_inherited(mut w, e, is_visible, v_id, iv_id, mut visited)
+}
+
+fn propagate_inherited(mut w ecs.World, e ecs.Entity, is_visible bool, v_id ecs.ComponentId, iv_id ecs.ComponentId, mut visited map[u64]bool) {
+	key := e.to_bits()
+	if key in visited {
 		return
 	}
-	mp := w.get_mut_by_id(e, iv_id) or { return }
-	unsafe {
-		*(&InheritedVisibility(mp)) = InheritedVisibility{is_visible}
+	visited[key] = true
+	p := w.get_by_id(e, iv_id) or { return }
+	if unsafe { (&InheritedVisibility(p)).visible } != is_visible {
+		mp := w.get_mut_by_id(e, iv_id) or { return }
+		unsafe {
+			*(&InheritedVisibility(mp)) = InheritedVisibility{is_visible}
+		}
 	}
+	// A dirty ancestor can gain a default-false InheritedVisibility while
+	// existing children are visible. Skip redundant writes, not propagation.
 	for c in w.children(e) {
 		vp := w.get_by_id(c, v_id) or { continue }
 		vis := unsafe { *(&Visibility(vp)) }
@@ -287,7 +303,7 @@ fn set_inherited(mut w ecs.World, e ecs.Entity, is_visible bool, v_id ecs.Compon
 			.hidden { false }
 			.inherited { is_visible }
 		}
-		set_inherited(mut w, c, child_visible, v_id, iv_id)
+		propagate_inherited(mut w, c, child_visible, v_id, iv_id, mut visited)
 	}
 }
 

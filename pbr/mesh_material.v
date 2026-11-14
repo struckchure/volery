@@ -6,6 +6,7 @@ import volery.app
 import volery.camera
 import volery.ecs
 import volery.extract
+import volery.light
 import volery.math
 import volery.mesh
 import volery.render
@@ -27,30 +28,65 @@ pub const opaque_3d = 'Opaque3d'
 pub const alpha_mask_3d = 'AlphaMask3d'
 pub const transparent_3d = 'Transparent3d'
 
+pub const opaque_2d = 'Opaque2d'
+pub const alpha_mask_2d = 'AlphaMask2d'
+pub const transparent_2d = 'Transparent2d'
+
 // RenderMeshInstance is a visible mesh entity as the render world sees it
 // (Bevy's `RenderMeshInstance` and its material binding).
 pub struct RenderMeshInstance {
 pub:
-	main_entity   ecs.Entity
-	mesh_key      string
-	transform     math.Affine3A
-	material_type u16
-	material_key  string
+	main_entity      ecs.Entity
+	mesh_key         string
+	transform        math.Affine3A
+	material_type    u16
+	material_key     string
+	receives_shadows bool = true
+	lightmap         ?Lightmap
 pub mut:
 	material_slot u16
 }
 
+// MeshInstanceSelection explicitly keeps/replaces or suppresses a draw.
+// Suppression is independent of optional per-instance metadata such as lightmaps.
+pub struct MeshInstanceSelection {
+pub:
+	keep     bool
+	instance RenderMeshInstance
+}
+
+// MeshInstanceFilterFn is an extraction-only material-selection edge. A domain
+// adapter may replace/suppress a draw without removing arbitrary typed source
+// components. Filters run in registration order before canonical preparation.
+pub type MeshInstanceFilterFn = fn (main &ecs.World, core render.CorePipeline, instance RenderMeshInstance) MeshInstanceSelection
+
 struct ViewData {
 mut:
-	visible     []ecs.Entity
-	uniform     &ViewUniformData = unsafe { nil }
-	key         MeshPipelineKey
-	format      render.ViewTargetFormat
-	rangefinder render.ViewRangefinder3d
+	core         render.CorePipeline
+	target_image string
+	visible      []ecs.Entity
+	uniform      &ViewUniformData = unsafe { nil }
+	key          MeshPipelineKey
+	format       render.ViewTargetFormat
+	rangefinder  render.ViewRangefinder3d
 	// phase of each queued entity: 0 opaque, 1 mask, 2 transparent.
 	queued map[u64]u8
 	// ready is set once the view was queued this frame.
 	ready bool
+}
+
+fn (mut vd ViewData) sort_visible() {
+	if vd.core == .core_2d {
+		vd.visible.sort(a.to_bits() < b.to_bits())
+	}
+}
+
+fn (vd &ViewData) sort_key(inst &RenderMeshInstance) u64 {
+	if vd.core == .core_2d {
+		// Painter order: lower world Z first, higher Z on top.
+		return u64(render.f32_sort_key(inst.transform.translation.z))
+	}
+	return u64(render.f32_sort_key(vd.rangefinder.distance(inst.transform.translation.to_vec3())))
 }
 
 // MeshMaterialState is the render world's mesh and material state.
@@ -58,6 +94,10 @@ mut:
 pub struct MeshMaterialState {
 pub mut:
 	instances map[u64]RenderMeshInstance
+	// CPU instances are domain-specific: one entity may have both Mesh2d
+	// and Mesh3d with different mesh/material handles. GPU state stays shared.
+	instances_2d     map[u64]RenderMeshInstance
+	instance_filters []MeshInstanceFilterFn
 	// slots are the prepared materials drawn this frame, by material slot
 	// (the bind group index in batch set keys).
 	slots       []PreparedMaterial
@@ -74,21 +114,65 @@ pub mut:
 	tonemapping_lut ?render.TonemappingLuts
 	failed          map[u64]bool
 	layouts         mesh.MeshVertexBufferLayouts
-	layout_refs     map[string]mesh.MeshVertexBufferLayoutRef
-	instance_buffer &render.GpuArrayBuffer = unsafe { nil }
-	opaque_id       render.PhaseId
-	mask_id         render.PhaseId
-	transparent_id  render.PhaseId
-	draw_fn         render.DrawFunctionId
+	// Last observed refs remain available to existing diagnostic/custom code.
+	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
+	layout_refs       map[string]mesh.MeshVertexBufferLayoutRef
+	instance_buffer   &render.GpuArrayBuffer = unsafe { nil }
+	opaque_id         render.PhaseId
+	mask_id           render.PhaseId
+	transparent_id    render.PhaseId
+	opaque_2d_id      render.PhaseId
+	mask_2d_id        render.PhaseId
+	transparent_2d_id render.PhaseId
+	draw_fn           render.DrawFunctionId
 	// view_uniform and globals_uniform hold the drawn view's uniform bytes
 	// and the globals' until the draw.
 	view_uniform    []u8
 	globals_uniform []u8
 mut:
-	mesh3d  ecs.ComponentId
-	gt      ecs.ComponentId
-	visible ecs.ComponentId
-	class   int
+	mesh3d              ecs.ComponentId
+	mesh2d              ecs.ComponentId
+	gt                  ecs.ComponentId
+	visible             ecs.ComponentId
+	not_shadow_receiver ecs.ComponentId
+	lightmap            ecs.ComponentId
+	class               int
+	class_2d            int
+}
+
+// add_instance_filter registers an escaping extraction callback. Passing it
+// through this edge avoids pinned V destroying a captured temporary appended
+// directly to the function array at the caller's scope exit.
+pub fn (mut state MeshMaterialState) add_instance_filter(filter MeshInstanceFilterFn) {
+	state.instance_filters << filter
+}
+
+struct MaterialPhaseIds {
+	opaque      render.PhaseId
+	mask        render.PhaseId
+	transparent render.PhaseId
+}
+
+fn (st &MeshMaterialState) phase_ids(core render.CorePipeline) MaterialPhaseIds {
+	if core == .core_2d {
+		return MaterialPhaseIds{st.opaque_2d_id, st.mask_2d_id, st.transparent_2d_id}
+	}
+	return MaterialPhaseIds{st.opaque_id, st.mask_id, st.transparent_id}
+}
+
+fn (st &MeshMaterialState) instance(core render.CorePipeline, key u64) ?RenderMeshInstance {
+	if core == .core_2d {
+		return st.instances_2d[key] or { return none }
+	}
+	return st.instances[key] or { return none }
+}
+
+fn (mut st MeshMaterialState) store_instance(core render.CorePipeline, key u64, inst RenderMeshInstance) {
+	if core == .core_2d {
+		st.instances_2d[key] = inst
+	} else {
+		st.instances[key] = inst
+	}
 }
 
 // mesh_material_state returns the app's mesh material state.
@@ -114,9 +198,13 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	mut st := &MeshMaterialState{}
 	mut w := a.world_mut()
 	st.mesh3d = w.register_component[mesh.Mesh3d]()
+	st.mesh2d = w.register_component[mesh.Mesh2d]()
 	st.gt = w.register_component[transform.GlobalTransform]()
 	st.visible = w.register_component[camera.VisibleEntities]()
+	st.not_shadow_receiver = w.register_component[light.NotShadowReceiver]()
+	st.lightmap = w.register_component[Lightmap]()
 	st.class = camera.visibility_class_id[mesh.Mesh3d]()
+	st.class_2d = camera.visibility_class_id[mesh.Mesh2d]()
 	mut phases := render.render_phases()
 	st.opaque_id = phases.register_binned_phase(opaque_3d)
 	st.mask_id = phases.register_binned_phase(alpha_mask_3d)
@@ -128,8 +216,21 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	mask.draw_functions.add('draw_material', draw_material, ptr)
 	mut tr := phases.sorted_phase(st.transparent_id)
 	tr.draw_functions.add('draw_material', draw_material, ptr)
+	st.opaque_2d_id = phases.register_binned_phase(opaque_2d)
+	st.mask_2d_id = phases.register_binned_phase(alpha_mask_2d)
+	st.transparent_2d_id = phases.register_sorted_phase(transparent_2d)
+	mut op2 := phases.binned_phase(st.opaque_2d_id)
+	op2.draw_functions.add('draw_material', draw_material, ptr)
+	mut mask2 := phases.binned_phase(st.mask_2d_id)
+	mask2.draw_functions.add('draw_material', draw_material, ptr)
+	mut tr2 := phases.sorted_phase(st.transparent_2d_id)
+	tr2.draw_functions.add('draw_material', draw_material, ptr)
 	mesh_material_state_ptr = ptr
 	mut ctx := render.context()
+	ctx.register_device_cleanup(fn [ptr] (mut _ render.RenderContext) {
+		mut state := unsafe { &MeshMaterialState(ptr) }
+		state.release_device()
+	})
 	ctx.add_view_hook(fn [ptr] (view &render.ExtractedView, mut ctx render.RenderContext) {
 		draw_view(unsafe { &MeshMaterialState(ptr) }, view, mut ctx)
 	})
@@ -160,11 +261,9 @@ fn (mut s ExtractMeshMaterials) run() ! {
 	main := s.extract.get().main_world()
 	ctx := render.context()
 	st.instances.clear()
+	st.instances_2d.clear()
 	mut live := map[u64]bool{}
 	for v in ctx.views {
-		if v.core != .core_3d {
-			continue
-		}
 		vk := v.entity.to_bits()
 		live[vk] = true
 		mut vd := st.views[vk] or {
@@ -176,16 +275,34 @@ fn (mut s ExtractMeshMaterials) run() ! {
 		}
 		vd.visible.clear()
 		vd.ready = false
+		if vd.core != v.core {
+			// Retained bins belong to the old domain. A camera switching
+			// cores must not resurrect them if it switches back later.
+			ids := st.phase_ids(vd.core)
+			mut phases := render.render_phases()
+			phases.binned_phase(ids.opaque).views.delete(vk)
+			phases.binned_phase(ids.mask).views.delete(vk)
+			phases.sorted_phase(ids.transparent).views.delete(vk)
+			vd.queued.clear()
+		}
+		vd.core = v.core
+		vd.target_image = v.image_key
 		vp := main.get_by_id(v.entity, st.visible) or { continue }
 		ve := unsafe { &camera.VisibleEntities(vp) }
-		for e in ve.get(st.class) {
+		class := if v.core == .core_2d { st.class_2d } else { st.class }
+		for e in ve.get(class) {
 			vd.visible << e
 			k := e.to_bits()
-			if k in st.instances {
+			if _ := st.instance(v.core, k) {
 				continue
 			}
-			mp := main.get_by_id(e, st.mesh3d) or { continue }
-			m3 := unsafe { &mesh.Mesh3d(mp) }
+			mesh_component := if v.core == .core_2d { st.mesh2d } else { st.mesh3d }
+			mp := main.get_by_id(e, mesh_component) or { continue }
+			mesh_key := if v.core == .core_2d {
+				render.asset_key(unsafe { &mesh.Mesh2d(mp) }.handle.id)
+			} else {
+				render.asset_key(unsafe { &mesh.Mesh3d(mp) }.handle.id)
+			}
 			mut gt := transform.GlobalTransform{}
 			if gp := main.get_by_id(e, st.gt) {
 				gt = *unsafe { &transform.GlobalTransform(gp) }
@@ -194,22 +311,52 @@ fn (mut s ExtractMeshMaterials) run() ! {
 			// material (Bevy's `RenderMeshInstances`): custom draw functions
 			// use the mesh uniforms too.
 			mut inst := RenderMeshInstance{
-				main_entity:   e
-				mesh_key:      render.asset_key(m3.handle.id)
-				transform:     gt.affine
-				material_type: no_material_type
+				main_entity:      e
+				mesh_key:         mesh_key
+				transform:        gt.affine
+				material_type:    no_material_type
+				receives_shadows: main.get_by_id(e, st.not_shadow_receiver) == none
+			}
+			if lp := main.get_by_id(e, st.lightmap) {
+				inst = RenderMeshInstance{
+					...inst
+					lightmap: *unsafe { &Lightmap(lp) }
+				}
 			}
 			for props in material_types {
-				cp := main.get_by_id(e, props.component) or { continue }
+				reader := if v.core == .core_2d {
+					props.mesh2d or { continue }
+				} else {
+					if !props.mesh3d_enabled {
+						continue
+					}
+					MaterialComponentReader{props.component, props.asset_key}
+				}
+				cp := main.get_by_id(e, reader.component) or { continue }
 				inst = RenderMeshInstance{
 					...inst
 					material_type: props.material_type
-					material_key:  props.asset_key(cp)
+					material_key:  reader.asset_key(cp)
 				}
 				break
 			}
-			st.instances[k] = inst
+			mut selected := inst
+			mut keep := true
+			for filter in st.instance_filters {
+				decision := filter(main, v.core, selected)
+				if !decision.keep {
+					keep = false
+					break
+				}
+				selected = decision.instance
+			}
+			if keep {
+				st.store_instance(v.core, k, selected)
+			}
 		}
+		// Sorted phases are stable. Seed only 2D with a full entity-bit
+		// tie-break so equal painter depths never depend on visibility order.
+		vd.sort_visible()
 	}
 	// Views that are gone lose their phases.
 	mut dead := []u64{}
@@ -261,9 +408,10 @@ fn (mut s QueueMeshMaterials) run() ! {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
 			vd.uniform.set_color_grading(&v.grading)
 		}
-		mut opaque := phases.binned_phase(st.opaque_id)
-		mut mask := phases.binned_phase(st.mask_id)
-		mut transparent := phases.sorted_phase(st.transparent_id)
+		ids := st.phase_ids(vd.core)
+		mut opaque := phases.binned_phase(ids.opaque)
+		mut mask := phases.binned_phase(ids.mask)
+		mut transparent := phases.sorted_phase(ids.transparent)
 		view_key := render.ViewKey(vk)
 		opaque.prepare_for_new_frame(view_key)
 		mask.prepare_for_new_frame(view_key)
@@ -274,17 +422,17 @@ fn (mut s QueueMeshMaterials) run() ! {
 		mut queued := map[u64]u8{}
 		for e in vd.visible {
 			k := e.to_bits()
-			mut inst := st.instances[k] or { continue }
+			mut inst := st.instance(vd.core, k) or { continue }
 			if inst.material_type == no_material_type {
 				continue // drawn by a program's own phase items
 			}
 			props := material_properties(inst.material_type)
 			pm := props.get_prepared(inst.material_key) or { continue }
 			gm := meshes.get_by_key(inst.mesh_key) or { continue }
-			pip := st.specialize(mut ctx, vd.key, &inst, &gm, &pm) or { continue }
-			slot := st.material_slot(inst.material_type, inst.material_key, pm)
+			pip := st.specialize(mut ctx, vd.core, vd.key, &inst, &gm, &pm) or { continue }
+			slot := st.material_slot(inst.material_type, inst.material_key, lightmap_binding_key(inst.lightmap), pm)
 			inst.material_slot = slot
-			st.instances[k] = inst
+			st.store_instance(vd.core, k, inst)
 			match pm.phase() {
 				.opaque, .alpha_mask {
 					bsk := render.pack_batch_set_key(pip, st.draw_fn, slot, 0, 0)
@@ -303,7 +451,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 						main_entity: e
 						pipeline:    pip
 						draw_fn:     st.draw_fn
-						sort_key:    u64(render.f32_sort_key(vd.rangefinder.distance(inst.transform.translation.to_vec3())))
+						sort_key:    vd.sort_key(&inst)
 					})
 					queued[k] = 2
 				}
@@ -328,8 +476,8 @@ fn (mut s QueueMeshMaterials) run() ! {
 }
 
 // material_slot returns the frame's slot of a prepared material.
-fn (mut st MeshMaterialState) material_slot(material_type u16, key string, pm PreparedMaterial) u16 {
-	k := '${material_type}:${key}'
+fn (mut st MeshMaterialState) material_slot(material_type u16, key string, mesh_binding string, pm PreparedMaterial) u16 {
+	k := '${material_type}:${key}:${mesh_binding}'
 	if s := st.slot_lookup[k] {
 		return s
 	}
@@ -342,15 +490,14 @@ fn (mut st MeshMaterialState) material_slot(material_type u16, key string, pm Pr
 // specialize returns the pipeline of a mesh with a material in a view
 // (Bevy's `MeshPipeline::specialize` followed by
 // `MaterialPipeline::specialize`), queueing it the first time.
-fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, view_key MeshPipelineKey, inst &RenderMeshInstance, gm &render.GpuMesh, pm &PreparedMaterial) ?render.CachedRenderPipelineId {
+fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core render.CorePipeline, view_key MeshPipelineKey, inst &RenderMeshInstance, gm &render.GpuMesh, pm &PreparedMaterial) ?render.CachedRenderPipelineId {
 	index := if _ := gm.index_buffer { ?mesh.IndexFormat(gm.index_format) } else { none }
 	key := MeshPipelineKey(u64(view_key) | u64(key_from_primitive_topology_and_index(gm.topology,
 		index)) | u64(key_from_alpha_mode(pm.alpha_mode)))
-	mut layout_ref := st.layout_refs[inst.mesh_key] or {
-		r := st.layouts.insert(gm.layout)
-		st.layout_refs[inst.mesh_key] = r
-		r
-	}
+	// Asset identity is not layout identity: a mesh hot-reload can replace its
+	// attributes while retaining the same asset key.
+	layout_ref := st.layouts.insert(gm.layout)
+	st.layout_refs[inst.mesh_key] = layout_ref
 	mut defs_text := ''
 	for d in pm.shader_defs {
 		defs_text += d.str() + ','
@@ -358,14 +505,27 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, view_key 
 	for a in pm.vertex_attributes {
 		defs_text += '@${a.id}:${a.shader_location},'
 	}
-	h := fnv1a.sum64_string('${u64(key)}|${layout_ref}|${inst.material_type}|${pm.key}|${defs_text}')
+	for required in pm.required_vertex_attributes {
+		defs_text += '#${u64(required)},'
+	}
+	mut mirrored := false
+	if _ := pm.raster_state {
+		mirrored = inst.transform.matrix3.determinant() < 0
+	}
+	h := fnv1a.sum64_string('${core}|${u64(key)}|${layout_ref}|${inst.material_type}|${pm.key}|${defs_text}|${material_raster_key(pm.raster_state)}|${mirrored}')
 	if id := st.pipelines[h] {
 		return id
 	}
 	if st.failed[h] {
 		return none
 	}
-	desc := st.pipeline_descriptor(mut ctx, key, st.layouts.get(layout_ref), pm) or {
+	if _ := validate_material_attributes(pm, &gm.layout) {
+	} else {
+		log.error('mesh ${inst.mesh_key}, material ${material_properties(inst.material_type).name}: ${err}')
+		st.failed[h] = true
+		return none
+	}
+	desc := st.pipeline_descriptor(mut ctx, core, key, st.layouts.get(layout_ref), pm, mirrored) or {
 		log.error('pipeline for material ${material_properties(inst.material_type).name}: ${err}')
 		st.failed[h] = true
 		return none
@@ -396,11 +556,42 @@ struct MaterialPipeline {
 	samples_lut    bool
 }
 
-fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial) !MaterialPipeline {
+fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool) !MaterialPipeline {
 	props := material_properties(pm.material_type)
 	// Bevy's `MaterialPipeline::specialize`: the mesh pipeline's
 	// descriptor with the material's shader, defs and vertex attributes.
-	base := MeshPipeline{}.specialize(u64(key), layout)!
+	base_3d := MeshPipeline{}.specialize(u64(key), layout)!
+	mut base := if core == .core_2d {
+		// Mesh2d is two-sided. Reuse canonical reverse-Z depth and blend
+		// state, MSAA, formats, vertex ABI and tonemapping definitions.
+		render.RenderPipelineDescriptor{
+			...base_3d
+			primitive: render.PrimitiveState{
+				...base_3d.primitive
+				cull_mode: none
+			}
+		}
+	} else {
+		base_3d
+	}
+	if raster := pm.raster_state {
+		mut depth := base.depth_stencil
+		if state := depth {
+			depth = render.DepthStencilState{
+				...state
+				bias: raster.depth_bias
+			}
+		}
+		base = render.RenderPipelineDescriptor{
+			...base
+			primitive:     render.PrimitiveState{
+				...base.primitive
+				cull_mode:  raster.cull_mode
+				front_face: if mirrored { .cw } else { .ccw }
+			}
+			depth_stencil: depth
+		}
+	}
 	mut defs := base.shader_defs.clone()
 	defs << pm.shader_defs
 	mut vertex := base.vertex
@@ -451,16 +642,18 @@ fn (mut s PrepareMeshUniforms) run() ! {
 	mut buf := st.instance_buffer
 	buf.clear()
 	phases := render.render_phases()
-	for vk, _ in st.views {
+	for vk, vd in st.views {
 		view_key := render.ViewKey(vk)
-		if mut op := phases.binned_phase(st.opaque_id).get(view_key) {
-			render.batch_and_prepare_binned_render_phase(mut op, mut buf, st)
+		ids := st.phase_ids(vd.core)
+		provider := MeshMaterialBatchData{st, vd.core}
+		if mut op := phases.binned_phase(ids.opaque).get(view_key) {
+			render.batch_and_prepare_binned_render_phase(mut op, mut buf, &provider)
 		}
-		if mut mp := phases.binned_phase(st.mask_id).get(view_key) {
-			render.batch_and_prepare_binned_render_phase(mut mp, mut buf, st)
+		if mut mp := phases.binned_phase(ids.mask).get(view_key) {
+			render.batch_and_prepare_binned_render_phase(mut mp, mut buf, &provider)
 		}
-		if mut tp := phases.sorted_phase(st.transparent_id).get(view_key) {
-			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, st)
+		if mut tp := phases.sorted_phase(ids.transparent).get(view_key) {
+			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, &provider)
 		}
 	}
 	render.write_batched_instance_buffer(mut buf)!
@@ -477,8 +670,15 @@ fn new_mesh_uniform_buffer() &render.GpuArrayBuffer {
 }
 
 fn (st &MeshMaterialState) write_uniform(main_entity ecs.Entity, mut out []u8) bool {
-	inst := st.instances[main_entity.to_bits()] or { return false }
-	u := MeshUniform.new(inst.transform, inst.transform, inst.material_slot)
+	return st.write_uniform_for(.core_3d, main_entity, mut out)
+}
+
+fn (st &MeshMaterialState) write_uniform_for(core render.CorePipeline, main_entity ecs.Entity, mut out []u8) bool {
+	inst := st.instance(core, main_entity.to_bits()) or { return false }
+	mut u := MeshUniform.new(inst.transform, inst.transform, inst.material_slot)
+	if !inst.receives_shadows {
+		u.flags &= ~mesh_flags_shadow_receiver_bit
+	}
 	unsafe { vmemcpy(out.data, &u, mesh_uniform_size) }
 	return true
 }
@@ -491,11 +691,32 @@ pub fn (st &MeshMaterialState) write_binned_batch_data(main_entity ecs.Entity, _
 // write_sorted_batch_data fills one mesh uniform (sorted phases); items
 // with the same mesh and material merge into one draw.
 pub fn (st &MeshMaterialState) write_sorted_batch_data(item &render.PhaseItem, mut out []u8) ?u64 {
-	if !st.write_uniform(item.main_entity, mut out) {
+	return st.sorted_batch_data_for(.core_3d, item, mut out)
+}
+
+fn (st &MeshMaterialState) sorted_batch_data_for(core render.CorePipeline, item &render.PhaseItem, mut out []u8) ?u64 {
+	if !st.write_uniform_for(core, item.main_entity, mut out) {
 		return none
 	}
-	inst := st.instances[item.main_entity.to_bits()] or { return none }
-	return fnv1a.sum64_string('${inst.mesh_key}|${inst.material_type}|${inst.material_key}')
+	inst := st.instance(core, item.main_entity.to_bits()) or { return none }
+	return fnv1a.sum64_string('${inst.mesh_key}|${inst.material_type}|${inst.material_key}|${lightmap_binding_key(inst.lightmap)}')
+}
+
+// Only CPU lookup differs per view. Both domains batch into the same buffer
+// using the exact same mesh uniform ABI and material/mesh batch predicate.
+struct MeshMaterialBatchData {
+	state &MeshMaterialState
+	core  render.CorePipeline
+}
+
+// write_binned_batch_data writes one domain's instance using the shared ABI.
+pub fn (p &MeshMaterialBatchData) write_binned_batch_data(entity ecs.Entity, _ u32, mut out []u8) bool {
+	return p.state.write_uniform_for(p.core, entity, mut out)
+}
+
+// write_sorted_batch_data also identifies compatible mesh/material/lightmap draws.
+pub fn (p &MeshMaterialBatchData) write_sorted_batch_data(item &render.PhaseItem, mut out []u8) ?u64 {
+	return p.state.sorted_batch_data_for(p.core, item, mut out)
 }
 
 // draw_view draws a view's opaque, alpha-mask and transparent phases (the
@@ -519,15 +740,16 @@ fn draw_view(st &MeshMaterialState, view &render.ExtractedView, mut ctx render.R
 	stm.globals_uniform = ctx.globals.bytes()
 	phases := render.render_phases()
 	view_key := render.ViewKey(vk)
-	ob := phases.binned_phase(st.opaque_id)
+	ids := st.phase_ids(vd.core)
+	ob := phases.binned_phase(ids.opaque)
 	if p := ob.get(view_key) {
 		p.render(mut pass, view_key, &ob.draw_functions) or { log.error(err.msg()) }
 	}
-	mb := phases.binned_phase(st.mask_id)
+	mb := phases.binned_phase(ids.mask)
 	if p := mb.get(view_key) {
 		p.render(mut pass, view_key, &mb.draw_functions) or { log.error(err.msg()) }
 	}
-	ts := phases.sorted_phase(st.transparent_id)
+	ts := phases.sorted_phase(ids.transparent)
 	if p := ts.get(view_key) {
 		p.render(mut pass, view_key, &ts.draw_functions) or { log.error(err.msg()) }
 	}
@@ -537,9 +759,10 @@ fn draw_view(st &MeshMaterialState, view &render.ExtractedView, mut ctx render.R
 // uniforms, mesh buffers and mesh uniforms (Bevy's `DrawMaterial`:
 // `SetItemPipeline`, `SetMeshViewBindGroup`, `SetMeshBindGroup`,
 // `SetMaterialBindGroup`, `DrawMesh`).
-fn draw_material(mut pass render.TrackedRenderPass, _ render.ViewKey, item &render.PhaseItem, user voidptr) render.DrawResult {
+fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &render.PhaseItem, user voidptr) render.DrawResult {
 	mut st := unsafe { &MeshMaterialState(user) }
-	inst := st.instances[item.main_entity.to_bits()] or { return .skip }
+	vd := st.views[u64(view)] or { return .skip }
+	inst := st.instance(vd.core, item.main_entity.to_bits()) or { return .skip }
 	if !render.set_item_pipeline(mut pass, render.pipeline_cache(), item) {
 		return .skip
 	}
@@ -552,10 +775,16 @@ fn draw_material(mut pass render.TrackedRenderPass, _ render.ViewKey, item &rend
 	if ubs & (u8(1) << shader.ub_view) != 0 {
 		pass.set_uniforms(shader.ub_view, st.view_uniform)
 	}
+	if ubs & (u8(1) << shader.ub_view_fragment) != 0 {
+		pass.set_uniforms(shader.ub_view_fragment, st.view_uniform)
+	}
 	if ubs & (u8(1) << shader.ub_globals) != 0 {
 		pass.set_uniforms(shader.ub_globals, st.globals_uniform)
 	}
-	pass.set_bind_group(3, &pm.bind_group)
+	image_result := bind_material_images(pm, vd.target_image, mut pass)
+	if image_result != .success {
+		return image_result
+	}
 	if method := st.luts[u32(item.pipeline)] {
 		// The tonemapping LUT of the view's method (Bevy binds it in the
 		// mesh view bind group).
@@ -567,6 +796,21 @@ fn draw_material(mut pass render.TrackedRenderPass, _ render.ViewKey, item &rend
 	for u in pm.uniforms {
 		if ubs & (u8(1) << u.binding) != 0 {
 			pass.set_uniforms(u.binding, u.bytes)
+		}
+	}
+	// Per-view resources are prepared outside the camera pass. Concrete
+	// materials may bind them here without owning another draw pipeline.
+	props := material_properties(pm.material_type)
+	if bind_view := props.bind_view {
+		result := bind_view(view, pm, mut pass)
+		if result != .success {
+			return result
+		}
+	}
+	if bind_mesh := props.bind_mesh {
+		result := bind_mesh(view, &inst, pm, mut pass)
+		if result != .success {
+			return result
 		}
 	}
 	pass.set_vertex_buffer(0, gm.vertex_buffer.handle, 0)
