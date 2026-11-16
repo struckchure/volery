@@ -1,0 +1,107 @@
+# Volery
+
+A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](https://vlang.io), rendering through [sokol_gfx](https://github.com/floooh/sokol) (Metal, D3D11, GL) with windows and input from SDL3. The design follows Bevy's architecture (ECS, schedules, plugins, render sub-app, materials); see [spec.md](spec.md), [roadmap.md](roadmap.md) and the phase specs in [docs/phases](docs/phases).
+
+## Setup
+
+### 1. Check out as `volery`
+
+There is no `v.mod` at the root, so V finds the `volery.*` modules through the directory name. The checkout must be called `volery` ([docs/modules.md](docs/modules.md)):
+
+```sh
+git clone --recurse-submodules https://github.com/struckchure/volery.git volery
+cd volery
+```
+
+`--recurse-submodules` fetches `vendor/sokol`. In an existing clone, run `git submodule update --init`. `vendor/SDL` is skipped on purpose; only Linux builds from it, and `tools/deps.vsh` checks it out there.
+
+### 2. Install V at the pinned commit
+
+Volery is pinned to one V commit, in [.v-version](.v-version). Build V from that commit:
+
+```sh
+git clone https://github.com/vlang/v ~/v
+git -C ~/v checkout "$(cat .v-version)"
+cd ~/v && make && ./v symlink && cd -
+```
+
+On Windows, run `makev.bat` instead of `make`.
+
+On macOS, set this in your shell profile:
+
+```sh
+export V_MACOS_V3_NO_FALLBACK=1
+```
+
+Without it, V's driver silently retries a failed build with an older bundled compiler.
+
+**Patched compiler.** Some engine code needs fixes to the pinned compiler's generics, explained in [PATCHES.md](PATCHES.md) and pinned in [.v-toolchain.json](.v-toolchain.json). `tools/check.vsh` builds and uses it automatically. To build examples with it yourself, print its path once:
+
+```sh
+v run tools/bootstrap_v.vsh   # builds .cache/toolchains/v/<hash>/v_patched if needed, prints its path
+```
+
+### 3. Fetch dependencies and build shaders
+
+```sh
+v run tools/deps.vsh       # sokol-shdc and SDL3 into vendor/bin/ (downloaded and hash-checked; SDL3 built from source on Linux)
+v run tools/shaders.vsh    # engine shaders → shaders/gen, example shaders → assets/shaders/gen
+```
+
+Rerun `tools/shaders.vsh` after changing any `.glsl` file or `variants.manifest`. It skips variants that haven't changed.
+
+**SDL3.** Only the window, input and render examples need it; headless examples and most tests do not.
+
+| Platform | Where it comes from |
+|---|---|
+| macOS | `tools/deps.vsh` downloads the official SDL3 3.4.20 release into `vendor/bin/sdl3/3.4.20/macos/SDL3.framework`. Programs find it at run time through an rpath. Nothing to install. |
+| Windows | `tools/deps.vsh` downloads the official mingw build into `vendor/bin/sdl3/3.4.20/windows`. Copy `bin/SDL3.dll` next to the program, or put that directory on `PATH`. Build with `-cc gcc`, as CI does. |
+| Linux | `tools/deps.vsh` builds the `vendor/SDL` submodule with CMake into `vendor/bin/sdl3/3.4.20/linux`. That needs CMake, a C compiler and SDL's build dependencies (X11 and/or Wayland development packages; see the [CI job](.github/workflows/ci.yml)). Pass extra CMake options in `SDL3_CMAKE_ARGS`. |
+
+To use an installed SDL3 on macOS or Windows instead, build with `-d volery_system_sdl3`. That uses pkg-config on macOS (for Homebrew, `export PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig`) and the release archive at `$SDL3_DIR` on Windows (the VC zip for MSVC).
+
+## Running the examples
+
+```sh
+v run examples/hello_world.v
+VOLERY_INTERACTIVE=1 v run examples/window/clear_color.v
+```
+
+Run them from the repository root. [examples/README.md](examples/README.md) lists every example with what it does and how it runs (headless, scripted window, or render), plus the options.
+
+## Screenshot tests
+
+`tools/screenshots.vsh` builds each example that has a config in [examples/ci](examples/ci). It runs each one with a real window and compares the screenshot with `examples/ci/reference/<name>.png`:
+
+```sh
+v run tools/screenshots.vsh                  # all examples; exit 1 on a mismatch
+v run tools/screenshots.vsh clear_color      # only the named examples
+v run tools/screenshots.vsh --backend gl     # GL instead of the platform default
+v run tools/screenshots.vsh --update NAME    # rewrite a reference (review the PNG before committing it)
+```
+
+The references are Metal output. D3D11 and GL are compared within a tolerance, in CI.
+
+## Checks and tests
+
+```sh
+v run tools/check.vsh            # full gate: V pin, layout, shaders, imports, fmt, vet, examples, tests
+v -W test pkg/ecs                    # one module's tests
+v -W test pkg/render/phase_test.v    # one test file
+```
+
+Run `tools/check.vsh` before every commit ([AGENTS.md](AGENTS.md)). It takes a while: it builds and runs every example and test.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `pkg/<module>` (`ecs`, `app`, `render`, `pbr`, `math`, …) | The engine: one V module per Bevy crate, imported as `volery.pkg.<module>` ([docs/modules.md](docs/modules.md)) |
+| `internal/` | V bindings to C libraries (`internal/sokol_gfx`, `internal/sdl3`), imported as `volery.internal.<name>` |
+| `vendor/` | The C libraries: git submodules, plus downloaded and built binaries in the git-ignored `vendor/bin/` ([vendor/README.md](vendor/README.md)) |
+| `shaders/`, `assets/shaders/` | Engine GLSL and example program shaders, with their variant manifests |
+| `examples/` | Examples ([examples/README.md](examples/README.md)), CI configs and reference screenshots |
+| `tools/` | Check, shader build, screenshot, dependency and toolchain scripts |
+| `docs/` | Design notes, phase specs and module map |
+| `tasks/` | Per-phase plans and task lists |
+| `benchmark.md` | Deferred benchmarks, CI-only tests and open issues |

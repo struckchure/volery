@@ -1,21 +1,21 @@
-// Bounded no-texture Mesh2d acceptance probe. Captures are compared with CPU
-// linear-color/alpha references, not self-approved screenshot baselines.
+// color_material: 2D meshes with plain-colour `ColorMaterial`s (no texture);
+// the captured colours and alpha are checked against computed values.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.image
-import volery.input
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.sprite_render
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.sprite_render
+import volery.pkg.window
 
 const capture_dir = 'build/color-material'
 

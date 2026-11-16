@@ -1,15 +1,10 @@
-// headless is Bevy's `examples/app/headless.rs`: `ScheduleRunnerPlugin`
-// runs an app without a window, once or in a loop.
-//
-// Bevy's second app loops forever at 60 fps; the port's stops after the
-// count reaches 180 (three seconds), so the example ends and its output can
-// be checked. Bevy's `bevy_window` feature check is left out: Volery has no
-// window yet.
+// headless (Bevy's `examples/app/headless.rs`): `ScheduleRunnerPlugin` runs an
+// app without a window, once or in a loop.
 import time
 import volery
-import volery.app
-import volery.ecs
-import volery.log.plugin as log_plugin
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.log.plugin as log_plugin
 
 struct HelloWorldSystem {}
 

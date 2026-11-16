@@ -1,37 +1,22 @@
-// custom_phase_item is Bevy's `examples/shader_advanced/custom_phase_item.rs`:
-// it enqueues custom draw commands in a render phase. One entity with
-// custom rendering is binned into the `Opaque3d` phase as a non-mesh item
-// with its own pipeline (specialised on the view's MSAA) and its own draw
-// function, which binds a vertex and an index buffer and draws a single
-// triangle (assets/shaders/custom_phase_item.glsl) in clip space.
-//
-// Not in Bevy: there is no render-world mirror of `CustomRenderedEntity`
-// (Bevy's `ExtractComponentPlugin`); the extract system copies each 3D
-// view's visible entities of its visibility class instead, and the queue
-// system re-adds them every frame (adding is idempotent; entities no
-// longer visible are removed) instead of following `DirtySpecializations`.
-// The pipeline is a `SpecializedRenderPipelines` over a base descriptor
-// (Bevy's `Variants`), and the depth format is Volery's core 3D one
-// (depth24 / stencil8). The shader's compiled variant comes from
-// `volery.assets.shaders.gen` (built by tools/shaders.vsh), and the example
-// exits after a few frames unless run with `VOLERY_INTERACTIVE=1`.
+// custom_phase_item (Bevy's `examples/shader_advanced/custom_phase_item.rs`):
+// it enqueues custom draw commands in a render phase.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.extract
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.extract
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 // CustomRenderedEntity marks the entity rendered with the custom phase
 // item. Its `on_add` hook adds its visibility class, so the visibility
@@ -85,7 +70,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(pbr.MeshMaterialPlugin{})
 		.add_plugins(CustomPhaseItemPlugin{})

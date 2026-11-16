@@ -1,26 +1,26 @@
-// Phase 6 bounded sprite atlas/flip/slice/tile/instance/wireframe scene.
-// No screenshot approval is implied: inspect build/phase6-sprites.png.
+// sprites: sprite features in one scene: texture atlas, flips, 9-slicing,
+// tiling, instancing and wireframe. Writes build/phase6-sprites.png.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.material
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shader
-import volery.shape
-import volery.sprite
-import volery.sprite_render
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.material
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shader
+import volery.pkg.shape
+import volery.pkg.sprite
+import volery.pkg.sprite_render
+import volery.pkg.transform
+import volery.pkg.window
 
 fn main() {
 	os.mkdir_all('build') or { panic(err) }

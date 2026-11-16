@@ -1,15 +1,12 @@
-// drag_and_drop is Bevy's `examples/app/drag_and_drop.rs`: prints files
-// dragged onto the window.
-//
-// Not in Bevy: it runs a scripted input and exits, so its output can be
-// checked headless. Run it with `VOLERY_INTERACTIVE=1` to use real devices.
+// drag_and_drop (Bevy's `examples/app/drag_and_drop.rs`): prints files dragged
+// onto the window.
 import volery
-import volery.app
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('drag_and_drop')
 

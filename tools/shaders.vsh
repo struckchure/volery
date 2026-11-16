@@ -32,7 +32,7 @@
 // (module `volery.assets.shaders.gen`).
 import os
 import crypto.sha256
-import volery.shader.build
+import volery.pkg.shader.build
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const src_dir = os.join_path(root, 'shaders')
@@ -54,13 +54,16 @@ fn shdc_path() string {
 		eprintln('shaders: tools/deps.vsh failed:\n${res.output}')
 		exit(1)
 	}
-	return res.output.trim_space()
+	// The last line: compiler notices about deps.vsh come before it.
+	return res.output.trim_space().all_after_last('\n').trim_space()
 }
 
 fn stamp_of(src string, shdc string) !string {
 	mut text := os.read_file(src)!
-	// The binary's path contains the sokol-tools-bin commit (deps.vsh).
-	text += '\n' + shdc.replace(root, '')
+	// The binary's path below sokol-shdc/ holds the sokol-tools-bin commit
+	// and platform (deps.vsh). Written as under the old .cache/ location so
+	// moving the binaries to vendor/bin/ kept every stamp valid.
+	text += '\n/.cache/sokol-shdc/' + shdc.replace('\\', '/').all_after('/sokol-shdc/')
 	for o in outputs {
 		text += '\n' + o.suffix + '=' + o.slang
 	}
@@ -135,7 +138,7 @@ fn build_dir(shdc string, force bool, src string, prefix string, out string, mod
 		eprintln('shaders: ${err}')
 		exit(1)
 	}
-	println('${res.variants.len} variants (${res.compiled} compiled, ${res.skipped} unchanged) → ${res.table}')
+	println('${res.compiled + res.skipped} variants (${res.compiled} compiled, ${res.skipped} unchanged) → ${os.dir(res.table)}')
 }
 
 fn main() {

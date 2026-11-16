@@ -1,0 +1,13 @@
+[submodule "vendor/sokol"]
+	path = vendor/sokol
+	url = https://github.com/floooh/sokol
+	shallow = true
+[submodule "vendor/SDL"]
+	path = vendor/SDL
+	url = https://github.com/libsdl-org/SDL
+	shallow = true
+	update = none
+[submodule "vendor/wuffs"]
+	path = vendor/wuffs
+	url = https://github.com/google/wuffs-mirror-release-c
+	shallow = true

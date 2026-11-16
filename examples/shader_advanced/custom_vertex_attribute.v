@@ -1,34 +1,24 @@
-// custom_vertex_attribute is Bevy's
-// `examples/shader_advanced/custom_vertex_attribute.rs`: a shader that
-// reads a mesh's custom vertex attribute. The cube gets a red `BlendColor`
-// per vertex; the material's `specialize` method lays out the position at
-// shader location 0 and the blend colour at 1, and the shader
-// (assets/shaders/custom_vertex_attribute.glsl) multiplies it by the
-// material's white colour.
-//
-// Not in Bevy: `specialize` sets `MaterialSpecialization.vertex_attributes`
-// instead of replacing the descriptor's vertex buffers, the material
-// shader's compiled variants come from `volery.assets.shaders.gen` (built
-// by tools/shaders.vsh), and the example exits after a few frames unless
-// run with `VOLERY_INTERACTIVE=1`.
+// custom_vertex_attribute (Bevy's
+// `examples/shader_advanced/custom_vertex_attribute.rs`): a shader that reads a
+// mesh's custom vertex attribute.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // A "high" random id should be used for custom attributes to ensure
 // consistent sorting and avoid collisions with other attributes (see
@@ -63,7 +53,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{

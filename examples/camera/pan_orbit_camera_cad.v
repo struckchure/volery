@@ -1,7 +1,8 @@
-// Bounded native capture by default; VOLERY_INTERACTIVE=1 for actual input.
-// RMB orbit, MMB/Shift-RMB pan, wheel zoom; numpad 1/3/7 snap, 5 projection.
-import volery.camera_controller
-import volery.dev_tools.camera_demo as support
+// pan_orbit_camera_cad: a CAD-style camera (right mouse orbits, middle mouse or
+// Shift+right pans, the wheel zooms; numpad 1/3/7 snap views, 5 toggles
+// projection).
+import volery.pkg.camera_controller
+import volery.pkg.dev_tools.camera_demo as support
 
 fn main() {
 	support.run(camera_controller.ControllerKind.pan_orbit) or {

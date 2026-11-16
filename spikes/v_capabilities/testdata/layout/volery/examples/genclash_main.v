@@ -4,7 +4,7 @@
 // ECS's generic parameters.
 module main
 
-import volery.genclash
+import volery.pkg.genclash
 
 struct D {
 	y int = 7

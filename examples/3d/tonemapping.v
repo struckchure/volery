@@ -1,30 +1,26 @@
-// Bounded canonical HDR/post-tone QA. Default: all ten modes, MSAA off and 4.
-//   VOLERY_BLOOM=1 enables the positive-brightening comparison.
-//   VOLERY_FXAA=1 enables the measured intermediate-edge comparison.
-//   VOLERY_PROBE_MSAA=off|4 restricts the default two-configuration run.
-//   VOLERY_PROBE_NO_VSYNC=1 explicitly opts into immediate presentation.
-// Requires generated canonical shader variants and a normal native SDL display.
+// tonemapping: HDR colours through all ten tonemapping methods, with MSAA off
+// and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons.
 import os
 import volery
-import volery.anti_alias
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.dev_tools.tone_probe
-import volery.ecs
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.post_process
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.anti_alias
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.tone_probe
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.post_process
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 const period = u32(32)
 const base_ev = f32(9.7)

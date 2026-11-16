@@ -1,8 +1,8 @@
-// immutable_components is Bevy's `examples/ecs/immutable_components.rs`,
-// adapted: an immutable `Name`-like key kept in an index by hooks; it can
-// only change by replacement, so the index never goes stale.
-import volery.app
-import volery.ecs
+// immutable_components (Bevy's `examples/ecs/immutable_components.rs`,
+// adapted): an immutable `Name`-like key kept in an index by hooks; it can only
+// change by replacement, so the index never goes stale.
+import volery.pkg.app
+import volery.pkg.ecs
 
 @[volery.ecs.Immutable]
 struct Key {

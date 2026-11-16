@@ -1,0 +1,314 @@
+--- a/vlib/v/transform/monomorphize.v
++++ b/vlib/v/transform/monomorphize.v
+@@ -3806,6 +3806,22 @@
+ 	if !flat.source_type_shape(typ_id).has(.bracketed)
+ 		&& !flat.source_type_syntax(typ_id).underscored() {
+ 		return
++	}
++	// Every resolution step, including early argument canonicalization, belongs
++	// to the writing declaration's scope, not the ambient transform body.
++	old_module := t.cur_module
++	old_file := t.cur_file
++	old_tc_module := t.tc.cur_module
++	old_tc_file := t.tc.cur_file
++	t.cur_module = module_name
++	t.cur_file = file_name
++	t.tc.cur_module = module_name
++	t.tc.cur_file = file_name
++	defer {
++		t.cur_module = old_module
++		t.cur_file = old_file
++		t.tc.cur_module = old_tc_module
++		t.tc.cur_file = old_tc_file
+ 	}
+ 	clean_id := transform_trimmed_type_id(typ_id)
+ 	if clean_id == 0 { return }
+@@ -4020,6 +4036,15 @@
+ 		}
+ 	}
+ 	if flat.source_type_shape(base_id).has(.dotted) {
++		// Source field annotations retain writing-file import aliases. Resolve
++		// that exact alias before rejecting a missing qualified declaration.
++		if imported := t.file_import_module(file_name, flat.source_type_name(syntax.first_dot_prefix())) {
++			resolved := flat.source_type_composition_two(.qualified, flat.source_type_id(imported),
++				syntax.first_dot_suffix())
++			if resolved in decls {
++				return resolved
++			}
++		}
+ 		return none
+ 	}
+ 	if module_name != '' && module_name != 'main' && module_name != 'builtin' {
+@@ -4059,6 +4084,13 @@
+ 		}
+ 	}
+ 	if flat.source_type_shape(base_id).has(.dotted) {
++		if imported := t.file_import_module(file_name, flat.source_type_name(syntax.first_dot_prefix())) {
++			resolved := flat.source_type_composition_two(.qualified, flat.source_type_id(imported),
++				syntax.first_dot_suffix())
++			if resolved in decls {
++				return resolved
++			}
++		}
+ 		return none
+ 	}
+ 	if module_name != '' && module_name != 'main' && module_name != 'builtin' {
+@@ -8311,6 +8343,12 @@
+ 		t.tc.cur_module = old_tc_module
+ 		t.tc.cur_file = old_tc_file
+ 	}
++	// Do not retry a dependent explicit call through inferred-call fallbacks.
++	if explicit_ids := t.explicit_generic_call_args(node, module_name) {
++		if t.type_args_have_enclosing_generic_param(id, explicit_ids) {
++			return none
++		}
++	}
+ 	decl_key := t.generic_call_decl_key(id, node, module_name, decls) or { return none }
+ 	decl := decls[decl_key] or { return none }
+ 	if t.call_has_source_generic_args(node) || t.call_is_normalized_explicit_generic_call(node) {
+@@ -9392,7 +9430,46 @@
+ }
+ 
+ fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl, id flat.NodeId, node flat.Node, call_module string, explicit_ids []u32) ?[]u32 {
+-	explicit := explicit_ids
++	// Dependent calls must wait for the enclosing specialization to clone
++	// them. A same-named selective import is not their concrete argument.
++	if t.type_args_have_enclosing_generic_param(id, explicit_ids) {
++		return none
++	}
++	// Explicit source types belong to the call's lexical file, not the
++	// generic callee or whichever specialization worker is currently active.
++	// Resolve them before they seed inference and become specialization keys.
++	source_file := t.node_file_or(int(id), t.cur_file)
++	source_module := if !isnil(t.tc) {
++		t.tc.file_modules[source_file] or { call_module }
++	} else {
++		call_module
++	}
++	old_module := t.cur_module
++	old_file := t.cur_file
++	old_tc_module := if !isnil(t.tc) { t.tc.cur_module } else { '' }
++	old_tc_file := if !isnil(t.tc) { t.tc.cur_file } else { '' }
++	t.cur_module = source_module
++	t.cur_file = source_file
++	if !isnil(t.tc) {
++		t.tc.cur_module = source_module
++		t.tc.cur_file = source_file
++	}
++	defer {
++		t.cur_module = old_module
++		t.cur_file = old_file
++		if !isnil(t.tc) {
++			t.tc.cur_module = old_tc_module
++			t.tc.cur_file = old_tc_file
++		}
++	}
++	mut explicit := []u32{cap: explicit_ids.len}
++	for arg_id in explicit_ids {
++		// Existing scoping rules preserve main-module homonyms, nominal
++		// aliases and forwarded concrete arguments. Canonicalization then
++		// resolves import aliases in this source file, not a consumer's.
++		qualified := t.generic_arg_for_call_and_decl_module(arg_id, source_module, source_module)
++		explicit << t.canonical_generic_specialization_arg(qualified)
++	}
+ 	param_names := t.generic_fn_param_names(decl.node, decl.module)
+ 	mut method_explicit := explicit.clone()
+ 	mut method_param_count := 0
+@@ -9446,7 +9523,7 @@
+ 	if explicit_idx != method_explicit.len {
+ 		return none
+ 	}
+-	return (t.infer_generic_call_args_seeded(decl, id, node, call_module, mut inferred)?).clone()
++	return (t.infer_generic_call_args_seeded(decl, id, node, source_module, mut inferred)?).clone()
+ }
+ 
+ fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
+@@ -16545,7 +16622,7 @@
+ 	}
+ 	if syntax.generic_app_valid() {
+ 		mut parts := []u32{cap: syntax.generic_app_args().len + 1}
+-		parts << syntax.generic_app_base()
++		parts << t.canonical_generic_app_base(syntax.generic_app_base())
+ 		for nested in syntax.generic_app_args() {
+ 			parts << t.canonical_generic_specialization_arg(nested)
+ 		}
+@@ -16584,6 +16661,49 @@
+ 		}
+ 	}
+ 	return clean_id
++}
++
++// canonical_generic_app_base gives the base of a generic application its
++// module path, as specialization keys spell it. A field annotation such as
++// `ecs.Reader[asset.Event[A]]` keeps its writing file's import alias
++// (`asset`) when it is substituted, and the specialization then reaches
++// files that do not import `asset`: there the alias no longer resolves, and
++// the same type has two names (`asset.Event[T]`, `proj.pkg.asset.Event[T]`).
++fn (t &Transformer) canonical_generic_app_base(base u32) u32 {
++	if !flat.source_type_shape(base).has(.dotted) || isnil(t.tc) {
++		return base
++	}
++	syntax := flat.source_type_syntax(base)
++	alias := flat.source_type_name(syntax.first_dot_prefix())
++	suffix := syntax.first_dot_suffix()
++	if flat.source_type_shape(suffix).has(.dotted) {
++		return base
++	}
++	resolved_mod := t.import_alias_module(alias)
++	if resolved_mod != alias && resolved_mod.len > 0 {
++		return flat.source_type_composition_two(.qualified, flat.source_type_id(resolved_mod), suffix)
++	}
++	// The alias belongs to another file: take the one module whose last
++	// segment it is and that declares the type.
++	mut found := ''
++	mut seen := map[string]bool{}
++	for _, mod in t.tc.file_modules {
++		if mod == alias || mod in seen || !mod.ends_with('.' + alias) {
++			continue
++		}
++		seen[mod] = true
++		candidate := flat.source_type_composition_two(.qualified, flat.source_type_id(mod), suffix)
++		if t.type_name_is_declared_id(candidate) {
++			if found.len > 0 {
++				return base // ambiguous: leave it as written
++			}
++			found = mod
++		}
++	}
++	if found.len > 0 {
++		return flat.source_type_composition_two(.qualified, flat.source_type_id(found), suffix)
++	}
++	return base
+ }
+ 
+ fn (t &Transformer) generic_fixed_array_type_arg_from_short_suffix_id(suffix_id u32) ?u32 {
+--- a/vlib/v/transform/fn.v
++++ b/vlib/v/transform/fn.v
+@@ -1713,7 +1713,13 @@
+ // it while it is cloned, so it must not be resolved through the writing file's
+ // imports here.
+ fn (t &Transformer) type_arg_id_has_enclosing_generic_param(id flat.NodeId, typ u32) bool {
+-	return generic_id_contains_param(typ, t.node_enclosing_generic_params(id))
++	// Use the checker's precise generic-token view. A qualified concrete
++	// name such as shadow.T does not mention the enclosing parameter T.
++	mentions := flat.source_type_syntax(typ).generic_mentions()
++	for param in t.node_enclosing_generic_params(id) {
++		if flat.source_type_id(param) in mentions { return true }
++	}
++	return false
+ }
+ 
+ fn generic_id_contains_param(typ u32, params []string) bool {
+--- a/vlib/v/types/checker_tail.v
++++ b/vlib/v/types/checker_tail.v
+@@ -9830,7 +9830,18 @@
+ 			}
+ 		}
+ 		if base_node.kind == .call {
+-			tc.check_node(base_id)
++			// A receiver call with a known concrete type has been checked:
++			// checking it again re-checks every earlier link of a method
++			// chain (`a.f(x).f(y).f(z)`), at a cost that doubles with each
++			// link. Its diagnostics still run where its call is visited.
++			checked := if cached := tc.cached_expr_type(base_id) {
++				!type_contains_unknown(cached) && !generic_semantic_type_has_placeholder(cached)
++			} else {
++				false
++			}
++			if !checked {
++				tc.check_node(base_id)
++			}
+ 		}
+ 		callee_id := tc.a.child(&node, 0)
+ 		if tc.integer_literal_source(base_id) != none {
+@@ -20061,12 +20072,18 @@
+ 		// enclosing generic call asks for its argument type before the nested call
+ 		// itself is checked. Specialize the nested signature from its own arguments
+ 		// first so the enclosing call sees the concrete return application.
+-		if info0 := tc.resolve_call_info(id, node) {
+-			if tc.call_generic_params(info0.name).len > 0 {
+-				info := tc.specialized_plain_generic_call_info(node, info0)
+-				if info.return_type !is Void && info.return_type !is Unknown {
+-					typ = info.return_type
+-					tc.remember_expr_type(id, typ)
++		// Only an open or unknown type needs that: re-specializing a concrete
++		// one resolves the receiver again, which for a method chain
++		// (`a.f(x).f(y).f(z)`) re-resolves every earlier call, at a cost that
++		// doubles with each link.
++		if type_contains_unknown(typ) || generic_semantic_type_has_placeholder(typ) {
++			if info0 := tc.resolve_call_info(id, node) {
++				if tc.call_generic_params(info0.name).len > 0 {
++					info := tc.specialized_plain_generic_call_info(node, info0)
++					if info.return_type !is Void && info.return_type !is Unknown {
++						typ = info.return_type
++						tc.remember_expr_type(id, typ)
++					}
+ 				}
+ 			}
+ 		}
+--- a/vlib/v/markused/markused.v
++++ b/vlib/v/markused/markused.v
+@@ -980,6 +980,7 @@
+ 		a:                     a
+ 		tc:                    tc
+ 		receiver_method_cache: &MarkusedMethodCache{}
++		call_return_cache:     &CallReturnTypeCache{}
+ 		local_walk_scratch:    &MarkusedLocalWalkScratch{}
+ 		decl_name_cache:       &DeclNameCache{}
+ 
+@@ -2749,6 +2750,7 @@
+ 	a                     &flat.FlatAst             = unsafe { nil }
+ 	tc                    &types.TypeChecker        = unsafe { nil }
+ 	receiver_method_cache &MarkusedMethodCache      = unsafe { nil }
++	call_return_cache     &CallReturnTypeCache      = unsafe { nil }
+ 	local_walk_scratch    &MarkusedLocalWalkScratch = unsafe { nil }
+ 	decl_name_cache       &DeclNameCache            = unsafe { nil }
+ 
+@@ -5854,6 +5856,7 @@
+ 		a:                     c.a
+ 		tc:                    wtc
+ 		receiver_method_cache: &MarkusedMethodCache{}
++		call_return_cache:     &CallReturnTypeCache{}
+ 		local_walk_scratch:    &MarkusedLocalWalkScratch{}
+ 		decl_name_cache:       &DeclNameCache{}
+ 
+@@ -9017,9 +9020,39 @@
+ 		return base_type.value_type.source_type_id()
+ 	}
+ 	return none
++}
++
++// CallReturnTypeCache memoizes top_level_call_return_type_name.
++@[heap]
++struct CallReturnTypeCache {
++mut:
++	types map[string]u32
+ }
+ 
++// top_level_call_return_type_name is the return type of a call, cached per call
++// and local scope: resolving a call resolves its receiver, which in a method
++// chain (`a.f(x).f(y).f(z)`) is the previous call, reached here along more than
++// one path, at a cost that would double with each link.
+ fn (c &CallCollector) top_level_call_return_type_name(call_id flat.NodeId, cur_module string, imports map[string]string, local_values map[string]bool, local_types flat.TypeTextBindings, unwrap_optional_result bool) u32 {
++	if isnil(c.call_return_cache) {
++		return c.top_level_call_return_type_name_uncached(call_id, cur_module, imports, local_values,
++			local_types, unwrap_optional_result)
++	}
++	mut key := '${int(call_id)}|${unwrap_optional_result}|${cur_module}|${local_values.len}|${voidptr(local_types.base)}'
++	for name, id in local_types.ids {
++		key += '|${name}=${id}'
++	}
++	if cached := c.call_return_cache.types[key] {
++		return cached
++	}
++	typ := c.top_level_call_return_type_name_uncached(call_id, cur_module, imports, local_values,
++		local_types, unwrap_optional_result)
++	mut cache := unsafe { &CallReturnTypeCache(c.call_return_cache) }
++	cache.types[key] = typ
++	return typ
++}
++
++fn (c &CallCollector) top_level_call_return_type_name_uncached(call_id flat.NodeId, cur_module string, imports map[string]string, local_values map[string]bool, local_types flat.TypeTextBindings, unwrap_optional_result bool) u32 {
+ 	call := c.a.node(call_id)
+ 	if call.kind != .call || call.children_count == 0 {
+ 		return u32(0)

@@ -1,4 +1,4 @@
-// skeleton checks the repository layout: `volery.*` modules resolve inside
+// skeleton: checks the repository layout: `volery.pkg.*` modules resolve inside
 // the repo, and so do vlib modules whose names Volery also uses.
 import math
 import time

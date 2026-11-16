@@ -1,30 +1,26 @@
-// Bounded canonical skybox/environment + opt-in prepass numeric acceptance.
-// VOLERY_SKYBOX_FOG=1 enables fog.
-// VOLERY_PREPASS=both|depth|normal|none (default both).
-// VOLERY_PREPASS_DEBUG=normal|depth captures RAW diagnostic bytes, NOT the
-// post-tonemapped window. Readback occurs only after canonical frame commit.
-// VOLERY_ENV_LATE=1 installs mesh geometry hooks before the environment plugin.
-// VOLERY_SKYBOX_BLEND=1 checks linear alpha compositing of unlit red over sky.
+// skybox: a skybox with environment lighting, plus optional fog, prepass and
+// blending checks (VOLERY_SKYBOX_FOG, VOLERY_PREPASS, VOLERY_PREPASS_DEBUG,
+// VOLERY_ENV_LATE, VOLERY_SKYBOX_BLEND; examples/README.md).
 import math as stdmath
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.environment
-import volery.environment_render
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.environment
+import volery.pkg.environment_render
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 struct CaptureEnvironment {
 	path string

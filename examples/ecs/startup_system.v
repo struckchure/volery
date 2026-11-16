@@ -1,7 +1,7 @@
-// startup_system is Bevy's `examples/ecs/startup_system.rs`: Startup
-// systems run once, before the first Update.
-import volery.app
-import volery.ecs
+// startup_system (Bevy's `examples/ecs/startup_system.rs`): Startup systems run
+// once, before the first Update.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct StartupSystem {}
 

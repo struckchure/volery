@@ -1,5 +1,5 @@
 # Engine shader variants (tools/shaders.vsh, spec §3.5). Each root's
-# variants are the product of its axes; see volery.shader.build's
+# variants are the product of its axes; see volery.pkg.shader.build's
 # parse_manifest. The render world must ask for exactly these def sets
 # (plus the dialect defs) or `VariantTable.get` reports the missing one.
 

@@ -12,18 +12,18 @@ Crates are Rust's unit of compilation and of parallel builds, so splitting the e
 
 ## V design
 
-- One V module per Bevy crate, named after the crate without `bevy_`, imported as `volery.<name>` (`volery.ecs`, `volery.render`). The full map, including crates that do not map one to one, is in `docs/modules.md`.
+- One V module per Bevy crate, named after the crate without `bevy_`, imported as `volery.<name>` (`volery.pkg.ecs`, `volery.pkg.render`). The full map, including crates that do not map one to one, is in `docs/modules.md`.
 - The repository root is the `volery` module root, with **no `v.mod` at the root**, and the repository is checked out in a directory named `volery`.
 - V has no re-exports, so there is no prelude: users import the modules they use. The root module `volery` holds only the plugin groups.
 - Cargo features become compile-time flags: default-on features are `-d volery_no_<name>`, opt-in ones `-d volery_<name>` (`docs/features.md`). A module behind a flag is imported inside `$if` and is left out of the binary.
-- C libraries are wrapped in `volery.sys.*` modules, and an allowlist decides which Volery modules may import each one (`tools/check.vsh`).
+- C libraries are wrapped in `volery.pkg.*` modules, and an allowlist decides which Volery modules may import each one (`tools/check.vsh`).
 
 ## Spike evidence
 
 | Claim | Evidence |
 |---|---|
 | A root `v.mod` makes plain imports inside the repo resolve to the repo first, so Volery's `math`, `time`, `log`, `image` and `clipboard` hide vlib's | Found during T1 on V 0.5.2 `fe88363`; recorded in `docs/modules.md` |
-| Without `v.mod`, `volery.*` resolves through the directory name, and `volery.math` can itself import vlib's `math` | `spikes/v_capabilities/compile_test.v` `test_module_named_like_vlib_imports_vlib`, fixture `testdata/layout/volery/` |
+| Without `v.mod`, `volery.*` resolves through the directory name, and `volery.pkg.math` can itself import vlib's `math` | `spikes/v_capabilities/compile_test.v` `test_module_named_like_vlib_imports_vlib`, fixture `testdata/layout/volery/` |
 | Imports inside `$if !flag ? {}` leave the module out of the binary | `compile_test.v` `test_negated_conditional_import` |
 | Layout, import allowlist and version pin are enforced on every commit | `tools/check.vsh` steps `layout`, `imports`, `version` |
 | A spike module is importable from elsewhere in the tree (`volery.spikes.ecs`) | `spikes/ecs/bench/main.v`, built by `tools/bench.vsh` |

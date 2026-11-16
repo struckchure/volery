@@ -1,7 +1,7 @@
-// type_data is Bevy's `examples/reflection/type_data.rs`, adapted: custom
-// type data (a table of functions) attached to a registration and used
-// without knowing the type.
-import volery.reflect
+// type_data (Bevy's `examples/reflection/type_data.rs`, adapted): custom type
+// data (a table of functions) attached to a registration and used without
+// knowing the type.
+import volery.pkg.reflect
 
 struct Damage {
 	amount int

@@ -1,22 +1,22 @@
-// The SAME material/image identities survive an image+sampler replacement.
-// Manual anisotropy filtering changes; immutable prepared UB3 must not change.
+// material_reload: replaces a material's image and sampler at run time and
+// checks that the material and image keep their identity.
 import math as stdmath
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.image
-import volery.input
-import volery.light
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 struct ReloadProbe {
 mut:

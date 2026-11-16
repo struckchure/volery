@@ -1,9 +1,9 @@
-// delayed_commands is Bevy's `examples/ecs/delayed_commands.rs`, adapted:
+// delayed_commands (Bevy's `examples/ecs/delayed_commands.rs`, adapted):
 // commands queued with a delay run once virtual time has passed it.
 import time
-import volery.app
-import volery.ecs
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.time as vtime
 
 struct Bomb {}
 

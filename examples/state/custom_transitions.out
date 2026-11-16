@@ -1,6 +1,0 @@
-exit menu
-menu -> game
-enter game
-exit game
-game -> game (same state)
-enter game

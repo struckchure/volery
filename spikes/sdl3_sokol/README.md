@@ -2,7 +2,7 @@
 
 ## T12: SDL3 binding choice
 
-**Decision: our own thin binding, `volery.sys.sdl3` (`sys/sdl3/`). `vlang/sdl` is not used.**
+**Decision: our own thin binding, `volery.internal.sdl3` (`internal/sdl3/`). `vlang/sdl` is not used.**
 
 SDL3 3.4.20 from Homebrew (`pkg-config --modversion sdl3`), Apple M4, V 0.5.2 `fe88363`, 2026-11-10.
 
@@ -23,7 +23,7 @@ pass a named function directly, or declare the callback with `i32`
 
 A second finding: `~/.vmodules/sdl` on this machine is the SDL2 binding (`2.30.0`). V found it before a repo-local copy unless the local path came first. A pinned dependency must sit first on the module path, or under a name nothing else uses.
 
-### What volery.sys.sdl3 covers
+### What volery.internal.sdl3 covers
 
 Thin `C.` declarations plus one-line wrappers, every C `int` declared as `i32`. Linked through `#pkgconfig sdl3`.
 
@@ -36,14 +36,14 @@ Thin `C.` declarations plus one-line wrappers, every C `int` declared as `i32`. 
 | Gamepad | `get_gamepads`, `open_gamepad`, axis and button reads | `test_gamepad_enumeration` (no pad attached here: enumeration only) |
 | Clipboard | `set_clipboard_text`, `get_clipboard_text`, `has_clipboard_text` | `test_clipboard_round_trip_restores_the_original` |
 | Audio streams | `create_audio_stream`, `open_audio_device_stream`, put / get / flush / queued | `test_audio_stream_converts_s16_to_f32` (no device needed) |
-| No name clash | Module `sdl3` (`volery.sys.sdl3`): no vlib module of that name, and distinct from `vlang/sdl`'s `sdl` | builds next to `~/.vmodules/sdl` on this machine |
+| No name clash | Module `sdl3` (`volery.internal.sdl3`): no vlib module of that name, and distinct from `vlang/sdl`'s `sdl` | builds next to `~/.vmodules/sdl` on this machine |
 
-`V_MACOS_V3_NO_FALLBACK=1 v -W test sys/sdl3` passes; window tests run on macOS only for now, hidden. **Verified: a window opens and closes on macOS** (Metal and GL).
+`V_MACOS_V3_NO_FALLBACK=1 v -W test internal/sdl3` passes; window tests run on macOS only for now, hidden. **Verified: a window opens and closes on macOS** (Metal and GL).
 
 ### Notes
 
 - **tcc cannot parse the macOS SDK headers SDL3 pulls in** (`TargetConditionals.h`), so V falls back to `cc` for every SDL3 build. This costs a few seconds per build; Phase 5 can pass `-cc clang` for SDL builds.
-- **CI has no SDL3 yet.** `tools/check.vsh` skips test directories that use `volery.sys.sdl3` when `pkg-config` cannot find SDL3, and prints the skip. The Linux container and CI build SDL3 from source in T13b; Windows uses the release archive in T13c.
+- **CI has no SDL3 yet.** `tools/check.vsh` skips test directories that use `volery.internal.sdl3` when `pkg-config` cannot find SDL3, and prints the skip. The Linux container and CI build SDL3 from source in T13b; Windows uses the release archive in T13c.
 - **Linking SDL2 and SDL3 into one program is not supported** (both export `SDL_Init` and friends).
 
 ## T13a: Metal triangle through the window/render split
@@ -57,9 +57,9 @@ v run spikes/sdl3_sokol -- --frames 80 --resize-test     # resizes at frames 20 
 | File | Talks to | Does |
 |---|---|---|
 | `main.v` | neither | `SurfaceHandles` (`MetalSurface`, `D3d11Surface`, `GlSurface`), options, frame loop |
-| `window_side.v` | SDL3 only (`volery.sys.sdl3`) | Window, Metal view, events, drawable size |
-| `render_side.v` | sokol only (`volery.sys.sokol_gfx`) | Device, swapchain, depth texture, triangle pipeline, frames |
-| `sys/sokol_gfx/glue_metal.m` | Metal, QuartzCore | `MTLDevice` on the layer, `nextDrawable` per frame, depth texture resized with the window, one autorelease pool per frame |
+| `window_side.v` | SDL3 only (`volery.internal.sdl3`) | Window, Metal view, events, drawable size |
+| `render_side.v` | sokol only (`volery.internal.sokol_gfx`) | Device, swapchain, depth texture, triangle pipeline, frames |
+| `internal/sokol_gfx/glue_metal.m` | Metal, QuartzCore | `MTLDevice` on the layer, `nextDrawable` per frame, depth texture resized with the window, one autorelease pool per frame |
 
 **Result (2026-11-10, Apple M4):** `--frames 120` runs on `metal_macos` at 1280×960 drawable pixels (640×480 window, 2× display) and exits 0. `--resize-test` sees the pixel-size events and resizes the depth texture: 1600×1000 and 800×600, exit 0. sokol logs no validation errors. Pixel output is checked by readback in T14a.
 
@@ -79,7 +79,7 @@ v -d volery_gl run spikes/sdl3_sokol -- --frames 120                          # 
 
 **macOS GL result (2026-11-10):** `--frames 120` runs on `glcore` at 1280×960 and exits 0; `--resize-test` sees 1600×1000 and 800×600, exit 0.
 
-**Linux in CI (from 2026-11-12):** the "Graphics (Linux, GL)" job in `.github/workflows/ci.yml` builds SDL3 `release-3.4.20` from source (X11 only) and runs `v -W test sys/sdl3` and the spike (`--frames 120`, `--resize-test`, readback and the broken pattern) under `xvfb-run` with Mesa llvmpipe. It replaces the local Docker container below, which was removed.
+**Linux in CI (from 2026-11-12):** the "Graphics (Linux, GL)" job in `.github/workflows/ci.yml` builds SDL3 `release-3.4.20` from source (X11 only) and runs `v -W test internal/sdl3` and the spike (`--frames 120`, `--resize-test`, readback and the broken pattern) under `xvfb-run` with Mesa llvmpipe. It replaces the local Docker container below, which was removed.
 
 **Linux container (2026-11-10 to 2026-11-12, removed):** `tools/docker/linux-gl/Dockerfile` (Ubuntu 24.04, arm64 on this Mac): SDL3 `release-3.4.20` built from source (X11 only), V built at `.v-version`, Mesa llvmpipe (`LIBGL_ALWAYS_SOFTWARE=1`) and Xvfb. `tools/linux.vsh` builds the image on first use (tagged by a hash of the Dockerfile and the V pin) and runs the command under `xvfb-run` with the repo mounted at `/src/volery`.
 
@@ -95,7 +95,7 @@ v run spikes/sdl3_sokol -- --frames 3 --readback out.png                    # ex
 v run spikes/sdl3_sokol -- --frames 3 --readback out.png --break-pattern    # must exit 1
 ```
 
-Each frame draws a four-quadrant pattern (red, green / blue, white) into a 64×64 RGBA8 offscreen image, then blits it to the window, as Bevy's screenshot path does. After the last frame, `sg.read_image` (`sys/sokol_gfx/readback.c.v`) copies the image to the CPU, top row first. `main.v` writes the PNG with vlib's `stbi` and compares each quadrant's centre pixel exactly.
+Each frame draws a four-quadrant pattern (red, green / blue, white) into a 64×64 RGBA8 offscreen image, then blits it to the window, as Bevy's screenshot path does. After the last frame, `sg.read_image` (`internal/sokol_gfx/readback.c.v`) copies the image to the CPU, top row first. `main.v` writes the PNG with vlib's `stbi` and compares each quadrant's centre pixel exactly.
 
 | Backend | How | Result (2026-11-11) |
 |---|---|---|
@@ -114,14 +114,14 @@ All three PNGs have identical pixels (the Linux and macOS GL files are byte-iden
 
 | File | Does |
 |---|---|
-| `sys/sokol_gfx/glue_d3d11.c` | Following sokol_app's D3D11 code: hardware device, **WARP when there is none** (CI); flip-model swapchain (`FLIP_DISCARD`, 2 buffers, BGRA8) on the window's HWND from SDL's properties; back-buffer render-target view; D24S8 depth texture; `ResizeBuffers` on resize; `Present(1, 0)` |
-| `sys/sokol_gfx/readback_d3d11.c` | `sg_d3d11_query_image_info` → texture; staging copy on `sg_d3d11_device_context()`; map; copy rows honouring `RowPitch` |
+| `internal/sokol_gfx/glue_d3d11.c` | Following sokol_app's D3D11 code: hardware device, **WARP when there is none** (CI); flip-model swapchain (`FLIP_DISCARD`, 2 buffers, BGRA8) on the window's HWND from SDL's properties; back-buffer render-target view; D24S8 depth texture; `ResizeBuffers` on resize; `Present(1, 0)` |
+| `internal/sokol_gfx/readback_d3d11.c` | `sg_d3d11_query_image_info` → texture; staging copy on `sg_d3d11_device_context()`; map; copy rows honouring `RowPitch` |
 | `glue_d3d11_stub.c`, `glue_metal_stub.c` | Every build links one backend's glue and aborting stubs for the others, so render code handles every surface kind in one `match` |
 
 **Windows CI result (2026-11-11, run 42997698997):** D3D11 and Windows GL (Mesa llvmpipe) each run `--frames 120` and exit 0, pass the readback check, and fail with `--break-pattern`. Both PNGs are byte-identical to the macOS GL readback. The runner provided a D3D11 device of the hardware driver type, so the WARP fallback in the glue has not been exercised yet.
 
 **Before the first run:** both Windows builds of the spike (D3D11 and `-d volery_gl`) cross-compile and link with mingw-w64 in the Linux container, against SDL3 3.4.20's mingw release archive. Cross-compiling found one real bug: sokol's Windows GL loader declares neither `glReadPixels` nor `GL_PACK_ALIGNMENT` (both GL 1.1), so `readback_gl.c` declares them on Windows. The `windows-graphics` job in `.github/workflows/ci.yml` builds V at the pin, fetches SDL3's mingw archive and Mesa 26.2.6 for Windows (both sha256-pinned), builds with mingw-w64 gcc, and runs `--frames 120`, the readback check and the `--break-pattern` failure check on D3D11 (WARP) and on GL (Mesa llvmpipe). The readback PNGs are uploaded as an artifact. It runs on `main` pushes and manual dispatch only.
 
-- **Toolchain:** MSYS2's UCRT64 gcc (as V's own Windows CI uses for D3D11 headers) with SDL3's mingw archive. V is built with `makev.bat`, the script's name at the pinned commit. `sys/sdl3` also accepts the VC archive layout (`lib/x64`) for MSVC users.
+- **Toolchain:** MSYS2's UCRT64 gcc (as V's own Windows CI uses for D3D11 headers) with SDL3's mingw archive. V is built with `makev.bat`, the script's name at the pinned commit. `internal/sdl3` also accepts the VC archive layout (`lib/x64`) for MSVC users.
 - **Mesa for Windows:** only the mingw build of mesa-dist-win 26.2.6 ships `opengl32.dll` and `libgallium_wgl.dll`; the msvc build has no GL DLLs.
 - **Console subsystem:** the GL build links as a GUI program by default, which would hide its output in CI; the job passes `-subsystem console`.

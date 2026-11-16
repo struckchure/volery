@@ -1,26 +1,26 @@
-// Two real HDR white furnaces: solid cube / authored four-mip cube array.
-// Source integration probe, NOT a previously approved capture.
+// 3d testbed: two white-furnace tests in HDR, a solid cube and a four-mip
+// cube-array environment; a lit object should vanish into the background.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.environment
-import volery.environment_render
-import volery.dev_tools.furnace
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.environment
+import volery.pkg.environment_render
+import volery.pkg.dev_tools.furnace
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 const capture_path = 'build/two-furnaces.png'
 

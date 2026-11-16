@@ -1,17 +1,8 @@
-// ecs_guide is Bevy's `examples/ecs/ecs_guide.rs`: a tour of the ECS
-// through a small game in which players score points at random.
-//
-// Changes from Bevy:
-// - Randomness comes from vlib's `rand` with a fixed seed, so every run
-//   plays the same game (Bevy's output differs on every run, and this
-//   port's rolls differ from any run of Bevy's).
-// - The schedule runner updates without waiting; Bevy waits 5 s between
-//   rounds. The printed output is the same.
-// - Systems are structs with a `run()` method; their fields are the system
-//   params (Bevy's function arguments).
+// ecs_guide (Bevy's `examples/ecs/ecs_guide.rs`): a tour of the ECS through a
+// small game in which players score points at random.
 import rand
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 // COMPONENTS: Pieces of functionality we add to entities. These are just
 // normal V data types.

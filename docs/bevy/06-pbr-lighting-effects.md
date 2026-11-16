@@ -4,7 +4,7 @@
 > Covers `bevy_pbr`, `bevy_light`, `bevy_post_process`, `bevy_anti_alias`, `bevy_solari` (overview) and `bevy_gizmos_render`. It also covers the parts of `bevy_core_pipeline`, `bevy_render` and `bevy_camera` that decide how 3D looks: tonemapping, prepass, deferred, OIT, skybox and exposure.
 > Paths are `crates/<crate>/src/<file>:<line>` unless stated otherwise. Shader files are `.wesl`. Claims not checked against source are marked *(unverified)*.
 > `_release-content/` notes used here (`transmission_opt_in`, `material_oit_changes`, `tonemapping_moved_to_bevy_render`, `tonemapping_none_passthrough`) describe code that **is already in the 0.20.1 tree**. `atmosphere_multicam.md` describes a change that may come after 0.20; it is flagged where it is used.
-> **sokol baseline.** The sokol bundled with the local V toolchain (`~/v/thirdparty/sokol/sokol_gfx.h`) predates compute support:
+> **sokol baseline.** The sokol bundled with the local V toolchain (`~/v/vendor/sokol/sokol_gfx.h`) predates compute support:
 > - `SG_MAX_COLOR_ATTACHMENTS = 4` (`:1645`)
 > - `SG_MAX_SHADERSTAGE_IMAGES = 12`, `SAMPLERS = 8`, `UBS = 4` (`:1647-1651`)
 > - storage buffers must be read-only (`:976`, validation at `:3683`)

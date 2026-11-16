@@ -18,13 +18,13 @@ import os
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
 const suites = {
-	'ecs':        'ecs/bench/main.v'
-	'ecs-gc':     'ecs/bench/gc_stress.v'
+	'ecs':        'pkg/ecs/bench/main.v'
+	'ecs-gc':     'pkg/ecs/bench/gc_stress.v'
 	'ecs-spike':  'spikes/ecs/bench/main.v'
-	'math-spike': 'math/bench/generic_spike.v'
-	'math-asm':   'math/bench/asm.v'
-	'math':       'math/bench/math.v'
-	'shape':      'shape/bench/raycast.v'
+	'math-spike': 'pkg/math/bench/generic_spike.v'
+	'math-asm':   'pkg/math/bench/asm.v'
+	'math':       'pkg/math/bench/math.v'
+	'shape':      'pkg/shape/bench/raycast.v'
 }
 
 // Suites built and run once per flag set.

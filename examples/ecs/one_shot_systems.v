@@ -1,7 +1,7 @@
-// one_shot_systems is Bevy's `examples/ecs/one_shot_systems.rs`, adapted:
+// one_shot_systems (Bevy's `examples/ecs/one_shot_systems.rs`, adapted):
 // registered systems run on demand, from the world and from commands.
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Count {
 mut:

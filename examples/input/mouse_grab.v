@@ -1,16 +1,12 @@
-// mouse_grab is Bevy's `examples/input/mouse_grab.rs`: a left click hides
-// and locks the cursor, Escape releases it.
-//
-// Not in Bevy: it logs each change and runs a scripted input (click, then
-// Escape) and exits, so its output can be checked headless. Run it with
-// `VOLERY_INTERACTIVE=1` to use the real mouse.
+// mouse_grab (Bevy's `examples/input/mouse_grab.rs`): a left click hides and
+// locks the cursor, Escape releases it.
 import volery
-import volery.app
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('mouse_grab')
 

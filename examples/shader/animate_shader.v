@@ -1,28 +1,22 @@
-// animate_shader is Bevy's `examples/shader/animate_shader.rs`: a shader
-// that uses dynamic data like the time since startup. The time is in the
-// globals binding, part of the `mesh_view_bindings` shader import
-// (assets/shaders/animate_shader.glsl).
-//
-// Not in Bevy: the material shader's compiled variants come from
-// `volery.assets.shaders.gen` (built by tools/shaders.vsh), and the
-// example exits after a few frames unless run with `VOLERY_INTERACTIVE=1`.
+// animate_shader (Bevy's `examples/shader/animate_shader.rs`): a shader that
+// uses dynamic data like the time since startup.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // CustomMaterial has no data: the shader reads only the globals.
 @[volery.pbr.Material(fragment: 'shaders/animate_shader.glsl')]
@@ -41,7 +35,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{

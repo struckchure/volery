@@ -1,7 +1,7 @@
-// entity_disabling is Bevy's `examples/ecs/entity_disabling.rs`, adapted:
+// entity_disabling (Bevy's `examples/ecs/entity_disabling.rs`, adapted):
 // disabled entities disappear from queries unless they `Allow[Disabled]`.
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Thing {
 	id int

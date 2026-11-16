@@ -90,14 +90,17 @@ fn test_offsetof_with_comptime_field_fails() {
 
 fn test_module_named_like_vlib_imports_vlib() {
 	// testdata/layout/volery mirrors the repo: no v.mod, directory named
-	// volery, modules named math and log.
+	// volery, modules named math and log in pkg/ (`volery.pkg.math`).
 	out := os.join_path(os.vtmp_dir(), 'vcap_layout')
 	res := os.exec([@VEXE, '-o', out, os.join_path(data, 'layout', 'volery', 'examples', 'main.v')])
 	assert res.exit_code == 0, res.output
 	ran := os.exec([out])
 	// Also: an attribute schema from another module is written qualified,
-	// `@[ecs.Bundle]`, and `$if a is Bundle` inside that module matches it.
-	assert ran.output.trim_space() == '4.0 3.0 info true false', ran.output
+	// `@[ecs.Bundle]`. With the modules in pkg/ (`volery.pkg.ecs`, since
+	// 2026-11-15) `$if a is Bundle` inside that module no longer matches it
+	// (it did at `volery.ecs`): the fourth value is `false`, which is why
+	// `volery.pkg.ecs` also matches attributes by name.
+	assert ran.output.trim_space() == '4.0 3.0 info false false', ran.output
 }
 
 fn test_generic_struct_array_literal_in_generic_fn_fails() {

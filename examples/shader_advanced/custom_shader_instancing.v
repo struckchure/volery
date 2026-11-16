@@ -1,45 +1,25 @@
-// custom_shader_instancing is Bevy's
-// `examples/shader_advanced/custom_shader_instancing.rs`: a shader that
-// renders a mesh many times in one draw call. A cube carries 100 instances
-// (a 10 x 10 grid of offsets, scales and colours); a custom draw function
-// binds the cube's vertex buffer and an instance vertex buffer and draws
-// them all in one call, through a specialiser over the mesh pipeline that
-// swaps the shader (assets/shaders/instancing.glsl) and adds the instance
-// buffer's layout. The item goes into the `Transparent3d` phase.
-//
-// Bevy batches and instances meshes with the same mesh and material by
-// itself; this example shows a custom instancing implementation on the low
-// level render API.
-//
-// Not in Bevy: there is no render-world mirror of `InstanceMaterialData`
-// (Bevy's `ExtractComponentPlugin`); the extract system copies the
-// instance data of the entities each 3D view sees. The instance buffer is
-// a transient vertex buffer rewritten every frame (Bevy creates a new
-// buffer every frame). The sort key uses the mesh's origin rather than its
-// box centre (the cube's box is centred on it), and the camera needs no
-// `NoIndirectDrawing` (Volery draws without indirect calls). The shader's
-// compiled variants come from `volery.assets.shaders.gen` (built by
-// tools/shaders.vsh), and the example exits after a few frames unless run
-// with `VOLERY_INTERACTIVE=1`.
+// custom_shader_instancing (Bevy's
+// `examples/shader_advanced/custom_shader_instancing.rs`): a shader that
+// renders a mesh many times in one draw call.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.extract
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.extract
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // InstanceData is one instance: its offset, scale and colour (32 bytes,
 // the instance buffer's stride).
@@ -67,7 +47,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(pbr.MeshMaterialPlugin{})
 		.add_plugins(CustomMaterialPlugin{})

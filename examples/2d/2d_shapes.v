@@ -1,25 +1,24 @@
-// Phase 6 T2: canonical primitive gallery, three real 2D alpha phases, and
-// numerical silhouette/color checks. Bounded normal SDL, not ScriptedInput.
-// VOLERY_PROBE_NO_VSYNC=1 explicitly opts into immediate presentation.
+// 2d_shapes: Bevy's 2D primitive shapes gallery, drawn in the three 2D alpha
+// phases, with each shape's pixels checked.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.dev_tools.mesh2d_probe
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.sprite_render
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.dev_tools.mesh2d_probe
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.sprite_render
+import volery.pkg.transform
+import volery.pkg.window
 
 const capture_path = 'build/mesh2d-probe/2d_shapes.png'
 

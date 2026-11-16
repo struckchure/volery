@@ -1,9 +1,9 @@
-// timers is Bevy's `examples/time/timers.rs`, adapted: a repeating timer
+// timers (Bevy's `examples/time/timers.rs`, adapted): a repeating timer
 // resource and a one-shot timer component, on fixed 0.25 s frames.
 import time
-import volery.app
-import volery.ecs
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.time as vtime
 
 struct Countdown {
 mut:

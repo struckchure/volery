@@ -1,29 +1,24 @@
-// shader_material is Bevy's `examples/shader/shader_material.rs`: a cube
-// drawn with a custom material, a colour uniform times a texture, through
-// the shader assets/shaders/custom_material.glsl.
-//
-// Not in Bevy: the texture is Volery's test image instead of Bevy's logo,
-// the material shader's compiled variants come from
-// `volery.assets.shaders.gen` (built by tools/shaders.vsh), and the
-// example exits after a few frames unless run with `VOLERY_INTERACTIVE=1`.
+// shader_material (Bevy's `examples/shader/shader_material.rs`): a cube drawn
+// with a custom material, a colour uniform times a texture, through the shader
+// assets/shaders/custom_material.glsl.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // CustomMaterial is the data passed to the shader.
 @[volery.pbr.Material(fragment: 'shaders/custom_material.glsl', alpha: .blend)]
@@ -45,7 +40,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{

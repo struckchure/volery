@@ -1,19 +1,11 @@
-// message is Bevy's `examples/ecs/message.rs`: systems that write, change
-// and read messages.
-//
-// Changes from Bevy:
-// - Time advances a fixed 1/60 s per frame (`TimeUpdateStrategy`), so every
-//   run prints the same; Bevy's uses the wall clock.
-// - Bevy's runs forever; the port exits after 200 frames (a little over
-//   three seconds of game time, so three damage ticks).
-// - Systems are structs with a `run()` method; their fields are the system
-//   params (Bevy's function arguments).
+// message (Bevy's `examples/ecs/message.rs`): systems that write, change and
+// read messages.
 import time
 import volery
-import volery.app
-import volery.ecs
-import volery.log as vlog
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.log as vlog
+import volery.pkg.time as vtime
 
 const log = vlog.target('message')
 

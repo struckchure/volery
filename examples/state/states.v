@@ -1,8 +1,8 @@
-// states is Bevy's `examples/state/states.rs`, adapted: a menu state that
-// moves to in-game after a few frames, with enter and exit schedules.
-import volery.app
-import volery.ecs
-import volery.state
+// states (Bevy's `examples/state/states.rs`, adapted): a menu state that moves
+// to in-game after a few frames, with enter and exit schedules.
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.state
 
 enum AppState {
 	menu

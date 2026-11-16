@@ -1,22 +1,22 @@
-// Bounded canonical 3D wireframe/source-restoration probe. Images are inspection
-// artifacts, not approved visual references. No runtime acceptance is implied.
+// wireframe: 3D meshes drawn as wireframes. The captured images are for
+// inspection; nothing is compared.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 struct FillMaterial {}
 

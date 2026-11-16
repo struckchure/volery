@@ -1,7 +1,7 @@
-// fallible_params is Bevy's `examples/ecs/fallible_params.rs`, adapted:
-// `Single` and `Populated` skip a system (no error) when nothing matches.
-import volery.app
-import volery.ecs
+// fallible_params (Bevy's `examples/ecs/fallible_params.rs`, adapted): `Single`
+// and `Populated` skip a system (no error) when nothing matches.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Player {}
 

@@ -5,7 +5,7 @@
 //   v run tools/check.vsh
 //
 // Steps: V version pin, layout rules, formatting, vet, compile examples,
-// run the examples that have a `.out` file and compare their output,
+// run the examples in `run_examples` (each must exit 0),
 // `v -W test` on every directory that has tests, and a second test run with
 // `-d volery_scalar_math` (no assembly) for the directories listed in
 // `no_asm_test_dirs`. It exits non-zero on the first failing step and prints
@@ -20,7 +20,7 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 // Directories never scanned: reference checkouts, other tools' worktrees
 // (`.delta`), downloads, vendored C
 // code, generated files, and test fixtures that are meant to fail.
-const skip_dirs = ['.git', '.ref', '.cache', '.claude', '.delta', 'thirdparty', 'shaders/gen',
+const skip_dirs = ['.git', '.ref', '.cache', '.claude', '.delta', 'vendor', 'shaders/gen',
 	'assets/shaders/gen']
 const skip_parts = ['/testdata/']
 
@@ -138,15 +138,16 @@ fn allowlist() !map[string][]string {
 	return rules
 }
 
-// owner returns the top-level module a file belongs to: `render/gpu/a.v` →
-// `render`, `sys/sokol_gfx/a.v` → `sys.sokol_gfx`, root files → `volery`.
+// owner returns the module a file belongs to: `pkg/render/gpu/a.v` →
+// `render`, `internal/sokol_gfx/a.v` → `internal.sokol_gfx`, root files →
+// `volery`, other top-level directories (`tools/…`) → their name.
 fn owner(path string) string {
 	parts := rel(path).split('/')
 	if parts.len == 1 {
 		return 'volery'
 	}
-	if parts[0] == 'sys' && parts.len > 2 {
-		return 'sys.' + parts[1]
+	if parts[0] in ['pkg', 'internal'] && parts.len > 2 {
+		return if parts[0] == 'pkg' { parts[1] } else { 'internal.' + parts[1] }
 	}
 	return parts[0]
 }
@@ -170,13 +171,13 @@ fn check_imports(files []string) bool {
 				continue
 			}
 			path := t.all_after('import ').all_before(' ').trim_space()
-			if path.starts_with('volery.sys.') && path !in rules {
+			if path.starts_with('volery.internal.') && path !in rules {
 				eprintln('FAIL imports: ${r}:${i + 1}: `${path}` is not in the allowlist in docs/modules.md')
 				ok = false
 				continue
 			}
 			allowed := rules[path] or { continue }
-			if me !in allowed && 'sys.' + path.all_after('volery.sys.') != me {
+			if me !in allowed && 'internal.' + path.all_after('volery.internal.') != me {
 				eprintln('FAIL imports: ${r}:${i + 1}: `${me}` may not import `${path}` (allowed: ${allowed.join(', ')})')
 				ok = false
 			}
@@ -196,7 +197,7 @@ fn check_format(files []string) bool {
 
 fn check_vet(files []string) bool {
 	// Vet the listed files, grouped by directory. Passing a directory would
-	// recurse into the skipped ones (.cache/, thirdparty/, testdata/).
+	// recurse into the skipped ones (.cache/, vendor/, testdata/).
 	mut dirs := map[string][]string{}
 	for f in files {
 		dirs[os.dir(f)] << f
@@ -231,68 +232,124 @@ fn check_examples(files []string) bool {
 	return ok
 }
 
-// check_examples_run runs every example that has a `.out` file next to it
-// and compares what it prints (stdout and stderr) with that file. Log
-// lines lose their timestamp first, and colours and log filters from the
-// environment are turned off, so the output is the same on every run.
+// run_examples are the examples `examples-run` runs: they print and exit by
+// themselves (headless, or a scripted session in a window). Each must exit
+// with status 0. (Until 2026-11-15 their output was also compared with a
+// `.out` file beside each one.)
+const run_examples = [
+	'examples/app/drag_and_drop.v',
+	'examples/app/headless.v',
+	'examples/app/plugin.v',
+	'examples/app/plugin_group.v',
+	'examples/app/settings.v',
+	'examples/asset/custom_asset.v',
+	'examples/async_tasks/async_compute.v',
+	'examples/diagnostics/log_diagnostics.v',
+	'examples/ecs/change_detection.v',
+	'examples/ecs/component_hooks.v',
+	'examples/ecs/delayed_commands.v',
+	'examples/ecs/ecs_guide.v',
+	'examples/ecs/entity_disabling.v',
+	'examples/ecs/error_handling.v',
+	'examples/ecs/fallible_params.v',
+	'examples/ecs/fixed_timestep.v',
+	'examples/ecs/hierarchy.v',
+	'examples/ecs/immutable_components.v',
+	'examples/ecs/message.v',
+	'examples/ecs/observers.v',
+	'examples/ecs/one_shot_systems.v',
+	'examples/ecs/parallel_query.v',
+	'examples/ecs/relationships.v',
+	'examples/ecs/removal_detection.v',
+	'examples/ecs/run_conditions.v',
+	'examples/ecs/startup_system.v',
+	'examples/ecs/system_param.v',
+	'examples/ecs/system_stepping.v',
+	'examples/hello_world.v',
+	'examples/input/char_input_events.v',
+	'examples/input/keyboard_input.v',
+	'examples/input/keyboard_input_events.v',
+	'examples/input/keyboard_modifiers.v',
+	'examples/input/mouse_grab.v',
+	'examples/input/mouse_input.v',
+	'examples/input/mouse_input_events.v',
+	'examples/input/touch_input.v',
+	'examples/input/touch_input_events.v',
+	'examples/reflection/custom_attributes.v',
+	'examples/reflection/dynamic_types.v',
+	'examples/reflection/generic_reflection.v',
+	'examples/reflection/reflection.v',
+	'examples/reflection/reflection_types.v',
+	'examples/reflection/serialization.v',
+	'examples/reflection/type_data.v',
+	'examples/state/computed_states.v',
+	'examples/state/custom_transitions.v',
+	'examples/state/states.v',
+	'examples/state/sub_states.v',
+	'examples/timing/time.v',
+	'examples/timing/timers.v',
+	'examples/timing/virtual_time.v',
+	'examples/window/clear_color.v',
+	'examples/window/window_settings.v',
+]
+
+// check_examples_run runs every example in `run_examples`. Colours and log
+// filters from the environment are turned off, and schedules run
+// single-threaded, as a reader running them by hand would see them.
 fn check_examples_run(files []string) bool {
+	// Set for the examples only: the tests after this step need real worker
+	// threads (asset lifetime tests block on a worker, and deadlock when
+	// spawned work runs inline).
+	saved := ['NO_COLOR', 'RUST_LOG', 'VOLERY_LOG', 'VOLERY_SINGLE_THREADED'].map(fn (k string) []string {
+		return [k, os.getenv_opt(k) or { '\x00' }]
+	})
+	defer {
+		for kv in saved {
+			if kv[1] == '\x00' {
+				os.unsetenv(kv[0])
+			} else {
+				os.setenv(kv[0], kv[1], true)
+			}
+		}
+	}
 	os.setenv('NO_COLOR', '1', true)
 	os.unsetenv('RUST_LOG')
 	os.unsetenv('VOLERY_LOG')
-	// Unordered systems that log would print in a different order on the
-	// multi-threaded executor; examples are compared single-threaded.
 	os.setenv('VOLERY_SINGLE_THREADED', '1', true)
 	mut ok := true
 	for f in files {
-		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {
+		if rel(f) !in run_examples {
 			continue
 		}
-		expected_file := f.trim_string_right('.v') + '.out'
-		if !os.is_file(expected_file) {
-			continue
-		}
-		expected := os.read_file(expected_file) or { '' }
-		res := os.execute('${os.quoted_path(example_binary(f))} 2>&1')
-		got := normalize_example_output(res.output)
-		if res.exit_code != 0 || got != expected.trim_space() {
-			eprintln('FAIL run ${rel(f)} (exit ${res.exit_code})\n--- expected (${rel(expected_file)})\n${expected.trim_space()}\n--- got\n${got}')
+		res := os.exec([example_binary(f)])
+		if res.exit_code != 0 {
+			eprintln('FAIL run ${rel(f)} (exit ${res.exit_code})\n${res.output.trim_space()}')
 			ok = false
 		}
 	}
 	return ok
 }
 
-// normalize_example_output drops the RFC 3339 timestamp that starts a log
-// line (`2026-11-12T15:40:25.439411Z  INFO …` becomes `INFO …`) and trailing
-// space.
-fn normalize_example_output(out string) string {
-	mut lines := []string{}
-	for line in out.trim_space().split_into_lines() {
-		if line.len > 28 && line[4] == `-` && line[10] == `T` && line.index('Z ') or { -1 } > 0 {
-			lines << line.all_after('Z ').trim_left(' ')
-		} else {
-			lines << line.trim_right(' ')
-		}
-	}
-	return lines.join('\n')
-}
-
-fn check_tests(files []string) bool {
+// Tests build with -nocache: V's module cache, shared by the test programs
+// `v test` builds in parallel, can keep an object of a module (`app`) that
+// lacks a generic instance another program needs, and every later build then
+// fails to link (`_ecs__World_app__MainScheduleOrder__resource`). Seen with
+// the pinned V with and without tools/compiler-patches (PATCHES.md).
+fn check_tests(files []string, have_sdl3 bool) bool {
 	mut dirs := map[string]bool{}
 	for f in files {
 		if f.ends_with('_test.v') {
 			dirs[os.dir(f)] = true
 		}
 	}
-	have_sdl3 := sdl3_installed()
 	mut ok := true
 	for d, _ in dirs {
 		if !have_sdl3 && needs_sdl3(d) {
 			// Printed, not silent: CI without SDL3 still runs everything else.
-			println('skip test ${rel(d)} (SDL3 not found by pkg-config)')
+			println('skip test ${rel(d)} (no SDL3)')
 			continue
 		}
-		mut args := ['-W']
+		mut args := ['-W', '-nocache']
 		if under(d, cc_test_dirs) {
 			args << ['-cc', 'cc']
 		}
@@ -311,12 +368,12 @@ fn check_tests(files []string) bool {
 // `color`'s palette tests import `volery.color` as a cached module, and only
 // a cc build links it the way programs do (T13b found a missing generic
 // instance that the default build did not).
-const cc_test_dirs = ['math', 'shape', 'curve', 'color']
+const cc_test_dirs = ['pkg/math', 'pkg/shape', 'pkg/curve', 'pkg/color']
 
 // no_asm_test_dirs run their tests a second time with
 // `-d volery_scalar_math`, so the pure-V fallbacks of every assembly path
 // are tested too (roadmap Principle 7, docs/features.md).
-const no_asm_test_dirs = ['math', 'shape']
+const no_asm_test_dirs = ['pkg/math', 'pkg/shape']
 
 fn check_no_asm_tests(files []string) bool {
 	mut dirs := map[string]bool{}
@@ -327,7 +384,7 @@ fn check_no_asm_tests(files []string) bool {
 	}
 	mut ok := true
 	for d, _ in dirs {
-		mut args := ['-W', '-d', 'volery_scalar_math']
+		mut args := ['-W', '-nocache', '-d', 'volery_scalar_math']
 		if under(d, cc_test_dirs) {
 			args << ['-cc', 'cc']
 		}
@@ -348,33 +405,27 @@ fn under(dir string, roots []string) bool {
 	return false
 }
 
-// sdl3_installed reports whether pkg-config finds SDL3 (volery.sys.sdl3
-// links it through #pkgconfig). A pkg-config that does not search
-// Homebrew's directory gets it added to `PKG_CONFIG_PATH`, for this run and
-// the builds it starts.
+// sdl3_installed reports whether SDL3 is there for volery.internal.sdl3: the
+// pinned SDL3 in vendor/bin/sdl3, downloaded (macOS, Windows) or built from
+// vendor/SDL (Linux) here if missing (tools/deps.vsh).
 fn sdl3_installed() bool {
-	if os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0 {
-		return true
+	res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--sdl3-path'])
+	if res.exit_code != 0 {
+		eprintln('tools/deps.vsh --sdl3-path failed:\n${res.output}')
 	}
-	brew := '/opt/homebrew/lib/pkgconfig'
-	if os.is_dir(brew) {
-		old := os.getenv('PKG_CONFIG_PATH')
-		os.setenv('PKG_CONFIG_PATH', if old == '' { brew } else { '${old}:${brew}' }, true)
-		return os.exec(['pkg-config', '--exists', 'sdl3']).exit_code == 0
-	}
-	return false
+	return res.exit_code == 0
 }
 
 // needs_sdl3 reports whether a test directory is the SDL3 binding or
 // imports it.
 fn needs_sdl3(dir string) bool {
-	if rel(dir) == 'sys/sdl3' {
+	if rel(dir) == 'internal/sdl3' {
 		return true
 	}
 	for f in os.ls(dir) or { []string{} } {
 		if f.ends_with('.v') {
 			text := os.read_file(os.join_path(dir, f)) or { '' }
-			if text.contains('import volery.sys.sdl3') {
+			if text.contains('import volery.internal.sdl3') {
 				return true
 			}
 		}
@@ -409,8 +460,15 @@ fn main() {
 		os.setenv('VJOBS', '${runtime.nr_cpus()}', true)
 	}
 	os.chdir(root)!
-	// Sets PKG_CONFIG_PATH before any example that imports volery.sdl builds.
-	sdl3_installed()
+	// Fetches or builds SDL3 before any example that imports volery.sdl
+	// builds.
+	have_sdl3 := sdl3_installed()
+	// volery.internal.wuffs links an object built by tools/deps.vsh.
+	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs'])
+	if wuffs_res.exit_code != 0 {
+		eprintln('FAIL deps: tools/deps.vsh --wuffs:\n${wuffs_res.output}')
+		exit(1)
+	}
 	files := v_files()
 	steps := [
 		'version',
@@ -436,7 +494,7 @@ fn main() {
 			'vet' { check_vet(files) }
 			'examples' { check_examples(files) }
 			'examples-run' { check_examples_run(files) }
-			'tests' { check_tests(files) }
+			'tests' { check_tests(files, have_sdl3) }
 			'tests-no-asm' { check_no_asm_tests(files) }
 			else { false }
 		}

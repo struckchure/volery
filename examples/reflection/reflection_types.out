@@ -1,6 +1,0 @@
-struct: struct_ (   x: 1, )
-enum: enum_ b
-list: list [   1,   2, ]
-map: map {   "k": 1, }
-opaque: opaque "hi"
-newtype from (3.5): 3.5

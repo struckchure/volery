@@ -1,25 +1,14 @@
-// change_detection is Bevy's `examples/ecs/change_detection.rs`: systems
-// change a component and a resource at random, and another system reports
-// what changed.
-//
-// Changes from Bevy:
-// - Randomness comes from vlib's `rand` with a fixed seed, and time
-//   advances a fixed 1/60 s per frame (`TimeUpdateStrategy`), so every run
-//   prints the same; Bevy's output differs on every run.
-// - Bevy's runs forever; the port exits after 120 frames (two seconds of
-//   game time).
-// - `changed_by()` needs Bevy's `track_location` feature, which Volery does
-//   not have; without it Bevy prints nothing there, and so does the port.
-// - Systems are structs with a `run()` method; a query item's `Mut[T]` term
-//   is Bevy's `&mut T` with `set_if_neq`, its `Ref[T]` term Bevy's `Ref<T>`.
+// change_detection (Bevy's `examples/ecs/change_detection.rs`): systems change
+// a component and a resource at random, and another system reports what
+// changed.
 import math
 import rand
 import time
 import volery
-import volery.app
-import volery.ecs
-import volery.log as vlog
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.log as vlog
+import volery.pkg.time as vtime
 
 const log = vlog.target('change_detection')
 

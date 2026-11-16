@@ -1,17 +1,12 @@
-// keyboard_input is Bevy's `examples/input/keyboard_input.rs`: logs when
-// 'A' (a physical key) and '?' (a logical key) are pressed, held and
-// released.
-//
-// Not in Bevy: it runs a scripted input (A, then Shift + / for '?') and
-// exits after eight frames, so its output can be checked headless. Run it
-// with `VOLERY_INTERACTIVE=1` to type yourself.
+// keyboard_input (Bevy's `examples/input/keyboard_input.rs`): logs when 'A' (a
+// physical key) and '?' (a logical key) are pressed, held and released.
 import volery
-import volery.app
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('keyboard_input')
 

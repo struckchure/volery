@@ -1,11 +1,11 @@
-// log_diagnostics is Bevy's `examples/diagnostics/log_diagnostics.rs`,
-// adapted: frame-time and entity-count diagnostics logged every second of
-// (fixed 1/60 s) real time. Values depend on the fixed frame time only.
+// log_diagnostics (Bevy's `examples/diagnostics/log_diagnostics.rs`, adapted):
+// frame-time and entity-count diagnostics logged every second of (fixed 1/60 s)
+// real time. Values depend on the fixed frame time only.
 import time
-import volery.app
-import volery.diagnostic
-import volery.log.plugin as log_plugin
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.diagnostic
+import volery.pkg.log.plugin as log_plugin
+import volery.pkg.time as vtime
 
 fn main() {
 	mut a := app.App.new()

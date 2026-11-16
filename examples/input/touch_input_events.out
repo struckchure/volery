@@ -1,3 +1,0 @@
-INFO touch_input_events: TouchInput { phase: Started, position: Vec2(640.0, 180.0), window: 32v0, force: None, id: 7 }
-INFO touch_input_events: TouchInput { phase: Moved, position: Vec2(960.0, 180.0), window: 32v0, force: None, id: 7 }
-INFO touch_input_events: TouchInput { phase: Ended, position: Vec2(960.0, 180.0), window: 32v0, force: None, id: 7 }

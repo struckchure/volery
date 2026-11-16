@@ -393,7 +393,7 @@ Only `pub static ANDROID_APP: OnceLock<AndroidApp>` and a re-export of `android_
 
 ## 15. Input for D2: sokol_app vs SDL3 checklist
 
-sokol_app column: V's vendored `~/v/thirdparty/sokol/sokol_app.h` (patched: `__v_` fields at :2268-2273, X11 present-on-demand at :2402-2418, Wayland backend selected by `SOKOL_WAYLAND`, X11 default at :2605-2618) and the V binding `vlib/sokol/sapp`. Platform table: `sokol_app.h:160-190`. SDL3 column: **all (unverified)**.
+sokol_app column: V's vendored `~/v/vendor/sokol/sokol_app.h` (patched: `__v_` fields at :2268-2273, X11 present-on-demand at :2402-2418, Wayland backend selected by `SOKOL_WAYLAND`, X11 default at :2605-2618) and the V binding `vlib/sokol/sapp`. Platform table: `sokol_app.h:160-190`. SDL3 column: **all (unverified)**.
 
 | # | Bevy feature (source) | sokol_app (V copy) | SDL3 |
 |---|---|---|---|

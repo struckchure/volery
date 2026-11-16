@@ -1,45 +1,26 @@
-// specialized_mesh_pipeline is Bevy's
-// `examples/shader_advanced/specialized_mesh_pipeline.rs`: a user
-// specialiser over the mesh pipeline (`SpecializedMeshPipelines`) with a
-// custom draw function, for more flexibility than the material API. Three
-// triangles with vertex colours and a white rectangle without them are
-// queued into the `Opaque3d` phase; the specialiser picks the vertex
-// attributes and shader defs from each mesh's layout, and the shader
-// (assets/shaders/specialized_mesh_pipeline.glsl) reads the mesh uniforms
-// at the batched instance index.
-//
-// Not in Bevy: the rectangle's positions are not compressed (Volery meshes
-// have no compression yet). There is no render-world mirror of
-// `CustomRenderedEntity`; the extract system copies each 3D view's visible
-// entities of its visibility class, and the queue system re-adds them
-// every frame (adding is idempotent; entities no longer visible are
-// removed) instead of following `DirtySpecializations` and pending
-// queues. Mesh layouts are interned by the example. The specialiser adds
-// the mesh bindings' uniform-batch def on GL 4.1 (Bevy's WebGL2 limits),
-// and the depth format comes from the view key. The shader's compiled
-// variants come from `volery.assets.shaders.gen` (built by
-// tools/shaders.vsh), and the example exits after a few frames unless run
-// with `VOLERY_INTERACTIVE=1`.
+// specialized_mesh_pipeline (Bevy's
+// `examples/shader_advanced/specialized_mesh_pipeline.rs`): a custom
+// specialiser over the mesh pipeline with its own draw function.
 import hash.fnv1a
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.extract
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shader
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.extract
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shader
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // CustomRenderedEntity marks the meshes rendered with the specialised
 // pipeline. Its `on_add` hook adds its visibility class, so the visibility
@@ -68,7 +49,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(pbr.MeshMaterialPlugin{})
 		.add_plugins(CustomRenderedMeshPipelinePlugin{})

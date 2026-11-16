@@ -1,15 +1,11 @@
-// plugin is Bevy's `examples/app/plugin.rs`: a custom plugin with
-// configuration that logs a message every `wait_duration`.
-//
-// Bevy's runs forever on the wall clock. The port advances time by a fixed
-// 1/60 s per frame (`TimeUpdateStrategy`) and exits after the third message,
-// so its output is the same on every run.
+// plugin (Bevy's `examples/app/plugin.rs`): a custom plugin with configuration
+// that logs a message every `wait_duration`.
 import time
 import volery
-import volery.app
-import volery.ecs
-import volery.log as vlog
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.log as vlog
+import volery.pkg.time as vtime
 
 const log = vlog.target('plugin')
 

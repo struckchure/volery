@@ -1,0 +1,100 @@
+# Compiler patches
+
+Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/57c46406-generic-fixes.patch](tools/compiler-patches/57c46406-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
+
+**How it is applied.** `tools/check.vsh` (and `v run tools/bootstrap_v.vsh`) check out the pinned V commit in `.cache/toolchains/`, apply the patch with `git apply`, check the sha256 of every patched file against [.v-toolchain.json](.v-toolchain.json) and `tools/toolchain/toolchain.v`, and build `v_patched`. Nothing in your own V checkout changes ([docs/v-toolchain.md](docs/v-toolchain.md)).
+
+**Changing it.** Edit the four files in a copy of the patched tree, regenerate the patch with `diff -u --label a/<path> --label b/<path>` against a clean checkout of the base commit, check it with `git -C <clean checkout> apply --check`, then update the patch sha256 and the four source hashes in both files above.
+
+**Upstreaming.** None of these is in upstream V yet (checked against `57c4640`, 2026-11-15). All four are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A and B are described from their code comments and the Volery code that hit them.
+
+| Fix | File | Problem | Status |
+|---|---|---|---|
+| A | `transform/monomorphize.v`, `transform/fn.v` | Generic types resolved in the wrong file's scope | Since 2026-11-14 |
+| B | `transform/monomorphize.v` | A qualified generic type keeps its import alias, so one type gets two names | 2026-11-15 |
+| C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | 2026-11-15 |
+| D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15 |
+
+## A. Generic types resolved in the writing file's scope
+
+**Problem.** When the monomorphizer specializes generic code, it resolves type names (struct field annotations, explicit type arguments like `f[asset.Event[T]]()`) in whatever file it is currently working on. The right scope is the file where the code was written. So an import alias valid in the writing file (`asset` for `volery.pkg.asset`) fails, or worse, means something else, in the file that triggered the specialization.
+
+**What the patch does** (the original four hunks of `monomorphize.v` and the one in `fn.v`):
+
+- Resolving the type of a generic struct specialization runs with `cur_module`/`cur_file` set to the declaration that wrote it.
+- When a qualified generic struct or sum type base is not found, the writing file's import alias is tried before giving up.
+- Explicit generic arguments are resolved in the call's own source file, before they seed inference and become specialization keys.
+- A call whose explicit arguments still mention the enclosing function's generic parameter waits for that function to be specialized. Neither the explicit nor the inferred path tries it early with a same-named concrete type.
+- "Does this type mention the enclosing generic parameter `T`?" uses the checker's token-level view, so a qualified name such as `shadow.T` does not count as `T`.
+
+**Hit by.** Volery's ECS and asset generics across modules, during the Phase 6–7 integration (`tasks/14-11-26-phase-06-07-main-integration-todo.md`).
+
+## B. One generic type with two names
+
+**Problem.** `canonical_generic_specialization_arg` canonicalizes the arguments of a generic application but copies its base as written. Take a field annotation in `render`:
+
+```v
+import volery.pkg.asset
+
+struct CollectRenderAssets[A] {
+	events ecs.MessageReader[asset.AssetEvent[A]]
+}
+```
+
+Specialized with `A = mesh.Mesh`, this gives `asset.AssetEvent[mesh.Mesh]`, with the base still spelled with `render`'s alias. That type then flows into `ecs` (`MessageReader[M]`, `Messages[M]`, `$for field in K.fields`). `ecs` doesn't import `asset`, so there the type is compared with the canonical `volery.pkg.asset.AssetEvent[mesh.Mesh]`:
+
+```
+type checker found 1 error(s):
+cannot use `[]asset.AssetEvent[mesh.Mesh]` as `[]volery.pkg.asset.AssetEvent[mesh.Mesh]`
+```
+
+No source position is printed: the error is recorded by the transformer (`record_specialized_slot_mismatch`), not the checker. It shows up only when a directory named like the alias sits beside the program's directory. `examples/asset/` does, for every example in `examples/<group>/`. Otherwise the alias happens to resolve through the global import table.
+
+**Fix.** A new `canonical_generic_app_base` gives the base of a generic application its module path. It uses the current file's import alias if there is one. Otherwise it takes the single module whose last segment is the alias and that declares the type, and leaves the name as written when that's ambiguous.
+
+**Reproducer.** Not yet reduced outside Volery; a 30-line program with the same shape compiles fine on stock V. In Volery, any program in `examples/<group>/` that adds `pbr.MaterialPlugin[pbr.StandardMaterial]` with the render plugins reproduced it before the fix.
+
+## C. Type checking a method chain is exponential
+
+**Problem.** In `resolve_generic_call_arg_type`, a call expression whose type is already cached is specialized again from its own arguments. The comment says this is for a cached type that "can still be open (`Summary[W]`)", but the code does it for every generic call. Specializing a method call resolves its receiver, which in a chain `a.f(x).f(y).f(z)` is the previous call, and so on back to the start. Separately, `resolve_call_info_uncached` checks a receiver call with `check_node` even when its concrete type is known. Its arguments get checked again in `check_call_arg_types`. Each of these alone doubles the work with every link.
+
+Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)….run()`, generic `add_plugins[P]`). 14 links in `examples/3d/wireframe.v` took the compiler past V's 10 GiB memory limit. Splitting the same calls into statements built it at 3.9 GB.
+
+**Fix.**
+- Re-specialize a cached call type only when it is unknown or still has a generic placeholder.
+- Skip the receiver `check_node` when the receiver call already has a concrete cached type. Its diagnostics still run where the call is visited as an argument.
+
+**Reproducer.** [tools/compiler-patches/repro/method_chain.v](tools/compiler-patches/repro/method_chain.v), 16 links of `a.add(P0{}).add(P1{})…`:
+
+| Links | Stock V `57c4640` | Patched |
+|---|---|---|
+| 8 | 0.5 s, 0.19 GB | 1.5 s, 0.30 GB |
+| 12 | over an 8 GB cap after 16 s | 0.6 s, 0.22 GB |
+| 24 | over the limit | 0.3 s, 0.12 GB |
+| 40 | over the limit | 0.35 s, 0.14 GB |
+
+## D. Dead-code analysis of a method chain is exponential
+
+**Problem.** After C, the same chain was still exponential in `markused`. `CallCollector.top_level_call_return_type_name` resolves a call's return type through its receiver, the previous call. It reaches that receiver along two paths: `top_level_receiver_type_name`, and `infer_alias_generic_args → alias_aware_expr_type`. Neither result is kept.
+
+**Fix.** Memoize `top_level_call_return_type_name` in a per-collector `CallReturnTypeCache`. Each worker gets its own through `fork_with_tc`. The cache key is the call node, `unwrap_optional_result`, the module, and the local value and type bindings in scope, so the same node seen in another scope (such as a different generic specialization) is computed separately. A collector built without the cache, as the existing unit tests do, keeps the old uncached path.
+
+**Reproducer.** The same `method_chain.v`. With C alone, 20 links took 2.4 GB and 24 links passed an 8 GB cap. With D, the numbers in the table above.
+
+## Verification
+
+- With the patched compiler, V's own tests for the touched areas pass: `vlib/v/markused` (13 files), and the generic, monomorphize and call tests in `vlib/v/types` and `vlib/v/transform` (46 files).
+- `examples/3d/wireframe.v`, `examples/3d/tonemapping.v`, `examples/camera/free_camera_controller.v`, `examples/camera/pan_orbit_camera_cad.v` and `examples/gltf/load_gltf.v` build (3.4–5.3 GB, 21–31 s). They passed V's memory limit before.
+- V's full test suite has **not** been run with the patch. Run it before proposing B, C or D upstream: `v_patched test vlib/v`.
+
+## Known upstream issues worked around, not patched
+
+**Module cache shared by parallel builds.** When `v test <dir>` builds several test programs in parallel, V's module cache (`$TMPDIR/v_<uid>/v3_module_cache_*`) can keep an object of a module that lacks a generic instance another program needs. Every later build reusing it then fails to link, for example:
+
+```
+Undefined symbols for architecture arm64:
+  "_ecs__World_app__MainScheduleOrder__resource", referenced from:
+      _app__RunMain__run in app_….o
+```
+
+It happens with the pinned V and the original patch alone, so it isn't caused by fixes B–D. Reproduce it from a cleared cache with `v -W test pkg/asset` twice: the first run fails one file, the second fails all nine. `tools/check.vsh` builds tests with `-nocache`, which avoids it (and was faster here: 15 s against 50 s for `pkg/asset`). If a build outside `check.vsh` fails to link like this, delete the cache directories or pass `-nocache`. Not reduced or reported upstream yet.

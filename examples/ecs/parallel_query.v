@@ -1,9 +1,9 @@
-// parallel_query is Bevy's `examples/ecs/parallel_query.rs`, adapted:
-// velocities move positions with `par_iter_mut`, and the bounce check
-// runs in parallel too.
+// parallel_query (Bevy's `examples/ecs/parallel_query.rs`, adapted): velocities
+// move positions with `par_iter_mut`, and the bounce check runs in parallel
+// too.
 import volery
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Pos {
 mut:

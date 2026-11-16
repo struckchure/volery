@@ -1,7 +1,7 @@
-// serialization is Bevy's `examples/reflection/serialization.rs`, adapted:
-// a value is serialised to RON keyed by its type path and deserialised
-// through the registry, as Bevy's `ReflectSerializer` does.
-import volery.reflect
+// serialization (Bevy's `examples/reflection/serialization.rs`, adapted): a
+// value is serialised to RON keyed by its type path and deserialised through
+// the registry, as Bevy's `ReflectSerializer` does.
+import volery.pkg.reflect
 
 @[reflect.TypePath('serialization::Player')]
 struct Player {

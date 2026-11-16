@@ -1,8 +1,8 @@
-// error_handling is Bevy's `examples/ecs/error_handling.rs`, adapted:
-// systems, run conditions and commands return errors, and a
-// `FallbackErrorHandler` that warns replaces the default panic.
-import volery.app
-import volery.ecs
+// error_handling (Bevy's `examples/ecs/error_handling.rs`, adapted): systems,
+// run conditions and commands return errors, and a `FallbackErrorHandler` that
+// warns replaces the default panic.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct FailingSystem {}
 

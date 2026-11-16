@@ -1,9 +1,8 @@
-// observers is Bevy's `examples/ecs/observers.rs`, adapted: mines are
-// entities; an `Explode` event is triggered on a mine, a global observer
-// logs it and an entity observer despawns the mine. Lifecycle observers
-// report `Mine` being added and removed. Runs headless, deterministic.
-import volery.app
-import volery.ecs
+// observers (Bevy's `examples/ecs/observers.rs`, adapted): an `Explode` event
+// on a mine entity is logged by a global observer and despawns the mine through
+// an entity observer; lifecycle observers report `Mine` added and removed.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Mine {
 	x      f32

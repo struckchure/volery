@@ -1,9 +1,9 @@
-// async_compute is Bevy's `examples/async_tasks/async_compute.rs`,
-// adapted: long work runs on the async-compute pool as `Task[T]`s, polled
-// each frame; finished results spawn entities.
-import volery.app
-import volery.ecs
-import volery.tasks
+// async_compute (Bevy's `examples/async_tasks/async_compute.rs`, adapted): long
+// work runs on the async-compute pool as `Task[T]`s, polled each frame;
+// finished results spawn entities.
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.tasks
 
 struct ComputeTransform {
 mut:

@@ -1,15 +1,12 @@
-// touch_input is Bevy's `examples/input/touch_input.rs`: prints touches
-// that start, end or are canceled, and the active ones.
-//
-// Not in Bevy: it runs a scripted input and exits, so its output can be
-// checked headless. Run it with `VOLERY_INTERACTIVE=1` to use real devices.
+// touch_input (Bevy's `examples/input/touch_input.rs`): prints touches that
+// start, end or are canceled, and the active ones.
 import volery
-import volery.app
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('touch_input')
 

@@ -1,9 +1,9 @@
-// fixed_timestep is Bevy's `examples/ecs/fixed_timestep.rs`, adapted to a
-// fixed 1/60 s frame time so FixedUpdate's cadence (64 Hz) is visible.
+// fixed_timestep: Bevy's `examples/ecs/fixed_timestep.rs`, adapted to a fixed
+// 1/60 s frame time so FixedUpdate's cadence (64 Hz) is visible.
 import time
-import volery.app
-import volery.ecs
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.time as vtime
 
 struct FrameUpdate {
 	t ecs.Res[vtime.Time[vtime.Empty]]

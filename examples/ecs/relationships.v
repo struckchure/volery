@@ -1,7 +1,7 @@
-// relationships is Bevy's `examples/ecs/relationships.rs`, adapted: a
-// custom `Targeting` relationship with its `TargetedBy` target.
-import volery.app
-import volery.ecs
+// relationships (Bevy's `examples/ecs/relationships.rs`, adapted): a custom
+// `Targeting` relationship with its `TargetedBy` target.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Name {
 	n string

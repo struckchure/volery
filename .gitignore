@@ -30,8 +30,11 @@ bin/
 # Upstream reference checkouts (read-only)
 .ref/
 
-# Downloaded tools and dependencies (tools/deps.vsh)
+# Compiler toolchains and test fixtures (tools/bootstrap_v.vsh)
 .cache/
+
+# Downloaded and built dependency binaries (tools/deps.vsh, vendor/README.md)
+/vendor/bin/
 
 # Generated shader headers (tools/shaders.vsh)
 shaders/gen/

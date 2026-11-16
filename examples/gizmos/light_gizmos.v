@@ -1,25 +1,25 @@
-// Bounded standalone light bridge: HDR/MSAA4 and high render-layer bits.
-// No PBR/material plugin. CPU physical-light geometry feeds the gizmo hook.
+// light_gizmos: gizmos outlining lights' shapes and ranges, on an HDR 4x MSAA
+// target with high render-layer bits; no PBR plugin.
 module main
 
 import math as stdmath
 import os
 import volery
-import volery.app
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.gizmos
-import volery.gizmos_render
-import volery.image
-import volery.input
-import volery.light
-import volery.light_gizmos
-import volery.math
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.gizmos
+import volery.pkg.gizmos_render
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.light_gizmos
+import volery.pkg.math
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 struct CaptureLights {
 mut:

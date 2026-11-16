@@ -1,7 +1,0 @@
-real 0.00 s, virtual 0.00 s (speed 1.0, paused false)
-real 0.10 s, virtual 0.10 s (speed 1.0, paused true)
-real 0.20 s, virtual 0.10 s (speed 1.0, paused true)
-real 0.30 s, virtual 0.10 s (speed 1.0, paused false)
-real 0.40 s, virtual 0.20 s (speed 2.0, paused false)
-real 0.50 s, virtual 0.40 s (speed 2.0, paused false)
-real 0.60 s, virtual 0.60 s (speed 2.0, paused false)

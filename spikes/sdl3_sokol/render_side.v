@@ -2,7 +2,7 @@
 // only through SurfaceHandles.
 module main
 
-import volery.sys.sokol_gfx as sg
+import volery.internal.sokol_gfx as sg
 
 // macOS stops at GL 4.1, so GL there uses the GLSL 4.10 header; every other
 // target's shaders are in the main header (tools/shaders.vsh).

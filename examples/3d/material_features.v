@@ -1,22 +1,23 @@
-// Bounded real-image/geometry probe for full StandardMaterial. No custom draw.
+// material_features: `StandardMaterial` features (selected with
+// VOLERY_MATERIAL_FEATURE) on real images and meshes.
 import math as stdmath
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 const feature_capture = 'build/material-feature.png'
 

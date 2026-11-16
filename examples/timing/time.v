@@ -1,9 +1,9 @@
-// time is Bevy's `examples/time/time.rs`, adapted: prints real, virtual
-// and fixed time each frame, with fixed 1/30 s frames.
+// time (Bevy's `examples/time/time.rs`, adapted): prints real, virtual and
+// fixed time each frame, with fixed 1/30 s frames.
 import time
-import volery.app
-import volery.ecs
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.time as vtime
 
 struct PrintTimes {
 	real ecs.Res[vtime.Time[vtime.Real]]

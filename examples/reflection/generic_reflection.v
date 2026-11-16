@@ -1,6 +1,6 @@
-// generic_reflection is Bevy's `examples/reflection/generic_reflection.rs`:
+// generic_reflection (Bevy's `examples/reflection/generic_reflection.rs`):
 // generic types get distinct registrations with composed type paths.
-import volery.reflect
+import volery.pkg.reflect
 
 struct MyType[T] {
 	value T

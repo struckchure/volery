@@ -7,7 +7,8 @@ v run tools/check.vsh
 ```
 
 `.v-version` remains the full upstream base commit. `.v-toolchain.json` additionally
-pins the reviewed two-file source patch and both resulting source hashes. The
+pins the reviewed source patch (four files since 2026-11-15; why each part exists is in
+[PATCHES.md](../PATCHES.md)) and the resulting source hashes. The
 resolver deliberately also recognizes only this approved manifest; changing the
 manifest is not implicit permission to bootstrap arbitrary compiler code.
 

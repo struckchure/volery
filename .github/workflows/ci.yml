@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true # vendor/sokol; vendor/SDL has update = none
 
       - name: Read pinned V commit
         id: pin
@@ -60,7 +62,8 @@ jobs:
   # Graphics on Linux: the SDL3 binding's tests and the SDL3 + sokol spike
   # on GL 4.3 core, under Xvfb with Mesa's llvmpipe (no GPU on the runner).
   # Replaces the local Docker container of Phase 0 (T13b). SDL3 has no
-  # Ubuntu 24.04 package, so it is built from source (X11 only) and cached.
+  # official Linux binaries: tools/deps.vsh builds the vendor/SDL submodule
+  # (X11 only here) into vendor/bin/sdl3, which is cached.
   # Runs on main pushes and manual dispatch only.
   linux-graphics:
     name: Graphics (Linux, GL)
@@ -68,10 +71,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SDL3_TAG: release-3.4.20
       LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true # vendor/sokol; vendor/SDL has update = none
 
       - name: Read pinned V commit
         id: pin
@@ -110,32 +114,30 @@ jobs:
             libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
             xvfb xauth
 
+      - name: Read pinned SDL commit
+        id: sdl-pin
+        run: echo "sha=$(git rev-parse HEAD:vendor/SDL)" >> "$GITHUB_OUTPUT"
+
       - name: Cache SDL3 build
         id: cache-sdl3
         uses: actions/cache@v4
         with:
-          path: ~/sdl3
-          key: sdl3-${{ runner.os }}-${{ env.SDL3_TAG }}-x11
+          path: vendor/bin/sdl3
+          key: sdl3-${{ runner.os }}-${{ steps.sdl-pin.outputs.sha }}-x11
 
-      - name: Build SDL3 (X11 video only)
+      # internal/sdl3 links vendor/bin/sdl3 with an rpath: no PKG_CONFIG_PATH or
+      # LD_LIBRARY_PATH needed.
+      - name: Build SDL3 from vendor/SDL (X11 video only)
         if: steps.cache-sdl3.outputs.cache-hit != 'true'
+        env:
+          SDL3_CMAKE_ARGS: -DSDL_WAYLAND=OFF
         run: |
-          git clone --depth 1 --branch "$SDL3_TAG" https://github.com/libsdl-org/SDL.git /tmp/SDL
-          cmake -S /tmp/SDL -B /tmp/SDL/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$HOME/sdl3" -DCMAKE_INSTALL_LIBDIR=lib \
-            -DSDL_WAYLAND=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
-          cmake --build /tmp/SDL/build
-          cmake --install /tmp/SDL/build
-
-      - name: Point pkg-config and the loader at SDL3
-        run: |
-          echo "PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$HOME/sdl3/lib" >> "$GITHUB_ENV"
+          git submodule update --init --checkout --depth 1 vendor/SDL
+          v run tools/deps.vsh --sdl3-path
 
       - name: Show tool versions
         run: |
           v version
-          pkg-config --modversion sdl3
           xvfb-run -a -s '-screen 0 1280x1024x24' glxinfo -B | grep -E 'renderer|version'
 
       - name: Resolve approved project compiler
@@ -150,7 +152,7 @@ jobs:
           "$VOLERY_V" run tools/shaders.vsh
 
       - name: SDL3 binding tests
-        run: xvfb-run -a -s '-screen 0 1280x1024x24' "$VOLERY_V" -W test sys/sdl3
+        run: xvfb-run -a -s '-screen 0 1280x1024x24' "$VOLERY_V" -W test internal/sdl3
 
       - name: Build the spike (GL)
         run: |
@@ -202,12 +204,12 @@ jobs:
         shell: bash
     env:
       V_MACOS_V3_NO_FALLBACK: "1"
-      SDL3_VERSION: 3.4.20
-      SDL3_SHA256: d2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe6669595dc29cd9ed
       MESA_VERSION: 26.2.6
       MESA_SHA256: da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true # vendor/sokol; vendor/SDL has update = none
 
       - name: Read pinned V commit
         id: pin
@@ -266,13 +268,12 @@ jobs:
           "$compiler" version
           echo "VOLERY_V=$compiler" >> "$GITHUB_ENV"
 
+      # The pinned mingw release in vendor/bin/sdl3 (tools/deps.vsh), which
+      # internal/sdl3 links against; SDL3_DIR is where its SDL3.dll is copied from.
       - name: Fetch SDL3 (mingw release archive, sha256-checked)
         run: |
-          f="SDL3-devel-${SDL3_VERSION}-mingw.tar.gz"
-          curl -fsSL -o "$f" "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/$f"
-          echo "${SDL3_SHA256}  $f" | sha256sum -c -
-          tar xzf "$f"
-          echo "SDL3_DIR=$(cygpath -w "$PWD/SDL3-${SDL3_VERSION}/x86_64-w64-mingw32")" >> "$GITHUB_ENV"
+          dir="$("$VOLERY_V" run tools/deps.vsh --sdl3-path | tail -n 1)"
+          echo "SDL3_DIR=$dir" >> "$GITHUB_ENV"
 
       - name: Fetch Mesa for Windows (llvmpipe, sha256-checked)
         run: |

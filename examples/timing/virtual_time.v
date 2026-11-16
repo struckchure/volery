@@ -1,9 +1,9 @@
-// virtual_time is Bevy's `examples/time/virtual_time.rs`, adapted: virtual
-// time is paused, resumed and sped up while real time runs on.
+// virtual_time (Bevy's `examples/time/virtual_time.rs`, adapted): virtual time
+// is paused, resumed and sped up while real time runs on.
 import time
-import volery.app
-import volery.ecs
-import volery.time as vtime
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.time as vtime
 
 struct Control {
 mut:

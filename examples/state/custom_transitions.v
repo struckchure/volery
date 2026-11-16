@@ -1,9 +1,9 @@
-// custom_transitions is Bevy's `examples/state/custom_transitions.rs`,
-// adapted: `OnTransition` schedules run between exit and enter, and
-// setting the same state re-runs exit and enter.
-import volery.app
-import volery.ecs
-import volery.state
+// custom_transitions (Bevy's `examples/state/custom_transitions.rs`, adapted):
+// `OnTransition` schedules run between exit and enter, and setting the same
+// state re-runs exit and enter.
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.state
 
 enum AppState {
 	menu

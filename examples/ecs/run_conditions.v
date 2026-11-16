@@ -1,7 +1,7 @@
-// run_conditions is Bevy's `examples/ecs/run_conditions.rs`, adapted: the
+// run_conditions (Bevy's `examples/ecs/run_conditions.rs`, adapted): the
 // "input" is a counter that flips every few frames.
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct InputCounter {
 mut:

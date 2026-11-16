@@ -1,24 +1,18 @@
-// window_settings is Bevy's `examples/window/window_settings.rs`: a window
-// created hidden with custom settings, then changed by keys: V toggles
-// vsync, T cycles the window level, Space toggles cursor grab, F the theme,
-// 1–3 the minimize / maximize / close buttons; mouse buttons cycle the
-// cursor icon; the title shows the seconds since startup.
-//
-// Not in Bevy: no diagnostics plugins (their output is not deterministic),
-// and a scripted input presses the keys and exits, so the output can be
-// checked headless. Run it with `VOLERY_INTERACTIVE=1` to try it yourself.
+// window_settings (Bevy's `examples/window/window_settings.rs`): a hidden
+// window with custom settings, changed by keys (V vsync, T window level, Space
+// cursor grab, F theme, 1-3 window buttons).
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.render
-import volery.sdl
-import volery.time as vtime
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.time as vtime
+import volery.pkg.window
 
 const log = vlog.target('window_settings')
 

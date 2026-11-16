@@ -1,8 +1,8 @@
-// system_param is Bevy's `examples/ecs/system_param.rs`: a group of system
-// params used as one (Bevy's `#[derive(SystemParam)]`). In Volery any
-// struct of params is a param group.
-import volery.app
-import volery.ecs
+// system_param (Bevy's `examples/ecs/system_param.rs`): a group of system
+// params used as one (Bevy's `#[derive(SystemParam)]`). In Volery any struct of
+// params is a param group.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct Player {}
 

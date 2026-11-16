@@ -1,12 +1,9 @@
-// plugin_group is Bevy's `examples/app/plugin_group.rs`: a custom plugin
-// group adds its plugins together.
-//
-// Bevy's runs forever; the port exits after three frames, so its output can
-// be checked.
+// plugin_group (Bevy's `examples/app/plugin_group.rs`): a custom plugin group
+// adds its plugins together.
 import volery
-import volery.app
-import volery.ecs
-import volery.log as vlog
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.log as vlog
 
 const log = vlog.target('plugin_group')
 

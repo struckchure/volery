@@ -1,7 +1,7 @@
 // Window side: the only file that talks to SDL3.
 module main
 
-import volery.sys.sdl3
+import volery.internal.sdl3
 
 struct WindowSide {
 mut:

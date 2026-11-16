@@ -5,8 +5,8 @@
 // are imported from their own modules (`volery.ecs`, `volery.app`, …).
 module volery
 
-import volery.app
-import volery.internal
+import volery.pkg.app
+import volery.pkg.internal
 
 // version is the engine version.
 pub const version = '0.0.0'
@@ -27,7 +27,7 @@ pub fn minimal_plugins() app.PluginGroupBuilder {
 }
 
 // DefaultPlugins is Bevy's `DefaultPlugins`, with the plugins Volery has so
-// far (the headless subset, listed in `volery.internal`).
+// far (the headless subset, listed in `volery.pkg.internal`).
 pub struct DefaultPlugins {}
 
 // build returns the group's plugins.

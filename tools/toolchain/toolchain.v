@@ -16,15 +16,17 @@ fn cancel_signal(signal os.Signal) {
 	C.volery_toolchain_cancel_set(int(signal))
 }
 
-const approved_base = 'fe883631f954aac0f078e527e6a33a57c40fb983'
-const approved_patch = '4bd7dce10ef7aad73d663b300ae0cc731ff062c9933248b1645bfb70b8c538f0'
-const patch_path = 'tools/compiler-patches/fe883631-generic-source-scope.patch'
+const approved_base = '57c464060990fc14129a194f01b59428aadc4d68'
+const approved_patch = '8654c213d474cdbeba0233eba70a09e12204a8ece78b01f02276a7f2a24cf254'
+const patch_path = 'tools/compiler-patches/57c46406-generic-fixes.patch'
 const gc_path = 'thirdparty/tcc/lib/libgc.a'
 const windows_gc_object = 'thirdparty/libgc/gc.o'
 const windows_atomic_object = 'thirdparty/libatomic_ops/atomic_ops.o'
 const source_hashes = {
-	'vlib/v/transform/monomorphize.v': '206ef419b4c6ccf636eeb74bdedf5268a7c4ea2244b05405786e42dc8863f293'
-	'vlib/v/transform/fn.v':           'e6f0d5a89fbba10b4b3560c7ae07882d8c5d79ed0dbbb63b50643540ca30ec74'
+	'vlib/v/transform/monomorphize.v': 'bd8d15846258caf5016b706e77aa2392436365bac4ad3b6d6369340ffbb24bb3'
+	'vlib/v/transform/fn.v':           'fa5b2589101a65cf051e3cb65baba4a54b060b695293f3144e9821ce96342f42'
+	'vlib/v/types/checker_tail.v':     '19a8c69a97d8d662f96fec3b4750facf89111f214d61cf329f048fec4a4993e5'
+	'vlib/v/markused/markused.v':      'a56abe822a718b1661d49e5c8fe6f4ab03f280326766079866084b13c9c896da'
 }
 
 struct Manifest {

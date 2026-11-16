@@ -1,30 +1,24 @@
-// shader_defs is Bevy's `examples/shader/shader_defs.rs`: one material
-// shader, two variants. The material's `is_red` key field makes its
-// `specialize` method add the `IS_RED` shader def, which overrides the
-// colour; the blue cube uses the variant without it.
-//
-// Not in Bevy: the variants come from `volery.assets.shaders.gen` (built
-// by tools/shaders.vsh), and the example exits after a few frames unless
-// run with `VOLERY_INTERACTIVE=1`.
+// shader_defs (Bevy's `examples/shader/shader_defs.rs`): one material shader,
+// two variants.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shader
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shader
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // CustomMaterial is the data passed to the shader; `is_red` is part of the
 // pipeline key (Bevy's `#[bind_group_data]` key).
@@ -55,7 +49,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{

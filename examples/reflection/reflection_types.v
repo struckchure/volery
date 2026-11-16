@@ -1,6 +1,6 @@
-// reflection_types is Bevy's `examples/reflection/reflection_types.rs`,
-// adapted: each reflection kind and its RON form.
-import volery.reflect
+// reflection_types (Bevy's `examples/reflection/reflection_types.rs`, adapted):
+// each reflection kind and its RON form.
+import volery.pkg.reflect
 
 enum MyEnum {
 	a

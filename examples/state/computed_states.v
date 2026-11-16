@@ -1,8 +1,8 @@
-// computed_states is Bevy's `examples/state/computed_states.rs`, adapted:
+// computed_states (Bevy's `examples/state/computed_states.rs`, adapted):
 // `InGame` and `Tutorial` are computed from `AppState`.
-import volery.app
-import volery.ecs
-import volery.state
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.state
 
 enum AppState {
 	menu

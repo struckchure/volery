@@ -1,6 +1,6 @@
-// dynamic_types is Bevy's `examples/reflection/dynamic_types.rs`,
-// adapted: dynamic values are built, patched and applied to typed values.
-import volery.reflect
+// dynamic_types (Bevy's `examples/reflection/dynamic_types.rs`, adapted):
+// dynamic values are built, patched and applied to typed values.
+import volery.pkg.reflect
 
 struct Player {
 	name  string

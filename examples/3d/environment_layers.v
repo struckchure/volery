@@ -1,27 +1,27 @@
-// Bounded canonical native ENV probe, not an approved reference image.
-// Six skybox face centers + low/high roughness metallic authored-mip receivers.
-// VOLERY_PROBE_NO_VSYNC=1 disables vsync. Optional argument copies the PNG.
+// environment_layers: a skybox and metallic receivers lit by an environment map
+// at low and high roughness; checks the skybox face centres. An optional
+// argument copies the capture there.
 import math as stdmath
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.environment
-import volery.environment_render
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.environment
+import volery.pkg.environment_render
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 const capture_path = 'build/environment-layers.png'
 const hdr_radiance = f32(4)

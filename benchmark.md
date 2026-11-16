@@ -29,8 +29,8 @@ Commands: `v run tools/bench.vsh <suite>` for benchmarks; `v -W test <path>` for
 | Field read by name vs direct | bench | ≤ 20× | — |
 | Field read through cached `ParsedPath` vs direct | bench | ≤ 5× | — |
 | Scene round trip, 10k entities × 5 components | bench | recorded | — |
-| PNG decode 2048² vs vlib `stbi` | bench | ≤ 2× | — |
-| JPEG decode 2048² vs vlib `stbi` | bench | ≤ 2× | — |
+| PNG decode 2048², Wuffs (since 2026-11-15) vs vlib's pure-V decoder it replaced | bench | recorded | — |
+| JPEG decode 2048², Wuffs vs vlib's pure-V decoder | bench | recorded | — |
 | D11 sweep, 100k handle-holding rows | bench | ≤ 1 ms | — |
 | Polling watcher idle cost, 10k files | bench | ≤ 2 % core | — |
 | Compile cost with reflection on | bench | ≤ 10 s | — |
@@ -90,7 +90,7 @@ Tests skipped locally because they don't block implementation. Each row names th
 | `query/*` (~80): `AnyOf` (use `?&A` fields plus an `Or` filter), `Spawned` (needs per-entity spawn ticks), `EntityRef` / `EntityMut` as query data, nested queries, `transmute_lens` / `join`, `QueryBuilder`, `sort` by component key, k > 2 combinations | 3 | Combinations (k = 2), `sort_by` and `Allow` ported; the rest are not used by the Phase 3–5 examples | deferred |
 | `bevy_state` (22): message clearing on enter/exit (`clear_message_on_*`), same-state propagation to sub and computed states, multi-source computed and sub states, exact cross-type transition order (`check_transition_orders`), reflect test | 3 | Enter/exit/transition, same-state re-entry, sub and computed states, conditions and despawn-on-exit ported | deferred |
 | `bevy_transform` (12): `correct_parent_removed`, `did_propagate_command_buffer`, `correct_transforms_when_no_children`, `panic_when_hierarchy_cycle`, static-scene marker tests, parallel propagation | 3 | Propagation, detaching, static scene and helpers ported; propagation is sequential (Bevy: parallel over roots) | deferred |
-| `@[TypePath]` on `Transform` / `GlobalTransform` | 4 | Attribute schema comes with `volery.reflect` | Phase 4 |
+| `@[TypePath]` on `Transform` / `GlobalTransform` | 4 | Attribute schema comes with `volery.pkg.reflect` | Phase 4 |
 | Delayed commands: deadline counted from the `PreUpdate` after the commands apply (Bevy: from the apply itself, usually one frame earlier) | 3 | V bug workaround (see `spikes/v_capabilities`) | divergence, recorded |
 | `bevy_diagnostic` (3), D7 memory diagnostic, system-info diagnostics, `FrameCount` move to `diagnostic` | 3 | Store, frame-time, entity-count and log plugins ported; `FrameCount` stays in `app` (no re-exports in V); memory diagnostic not yet written | deferred |
 
@@ -110,7 +110,7 @@ Tests skipped locally because they don't block implementation. Each row names th
 | Hot reload test (polling watcher, 300 ms) and `-live` code reload | 4 | Implemented, not covered by a test | deferred |
 | `bevy_asset` tests (95) beyond paths, storage, events, loading, `.meta`, labels, failures, embedded | 4 | Core ported | deferred |
 | EXR decoder | 4 | Large format; deferred until a scene needs it | deferred |
-| Decoder parity fixtures (PNG suite, JPEG ±1 vs Bevy) and decoder benchmarks vs `stbi` | 4 | vlib's pure-V PNG / JPEG / BMP decoders used as is | deferred |
+| Decoder parity fixtures (PNG suite, JPEG ±1 vs Bevy) | 4 | PNG, JPEG, BMP, TGA, QOI decoded by Wuffs (C) since 2026-11-15; BMP and TGA checked equal to PNG on a 1280×720 reference, the TGA and QOI test vectors pass in C | deferred |
 | `DynamicTextureAtlasBuilder`, `TextureAtlasBuilder`, image conversion tests | 4 | Grid layouts ported | deferred |
 | `bevy_world_serialization` (39) beyond layout, round trip, mapping and unregistered-type errors: `WorldAsset` (whole-world copy), spawner despawn / hot-respawn / parent-despawned cases, two-frame debounce, `WorldAssetRoot` | 4 | `DynamicWorld` + `DynamicWorldRoot` spawner ported | deferred |
 | One archetype move per scene entity (spec §3.5) | 4 | Components inserted one by one for now | deferred |

@@ -1,8 +1,8 @@
-// reflection is Bevy's `examples/reflection/reflection.rs`, adapted:
-// registered types are read and changed by field name and path, turned
-// into dynamic values and back, and serialised to RON.
-import volery.math
-import volery.reflect
+// reflection (Bevy's `examples/reflection/reflection.rs`, adapted): registered
+// types are read and changed by field name and path, turned into dynamic values
+// and back, and serialised to RON.
+import volery.pkg.math
+import volery.pkg.reflect
 
 struct Foo {
 	a int

@@ -1,18 +1,28 @@
 #!/usr/bin/env -S v run
 
-// deps.vsh fetches pinned external tools into .cache/ and checks their
-// sha256. Today that is sokol-shdc, the shader compiler matching the
-// vendored sokol (thirdparty/sokol/PIN).
+// deps.vsh sets up the binaries in vendor/bin/ (git-ignored; vendor/README.md):
+// - sokol-shdc, the shader compiler matching the vendor/sokol submodule,
+//   downloaded and sha256-checked;
+// - SDL3, which internal/sdl3 links against: the official release on macOS and
+//   Windows, downloaded and sha256-checked; on Linux (no official binaries)
+//   built with CMake from the vendor/SDL submodule;
+// - volery_wuffs.o, internal/wuffs's C glue with Wuffs (vendor/wuffs),
+//   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows).
 //
-//   v run tools/deps.vsh            # the binary for this machine
-//   v run tools/deps.vsh --all      # every platform (CI, Windows)
-//   v run tools/deps.vsh --path     # fetch if needed, print the host binary's path
+//   v run tools/deps.vsh             # everything for this machine (inits vendor/SDL on Linux)
+//   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
+//   v run tools/deps.vsh --all       # also sokol-shdc for every other platform (CI, Windows)
+//   v run tools/deps.vsh --path      # sokol-shdc only; print its path
+//   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
 //
-// A file already present with the right hash is not downloaded again.
+// What is already there with the right hash or commit is not fetched or
+// built again. On Linux, SDL3_CMAKE_ARGS adds CMake options (CI:
+// -DSDL_WAYLAND=OFF).
 import os
 import crypto.sha256
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
+const vendor_bin = os.join_path(root, 'vendor', 'bin')
 
 // sokol-tools-bin commit: the last build before the sokol pin (f3a4229,
 // 2026-11-08). Each hash was checked against the git blob at this commit.
@@ -31,6 +41,19 @@ const shdc_binaries = [
 	Binary{'linux_arm64', 'sokol-shdc', 'c31155b7d340cd561b6fac8d8580c2377abd9140b25d7403c085cb1e700cea14'},
 	Binary{'win32', 'sokol-shdc.exe', 'e727f4d2fe0e7ee595f16f68188e7350009ca2e35bf2eeeedea93278bf74d4e4'},
 ]
+
+// SDL3: the release for macOS and Windows, with the sha256 GitHub publishes
+// for each release asset, and the vendor/SDL submodule commit (tag
+// release-<sdl3_version>) built on Linux. internal/sdl3/sdl3.c.v links against
+// vendor/bin/sdl3/<sdl3_version>/<macos|windows|linux>: change them together.
+const sdl3_version = '3.4.20'
+const sdl3_commit = 'f00dc919ca35b9756316e86c4777392de442f9b2'
+const sdl3_dmg_sha256 = '36b7e4cefcf7d55d227b3df5e686f8f33ab34193173a976445d1b57c80009e44'
+const sdl3_mingw_sha256 = 'd2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe6669595dc29cd9ed'
+
+// Wuffs: the vendor/wuffs submodule commit (tag v0.4.0-alpha.11).
+// internal/wuffs/wuffs.c.v links vendor/bin/wuffs/<first 8>/volery_wuffs.o.
+const wuffs_commit = '60ff5c2f589c52540fe18587e4381a3b0f667a39'
 
 fn host_platform() string {
 	$if macos {
@@ -51,11 +74,28 @@ fn host_platform() string {
 }
 
 fn local_path(b Binary) string {
-	return os.join_path(root, '.cache', 'sokol-shdc', shdc_commit[..8], b.platform, b.file)
+	return os.join_path(vendor_bin, 'sokol-shdc', shdc_commit[..8], b.platform, b.file)
 }
 
 fn hash_of(path string) !string {
 	return sha256.sum(os.read_bytes(path)!).hex()
+}
+
+// download fetches `url` to `path` and checks its sha256; nothing is left
+// at `path` on failure.
+fn download(url string, path string, want string) ! {
+	tmp := path + '.part'
+	res := os.exec(['curl', '-fsSL', '--retry', '3', '-o', tmp, url])
+	if res.exit_code != 0 {
+		os.rm(tmp) or {}
+		return error('download failed: ${url}\n${res.output}')
+	}
+	got := hash_of(tmp)!
+	if got != want {
+		os.rm(tmp)!
+		return error('sha256 mismatch for ${url}: got ${got}, want ${want}')
+	}
+	os.mv(tmp, path)!
 }
 
 // fetch downloads `b` unless a copy with the right hash is present.
@@ -65,26 +105,185 @@ fn fetch(b Binary) !string {
 		return path
 	}
 	os.mkdir_all(os.dir(path))!
-	url := 'https://raw.githubusercontent.com/floooh/sokol-tools-bin/${shdc_commit}/bin/${b.platform}/${b.file}'
-	tmp := path + '.part'
-	res := os.exec(['curl', '-fsSL', '--retry', '3', '-o', tmp, url])
-	if res.exit_code != 0 {
-		os.rm(tmp) or {}
-		return error('download failed: ${url}\n${res.output}')
-	}
-	got := hash_of(tmp)!
-	if got != b.sha256 {
-		os.rm(tmp)!
-		return error('sha256 mismatch for ${b.platform}/${b.file}: got ${got}, want ${b.sha256}')
-	}
-	os.mv(tmp, path)!
+	download('https://raw.githubusercontent.com/floooh/sokol-tools-bin/${shdc_commit}/bin/${b.platform}/${b.file}',
+		path, b.sha256)!
 	$if !windows {
 		os.chmod(path, 0o755)!
 	}
 	return path
 }
 
+fn run(args []string) ! {
+	res := os.exec(args)
+	if res.exit_code != 0 {
+		return error('${args.join(' ')} failed:\n${res.output}')
+	}
+}
+
+// sdl3_dir is the directory internal/sdl3 links against on this OS.
+fn sdl3_dir() string {
+	os_dir := $if macos {
+		'macos'
+	} $else $if windows {
+		'windows'
+	} $else {
+		'linux'
+	}
+	return os.join_path(vendor_bin, 'sdl3', sdl3_version, os_dir)
+}
+
+// build_sdl3 builds and installs the vendor/SDL submodule into sdl3_dir()
+// with CMake, unless it holds a build of `sdl3_commit` (in `.commit`).
+fn build_sdl3() !string {
+	dest := sdl3_dir()
+	marker := os.join_path(dest, '.commit')
+	if os.exists(marker) && os.read_file(marker)!.trim_space() == sdl3_commit {
+		return dest
+	}
+	src := os.join_path(root, 'vendor', 'SDL')
+	if !os.exists(os.join_path(src, 'CMakeLists.txt')) {
+		return error('vendor/SDL is not checked out; run `v run tools/deps.vsh` or `git submodule update --init --checkout --depth 1 vendor/SDL`')
+	}
+	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+	if head != sdl3_commit {
+		return error('vendor/SDL is at ${head}, want ${sdl3_commit} (release-${sdl3_version}); run `git submodule update --checkout vendor/SDL`')
+	}
+	build := dest + '.build'
+	out := dest + '.part'
+	os.rmdir_all(build) or {}
+	os.rmdir_all(out) or {}
+	mut cfg := ['cmake', '-S', src, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+		'-DCMAKE_INSTALL_PREFIX=${out}', '-DCMAKE_INSTALL_LIBDIR=lib', '-DSDL_TESTS=OFF',
+		'-DSDL_EXAMPLES=OFF']
+	if os.exists_in_system_path('ninja') {
+		cfg << ['-G', 'Ninja']
+	}
+	cfg << os.getenv('SDL3_CMAKE_ARGS').fields()
+	run(cfg)!
+	run(['cmake', '--build', build, '--parallel'])!
+	run(['cmake', '--install', build])!
+	os.write_file(os.join_path(out, '.commit'), sdl3_commit + '\n')!
+	os.rmdir_all(dest) or {}
+	os.mv(out, dest)!
+	os.rmdir_all(build) or {}
+	return dest
+}
+
+// sdl3 provides SDL3 for this OS: downloaded on macOS and Windows, built
+// on Linux.
+fn sdl3() !string {
+	$if macos || windows {
+		return fetch_sdl3()
+	}
+	return build_sdl3()
+}
+
+// fetch_sdl3 unpacks the pinned SDL3 release into sdl3_dir() unless it is
+// there: on macOS SDL3.framework (the macOS slice of the dmg's
+// xcframework), on Windows the mingw tarball's x86_64-w64-mingw32 tree
+// (include/, lib/, bin/SDL3.dll). The directory is built beside its final
+// place and moved in last, with the archive's hash in `.sha256`, so a
+// directory that exists with that hash is complete.
+fn fetch_sdl3() !string {
+	$if !macos && !windows {
+		return error('no SDL3 release binaries for this OS')
+	}
+	want := $if macos { sdl3_dmg_sha256 } $else { sdl3_mingw_sha256 }
+	dest := sdl3_dir()
+	marker := os.join_path(dest, '.sha256')
+	if os.exists(marker) && os.read_file(marker)!.trim_space() == want {
+		return dest
+	}
+	work := dest + '.part'
+	os.rmdir_all(work) or {}
+	os.mkdir_all(work)!
+	out := os.join_path(work, 'out')
+	release := 'https://github.com/libsdl-org/SDL/releases/download/release-${sdl3_version}'
+	$if macos {
+		archive := os.join_path(work, 'SDL3-${sdl3_version}.dmg')
+		download('${release}/SDL3-${sdl3_version}.dmg', archive, want)!
+		mnt := os.join_path(work, 'mnt')
+		os.mkdir(mnt)!
+		run(['hdiutil', 'attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mnt,
+			archive])!
+		os.mkdir(out)!
+		mut copy_err := ''
+		// ditto keeps the framework's symlinks and code signature.
+		run(['ditto', os.join_path(mnt, 'SDL3.xcframework', 'macos-arm64_x86_64', 'SDL3.framework'),
+			os.join_path(out, 'SDL3.framework')]) or { copy_err = err.msg() }
+		run(['hdiutil', 'detach', mnt]) or {}
+		if copy_err != '' {
+			return error(copy_err)
+		}
+	} $else {
+		archive := os.join_path(work, 'SDL3-devel-${sdl3_version}-mingw.tar.gz')
+		download('${release}/SDL3-devel-${sdl3_version}-mingw.tar.gz', archive, want)!
+		// Windows' own bsdtar: an MSYS GNU tar earlier on PATH reads `C:\...`
+		// as a remote host.
+		tar := os.join_path(os.getenv('SystemRoot'), 'System32', 'tar.exe')
+		run([tar, '-xzf', archive, '-C', work])!
+		os.mv(os.join_path(work, 'SDL3-${sdl3_version}', 'x86_64-w64-mingw32'), out)!
+	}
+	os.write_file(os.join_path(out, '.sha256'), want + '\n')!
+	os.rmdir_all(dest) or {}
+	os.mv(out, dest)!
+	os.rmdir_all(work) or {}
+	return dest
+}
+
+// build_wuffs compiles internal/wuffs/volery_wuffs.c into
+// vendor/bin/wuffs/, unless the object there was built from the same glue,
+// Wuffs commit and compiler command (its `.stamp`).
+fn build_wuffs() !string {
+	glue := os.join_path(root, 'internal', 'wuffs')
+	src := os.join_path(root, 'vendor', 'wuffs')
+	if !os.exists(os.join_path(src, 'release', 'c', 'wuffs-v0.4.c')) {
+		return error('vendor/wuffs is not checked out; run `git submodule update --init vendor/wuffs`')
+	}
+	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+	if head != wuffs_commit {
+		return error('vendor/wuffs is at ${head}, want ${wuffs_commit}; run `git submodule update vendor/wuffs`')
+	}
+	dest := os.join_path(vendor_bin, 'wuffs', wuffs_commit[..8])
+	obj := os.join_path(dest, 'volery_wuffs.o')
+	default_cc := $if windows { 'gcc' } $else { 'cc' }
+	cc := os.getenv_opt('CC') or { default_cc }
+	cc_args := [cc, '-O2', '-std=c99', '-fPIC', '-I', glue, '-I', src, '-c',
+		os.join_path(glue, 'volery_wuffs.c'), '-o', obj]
+	stamp := sha256.hexhash(os.read_file(os.join_path(glue, 'volery_wuffs.c'))! +
+		os.read_file(os.join_path(glue, 'volery_wuffs.h'))! + wuffs_commit + cc_args.join(' ').replace(root, ''))
+	stamp_file := os.join_path(dest, '.stamp')
+	if os.exists(obj) && (os.read_file(stamp_file) or { '' }) == stamp {
+		return obj
+	}
+	os.mkdir_all(dest)!
+	os.rm(stamp_file) or {}
+	$if windows {
+		// -fPIC means nothing for PE objects; gcc warns about it.
+		run(cc_args.filter(it != '-fPIC'))!
+	} $else {
+		run(cc_args)!
+	}
+	os.write_file(stamp_file, stamp)!
+	return obj
+}
+
 fn main() {
+	if '--wuffs' in os.args {
+		obj := build_wuffs() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		}
+		println(obj)
+		return
+	}
+	if '--sdl3-path' in os.args {
+		println(sdl3() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		})
+		return
+	}
 	all := '--all' in os.args
 	host := host_platform()
 	mut host_path := ''
@@ -105,5 +304,25 @@ fn main() {
 	}
 	if '--path' in os.args {
 		println(host_path)
+		return
 	}
+	$if !macos && !windows {
+		// Only vendor/SDL has `update = none` (.gitmodules): clones skip it
+		// unless the build needs it.
+		run(['git', '-C', root, 'submodule', 'update', '--init', '--checkout', '--depth', '1',
+			'vendor/SDL']) or {
+			eprintln('deps: ${err}')
+			exit(1)
+		}
+	}
+	sdl3_path := sdl3() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   SDL3 ${sdl3_version}: ${sdl3_path.replace(root + '/', '')}')
+	wuffs_obj := build_wuffs() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   Wuffs: ${wuffs_obj.replace(root + '/', '')}')
 }

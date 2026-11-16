@@ -1,0 +1,42 @@
+# vendor/
+
+Third-party code Volery builds against. The V bindings live in `internal/<name>`, imported as `volery.internal.<name>`; the engine modules are in `pkg/`. This directory holds only upstream code and binaries, unmodified: no patches (D3, D14).
+
+| Path | What | How it gets here |
+|---|---|---|
+| `sokol/` | [floooh/sokol](https://github.com/floooh/sokol) at `f3a42297dfe64edb390deaa5883728a558499eb5` (2026-11-08). `internal/sokol_gfx` compiles `sokol_gfx.h` and `sokol_log.h` from it. | git submodule (`git clone --recurse-submodules`, or `git submodule update --init`) |
+| `SDL/` | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) at tag `release-3.4.20` (`f00dc919ca35b9756316e86c4777392de442f9b2`). Only Linux builds from it. | git submodule with `update = none`: `tools/deps.vsh` checks it out on Linux |
+| `wuffs/` | [google/wuffs-mirror-release-c](https://github.com/google/wuffs-mirror-release-c) at tag `v0.4.0-alpha.11` (`60ff5c2f589c52540fe18587e4381a3b0f667a39`): Wuffs' single-file C release. `internal/wuffs` decodes PNG, JPEG, BMP, TGA and QOI with it. v0.4 is still tagged alpha, but it is the first release with JPEG, TGA and QOI. | git submodule |
+| `bin/` | Downloaded and built binaries. **Git-ignored**: never commit anything here. | `v run tools/deps.vsh` |
+
+## vendor/bin
+
+| Path | Source | Check |
+|---|---|---|
+| `bin/sokol-shdc/f32f75b0/<platform>/sokol-shdc` | [floooh/sokol-tools-bin](https://github.com/floooh/sokol-tools-bin) `f32f75b0809f08e7cf9f5f456bc16b3f3576e981` (2026-11-05), the last build before the sokol commit above | sha256 per platform in `tools/deps.vsh` |
+| `bin/sdl3/3.4.20/macos/SDL3.framework` | `SDL3-3.4.20.dmg` from the [release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20): the `macos-arm64_x86_64` slice of its xcframework | sha256 `36b7e4ce…` (GitHub's asset digest) |
+| `bin/sdl3/3.4.20/windows/` | `SDL3-devel-3.4.20-mingw.tar.gz` from the release: its `x86_64-w64-mingw32` tree (`include/`, `lib/`, `bin/SDL3.dll`) | sha256 `d2d3bf3f…` |
+| `bin/sdl3/3.4.20/linux/` | `vendor/SDL` built with CMake (Release, no tests or examples; extra options from `SDL3_CMAKE_ARGS`) | the submodule commit, kept in `.commit` |
+| `bin/wuffs/60ff5c2f/volery_wuffs.o` | `internal/wuffs/volery_wuffs.c` compiled with Wuffs at `-O2` (`$CC`, else `cc`; `gcc` on Windows) | rebuilt when the glue, the Wuffs commit or the command changes (`.stamp`) |
+
+sokol's files at the pinned commit (checked when the submodule replaced the old `thirdparty/sokol` copy):
+
+```
+6bbf17e7a9afab7846a927749dc503a83843ba46b2eb1dbbcccda0f0179a50fb  sokol_gfx.h
+a8d55de21694410740e752ea8e57c4103d5951d20339ba9712e24232adef9a42  sokol_log.h
+72f9367756dba68918b8955092c14503934681862eee33cc16495a02f40025ef  LICENSE
+```
+
+## Bumping a dependency
+
+- **sokol:** `git -C vendor/sokol fetch --depth 1 origin <commit> && git -C vendor/sokol checkout <commit>`, then pick the matching `sokol-tools-bin` commit and its hashes in `tools/deps.vsh`. Update this file.
+- **Wuffs:** check out the new tag in `vendor/wuffs`, then update `wuffs_commit` in `tools/deps.vsh` and the object path in `internal/wuffs/wuffs.c.v`.
+- **SDL3:** check out the new tag in `vendor/SDL` and update `sdl3_version`, `sdl3_commit` and the two release hashes in `tools/deps.vsh`, the version in the `internal/sdl3/sdl3.c.v` paths, and this file.
+
+## Adding a C library
+
+Prefer an existing C library over writing one in V when it gets the MVP there faster:
+
+1. Add its source as a submodule under `vendor/<name>` (with `shallow = true`). Libraries that need a build step get a step in `tools/deps.vsh` that writes into `vendor/bin/<name>/`, using a release binary where upstream publishes one.
+2. Write the V bindings in `internal/<name>`, with `#flag -I @DIR/../../vendor/<name>`.
+3. Add `volery.internal.<name>` and the modules allowed to import it to the allowlist in `docs/modules.md`.

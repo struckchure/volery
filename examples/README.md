@@ -1,0 +1,243 @@
+# Examples
+
+Volery's examples, grouped like Bevy's `examples/` directory. Most are ports of a Bevy example of the same name; the first line of each file says which, and what it does.
+
+## Running an example
+
+Run from the repository root, so `assets/` is found, after the setup in the [main README](../README.md) (V at the pinned commit, `v run tools/deps.vsh`, `v run tools/shaders.vsh`):
+
+```sh
+v run examples/hello_world.v
+v run examples/ecs/change_detection.v
+```
+
+The **Runs as** column below says what to expect:
+
+| Runs as | Meaning |
+|---|---|
+| prints, exits | Headless: prints to the terminal and exits. |
+| window, scripted | Opens a window, plays a short scripted input session, prints what happened, and exits on its own. Set `VOLERY_INTERACTIVE=1` to keep the window open and use real input. |
+| window | Opens a window and renders. Render examples capture a frame, check it, and exit; `VOLERY_INTERACTIVE=1` keeps them open. |
+
+```sh
+VOLERY_INTERACTIVE=1 v run examples/window/clear_color.v
+VOLERY_INTERACTIVE=1 v run examples/input/keyboard_input.v
+```
+
+`tools/check.vsh` builds every example and runs the "prints, exits" and "window, scripted" ones (the `run_examples` list there); each must exit with status 0.
+
+### The 2D, 3D, camera, gizmo, glTF and testbed examples
+
+These need the patched compiler:
+
+```sh
+VP=$(v run tools/bootstrap_v.vsh)
+VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
+```
+
+**They don't build at the moment.** Every render build embeds all 23,840 compiled shader variants, which takes the compiler past its 10 GiB memory limit. Step S1 of [the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md) fixes that.
+
+### Options
+
+| Variable | Effect |
+|---|---|
+| `VOLERY_INTERACTIVE=1` | Real input; no scripted session or automatic exit |
+| `VOLERY_LOG=<filter>` | Log filter, e.g. `VOLERY_LOG=volery.render=debug` |
+| `VOLERY_SINGLE_THREADED=1` | Run systems on one thread |
+| `-d volery_gl` (build flag) | GL instead of Metal (macOS) or D3D11 (Windows) |
+| `VOLERY_PROBE_NO_VSYNC=1` | Render examples: present without vsync |
+| `VOLERY_PROBE_MSAA=off\|4`, `VOLERY_PROBE_HDR=1` | Render examples: the target's MSAA and HDR |
+| `VOLERY_SHADOW_KIND=0\|1\|2` | `3d/shadow_biases`: directional, point or spot light |
+| `VOLERY_SHADOW_FILTER=0\|1`, `VOLERY_SHADOW_CASCADES=1..4`, `VOLERY_SHADOW_CONTROL=no_caster\|no_receiver\|mask` | `3d/shadow_biases`: filter, cascades, participation case |
+| `VOLERY_SKYBOX_FOG=1`, `VOLERY_SKYBOX_BLEND=1`, `VOLERY_ENV_LATE=1` | `3d/skybox`: fog, alpha blending over the sky, late environment plugin |
+| `VOLERY_PREPASS=both\|depth\|normal\|none`, `VOLERY_PREPASS_DEBUG=normal\|depth` | `3d/skybox`: prepass, and capturing its raw output |
+| `VOLERY_BLOOM=1`, `VOLERY_FXAA=1` | `3d/tonemapping`: add bloom and FXAA comparisons |
+| `VOLERY_GIZMOS_3D=1` | `gizmos/instanced_gizmos`: 3D camera |
+| `VOLERY_GLTF_FIXTURE=Triangle\|SimpleTexture` | `gltf/load_gltf`: which Khronos sample to load |
+| `VOLERY_MATERIAL_FEATURE`, `VOLERY_PHYSICAL_CASE` | `3d/material_features`, `3d/physical_material`: which case to run |
+
+## Screenshot tests
+
+`ci/` holds Bevy-style CI configs (`ci/<example>.ron`: fixed frame time, when to take screenshots and exit) and the approved Metal references in `ci/reference/`. `v run tools/screenshots.vsh` builds those examples, runs them and compares the screenshots; see the [main README](../README.md#screenshot-tests). `ci/pending/` holds configs whose reference images haven't been reviewed yet, so the gate skips them.
+
+## All examples
+
+### Top level
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`hello_world.v`](hello_world.v) | One Startup system that logs "Hello, World!". | prints, exits |
+
+### `2d/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`2d_shapes.v`](2d/2d_shapes.v) | Bevy's 2D primitive shapes gallery, drawn in the three 2D alpha phases, with each shape's pixels checked. | window |
+| [`color_material.v`](2d/color_material.v) | 2D meshes with plain-colour `ColorMaterial`s (no texture); the captured colours and alpha are checked against computed values. | window |
+| [`mesh2d.v`](2d/mesh2d.v) | 2D meshes drawn with two variants of one `Material2d`; every checker cell's colour is checked from its UVs. | window |
+| [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
+
+### `3d/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`environment_layers.v`](3d/environment_layers.v) | A skybox and metallic receivers lit by an environment map at low and high roughness; checks the skybox face centres. An optional argument copies the capture there. | window |
+| [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
+| [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |
+| [`physical_material.v`](3d/physical_material.v) | One cuboid face shaded by `StandardMaterial`, compared pixel by pixel with a CPU BRDF. VOLERY_PHYSICAL_CASE picks the case; run one per process. | window |
+| [`render_to_texture.v`](3d/render_to_texture.v) | Renders a scene into a texture and checks the render target's lifetime. | window |
+| [`render_window_reopen.v`](3d/render_window_reopen.v) | Closes and reopens the window while keeping the same App, and checks that rendering carries on. | window |
+| [`shadow_biases.v`](3d/shadow_biases.v) | An occluder shadowing a receiver, read back and checked. VOLERY_SHADOW_KIND, _FILTER, _CASCADES and _CONTROL pick the light and case (examples/README.md). | window |
+| [`skybox.v`](3d/skybox.v) | A skybox with environment lighting, plus optional fog, prepass and blending checks (VOLERY_SKYBOX_FOG, VOLERY_PREPASS, VOLERY_PREPASS_DEBUG, VOLERY_ENV_LATE, VOLERY_SKYBOX_BLEND; examples/README.md). | window |
+| [`standard_material.v`](3d/standard_material.v) | One mesh switches material phase (opaque, mask, blend) without being respawned; centre pixels are checked against computed colours. | window |
+| [`tonemapping.v`](3d/tonemapping.v) | HDR colours through all ten tonemapping methods, with MSAA off and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons. | window |
+| [`wireframe.v`](3d/wireframe.v) | 3D meshes drawn as wireframes. The captured images are for inspection; nothing is compared. | window |
+
+### `app/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`drag_and_drop.v`](app/drag_and_drop.v) | Prints files dragged onto the window. | window, scripted |
+| [`headless.v`](app/headless.v) | `ScheduleRunnerPlugin` runs an app without a window, once or in a loop. | prints, exits |
+| [`plugin.v`](app/plugin.v) | A custom plugin with configuration that logs a message every `wait_duration`. | prints, exits |
+| [`plugin_group.v`](app/plugin_group.v) | A custom plugin group adds its plugins together. | prints, exits |
+| [`settings.v`](app/settings.v) | A counter kept in a settings group, saved with a deferred save, printed instead of drawn. The file goes to a temporary directory. | prints, exits |
+| [`skeleton.v`](app/skeleton.v) | Checks the repository layout: `volery.pkg.*` modules resolve inside the repo, and so do vlib modules whose names Volery also uses. | prints |
+
+### `asset/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`custom_asset.v`](asset/custom_asset.v) | Bevy's `examples/asset/custom_asset.rs`, adapted to run headless: a RON-based custom asset with a custom loader. | prints, exits |
+| [`hot_asset_reloading.v`](asset/hot_asset_reloading.v) | Loads a text asset with the file watcher on, edits the file and prints the reloaded text. | prints |
+
+### `async_tasks/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`async_compute.v`](async_tasks/async_compute.v) | Long work runs on the async-compute pool as `Task[T]`s, polled each frame; finished results spawn entities. | prints, exits |
+
+### `camera/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`free_camera_controller.v`](camera/free_camera_controller.v) | A fly camera (WASD moves, E/Q up and down, Shift runs, right mouse or M grabs the cursor, Esc releases it). | window |
+| [`pan_orbit_camera_cad.v`](camera/pan_orbit_camera_cad.v) | A CAD-style camera (right mouse orbits, middle mouse or Shift+right pans, the wheel zooms; numpad 1/3/7 snap views, 5 toggles projection). | window |
+
+### `diagnostics/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`log_diagnostics.v`](diagnostics/log_diagnostics.v) | Frame-time and entity-count diagnostics logged every second of (fixed 1/60 s) real time. Values depend on the fixed frame time only. | prints, exits |
+
+### `ecs/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`change_detection.v`](ecs/change_detection.v) | Systems change a component and a resource at random, and another system reports what changed. | prints, exits |
+| [`component_hooks.v`](ecs/component_hooks.v) | `MyComponent` keeps an index of entities by key through its hooks. | prints, exits |
+| [`delayed_commands.v`](ecs/delayed_commands.v) | Commands queued with a delay run once virtual time has passed it. | prints, exits |
+| [`ecs_guide.v`](ecs/ecs_guide.v) | A tour of the ECS through a small game in which players score points at random. | prints, exits |
+| [`entity_disabling.v`](ecs/entity_disabling.v) | Disabled entities disappear from queries unless they `Allow[Disabled]`. | prints, exits |
+| [`error_handling.v`](ecs/error_handling.v) | Systems, run conditions and commands return errors, and a `FallbackErrorHandler` that warns replaces the default panic. | prints, exits |
+| [`fallible_params.v`](ecs/fallible_params.v) | `Single` and `Populated` skip a system (no error) when nothing matches. | prints, exits |
+| [`fixed_timestep.v`](ecs/fixed_timestep.v) | Bevy's `examples/ecs/fixed_timestep.rs`, adapted to a fixed 1/60 s frame time so FixedUpdate's cadence (64 Hz) is visible. | prints, exits |
+| [`hierarchy.v`](ecs/hierarchy.v) | Bevy's `examples/ecs/hierarchy.rs`, adapted to print the hierarchy instead of drawing sprites. | prints, exits |
+| [`immutable_components.v`](ecs/immutable_components.v) | An immutable `Name`-like key kept in an index by hooks; it can only change by replacement, so the index never goes stale. | prints, exits |
+| [`message.v`](ecs/message.v) | Systems that write, change and read messages. | prints, exits |
+| [`observers.v`](ecs/observers.v) | An `Explode` event on a mine entity is logged by a global observer and despawns the mine through an entity observer; lifecycle observers report `Mine` added and removed. | prints, exits |
+| [`one_shot_systems.v`](ecs/one_shot_systems.v) | Registered systems run on demand, from the world and from commands. | prints, exits |
+| [`parallel_query.v`](ecs/parallel_query.v) | Velocities move positions with `par_iter_mut`, and the bounce check runs in parallel too. | prints, exits |
+| [`relationships.v`](ecs/relationships.v) | A custom `Targeting` relationship with its `TargetedBy` target. | prints, exits |
+| [`removal_detection.v`](ecs/removal_detection.v) | A component is removed in one frame and the removal is seen by `RemovedComponents` in the next. | prints, exits |
+| [`run_conditions.v`](ecs/run_conditions.v) | The "input" is a counter that flips every few frames. | prints, exits |
+| [`startup_system.v`](ecs/startup_system.v) | Startup systems run once, before the first Update. | prints, exits |
+| [`system_param.v`](ecs/system_param.v) | A group of system params used as one (Bevy's `#[derive(SystemParam)]`). In Volery any struct of params is a param group. | prints, exits |
+| [`system_stepping.v`](ecs/system_stepping.v) | Bevy's `examples/ecs/system_stepping.rs`, adapted to a scripted sequence of step and continue actions. | prints, exits |
+
+### `gizmos/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`instanced_gizmos.v`](gizmos/instanced_gizmos.v) | Lines and shapes drawn as gizmos, with no material plugin. VOLERY_GIZMOS_3D=1 uses a 3D camera; VOLERY_PROBE_HDR=1 and VOLERY_PROBE_MSAA=4 change the target. | window |
+| [`light_gizmos.v`](gizmos/light_gizmos.v) | Gizmos outlining lights' shapes and ranges, on an HDR 4x MSAA target with high render-layer bits; no PBR plugin. | window |
+
+### `gltf/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`load_gltf.v`](gltf/load_gltf.v) | Loads a Khronos sample glTF as a world asset and spawns it. VOLERY_GLTF_FIXTURE=Triangle (default) or SimpleTexture. | window |
+
+### `input/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`char_input_events.v`](input/char_input_events.v) | Prints the character of every pressed key that types one. | window, scripted |
+| [`keyboard_input.v`](input/keyboard_input.v) | Logs when 'A' (a physical key) and '?' (a logical key) are pressed, held and released. | window, scripted |
+| [`keyboard_input_events.v`](input/keyboard_input_events.v) | Prints every keyboard input message. | window, scripted |
+| [`keyboard_modifiers.v`](input/keyboard_modifiers.v) | Prints when Ctrl + Shift + A is pressed. | window, scripted |
+| [`mouse_grab.v`](input/mouse_grab.v) | A left click hides and locks the cursor, Escape releases it. | window, scripted |
+| [`mouse_input.v`](input/mouse_input.v) | Prints mouse button state, accumulated motion and scrolling. | window, scripted |
+| [`mouse_input_events.v`](input/mouse_input_events.v) | Prints every mouse message and gesture. | window, scripted |
+| [`touch_input.v`](input/touch_input.v) | Prints touches that start, end or are canceled, and the active ones. | window, scripted |
+| [`touch_input_events.v`](input/touch_input_events.v) | Prints every touch message. | window, scripted |
+
+### `reflection/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`custom_attributes.v`](reflection/custom_attributes.v) | Typed attribute schemas read at compile time. | prints, exits |
+| [`dynamic_types.v`](reflection/dynamic_types.v) | Dynamic values are built, patched and applied to typed values. | prints, exits |
+| [`generic_reflection.v`](reflection/generic_reflection.v) | Generic types get distinct registrations with composed type paths. | prints, exits |
+| [`reflection.v`](reflection/reflection.v) | Registered types are read and changed by field name and path, turned into dynamic values and back, and serialised to RON. | prints, exits |
+| [`reflection_types.v`](reflection/reflection_types.v) | Each reflection kind and its RON form. | prints, exits |
+| [`serialization.v`](reflection/serialization.v) | A value is serialised to RON keyed by its type path and deserialised through the registry, as Bevy's `ReflectSerializer` does. | prints, exits |
+| [`type_data.v`](reflection/type_data.v) | Custom type data (a table of functions) attached to a registration and used without knowing the type. | prints, exits |
+
+### `shader/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`animate_shader.v`](shader/animate_shader.v) | A shader that uses dynamic data like the time since startup. | window |
+| [`fallback_image.v`](shader/fallback_image.v) | It tests that `FallbackImage` covers every texture dimension. | window |
+| [`shader_defs.v`](shader/shader_defs.v) | One material shader, two variants. | window |
+| [`shader_material.v`](shader/shader_material.v) | A cube drawn with a custom material, a colour uniform times a texture, through the shader assets/shaders/custom_material.glsl. | window |
+
+### `shader_advanced/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`custom_phase_item.v`](shader_advanced/custom_phase_item.v) | It enqueues custom draw commands in a render phase. | window |
+| [`custom_shader_instancing.v`](shader_advanced/custom_shader_instancing.v) | A shader that renders a mesh many times in one draw call. | window |
+| [`custom_vertex_attribute.v`](shader_advanced/custom_vertex_attribute.v) | A shader that reads a mesh's custom vertex attribute. | window |
+| [`specialized_mesh_pipeline.v`](shader_advanced/specialized_mesh_pipeline.v) | A custom specialiser over the mesh pipeline with its own draw function. | window |
+
+### `state/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`computed_states.v`](state/computed_states.v) | `InGame` and `Tutorial` are computed from `AppState`. | prints, exits |
+| [`custom_transitions.v`](state/custom_transitions.v) | `OnTransition` schedules run between exit and enter, and setting the same state re-runs exit and enter. | prints, exits |
+| [`states.v`](state/states.v) | A menu state that moves to in-game after a few frames, with enter and exit schedules. | prints, exits |
+| [`sub_states.v`](state/sub_states.v) | `IsPaused` exists only while `AppState` is in-game. | prints, exits |
+
+### `testbed/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`3d.v`](testbed/3d.v) | 3d testbed: two white-furnace tests in HDR, a solid cube and a four-mip cube-array environment; a lit object should vanish into the background. | window |
+
+### `timing/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`time.v`](timing/time.v) | Prints real, virtual and fixed time each frame, with fixed 1/30 s frames. | prints, exits |
+| [`timers.v`](timing/timers.v) | A repeating timer resource and a one-shot timer component, on fixed 0.25 s frames. | prints, exits |
+| [`virtual_time.v`](timing/virtual_time.v) | Virtual time is paused, resumed and sped up while real time runs on. | prints, exits |
+
+### `window/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`clear_color.v`](window/clear_color.v) | The window is cleared to a custom colour, and pressing Space changes it. | window, scripted |
+| [`window_settings.v`](window/window_settings.v) | A hidden window with custom settings, changed by keys (V vsync, T window level, Space cursor grab, F theme, 1-3 window buttons). | window, scripted |

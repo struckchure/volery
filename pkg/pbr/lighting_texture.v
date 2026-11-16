@@ -1,0 +1,110 @@
+module pbr
+
+import volery.pkg.image
+import volery.pkg.math
+import volery.pkg.mesh
+
+// I4 binding ABI: group0 light texture0/sampler0 and reserved uniform block6.
+// Canonical view0/globals1/mesh2/material3 uniform slots are unchanged.
+pub const physical_light_view_slot = 0
+pub const physical_light_sampler_slot = 0
+pub const physical_light_uniform_slot = 6
+
+// PackedPhysicalLighting is CPU upload data, not GPU resource ownership.
+// uniform is four std140 vec4s: ambient/count, grid/enabled,
+// near/far/perspective/cell_count, reserved. Never a 256-light UBO.
+pub struct PackedPhysicalLighting {
+pub:
+	texture image.Image
+	uniform [16]f32
+}
+
+// uniform_bytes returns the four std140 metadata vec4s as upload bytes.
+pub fn (p &PackedPhysicalLighting) uniform_bytes() []u8 {
+	return mesh.float32(p.uniform[..]).data
+}
+
+// pack_physical_lighting uses exactly one RGBA32F row for 256 four-texel light
+// records and zero or more mask rows starting at row1 on ALL backends. Four
+// texels/cell store sixteen numeric u16 masks. Every integer is exactly
+// representable as f32, including bit255 (word15 bit15).
+// Default/empty data produces a valid zero-filled 1024x1 texture and zero count.
+pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
+	if data.lights.len > 256 || !data.ambient.is_finite() || data.ambient.min_element() < 0 {
+		return error('pbr: invalid physical lighting snapshot')
+	}
+	mut values := []f32{len: 4096}
+	for i, l in data.lights {
+		validate_physical_light(l)!
+		record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x, l.direction.y,
+			l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y, l.radiance.z,
+			l.spot_scale, l.spot_offset, f32(0), f32(0), l.radius]
+		copy(mut values[i * 16..(i + 1) * 16], record)
+	}
+	mut uniform := [16]f32{}
+	uniform[0], uniform[1], uniform[2] = data.ambient.x, data.ambient.y, data.ambient.z
+	uniform[3] = f32(data.lights.len)
+	uniform[12] = if data.ambient_affects_lightmapped { f32(1) } else { f32(0) }
+	if clusters := data.clusters {
+		d := clusters.dimensions
+		// Validate dimensions before any multiplication or allocation.
+		if d.x <= 0 || d.y <= 0 || d.z <= 0 || d.x > 65536 || d.y > 65536 || d.z > 65536
+			|| i64(d.x) * i64(d.y) * i64(d.z) > 65536
+			|| !math.Vec2{clusters.near, clusters.far}.is_finite()
+			|| clusters.far <= clusters.near || (clusters.perspective && clusters.near <= 0) {
+			return error('pbr: invalid physical cluster grid')
+		}
+		cells := d.x * d.y * d.z
+		if clusters.assignment.light_indices.len != cells {
+			return error('pbr: cluster assignment does not match dimensions')
+		}
+		mut seen := map[int]bool{}
+		for id in clusters.local_ids {
+			if id < 0 || id >= data.lights.len || seen[id] {
+				return error('pbr: invalid or duplicate global cluster light index')
+			}
+			if data.lights[id].kind == .directional {
+				return error('pbr: directional light cannot occupy a local cluster index')
+			}
+			seen[id] = true
+		}
+		for id, l in data.lights {
+			if l.kind != .directional && id !in seen {
+				return error('pbr: local light is missing from cluster index mapping')
+			}
+		}
+		rows := (cells * 16 + 4095) / 4096
+		mut masks := []u32{len: rows * 4096}
+		for cell, ids in clusters.assignment.light_indices {
+			for id in ids {
+				if id < 0 || id >= clusters.local_ids.len {
+					return error('pbr: local cluster light index out of range')
+				}
+				global := clusters.local_ids[id]
+				masks[cell * 16 + global / 16] |= u32(1) << u32(global % 16)
+			}
+		}
+		for word in masks {
+			values << f32(word)
+		}
+		uniform[4], uniform[5], uniform[6], uniform[7] = f32(d.x), f32(d.y), f32(d.z), 1
+		uniform[8], uniform[9] = clusters.near, clusters.far
+		uniform[10], uniform[11] = if clusters.perspective { f32(1) } else { f32(0) }, f32(cells)
+	}
+	return PackedPhysicalLighting{
+		texture: image.Image{
+			width:   1024
+			height:  u32(values.len / 4096)
+			format:  .rgba32_float
+			data:    mesh.float32(values).data
+			sampler: image.ImageSampler{
+				is_default: false
+				descriptor: image.ImageSamplerDescriptor{
+					min_filter: .nearest
+					mag_filter: .nearest
+				}
+			}
+		}
+		uniform: uniform
+	}
+}

@@ -1,6 +1,6 @@
-// custom_attributes is Bevy's `examples/reflection/custom_attributes.rs`,
-// adapted: typed attribute schemas read at compile time.
-import volery.reflect
+// custom_attributes (Bevy's `examples/reflection/custom_attributes.rs`,
+// adapted): typed attribute schemas read at compile time.
+import volery.pkg.reflect
 
 // Max is a typed attribute schema. (One argument: on the pinned V, `v fmt`
 // rewrites a two-argument attribute into invalid syntax.)

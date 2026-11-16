@@ -1,8 +1,8 @@
-// hierarchy is Bevy's `examples/ecs/hierarchy.rs`, adapted to print the
-// hierarchy instead of drawing sprites.
-import volery.app
-import volery.ecs
-import volery.transform
+// hierarchy: Bevy's `examples/ecs/hierarchy.rs`, adapted to print the hierarchy
+// instead of drawing sprites.
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.transform
 
 struct Label {
 	s string

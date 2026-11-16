@@ -1,24 +1,24 @@
-// Bounded standalone renderer probe. No material plugin is installed.
-// VOLERY_GIZMOS_3D=1 chooses the 3D camera; VOLERY_PROBE_HDR=1 / MSAA=4
-// exercise canonical target specialization. Run shader generation first.
+// instanced_gizmos: lines and shapes drawn as gizmos, with no material plugin.
+// VOLERY_GIZMOS_3D=1 uses a 3D camera; VOLERY_PROBE_HDR=1 and
+// VOLERY_PROBE_MSAA=4 change the target.
 module main
 
 import os
 import volery
-import volery.app
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.gizmos
-import volery.gizmos_render
-import volery.image
-import volery.input
-import volery.math
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.gizmos
+import volery.pkg.gizmos_render
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 struct DrawLines {
 mut:

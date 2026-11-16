@@ -1,9 +1,9 @@
-// custom_asset is Bevy's `examples/asset/custom_asset.rs`, adapted to run
+// custom_asset: Bevy's `examples/asset/custom_asset.rs`, adapted to run
 // headless: a RON-based custom asset with a custom loader.
-import volery.app
-import volery.asset
-import volery.ecs
-import volery.reflect
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.ecs
+import volery.pkg.reflect
 
 struct CustomAsset {
 	value int

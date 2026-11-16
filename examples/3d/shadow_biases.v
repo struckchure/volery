@@ -1,27 +1,25 @@
-// Bounded native canonical occluder/receiver readback. Build engine shaders first.
-// VOLERY_SHADOW_KIND=0|1|2 selects directional/point/spot.
-// VOLERY_SHADOW_FILTER=0|1 selects hardware2x2/Gaussian PCF.
-// VOLERY_SHADOW_CASCADES=1..4 checks directional cascade transitions.
-// VOLERY_SHADOW_CONTROL=no_caster|no_receiver|mask checks participation rules.
+// shadow_biases: an occluder shadowing a receiver, read back and checked.
+// VOLERY_SHADOW_KIND, _FILTER, _CASCADES and _CONTROL pick the light and case
+// (examples/README.md).
 import math as stdmath
 import os
 import strconv
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.ecs
-import volery.image
-import volery.input
-import volery.light
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.light
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.transform
+import volery.pkg.window
 
 fn shadow_quad(half f32, z f32, x f32) mesh.Mesh {
 	mut m := mesh.Mesh{}

@@ -1,8 +1,8 @@
-// sub_states is Bevy's `examples/state/sub_states.rs`, adapted: `IsPaused`
+// sub_states (Bevy's `examples/state/sub_states.rs`, adapted): `IsPaused`
 // exists only while `AppState` is in-game.
-import volery.app
-import volery.ecs
-import volery.state
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.state
 
 enum AppState {
 	menu

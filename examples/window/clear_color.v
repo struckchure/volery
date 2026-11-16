@@ -1,22 +1,18 @@
-// clear_color is Bevy's `examples/window/clear_color.rs`: the window is
-// cleared to a custom colour, and pressing Space changes it.
-//
-// Not in Bevy: it logs the change and runs a scripted Space press, then
-// exits, so it can be checked headless. Run it with `VOLERY_INTERACTIVE=1`
-// to see the window and press Space yourself.
+// clear_color (Bevy's `examples/window/clear_color.rs`): the window is cleared
+// to a custom colour, and pressing Space changes it.
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.color.palettes.css
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.render
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.color.palettes.css
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('clear_color')
 

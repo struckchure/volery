@@ -1,8 +1,8 @@
-// removal_detection is Bevy's `examples/ecs/removal_detection.rs`,
-// adapted: a component is removed in one frame and the removal is seen
-// by `RemovedComponents` in the next.
-import volery.app
-import volery.ecs
+// removal_detection (Bevy's `examples/ecs/removal_detection.rs`, adapted): a
+// component is removed in one frame and the removal is seen by
+// `RemovedComponents` in the next.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct MyComponent {}
 

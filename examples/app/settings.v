@@ -1,10 +1,10 @@
-// settings is Bevy's `examples/app/settings.rs`, headless: a counter kept
-// in a settings group, saved with a deferred save, printed instead of
-// drawn. The file goes to a temporary directory.
+// settings (Bevy's `examples/app/settings.rs`, headless): a counter kept in a
+// settings group, saved with a deferred save, printed instead of drawn. The
+// file goes to a temporary directory.
 import os
-import volery.app
-import volery.ecs
-import volery.settings
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.settings
 
 struct Counter {
 pub mut:

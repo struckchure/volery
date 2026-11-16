@@ -1,12 +1,12 @@
 # Module map
 
-Settles decision D4. One V module per Bevy crate, named after the crate without `bevy_`, imported as `volery.<name>`. A module directory is created by the phase that first needs it.
+Settles decision D4. One V module per Bevy crate, named after the crate without `bevy_`, in `pkg/<name>` and imported as `volery.pkg.<name>` (since 2026-11-15; before that the directories were at the repository root and imported as `volery.<name>`). C bindings are in `internal/<lib>` (`volery.internal.<lib>`), the C libraries in `vendor/`. A module directory is created by the phase that first needs it.
 
 ## Layout rules
 
 - The repository root is the `volery` module root. There is **no `v.mod` at the root**: with one, every plain `import` inside the repo resolves against the repo first, so Volery's `math`, `time`, `log`, `image` and `clipboard` would hide vlib's modules of the same name (verified on V 0.5.2 `fe88363`). `tools/check.vsh` fails if a root `v.mod` appears.
 - Without a `v.mod`, V finds `volery.*` modules through the directory name, so **the repository must be checked out in a directory named `volery`** (GitHub Actions does this by default). User projects outside the repo reach it through `VMODULES` or `~/.vmodules/volery`.
-- Inside Volery and in user code, `import math` means vlib and `import volery.math` means Volery. A file that needs both aliases the vlib one: `import math as stdmath`.
+- Inside Volery and in user code, `import math` means vlib and `import volery.pkg.math` means Volery. A file that needs both aliases the vlib one: `import math as stdmath`.
 - V has no re-exports, so there is no prelude. Users import the modules they use. The root module `volery` (`volery.v`) holds only the plugin groups.
 
 ## Modules by phase
@@ -27,7 +27,7 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | 13 | `dev_tools` (the rest; `ci_testing` is Phase 5), `remote` |
 | 14 | `solari` |
 
-`tasks/` holds both the `volery.tasks` module (V files) and the plan and todo files AGENTS.md puts there (Markdown); V ignores the Markdown. Bevy's `TaskPoolPlugin` lives in `volery.app` (`app/task_pool_plugin.v`), as in `bevy_app`: `ecs` imports `tasks` for the executor, so `tasks` cannot import `app`.
+The `volery.pkg.tasks` module is `pkg/tasks/`; the plan and todo files AGENTS.md asks for stay in the root `tasks/`. Bevy's `TaskPoolPlugin` lives in `volery.pkg.app` (`pkg/app/task_pool_plugin.v`), as in `bevy_app`: `ecs` imports `tasks` for the executor, so `tasks` cannot import `app`.
 
 ## Bevy crates that do not map one to one
 
@@ -53,55 +53,56 @@ If T12 adopts `vlang/sdl`, whose module is also named `sdl`, T12 checks that our
 
 | Module | Holds |
 |---|---|
-| `volery.math.libm` | f32 and f64 transcendentals, sqrt and fma (hardware instructions where measured faster, T5a) |
-| `volery.math.ops` | Bevy's `ops` |
-| `volery.math.camera` | glam's `camera` / `dcamera` |
-| `volery.math.proj`, `volery.math.dproj` | Bevy's `proj` / `dproj` |
-| `volery.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
+| `volery.pkg.math.libm` | f32 and f64 transcendentals, sqrt and fma (hardware instructions where measured faster, T5a) |
+| `volery.pkg.math.ops` | Bevy's `ops` |
+| `volery.pkg.math.camera` | glam's `camera` / `dcamera` |
+| `volery.pkg.math.proj`, `volery.pkg.math.dproj` | Bevy's `proj` / `dproj` |
+| `volery.pkg.color.palettes.basic`, `.css`, `.tailwind` | Bevy's named colours |
 
 ## Submodules (Phase 2)
 
 | Module | Holds |
 |---|---|
-| `volery.log.plugin` | `LogPlugin`. `volery.log` cannot import `volery.app` (`app` imports `ecs`, which logs through `log`) |
-| `volery.internal` | Bevy's `bevy_internal`: `MinimalPlugins` and `DefaultPlugins`, which the root module wraps |
+| `volery.pkg.log.plugin` | `LogPlugin`. `volery.pkg.log` cannot import `volery.pkg.app` (`app` imports `ecs`, which logs through `log`) |
+| `volery.pkg.internal` | Bevy's `bevy_internal`: `MinimalPlugins` and `DefaultPlugins`, which the root module wraps |
 
-`TimePlugin` stays in `volery.time`, as in Bevy: `time` imports `app` and `ecs`, and neither imports `time`. The plugin groups are built in `volery.internal`, not in the root's `volery.v`: V gives a dotted import such as `volery.time` the identity of its last part (`time`) when a plain `import time` made beside the importing file would find the same directory. From the repository root `time/` is beside `volery.v`, so there `volery.time` would collide with vlib's `time` and programs would fail to compile. **Rule:** files at the repository root never import `volery.time`, `volery.log` or `volery.math`.
+`TimePlugin` stays in `volery.pkg.time`, as in Bevy: `time` imports `app` and `ecs`, and neither imports `time`. The plugin groups are built in `volery.pkg.internal`, not in the root's `volery.v`: V gives a dotted import such as `volery.pkg.time` the identity of its last part (`time`) when a plain `import time` made beside the importing file would find the same directory. From the repository root `time/` is beside `volery.v`, so there `volery.pkg.time` would collide with vlib's `time` and programs would fail to compile. **Rule:** files at the repository root never import `volery.pkg.time`, `volery.pkg.log` or `volery.pkg.math`.
 
 Each Phase 1 module has a `README.md` with its parity notes and divergences: [`math`](../math/README.md) (and [`libm`](../math/libm/README.md)), [`shape`](../shape/README.md), [`curve`](../curve/README.md), [`color`](../color/README.md), [`log`](../log/README.md), [`time`](../time/README.md), [`platform`](../platform/README.md), [`utils`](../utils/README.md).
 
 ## C binding allowlist
 
-Raw C bindings live in `volery.sys.<lib>` (or, for an adopted third-party V binding, under its own module name). Only the listed modules may import them (roadmap Principle 4). `tools/check.vsh` reads the table below and fails on any other importer; `spikes/` and `testdata/` directories are exempt. An importer listed as `render` also covers its submodules (`render.*`).
+Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or, for an adopted third-party V binding, under its own module name). The C libraries themselves are in `vendor/`: git submodules, plus downloaded or built binaries in the git-ignored `vendor/bin/` ([vendor/README.md](../vendor/README.md)). For the MVP, binding an existing C library is preferred over writing it in V when that is faster. Only the listed modules may import them (roadmap Principle 4). `tools/check.vsh` reads the table below and fails on any other importer; `spikes/` and `testdata/` directories are exempt. An importer listed as `render` also covers its submodules (`render.*`).
 
 <!-- allowlist:start -->
 | Import path | Allowed importers |
 |---|---|
-| `volery.sys.sokol_gfx` | `render` |
-| `volery.sys.sdl3` | `sdl`, `audio` |
+| `volery.internal.sokol_gfx` | `render` |
+| `volery.internal.sdl3` | `sdl`, `audio` |
+| `volery.internal.wuffs` | `image` |
 <!-- allowlist:end -->
 
 ## Submodules and notes (Phase 3)
 
 | Module | Holds |
 |---|---|
-| `volery.tasks` | D12 task pools (`tasks/` also holds the plan files) |
-| `volery.state` | `bevy_state` |
-| `volery.transform` | `bevy_transform` |
-| `volery.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`) |
+| `volery.pkg.tasks` | D12 task pools (`tasks/` also holds the plan files) |
+| `volery.pkg.state` | `bevy_state` |
+| `volery.pkg.transform` | `bevy_transform` |
+| `volery.pkg.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`) |
 
 Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.
 
-`volery.image.codecs` wraps vlib's pure-V decoders: `volery.image` cannot import vlib's `image` modules (same module name).
+`volery.pkg.image` decodes PNG, JPEG, BMP, TGA and QOI through `volery.internal.wuffs` (Wuffs, C; until 2026-11-15 vlib's pure-V decoders through `image.codecs`).
 
 ## Phase 4 notes
 
 | Module | Holds |
 |---|---|
-| `volery.reflect` | registry, `Value` (RON data model), conversion, paths |
-| `volery.asset` | `Assets`, handles, `AssetServer`, loaders |
-| `volery.image` (+ `image.codecs`) | `Image`, loader, decoders |
-| `volery.world_serialization` | `DynamicWorld`, scene loader and spawner |
-| `volery.settings` | settings groups in TOML |
+| `volery.pkg.reflect` | registry, `Value` (RON data model), conversion, paths |
+| `volery.pkg.asset` | `Assets`, handles, `AssetServer`, loaders |
+| `volery.pkg.image` | `Image`, loader, decoders (Wuffs for PNG, JPEG, BMP, TGA, QOI) |
+| `volery.pkg.world_serialization` | `DynamicWorld`, scene loader and spawner |
+| `volery.pkg.settings` | settings groups in TOML |
 
 `ecs` imports `reflect` (the bridge in `ecs/reflect_bridge.v`). Example assets live in `assets/` at the repository root (Bevy's layout); `AssetPlugin` resolves `assets` against the working directory or `VOLERY_ASSET_ROOT`.

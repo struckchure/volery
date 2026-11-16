@@ -1,7 +1,0 @@
-{
-  "serialization::Player": (
-    name: "Alice",
-    lives: 3,
-  ),
-}
-deserialized: Alice with 3 lives

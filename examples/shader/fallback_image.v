@@ -1,36 +1,22 @@
-// fallback_image is Bevy's `examples/shader/fallback_image.rs`: it tests
-// that `FallbackImage` covers every texture dimension. The material's
-// image handles are all none, so each texture binding gets the fallback
-// image of its dimension. The test material shades nothing: the window
-// shows only the clear colour, and the example passes if the images are
-// created and bound without a panic or a sokol validation error.
-//
-// Not in Bevy: sokol has no 1D textures and no cube arrays (D14), so the
-// 1D binding is a 2D image of height 1 and the cube array a 2D array.
-// Textures and samplers are numbered per sokol slot kind (sokol has 12
-// sampler slots, so Bevy's interleaved bindings 0-11 do not fit the
-// material's six sampler slots). The shader samples every texture before
-// discarding (assets/shaders/fallback_image_test.glsl), so reflection keeps
-// the bindings. The compiled variants come from `volery.assets.shaders.gen`
-// (built by tools/shaders.vsh), and the example exits after a few frames
-// unless run with `VOLERY_INTERACTIVE=1`.
+// fallback_image (Bevy's `examples/shader/fallback_image.rs`): it tests that
+// `FallbackImage` covers every texture dimension.
 import volery
-import volery.app
-import volery.asset
+import volery.pkg.app
+import volery.pkg.asset
 import volery.assets.shaders.gen
-import volery.camera
-import volery.dev_tools.ci_testing
-import volery.ecs
-import volery.image
-import volery.input
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shape
-import volery.transform
-import volery.window
+import volery.pkg.camera
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shape
+import volery.pkg.transform
+import volery.pkg.window
 
 // FallbackTestMaterial has an image of every dimension, all none.
 @[volery.pbr.Material(fragment: 'shaders/fallback_image_test.glsl')]
@@ -56,7 +42,7 @@ fn main() {
 	// Two chains: one longer chain of generic calls exhausts the pinned V's
 	// memory (spikes/v_capabilities).
 	a.add_plugins(render.ShaderVariantsPlugin{
-		variants: gen.variants()
+		table: gen.table()
 	})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{

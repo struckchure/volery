@@ -1,28 +1,27 @@
-// Phase 6 T2: two actual Material2d key/specialization variants. Every checker
-// cell is checked numerically from its mesh UV, alongside the plain variant.
-// VOLERY_PROBE_NO_VSYNC=1 explicitly opts into immediate presentation.
+// mesh2d: 2D meshes drawn with two variants of one `Material2d`; every checker
+// cell's colour is checked from its UVs.
 import os
 import volery
-import volery.app
-import volery.asset
-import volery.camera
-import volery.color
-import volery.dev_tools.ci_testing
-import volery.dev_tools.mesh2d_probe
-import volery.ecs
-import volery.image
-import volery.input
-import volery.material
-import volery.math
-import volery.mesh
-import volery.pbr
-import volery.render
-import volery.sdl
-import volery.shader
-import volery.shape
-import volery.sprite_render
-import volery.transform
-import volery.window
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.camera
+import volery.pkg.color
+import volery.pkg.dev_tools.ci_testing
+import volery.pkg.dev_tools.mesh2d_probe
+import volery.pkg.ecs
+import volery.pkg.image
+import volery.pkg.input
+import volery.pkg.material
+import volery.pkg.math
+import volery.pkg.mesh
+import volery.pkg.pbr
+import volery.pkg.render
+import volery.pkg.sdl
+import volery.pkg.shader
+import volery.pkg.shape
+import volery.pkg.sprite_render
+import volery.pkg.transform
+import volery.pkg.window
 
 const capture_path = 'build/mesh2d-probe/mesh2d.png'
 

@@ -1,5 +1,0 @@
-INFO mouse_input_events: MouseMotion { delta: Vec2(4.0, 2.0) }
-INFO mouse_input_events: CursorMoved { window: 32v0, position: Vec2(100.0, 80.0), delta: None }
-INFO mouse_input_events: MouseButtonInput { button: Right, state: Pressed, window: 32v0 }
-INFO mouse_input_events: MouseButtonInput { button: Right, state: Released, window: 32v0 }
-INFO mouse_input_events: MouseWheel { unit: Line, x: 0.0, y: -2.0, window: 32v0 }

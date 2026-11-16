@@ -1,7 +1,7 @@
-// component_hooks is Bevy's `examples/ecs/component_hooks.rs`, adapted:
+// component_hooks (Bevy's `examples/ecs/component_hooks.rs`, adapted):
 // `MyComponent` keeps an index of entities by key through its hooks.
-import volery.app
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct MyComponent {
 	key int

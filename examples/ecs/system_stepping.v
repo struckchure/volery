@@ -1,7 +1,7 @@
-// system_stepping is Bevy's `examples/ecs/system_stepping.rs`, adapted to
-// a scripted sequence of step and continue actions.
-import volery.app
-import volery.ecs
+// system_stepping: Bevy's `examples/ecs/system_stepping.rs`, adapted to a
+// scripted sequence of step and continue actions.
+import volery.pkg.app
+import volery.pkg.ecs
 
 struct UpdateOne {}
 

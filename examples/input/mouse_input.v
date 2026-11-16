@@ -1,16 +1,13 @@
-// mouse_input is Bevy's `examples/input/mouse_input.rs`: prints mouse
-// button state, accumulated motion and scrolling.
-//
-// Not in Bevy: it runs a scripted input and exits, so its output can be
-// checked headless. Run it with `VOLERY_INTERACTIVE=1` to use real devices.
+// mouse_input (Bevy's `examples/input/mouse_input.rs`): prints mouse button
+// state, accumulated motion and scrolling.
 import volery
-import volery.app
-import volery.ecs
-import volery.input
-import volery.log as vlog
-import volery.math
-import volery.sdl
-import volery.window
+import volery.pkg.app
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.log as vlog
+import volery.pkg.math
+import volery.pkg.sdl
+import volery.pkg.window
 
 const log = vlog.target('mouse_input')
 

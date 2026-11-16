@@ -1,12 +1,11 @@
-// hot_asset_reloading is Bevy's `examples/asset/hot_asset_reloading.rs`,
-// headless: a text asset is loaded with the watcher on; the example edits
-// the file and prints the reloaded text. Also build with `v -live` to
-// reload `@[live]` system code (V's built-in hot reload).
+// hot_asset_reloading (Bevy's `examples/asset/hot_asset_reloading.rs`,
+// headless): loads a text asset with the file watcher on, edits the file and
+// prints the reloaded text.
 import os
 import time
-import volery.app
-import volery.asset
-import volery.ecs
+import volery.pkg.app
+import volery.pkg.asset
+import volery.pkg.ecs
 
 struct Text {
 	text string

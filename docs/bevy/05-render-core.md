@@ -10,7 +10,7 @@
 1. **Rendering in 0.20 is retained and incremental, not rebuilt each frame.** Bins persist between frames (`render_phase/mod.rs:109`, `cached_entity_bin_keys`). Sorted phases have `add_retained` and `add_transient` (`render_phase/mod.rs:1923,1930`). Only entities listed in `DirtySpecializations` are re-specialised and re-queued (`bevy_render/src/camera.rs:838`). Volery's render core should be retained from the start. Adding it later would mean rewriting the core.
 2. **The render graph is now a set of schedules.** `render_system` runs the `RenderGraph` schedule (`renderer/mod.rs:48,82`). Its `camera_driver` system runs each camera's schedule (`Core3d` or `Core2d`, from `CameraRenderGraph`) in `SortedCameras` order (`bevy_core_pipeline/src/schedule.rs:136`). Pass "nodes" are ordinary systems that take `ViewQuery` and `RenderContext` parameters. This maps directly onto a V ECS.
 3. **All shaders are WESL.** naga_oil and GLSL are gone (`_release-content/migration-guides/shaders_use_wesl.md`). The tree has 163 `.wesl` files, 0 `.wgsl` files and about 1138 `@if`. Boolean defs become conditional-compilation flags. `Int`/`UInt` defs become constants in a virtual `constants` module (`bevy_shader/src/shader_cache.rs:256-279,485`). D5's plan of "GLSL 450 + WESL-style imports" therefore no longer mirrors Bevy's source language.
-4. **V's bundled sokol is too old for Bevy's render core.** `thirdparty/sokol/sokol_gfx.h` was last synced to upstream `c0e0563` on 2024-08-01, then patched by V. It has no compute, no storage images, no views, no `sg_draw_ex` (base vertex and base instance) and no buffer-to-buffer copy. It still has `sg_attachments` and per-stage `vs`/`fs` bindings. See §8.1. Indirect draws are not in upstream either, as far as its CHANGELOG shows.
+4. **V's bundled sokol is too old for Bevy's render core.** `vendor/sokol/sokol_gfx.h` was last synced to upstream `c0e0563` on 2024-08-01, then patched by V. It has no compute, no storage images, no views, no `sg_draw_ex` (base vertex and base instance) and no buffer-to-buffer copy. It still has `sg_attachments` and per-stage `vs`/`fs` bindings. See §8.1. Indirect draws are not in upstream either, as far as its CHANGELOG shows.
 5. **The material encoding the spec proposes is verified in V 0.5.2.** V has typed attribute schemas (`@[attribute] struct Uniform { binding int }`, used as `@[Uniform(0)]`), readable per field with `$for a in f.attributes { $if a is Uniform {...} }`. Plain `@[uniform: 0]` now warns as "unvalidated, deprecated". Schemas cannot have default values, so every schema field must be passed (§8.3).
 
 ---
@@ -139,12 +139,12 @@ Main app (PostUpdate)                                            Render sub-app
 | `Arc<Mutex<ShaderCache>>`, `Mutex<Vec<CachedPipeline>>` for `new_pipelines` | Shared mutation across async tasks | Single-owner cache on the render thread, plus an MPSC channel from compile workers |
 | Pipelined rendering by shipping the `SubApp` across a channel | Ownership transfer of `World` between threads | V can share pointers. Keep the extract barrier, but invert the threads (§2.6) |
 | `MainWorld` swap via `mem::replace` in `extract` (`bevy_extract/src/extract_plugin.rs:136-147`) | A system needs `&World` (main) while holding `&mut World` (render). The borrow checker forces the "world as a resource" trick | Extract systems get `main &World` as a parameter directly. No swap and no scratch world. The scheduler makes main-world access read-only for the duration of extract |
-| `Deref`/`DerefMut` newtypes over `wgpu::*` | Ergonomic wrappers | Opaque handle structs over `sg_*` ids (`u32`), owned only by `volery.render` |
+| `Deref`/`DerefMut` newtypes over `wgpu::*` | Ergonomic wrappers | Opaque handle structs over `sg_*` ids (`u32`), owned only by `volery.pkg.render` |
 | `Drop` frees GPU resources (`wgpu` RAII) | RAII | Explicit `destroy()` in `unload_asset` and resource cleanup systems. `TextureCache` already sweeps by frame age, so keep that pattern for transient resources |
 
 ### 2.5 wgpu → sokol_gfx mapping
 
-"vlib" means V 0.5.2's `thirdparty/sokol/sokol_gfx.h`. "upstream" means floooh/sokol `master`, based on its `CHANGELOG.md` as fetched on 2026-11-08.
+"vlib" means V 0.5.2's `vendor/sokol/sokol_gfx.h`. "upstream" means floooh/sokol `master`, based on its `CHANGELOG.md` as fetched on 2026-11-08.
 
 | wgpu / Bevy concept | sokol equivalent | Gap / workaround |
 |---|---|---|
@@ -363,7 +363,7 @@ Main app (PostUpdate)                                            Render sub-app
 3. **Hot paths.** `ViewFrustum` half-space tests, used by culling.
 4. **Rust-shaped.** Trait-per-capability (`Bounded3d`, `Measured3d`) over each primitive → V interfaces satisfied implicitly, or plain functions per type. Sum type `Primitive3d` for dynamic use.
 5. **sokol.** None.
-6. **V-way.** Keep it in `volery.math` or a separate `volery.shape` (D4). Plain structs, no heap.
+6. **V-way.** Keep it in `volery.pkg.math` or a separate `volery.pkg.shape` (D4). Plain structs, no heap.
 7. **Tests.** `bounding/*`, `raycast2d/3d`, `polygon`, `sampling` tests. Run `math/render_primitives` and `math/custom_primitives` as visual checks.
 
 ---
@@ -373,7 +373,7 @@ Main app (PostUpdate)                                            Render sub-app
 ### 10.1 D3 — vlib sokol vs vendored upstream
 
 **Evidence (vlib).**
-- `thirdparty/sokol/sokol_gfx.h` has 19 931 lines. `git log` in `/Users/mohammed/v` shows the last upstream sync as `ef0457d6e3 2024-08-01 "sokol: update to match upstream at c0e0563"`. Later commits are V-local: GL error printing (2025-06), multiwindow (2026-08-25), and Skia/gg work (2026-11-06).
+- `vendor/sokol/sokol_gfx.h` has 19 931 lines. `git log` in `/Users/mohammed/v` shows the last upstream sync as `ef0457d6e3 2024-08-01 "sokol: update to match upstream at c0e0563"`. Later commits are V-local: GL error printing (2025-06), multiwindow (2026-08-25), and Skia/gg work (2026-11-06).
 - API generation markers:
   - `SG_NUM_SHADER_STAGES = 2` with `SG_SHADERSTAGE_VS/FS` (`:1643,2070`);
   - `sg_bindings { vertex_buffers[8], vertex_buffer_offsets[8], index_buffer, vs, fs }` (`:2736-2745`);
@@ -404,7 +404,7 @@ No indirect-draw entry was found anywhere in the CHANGELOG **(unverified against
 
 **Implication.** Every Phase 11 item (GPU preprocessing, mip generation, OIT, occlusion culling, bloom mips) and much of Phase 7 (mip-chain render targets, depth-only views) need upstream. Even Phase 5 benefits: `sg_draw_ex` lets batching match Bevy's `first_instance` model, and the cleaned-up bindings fit a flat slot model.
 
-**Recommendation.** **Vendor upstream** sokol_gfx under `volery/render/thirdparty`. Write Volery's own thin C bindings (`fn C.sg_*`) inside `volery.render` only. Pin a matching sokol-shdc. Port the V readback patch (`sg_v_read_image`/`sg_v_flush`, about 100 lines per backend) for the screenshot CI harness.
+**Recommendation.** **Vendor upstream** sokol_gfx under `volery/render/thirdparty`. Write Volery's own thin C bindings (`fn C.sg_*`) inside `volery.pkg.render` only. Pin a matching sokol-shdc. Port the V readback patch (`sg_v_read_image`/`sg_v_flush`, about 100 lines per backend) for the screenshot CI harness.
 
 **Risks.**
 - A program that imports both `gg`/`vlib/sokol` and Volery will link two `sg_*` symbol sets. Prefix the vendored copy through `SOKOL_API_DECL` macro renaming, or forbid importing `gg` **(unverified: symbol clash not tested)**.
@@ -469,7 +469,7 @@ struct CustomMaterial {
 | Foundation table: compute, storage images, views "Use directly" | True upstream only. vlib lacks all three (§10.1) | D3 → vendor upstream |
 | Indirect draws "Not confirmed" | Upstream CHANGELOG has none (unverified in header). Bevy's default `GpuPreprocessingMode::Culling` needs them | Keep in gap register. Plan for `PreprocessingOnly` |
 | "Multiple cameras per window" | Also needs `CameraOutputMode::Write{blend_state}`, a shared main texture per target, and compositing-space resolution (`view/composition.rs`) | Add to Phase 5 camera scope |
-| Crate map has no `bevy_shape` | New crate split from `bevy_math` | Add a row (`volery.shape` or inside `volery.math`, D4) |
+| Crate map has no `bevy_shape` | New crate split from `bevy_math` | Add a row (`volery.pkg.shape` or inside `volery.pkg.math`, D4) |
 | Crate map has no `bevy_extract` | Generic extraction crate (`extract-extract.md`) | Add a row (pure V, Low risk) |
 | Roadmap Phase 5 acceptance "`3d/3d_shapes` with an unlit material" | `3d_shapes` uses `StandardMaterial` + `PointLight` | Use `shader/shader_material` or `3d/vertex_colors`-style unlit for Phase 5. Run `3d_shapes` in Phase 7 |
 | Roadmap "`camera/` multi-camera and render-to-texture examples" | Those live in `3d/` (`split_screen`, `render_to_texture`, `camera_sub_view`, `two_passes`); `camera/` holds controllers and projections | Fix names |
