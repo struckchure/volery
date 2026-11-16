@@ -163,21 +163,22 @@ mut:
 @[heap]
 pub struct Store[A] {
 mut:
-	entries            []Entry[A]
-	by_uuid            map[string]A
-	allocator          &IndexAllocator = &IndexAllocator{}
-	queued             []AssetEvent[A]
-	count              int
-	uuid_revisions     map[string]u64
-	pins               map[string]&AssetReferences
-	dependency_server  &ServerState = unsafe { nil }
-	dependencies       map[string][]ecs.ComponentClaim
-	dirty_dependencies map[string]AssetId[A]
-	cache_identity     u64 = next_asset_store_id()
-	next_revision      u64
-	candidates         map[string]AssetId[A]
-	lifetime_frame     u64
-	source_available   bool = true
+	entries             []Entry[A]
+	by_uuid             map[string]A
+	allocator           &IndexAllocator = &IndexAllocator{}
+	queued              []AssetEvent[A]
+	count               int
+	uuid_revisions      map[string]u64
+	pins                map[string]&AssetReferences
+	dependency_server   &ServerState = unsafe { nil }
+	dependencies        map[string][]ecs.ComponentClaim
+	loader_dependencies map[string]LoaderDependencies
+	dirty_dependencies  map[string]AssetId[A]
+	cache_identity      u64 = next_asset_store_id()
+	next_revision       u64
+	candidates          map[string]AssetId[A]
+	lifetime_frame      u64
+	source_available    bool = true
 }
 
 // add stores a new asset and returns its handle.
@@ -212,6 +213,7 @@ fn (mut s Store[A]) insert_at(i AssetIndex, value A) {
 	id := AssetId[A]{
 		index: i
 	}
+	s.release_loader_dependencies(id)
 	s.track(id)
 	s.update_dependencies(id, &value)
 	if existed {
@@ -232,6 +234,7 @@ pub fn (mut s Store[A]) insert(id AssetId[A], value A) {
 		if !existed {
 			s.count++
 		}
+		s.release_loader_dependencies(id)
 		s.track(id)
 		s.update_dependencies(id, &value)
 		s.queued << AssetEvent[A]{if existed { .modified } else { .added }, id}

@@ -100,17 +100,23 @@ model. Acceptance requires:
 - For SimpleTexture, official gradient identity, exact texture-use ownership
   and four predicted interior gradient patches, not a generic textured quad.
 
-**Known integration blocker:** the inherited constant-only Standard adapter
-rejects all textures. SimpleTexture cannot pass until the full canonical
-base-color texture path is integrated. Do not strip the texture, change the
-material to unlit, or remove its gradient assertions. Triangle remains a
-separate untextured loaded-scene probe.
+The constant-only Standard adapter that once rejected all textures has been
+replaced by the full canonical base-color texture path; SimpleTexture now
+passes natively with its gradient assertions intact.
 
 ## Validation record
 
-Initial worker scope was new example and documentation files only. Compiler,
-test, shader-build and native jobs were forbidden while I4 held the sole slot.
-Only formatting and static source/API inspection were performed. Run the
-commands above after merging the canonical environment/linear-target changes,
-then the repository-wide `v run tools/check.vsh`. No native pass is claimed by
-the existence of these files or the `*_PASS` strings they print only on success.
+2026-11-16, macOS M4, Metal, patched compiler (`-nocache`), bounded runs with
+the `tools/screenshots.vsh` environment. All exited 0 and printed their
+`*_PASS` line; captures were inspected independently:
+
+- `load_gltf` with `VOLERY_GLTF_FIXTURE=Triangle` and `=SimpleTexture`
+  (fixture hashes verified against `assets/fixtures/khronos/README`).
+- `testbed/3d`: both white furnaces, 539,856 pixels exactly (188,188,188).
+- `free_camera_controller`, `pan_orbit_camera_cad` (bounded; interactive
+  input not exercised by a human).
+- `physical_material` (9 cases) and `material_features` (14 cases).
+- `tonemapping` (10 modes x MSAA off/4, LUTs, grading/camera exposure, bloom,
+  FXAA), `render_to_texture`, `render_window_reopen`.
+
+GL and D3D11 were not run.

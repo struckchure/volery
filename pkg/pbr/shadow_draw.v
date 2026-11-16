@@ -307,8 +307,9 @@ fn (st &ShadowState) draw_layer(mut pass render.TrackedRenderPass, plan &ShadowP
 			continue
 		}
 		gpu := meshes.get_by_key(draw.mesh.mesh_key) or { continue }
+		// Bevy's SetItemPipeline: an item whose pipeline is not ready is skipped.
 		if !pass.set_cached_pipeline(render.pipeline_cache(), draw.pipeline) {
-			return error('shadow: depth pipeline not ready')
+			continue
 		}
 		mut texture := fallback.d2.view
 		mut sampler := fallback.sampler.handle

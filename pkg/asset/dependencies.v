@@ -109,6 +109,10 @@ fn bind_store[A](mut server ServerState, target &Store[A]) {
 			mut store := unsafe { &Store[A](store_ptr) }
 			store.insert_at(index, unsafe { *&A(value) })
 		}
+		own_dependencies:     fn [store_ptr] [A](index AssetIndex, ids []UntypedAssetId) {
+			mut store := unsafe { &Store[A](store_ptr) }
+			store.set_loader_dependencies(AssetId[A]{ index: index }, ids)
+		}
 		retain:               fn [store_ptr] [A](id UntypedAssetId) ?ecs.ComponentClaim {
 			mut assets := Assets[A]{ store: unsafe { &Store[A](store_ptr) } }
 			owner := assets.retain_claim(Handle[A]{ id: AssetId[A]{ index: id.index, uuid: id.uuid } }, false) or { return none }
@@ -127,12 +131,16 @@ fn bind_store[A](mut server ServerState, target &Store[A]) {
 				if value := store.get(id) {
 					store.update_dependencies(id, value)
 				}
+				if dependencies := store.loader_dependencies[ownership_key(id)] {
+					store.set_loader_dependencies(id, dependencies.ids)
+				}
 			}
 		}
 		detach_dependencies:  fn [store_ptr] [A]() {
 			mut store := unsafe { &Store[A](store_ptr) }
 			for id in store.ids() {
 				store.release_dependencies(id)
+				store.release_loader_dependencies(id)
 			}
 			store.dependency_server = unsafe { nil }
 			mut allocator := store.allocator
@@ -190,6 +198,12 @@ fn bind_store[A](mut server ServerState, target &Store[A]) {
 			for id in store.ids() {
 				value := store.get(id) or { continue }
 				for dependency in dependency_ids(value) {
+					key := server.dependency_key(dependency)
+					if key != '' {
+						keys << key
+					}
+				}
+				for dependency in store.loader_dependencies[ownership_key(id)].ids {
 					key := server.dependency_key(dependency)
 					if key != '' {
 						keys << key

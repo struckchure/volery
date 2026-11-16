@@ -25,6 +25,12 @@ import volery.pkg.window
 
 const capture_path = 'build/environment-layers.png'
 const hdr_radiance = f32(4)
+// low_mip_roughness puts the receiver's LOD (pr * max_mip, max_mip = 1) between
+// the two authored mips at an exact multiple of 1/64 (and 1/256): Apple GPUs
+// truncate the trilinear LOD fraction to 1/64 (0.089 sampled as 5/64), so an
+// off-grid LOD would not match the exact CPU oracle. It stays above the 0.089
+// roughness clamp.
+const low_mip_roughness = f32(0.125)
 
 fn main() {
 	run_probe() or {
@@ -149,7 +155,7 @@ fn run_probe() ! {
 				handle: materials.add(pbr.StandardMaterial{
 					base_color:           color.linear_rgb(1, 1, 1)
 					metallic:             1
-					perceptual_roughness: if index == 6 { f32(0.089) } else { f32(1) }
+					perceptual_roughness: if index == 6 { low_mip_roughness } else { f32(1) }
 				})
 			})!
 		}
@@ -225,7 +231,7 @@ fn verify_capture(captured &image.Image) ! {
 	// archived single-scatter weight is exactly sa.x+sa.y; no ambient/direct/MS.
 	// Two authored mips imply textureLod = pr*1, with linear mip filtering.
 	for cell in [6, 7] {
-		pr := if cell == 6 { f32(0.089) } else { f32(1) }
+		pr := if cell == 6 { low_mip_roughness } else { f32(1) }
 		sa := pbr.lighting_f_ab(pr, 1)
 		radiance := math.Vec3{hdr_radiance * (1 - pr), 0, hdr_radiance * pr}
 		verify_patch(captured, cell, radiance.mul_scalar((sa.x + sa.y) * exposure),

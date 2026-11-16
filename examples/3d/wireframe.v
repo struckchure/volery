@@ -90,34 +90,35 @@ fn (mut s Setup) run() ! {
 	s.commands.spawn(camera.Camera3d{}).insert(render.Tonemapping.none)
 }
 
+// Capture is exclusive (WorldAccess alone): it removes components and
+// spawns screenshots directly on the world.
 struct Capture {
 mut:
-	world    ecs.WorldAccess
-	commands ecs.Commands
-	probe    ecs.Res[Probe]
-	frames   ecs.Res[app.FrameCount]
-	exit     ecs.MessageWriter[app.AppExit]
+	world ecs.WorldAccess
 }
 
 fn (mut s Capture) run() ! {
-	frame := s.frames.get().count
+	mut w := s.world.get_mut()
+	frames := w.get_resource[app.FrameCount]() or { return error('frame counter missing') }
+	frame := frames.count
+	probe := w.get_resource[Probe]() or { return error('probe state missing') }
+	source := probe.source
 	if frame == 8 {
-		assert s.world.get().get[pbr.MeshMaterial3d[FillMaterial]](s.probe.get().source) != none
-		assert s.probe.get().source.to_bits() !in pbr.mesh_material_state().instances
-		s.commands.spawn(render.Screenshot{ path: 'build/wireframe-3d.png' })
+		assert w.get[pbr.MeshMaterial3d[FillMaterial]](source) != none
+		assert source.to_bits() !in pbr.mesh_material_state().instances
+		w.spawn(render.Screenshot{ path: 'build/wireframe-3d.png' })
 	}
 	if frame == 10 {
-		mut world := s.world.get_mut()
-		world.remove[pbr.Wireframe](s.probe.get().source)!
-		mut config := world.resource_mut[pbr.WireframeConfig]()
+		w.remove[pbr.Wireframe](source)!
+		mut config := w.resource_mut[pbr.WireframeConfig]()
 		config.get_mut().global = false
 	}
 	if frame == 16 {
-		assert s.probe.get().source.to_bits() in pbr.mesh_material_state().instances
-		assert s.world.get().get[pbr.MeshMaterial3d[FillMaterial]](s.probe.get().source) != none
-		s.commands.spawn(render.Screenshot{ path: 'build/wireframe-3d-restored.png' })
+		assert source.to_bits() in pbr.mesh_material_state().instances
+		assert w.get[pbr.MeshMaterial3d[FillMaterial]](source) != none
+		w.spawn(render.Screenshot{ path: 'build/wireframe-3d-restored.png' })
 	}
 	if frame >= 22 {
-		s.exit.write(app.AppExit.success())
+		w.write_message(app.AppExit.success())
 	}
 }

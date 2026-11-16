@@ -28,7 +28,7 @@ pub fn (l &ShaderLoader) load(bytes []u8, settings &shader.ShaderSettings, mut c
 		// Item imports are scanned as both module and item candidates;
 		// only the files that exist are dependencies.
 		ctx.read_asset_bytes(dep) or { continue }
-		ctx.load[shader.Shader](dep)
+		ctx.load_owned[shader.Shader](dep)
 		deps << dep
 	}
 	s.file_dependencies = deps

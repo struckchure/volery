@@ -13,6 +13,7 @@
 import arrays
 import os
 import runtime
+import time
 import volery.tools.toolchain
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
@@ -66,6 +67,23 @@ fn collect(dir string, mut files []string) {
 			files << path
 		}
 	}
+}
+
+fn progress(label string) time.StopWatch {
+	println('start ${label}')
+	return time.new_stopwatch()
+}
+
+fn elapsed(label string, watch time.StopWatch) {
+	println('time ${label}: ${watch.elapsed().milliseconds()} ms')
+}
+
+// timed_run adds per-directory progress to both normal and scalar test runs.
+fn timed_run(label string, args []string) bool {
+	watch := progress(label)
+	ok := run(label, args)
+	elapsed(label, watch)
+	return ok
 }
 
 // run executes `v <args>` and reports a failure under `label`.
@@ -336,14 +354,9 @@ fn check_examples_run(files []string) bool {
 // fails to link (`_ecs__World_app__MainScheduleOrder__resource`). Seen with
 // the pinned V with and without tools/compiler-patches (PATCHES.md).
 fn check_tests(files []string, have_sdl3 bool) bool {
-	mut dirs := map[string]bool{}
-	for f in files {
-		if f.ends_with('_test.v') {
-			dirs[os.dir(f)] = true
-		}
-	}
+	dirs := test_files_by_dir(files, [])
 	mut ok := true
-	for d, _ in dirs {
+	for d, tests in dirs {
 		if !have_sdl3 && needs_sdl3(d) {
 			// Printed, not silent: CI without SDL3 still runs everything else.
 			println('skip test ${rel(d)} (no SDL3)')
@@ -353,7 +366,7 @@ fn check_tests(files []string, have_sdl3 bool) bool {
 		if under(d, cc_test_dirs) {
 			args << ['-cc', 'cc']
 		}
-		ok = run('test ${rel(d)}', arrays.concat(args, 'test', d)) && ok
+		ok = timed_run('test ${rel(d)}', arrays.concat(arrays.concat(args, 'test'), ...tests)) && ok
 	}
 	return ok
 }
@@ -376,21 +389,32 @@ const cc_test_dirs = ['pkg/math', 'pkg/shape', 'pkg/curve', 'pkg/color']
 const no_asm_test_dirs = ['pkg/math', 'pkg/shape']
 
 fn check_no_asm_tests(files []string) bool {
-	mut dirs := map[string]bool{}
-	for f in files {
-		if f.ends_with('_test.v') && under(os.dir(f), no_asm_test_dirs) {
-			dirs[os.dir(f)] = true
-		}
-	}
+	dirs := test_files_by_dir(files, no_asm_test_dirs)
 	mut ok := true
-	for d, _ in dirs {
+	for d, tests in dirs {
 		mut args := ['-W', '-nocache', '-d', 'volery_scalar_math']
 		if under(d, cc_test_dirs) {
 			args << ['-cc', 'cc']
 		}
-		ok = run('test (no assembly) ${rel(d)}', arrays.concat(args, 'test', d)) && ok
+		ok = timed_run('test (no assembly) ${rel(d)}', arrays.concat(arrays.concat(args,
+			'test'), ...tests)) && ok
 	}
 	return ok
+}
+
+// test_files_by_dir groups the `_test.v` files by directory (only those under
+// `roots`, unless it is empty). Each directory's own files are passed to
+// `v test` rather than the directory: `v test <dir>` recurses, so a parent
+// such as pkg/shader would re-run every subdirectory's tests (the 30-minute
+// pkg/shader/build variant test ran twice per check).
+fn test_files_by_dir(files []string, roots []string) map[string][]string {
+	mut dirs := map[string][]string{}
+	for f in files {
+		if f.ends_with('_test.v') && (roots.len == 0 || under(os.dir(f), roots)) {
+			dirs[os.dir(f)] << f
+		}
+	}
+	return dirs
 }
 
 // under reports whether `dir` is one of `roots` (relative to the repository)
@@ -441,10 +465,13 @@ fn main() {
 	// This must precede every gate (including version/shaders) and child V.
 	// A path plus a fully checked receipt, never an environment marker, decides
 	// whether this is already the effective compiler.
+	toolchain_watch := progress('toolchain')
 	effective := toolchain.resolve(root, @VEXE) or {
 		eprintln('FAIL toolchain: ${err}')
+		elapsed('toolchain', toolchain_watch)
 		exit(1)
 	}
+	elapsed('toolchain', toolchain_watch)
 	// Also applies while compiling the second checker, before its main runs.
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
 	if os.real_path(@VEXE) != effective {
@@ -462,9 +489,13 @@ fn main() {
 	os.chdir(root)!
 	// Fetches or builds SDL3 before any example that imports volery.sdl
 	// builds.
+	sdl3_watch := progress('deps SDL3')
 	have_sdl3 := sdl3_installed()
+	elapsed('deps SDL3', sdl3_watch)
 	// volery.internal.wuffs links an object built by tools/deps.vsh.
+	wuffs_watch := progress('deps Wuffs')
 	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs'])
+	elapsed('deps Wuffs', wuffs_watch)
 	if wuffs_res.exit_code != 0 {
 		eprintln('FAIL deps: tools/deps.vsh --wuffs:\n${wuffs_res.output}')
 		exit(1)
@@ -483,6 +514,7 @@ fn main() {
 		'tests-no-asm',
 	]
 	for step in steps {
+		watch := progress(step)
 		ok := match step {
 			'version' { check_version() }
 			'layout' { check_layout() }
@@ -498,6 +530,7 @@ fn main() {
 			'tests-no-asm' { check_no_asm_tests(files) }
 			else { false }
 		}
+		elapsed(step, watch)
 		if !ok {
 			eprintln('check failed at step: ${step}')
 			exit(1)

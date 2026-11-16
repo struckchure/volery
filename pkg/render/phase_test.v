@@ -486,7 +486,8 @@ fn test_pipeline_descriptor_maps_onto_sokol() ! {
 		...d
 		primitive: PrimitiveState{}
 	}.key()
-	// Gaps in attribute locations and unsupported formats are errors.
+	// Gaps in attribute locations are padded with unused float reads of
+	// buffer 0 (sokol needs contiguous slots); unsupported formats are errors.
 	gap := RenderPipelineDescriptor{
 		vertex: VertexState{
 			buffers: [
@@ -502,9 +503,11 @@ fn test_pipeline_descriptor_maps_onto_sokol() ! {
 			]
 		}
 	}
-	if _ := gap.to_sg(sg.Shader{}) {
-		assert false, 'a gap in attribute locations must fail'
-	}
+	padded := gap.to_sg(sg.Shader{})!
+	assert padded.layout.attrs[0].format == .float && padded.layout.attrs[0].buffer_index == 0
+	assert padded.layout.attrs[0].offset == 0
+	assert padded.layout.attrs[1].format == .float
+	assert padded.layout.attrs[2].format == .invalid
 	if _ := vertex_format(.unorm8x2) {
 		assert false
 	}

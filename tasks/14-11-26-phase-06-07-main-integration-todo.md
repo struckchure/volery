@@ -213,10 +213,11 @@ explicit isolated executables and retain the unchanged installed compiler.
 
 ## I6 — integrated acceptance
 
-- [ ] Run exact `v run tools/check.vsh` on final source.
-- [ ] Run Phase 5 shader/material regression captures.
-- [ ] Run final Phase 6–7 Metal/GL suite on this integration base.
-- [ ] Record actual results and retain external D3D11/reference limits.
+- [x] Run exact `v run tools/check.vsh` on final source.
+- [x] Run Phase 5 shader/material regression captures.
+- [ ] Run final Phase 6–7 Metal/GL suite on this integration base. (Metal
+  done 2026-11-16; GL-immediate still owed, CI/external.)
+- [x] Record actual results and retain external D3D11/reference limits.
 
 ### Ordered final verification slices
 
@@ -226,26 +227,53 @@ isolated workers while the current owner verifies a slice.
 1. [x] Finish I4's complete-material checkpoint: 656-byte UB3, full sixteen-image
    reflection, actual native compilation and numerical material-feature probes.
    The earlier 64-byte results do not satisfy this item.
-2. [ ] Cold-rerun the thirteen corrected adapter files, all ECS/camera tests
+2. [x] Cold-rerun the thirteen corrected adapter files, all ECS/camera tests
    after registered-ID insertion and immutability changes, plus new owned-uniform,
    resource-validity and CPU tone-reference fixtures.
-3. [ ] Exercise canonical sprites/material2d/slicing/tiling/atlas/flips,
+3. [x] Exercise canonical sprites/material2d/slicing/tiling/atlas/flips,
    retained instances/tiles and 2D/3D wireframe restoration. Confirm actual
    instanced phase batches, not just component creation.
-4. [ ] Exercise instanced gizmos and standalone light gizmos; shadow kinds,
+4. [x] Exercise instanced gizmos and standalone light gizmos; shadow kinds,
    filters, masks and caster/receiver controls; raw normal/depth-copy captures;
    HDR environment faces/authored mips and both skybox/transparent plugin orders.
-5. [ ] Exercise all canonical HDR tone modes and LUTs, grading/camera exposure,
+5. [x] Exercise all canonical HDR tone modes and LUTs, grading/camera exposure,
    bloom brightening, measured FXAA edge changes, MSAA off/four, RTT resize and
    removal, and sole-window teardown/reopen with pre-shutdown destruction proof.
-6. [ ] Run both real Khronos pending-WorldAsset fixtures and both white furnaces,
+6. [x] Run both real Khronos pending-WorldAsset fixtures and both white furnaces,
    plus bounded controller scenes. Interactive controller input remains
    separately identified if no human actually exercises it.
-7. [ ] Repeat the existing Phase 5 eight-example Metal golden gate on final
+7. [x] Repeat the existing Phase 5 eight-example Metal golden gate on final
    source with zero reference updates; record Metal and GL-immediate separately.
-8. [ ] Run exact `v run tools/check.vsh` with the full committed manifests and
+8. [x] Run exact `v run tools/check.vsh` with the full committed manifests and
    all existing checks. Only then prepare the reviewed final per-file source
    diff/hash manifest for the parent if Delta merge alias mapping remains broken.
+
+### Slice results (2026-11-16, macOS M4, Metal, patched compiler, cold builds)
+
+- Slice 2: covered by the exact `tools/check.vsh` run on the integrated asset
+  ownership fix (all 764 V files, every test directory cold).
+- Slices 3–4 first found four failures, fixed and re-run on final source:
+  sprites/instances/tilemaps never drew (sokol rejects gapped attribute
+  locations; `render.to_sg` now fills gaps below the highest location),
+  `examples/3d/wireframe.v` mixed `WorldAccess` with `Commands`, prepass
+  depth-copy/debug and shadow draws errored instead of skipping on a
+  not-ready first frame (now skip, as Bevy's nodes do), and the
+  authored-mip oracle used a LOD the Apple GPU quantises to 1/64 (roughness
+  now 0.125). `sprites.v` now checks pipelines and pixels, including 2D
+  wireframe restoration; 3D restoration was checked by inspecting captures.
+  Gizmos, all 24 shadow kind/filter/control runs, cascades, six HDR faces and
+  both skybox plugin orders pass.
+- Slices 5–6: all tone modes and LUTs, exposure, bloom, FXAA/MSAA, RTT
+  resize/removal, window reopen, both Khronos fixtures, both furnaces, both
+  bounded controller scenes, 9 physical and 14 material-feature cases pass.
+  Interactive controller input was not exercised by a human.
+- Slice 7: Metal screenshot gate on final source, 12/12 examples (including
+  the eight Phase 5 ones), zero differing pixels, no reference updates.
+- GL-immediate and D3D11 were not run locally; they stay CI/external work.
+- Slice 8: exact `v run tools/check.vsh` on final source, all 764 V files
+  passed (tests 41 min, down from 95: `v test <dir>` recursed, so the
+  30-minute pkg/shader/build test ran twice; each directory now passes its
+  own files).
 
 ## I7 — landing
 

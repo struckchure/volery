@@ -322,9 +322,19 @@ pub fn (d &RenderPipelineDescriptor) to_sg(shader sg.Shader) !sg.PipelineDesc {
 			used |= u32(1) << loc
 		}
 	}
-	// sokol needs attribute slots without gaps.
-	if used & (used + 1) != 0 {
-		return error('render: pipeline `${d.label}`: vertex attribute locations must be contiguous from 0')
+	// sokol needs attribute slots without gaps; wgpu, which Bevy's fixed
+	// mesh locations assume, does not (a sprite quad has position at 0 and
+	// uv_0 at 2, no normal at 1). Fill each gap below the highest location
+	// with a float read of buffer 0 at offset 0: the shader declares no
+	// input there, so every backend ignores it.
+	if used != 0 {
+		for loc := 0; used >> loc != 0; loc++ {
+			if used & (u32(1) << loc) == 0 {
+				desc.layout.attrs[loc].buffer_index = 0
+				desc.layout.attrs[loc].offset = 0
+				desc.layout.attrs[loc].format = .float
+			}
+		}
 	}
 	desc.index_type = if f := d.primitive.index_format {
 		if f == .uint16 { sg.IndexType.uint16 } else { sg.IndexType.uint32 }

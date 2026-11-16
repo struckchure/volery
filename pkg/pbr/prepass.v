@@ -106,6 +106,9 @@ mut:
 	copy_pipeline  render.CachedRenderPipelineId
 	debug_pipeline render.CachedRenderPipelineId
 	debug_requests map[u64]bool
+	// prepared is set once PreparePrepasses queued this frame's pipelines and
+	// draws; without it (no device yet) render_view skips the frame.
+	prepared bool
 }
 
 __global prepass_state_ptr = unsafe { nil }
@@ -176,6 +179,7 @@ fn (mut s ExtractPrepassRequests) run() ! {
 	mut st := unsafe { &PrepassState(s.state) }
 	main := s.extract.get().main_world()
 	st.requests.clear()
+	st.prepared = false
 	for _, mut view in st.views { view.ready = false }
 	for view in render.context().views {
 		if view.core != .core_3d { continue }
@@ -262,6 +266,7 @@ fn (mut s PreparePrepasses) run() ! {
 			if normal { st.draws_normal << draw } else { st.draws_depth << draw }
 		}
 	}
+	st.prepared = true
 }
 
 fn prepass_mesh_requested(layers camera.RenderLayers, normal bool, requests map[u64]PrepassRequest) bool {
@@ -274,6 +279,9 @@ fn prepass_mesh_requested(layers camera.RenderLayers, normal bool, requests map[
 fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
 	key := view.entity.to_bits()
 	request := st.requests[key] or { return }
+	// Bevy's nodes return Ok(()) when their pipeline is not ready: skip the
+	// frame and leave the view not ready, so readers see no prepass data.
+	if !st.prepared { return }
 	mut state := st.views[key] or {
 		entry := &PrepassView{}
 		st.views[key] = entry
@@ -301,7 +309,7 @@ fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.Vi
 		mut pass := render.begin_prepass_pass(depth_copy, none)!
 		if !pass.set_cached_pipeline(render.pipeline_cache(), st.copy_pipeline) {
 			pass.end()
-			return error('prepass: depth copy pipeline not ready')
+			return
 		}
 		sampler := st.sampler or {
 			pass.end()
@@ -314,8 +322,8 @@ fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.Vi
 	}
 	state.ready = true
 	if normal := st.debug_requests[key] {
-		st.draw_debug(key, normal)!
-		st.debug_requests.delete(key)
+		// Keep the request until its pipeline is ready and it is drawn.
+		if st.draw_debug(key, normal)! { st.debug_requests.delete(key) }
 	}
 }
 
@@ -332,9 +340,8 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 	for draw in draws {
 		if !draw.mesh.layers.intersects(&request.layers) { continue }
 		gpu := meshes.get_by_key(draw.mesh.mesh_key) or { continue }
-		if !pass.set_cached_pipeline(render.pipeline_cache(), draw.pipeline) {
-			return error('prepass: geometry pipeline not ready')
-		}
+		// Bevy's SetItemPipeline: an item whose pipeline is not ready is skipped.
+		if !pass.set_cached_pipeline(render.pipeline_cache(), draw.pipeline) { continue }
 		for i, slot in [draw.mesh.material.base_color_texture, draw.mesh.material.normal_map_texture] {
 			mut texture := fallback.d2
 			mut sampler := fallback.sampler.handle

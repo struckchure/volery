@@ -31,7 +31,7 @@ fn (mut server ServerState) drop_internal_locked(request u64, id UntypedAssetId)
 	}
 }
 
-fn (mut server ServerState) load_dependency[A](path string, parent string, request u64) Handle[A] {
+fn (mut server ServerState) load_dependency[A](path string, parent string, request u64, owned bool) Handle[A] {
 	if path == '' {
 		return Handle[A]{}
 	}
@@ -55,6 +55,9 @@ fn (mut server ServerState) load_dependency[A](path string, parent string, reque
 			if hold := allocator.hold(info.index) {
 				// Linearize the hold against collection before publication.
 				server.publish_pending_locked(PendingDependency{parent, request, handle.id.untyped(), hold})
+				if owned {
+					server.pending_loader_ids[request] << handle.id.untyped()
+				}
 				server.mu.unlock()
 				return handle
 			}
@@ -172,6 +175,7 @@ fn (mut server ServerState) release_pending_claims_locked(request u64) {
 	server.pending_claims.delete(request)
 	server.pending_parents.delete(request)
 	server.pending_ids.delete(request)
+	server.pending_loader_ids.delete(request)
 	for claim in claims {
 		claim.release()
 	}

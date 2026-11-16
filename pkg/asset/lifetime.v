@@ -142,6 +142,7 @@ fn (mut store Store[A]) invalidate(id AssetId[A]) {
 	store.pins.delete(key)
 	store.candidates.delete(key)
 	store.release_dependencies(id)
+	store.release_loader_dependencies(id)
 	store.dirty_dependencies.delete(key)
 	if !id.is_uuid() {
 		mut allocator := store.allocator

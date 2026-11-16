@@ -1,5 +1,7 @@
 // sprites: sprite features in one scene: texture atlas, flips, 9-slicing,
-// tiling, instancing and wireframe. Writes build/phase6-sprites.png.
+// tiling, instancing and wireframe. Writes build/phase6-sprites.png, then
+// removes the wireframe and writes build/phase6-sprites-restored.png; both
+// captures are pixel-checked after the run.
 import os
 import volery
 import volery.pkg.app
@@ -51,11 +53,81 @@ fn main() {
 		})
 		.add_plugins(sprite_render.Wireframe2dPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
+		.insert_resource(Probe{})
 	a.add_systems(app.startup, ecs.system(Setup{}))
 		.add_systems(app.update, ecs.system(Capture{}))
 	if a.run().is_error() {
 		eprintln('canonical sprite probe exited with an application error')
 		exit(1)
+	}
+	check_captures() or {
+		eprintln('canonical sprite probe: ${err}')
+		exit(1)
+	}
+}
+
+struct Probe {
+mut:
+	wireframe ecs.Entity
+}
+
+const capture_path = 'build/phase6-sprites.png'
+const restored_path = 'build/phase6-sprites-restored.png'
+
+// sample returns the captured pixel at a world position (Camera2d at the
+// origin over the 640x480 window; captures may be at a higher scale).
+fn sample(img &image.Image, x f32, y f32) [4]u8 {
+	px := u32(f32(img.width) / 2 + x * f32(img.width) / 640)
+	py := u32(f32(img.height) / 2 - y * f32(img.height) / 480)
+	return img.pixel_rgba8(px, py)
+}
+
+fn differs(a [4]u8, b [4]u8) bool {
+	mut d := 0
+	for c in 0 .. 3 {
+		d += if a[c] > b[c] { int(a[c] - b[c]) } else { int(b[c] - a[c]) }
+	}
+	return d > 30
+}
+
+// check_captures fails unless every sprite feature actually drew: atlas and
+// flip (sprites 1, 0), 9-slice (2), tiling (3), the tilemap chunk with its
+// empty tile, InstanceSprites and both 2D materials. Sprite 0 shows only
+// its edges with Wireframe2d and its fill once the marker is removed.
+fn check_captures() ! {
+	img := image.decode(os.read_bytes(capture_path)!, .png, false)!
+	bg := sample(img, -300, 220)
+	mut drawn := map[string][]f32{}
+	drawn['flipped atlas sprite'] = [f32(-60), 90]
+	drawn['9-sliced sprite'] = [f32(60), 90]
+	drawn['tiled sprite'] = [f32(180), 90]
+	drawn['tilemap tile (0, 0)'] = [f32(-96), -24]
+	drawn['tilemap tile (7, 1)'] = [f32(128), 8]
+	drawn['first instance sprite'] = [f32(-232), -92]
+	drawn['last instance sprite'] = [f32(-92), -92]
+	drawn['plain 2D material'] = [f32(-60), -150]
+	drawn['checkered 2D material'] = [f32(60), -150]
+	for name, at in drawn {
+		if !differs(sample(img, at[0], at[1]), bg) {
+			return error('${name} did not render (background ${bg} at ${at})')
+		}
+	}
+	if differs(sample(img, 0, -24), bg) {
+		return error('the empty tilemap tile drew')
+	}
+	// Inside sprite 0, off its diagonal edge: wireframe replaces the fill.
+	if differs(sample(img, -155, 110), bg) {
+		return error('Wireframe2d sprite drew its fill')
+	}
+	if !differs(sample(img, -180, 90), bg) {
+		return error('Wireframe2d sprite drew no edges')
+	}
+	restored := image.decode(os.read_bytes(restored_path)!, .png, false)!
+	if !differs(sample(restored, -155, 110), bg) {
+		return error('removing Wireframe2d did not restore the sprite fill')
+	}
+	if !differs(sample(restored, 60, 90), bg) {
+		return error('restored capture lost the other sprites')
 	}
 }
 
@@ -66,6 +138,7 @@ mut:
 	layouts  ecs.ResMut[asset.Assets[image.TextureAtlasLayout]]
 	meshes   ecs.ResMut[asset.Assets[mesh.Mesh]]
 	patterns ecs.ResMut[asset.Assets[PatternMaterial]]
+	probe    ecs.ResMut[Probe]
 }
 
 @[volery.sprite_render.Material2d(fragment: '', alpha: .blend)]
@@ -116,6 +189,7 @@ fn (mut s Setup) run() ! {
 		e.insert(transform.Transform{ translation: math.Vec3{-180 + f32(i) * 120, 90, 0} })
 		if i == 0 {
 			e.insert(sprite_render.Wireframe2d{})
+			s.probe.get_mut().wireframe = e.id()
 		}
 	}
 	mut chunk := sprite_render.TilemapChunk.new(texture, 8, 2, math.Vec2{32, 32})!
@@ -160,6 +234,7 @@ struct Capture {
 mut:
 	commands ecs.Commands
 	frames   ecs.Res[app.FrameCount]
+	probe    ecs.Res[Probe]
 	exit     ecs.MessageWriter[app.AppExit]
 }
 
@@ -180,9 +255,22 @@ fn (mut s Capture) run() ! {
 			}
 		}
 		assert instanced, 'identical retained quads must produce an actual instanced phase draw'
-		s.commands.spawn(render.Screenshot{ path: 'build/phase6-sprites.png' })
+		// Queued items whose pipelines failed are skipped at draw time.
+		cache := render.pipeline_cache()
+		for item in phase.items {
+			if cache.get_render_pipeline_state(item.pipeline) != .ok {
+				return error('2D phase item pipeline ${item.pipeline} is not ready: ${cache.get_render_pipeline_error(item.pipeline)}')
+			}
+		}
+		s.commands.spawn(render.Screenshot{ path: capture_path })
 	}
-	if s.frames.get().count >= 20 {
+	if s.frames.get().count == 13 {
+		s.commands.entity(s.probe.get().wireframe).remove[sprite_render.Wireframe2d]()
+	}
+	if s.frames.get().count == 18 {
+		s.commands.spawn(render.Screenshot{ path: restored_path })
+	}
+	if s.frames.get().count >= 24 {
 		s.exit.write(app.AppExit.success())
 	}
 }

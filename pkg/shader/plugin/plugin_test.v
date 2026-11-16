@@ -30,6 +30,10 @@ fn test_shader_loader_loads_imports() {
 	a.add_plugins(ShaderPlugin{})
 	server := a.world().resource[asset.AssetServer]()
 	h := server.load[shader.Shader]('shaders/root.glsl')
+	server.pin(h.id)!
+	defer {
+		server.unpin(h.id) or { panic(err) }
+	}
 	wait_loaded(mut a, 'shaders/root.glsl')
 	wait_loaded(mut a, 'shaders/lib.glsl')
 	shaders := a.world().resource[asset.Assets[shader.Shader]]()
@@ -37,4 +41,18 @@ fn test_shader_loader_loads_imports() {
 	assert root.import_path == shader.import_asset('/shaders/root')
 	assert root.file_dependencies == ['shaders/lib.glsl']
 	assert server.load_state('shaders/lib.glsl') == .loaded
+	for _ in 0 .. 4 {
+		a.update()
+		assert server.load_state('shaders/lib.glsl') == .loaded
+		assert shaders.len() == 2
+		server.audit(a.world())!
+	}
+	server.unpin(h.id)!
+	for _ in 0 .. 4 {
+		a.update()
+	}
+	assert shaders.is_empty()
+	assert server.load_state('shaders/root.glsl') == .not_loaded
+	assert server.load_state('shaders/lib.glsl') == .not_loaded
+	// The deferred unpin is safe after collection invalidates the root's claims.
 }

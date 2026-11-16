@@ -143,7 +143,25 @@ pub fn (mut c LoadContext) load[B](path string) Handle[B] {
 	if !st.request_live(c.path.str(), c.request) {
 		return Handle[B]{}
 	}
-	return st.load_dependency[B](path, c.path.str(), c.request)
+	return st.load_dependency[B](path, c.path.str(), c.request, false)
+}
+
+// load_owned loads a dependency retained by the successfully inserted root,
+// even when its payload has no handle field. Each call owns one claim, including
+// repeated paths. Claims end on replacement, removal or store detach; failed
+// reloads preserve the previous root's claims. Like field dependencies, these
+// are reference counted: cycles require explicit removal to break them.
+// Self-root requests are invalid. Ordinary load retains its temporary semantics.
+pub fn (mut c LoadContext) load_owned[B](path string) Handle[B] {
+	if path == c.path.str() {
+		return Handle[B]{}
+	}
+	c.deps << path
+	mut st := c.server
+	if !st.request_live(c.path.str(), c.request) {
+		return Handle[B]{}
+	}
+	return st.load_dependency[B](path, c.path.str(), c.request, true)
 }
 
 type LoaderRun = fn (bytes []u8, meta ?reflect.Value, mut ctx LoadContext) !voidptr
@@ -158,8 +176,9 @@ struct LoaderEntry {
 struct AssetType {
 	type_idx             int
 	store_ptr            voidptr
-	insert               fn (index AssetIndex, value voidptr)       = unsafe { nil }
-	alloc                &IndexAllocator                            = unsafe { nil }
+	insert               fn (index AssetIndex, value voidptr)        = unsafe { nil }
+	own_dependencies     fn (index AssetIndex, ids []UntypedAssetId) = unsafe { nil }
+	alloc                &IndexAllocator = unsafe { nil }
 	retain               fn (id UntypedAssetId) ?ecs.ComponentClaim = unsafe { nil }
 	flush_dependencies   fn ()                                = unsafe { nil }
 	refresh_dependencies fn ()                                = unsafe { nil }
@@ -219,6 +238,7 @@ mut:
 	request_labels       map[u64][]string
 	request_holds        map[string]int
 	pending_owned_ids    map[u64][]UntypedAssetId
+	pending_loader_ids   map[u64][]UntypedAssetId
 }
 
 // AssetServer loads assets (Bevy's `AssetServer` resource).
@@ -531,6 +551,11 @@ fn (mut st ServerState) apply_results() []string {
 		}
 		if t := st.types[r.type_idx] {
 			t.insert(r.index, r.value)
+			st.mu.lock()
+			loader_ids := st.pending_loader_ids[r.request].clone()
+			st.mu.unlock()
+			// Pending holds remain live until the sidecar has acquired its claims.
+			t.own_dependencies(r.index, loader_ids)
 		}
 		st.set_state(r.path, .loaded)
 		st.finish_job(r.path, r.request)

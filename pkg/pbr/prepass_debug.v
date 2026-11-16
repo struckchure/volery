@@ -31,12 +31,16 @@ fn prepass_debug_pipeline() render.RenderPipelineDescriptor {
 	}
 }
 
-fn (mut st PrepassState) draw_debug(key u64, normal bool) ! {
+// draw_debug returns false, allocating nothing, while the debug pipeline is
+// not ready (Bevy's nodes skip); an allocated output is therefore drawn.
+fn (mut st PrepassState) draw_debug(key u64, normal bool) !bool {
 	mut view := st.views[key] or { return error('prepass debug: camera not prepared') }
 	target := view.target or { return error('prepass debug: missing targets') }
 	source := if normal { target.normal } else { target.copy } or {
 		return error('prepass debug: selected prepass was not requested')
 	}
+	cache := render.pipeline_cache()
+	cache.get_render_pipeline(st.debug_pipeline) or { return false }
 	width, height := source.descriptor.width, source.descriptor.height
 	if old := view.debug {
 		if old.descriptor.width != width || old.descriptor.height != height {
@@ -50,15 +54,14 @@ fn (mut st PrepassState) draw_debug(key u64, normal bool) ! {
 	output := view.debug or { return error('prepass debug: output allocation failed') }
 	mut pass := render.begin_color_pass(output)!
 	defer { pass.end() }
-	if !pass.set_cached_pipeline(render.pipeline_cache(), st.debug_pipeline) {
-		return error('prepass debug: pipeline not ready')
-	}
+	if !pass.set_cached_pipeline(cache, st.debug_pipeline) { return false }
 	sampler := st.sampler or { return error('prepass debug: missing sampler') }
 	options := [if normal { f32(1) } else { f32(0) }, f32(0), 0, 0]!
 	pass.set_uniforms(3, unsafe { (&u8(&options)).vbytes(16) })
 	pass.set_view(0, source.view)
 	pass.set_sampler(0, sampler.handle)
 	pass.draw(0, 3, 1)
+	return true
 }
 
 fn create_prepass_debug_texture(width int, height int) !render.Texture {
