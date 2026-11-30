@@ -17,7 +17,7 @@ Settles decision D4. One V module per Bevy crate, named after the crate without 
 | 2 | `ecs`, `app`, `internal`; submodule `log.plugin` |
 | 3 | `tasks`, `state`, `transform`, `diagnostic` |
 | 4 | `reflect`, `asset`, `image`, `world_serialization`, `settings` |
-| 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader` (with `shader.build`, `shader.plugin`), `mesh`, `camera`, `material`, `pbr` (mesh pipeline, `Material`, `MaterialPlugin`), `dev_tools.ci_testing`; Bevy's `core_pipeline` parts (camera driver, upscaling, tonemapping) live in `render` |
+| 5 | `window`, `sdl`, `input`, `extract`, `render`, `shader` (with `shader.build`, `shader.compile`, `shader.plugin`), `mesh`, `camera`, `material`, `pbr` (mesh pipeline, `Material`, `MaterialPlugin`), `dev_tools.ci_testing`; Bevy's `core_pipeline` parts (camera driver, upscaling, tonemapping) live in `render` |
 | 6 | `sprite`, `sprite_render`, `gizmos`, `gizmos_render` |
 | 7 | `pbr` (the rest), `light`, `gltf`, `post_process`, `anti_alias`, `camera_controller` |
 | 8 | `text`, `ui`, `ui_render` |
@@ -81,6 +81,8 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.internal.sdl3` | `sdl`, `audio` |
 | `volery.internal.wuffs` | `image` |
 | `volery.internal.stb_vorbis` | `audio` |
+| `volery.internal.glslang` | `shader` |
+| `volery.internal.spirv_cross` | `shader` |
 <!-- allowlist:end -->
 
 ## Submodules and notes (Phase 3)
@@ -111,3 +113,7 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 ## Phase 10 notes
 
 `volery.pkg.audio` (first slice, 2026-11-30) decodes Ogg Vorbis through `volery.internal.stb_vorbis` (stb_vorbis from `vendor/stb`) and outputs through `volery.internal.sdl3`; see [pkg/audio/README.md](../pkg/audio/README.md). Bevy's `examples/audio/` port is in `examples/audio/`.
+
+## Run-time shader compilation
+
+`volery.pkg.shader.compile` (2026-11-30) compiles a composed shader into `shader.ShaderVariant`s with glslang, SPIRV-Tools and SPIRV-Cross (`volery.internal.glslang`, `volery.internal.spirv_cross`; C++ libraries built by `tools/deps.vsh`). It ports what sokol-shdc does for our inputs, so its output equals sokol-shdc's: `tools/shader_parity.vsh` (a `tools/check.vsh` step) compares every variant in `shaders/gen`. It is a submodule so that only programs that compile shaders link the C++ runtime. Plan: [tasks/15-11-26-runtime-shader-compilation-plan.md](../tasks/15-11-26-runtime-shader-compilation-plan.md).

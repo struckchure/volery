@@ -27,6 +27,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (on by default). Native playback needs a machine with a sound device.
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` builds
   glslang, SPIRV-Tools and SPIRV-Cross (needs CMake, a C++ compiler and Python 3).
+- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` (a check step) on
+  Linux: the glue links with `-lstdc++`.
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -41,6 +43,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and `--backend gl`), with scaled references where the display is 1×.
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` with
   the same compiler V uses (mingw gcc): MSVC-built static libraries won't link.
+- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Windows.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 

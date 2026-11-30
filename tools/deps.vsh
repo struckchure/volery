@@ -10,14 +10,15 @@
 //   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows);
 // - volery_stb_vorbis.o, internal/stb_vorbis's C glue with stb_vorbis
 //   (vendor/stb), compiled the same way;
-// - with --spirv only (until run-time shader compilation uses them, S4):
-//   glslang, SPIRV-Tools and SPIRV-Cross static libraries, built with CMake
-//   from their vendor/ submodules into vendor/bin/spirv/<id>/.
+// - glslang, SPIRV-Tools and SPIRV-Cross static libraries, built with CMake
+//   from their vendor/ submodules into vendor/bin/spirv/<id>/, with the C++
+//   glue of internal/glslang and internal/spirv_cross (needs CMake, a C++
+//   compiler and Python 3; a few minutes the first time).
 //
 //   v run tools/deps.vsh             # everything for this machine (inits vendor/SDL on Linux)
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
 //   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
-//   v run tools/deps.vsh --spirv     # the SPIR-V compiler libraries only; print their directory
+//   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
 //   v run tools/deps.vsh --all      # also sokol-shdc for every other platform (CI, Windows)
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -324,11 +325,53 @@ fn spirv_cmake(name string, work string, prefix string, opts []string) ! {
 	run(['cmake', '--install', build])!
 }
 
-// build_spirv builds the four libraries into vendor/bin/spirv/<spirv_id()>/
+// build_spirv builds the four libraries (build_spirv_libs) and the C++ glue
+// of internal/glslang and internal/spirv_cross against them, and returns
+// vendor/bin/spirv/<spirv_id()>/.
+fn build_spirv() !string {
+	dest := build_spirv_libs()!
+	for name in ['glslang', 'spirv_cross'] {
+		build_cpp_glue(name, dest)!
+	}
+	return dest
+}
+
+// build_cpp_glue compiles internal/<name>/volery_<name>.cc into
+// <dest>/volery_<name>.o, unless the object there was built from the same
+// glue and compiler command (its `.stamp`).
+fn build_cpp_glue(name string, dest string) ! {
+	glue := os.join_path(root, 'internal', name)
+	cc_file := 'volery_${name}.cc'
+	h_file := 'volery_${name}.h'
+	obj := os.join_path(dest, 'volery_${name}.o')
+	default_cxx := $if windows { 'g++' } $else { 'c++' }
+	cxx := os.getenv_opt('CXX') or { default_cxx }
+	mut args := [cxx, '-O2', '-std=c++17', '-fPIC', '-I', glue, '-I', os.join_path(dest, 'include'),
+		'-c', os.join_path(glue, cc_file), '-o', obj]
+	if name == 'glslang' {
+		// glslang's install leaves out the TType headers the glue reads
+		// reflection types from; take them from the submodule.
+		args << ['-I', os.join_path(root, 'vendor', 'glslang')]
+	}
+	$if windows {
+		args = args.filter(it != '-fPIC')
+	}
+	stamp := sha256.hexhash(os.read_file(os.join_path(glue, cc_file))! +
+		os.read_file(os.join_path(glue, h_file))! + args.join(' ').replace(root, ''))
+	stamp_file := os.join_path(dest, 'volery_${name}.stamp')
+	if os.exists(obj) && (os.read_file(stamp_file) or { '' }) == stamp {
+		return
+	}
+	os.rm(stamp_file) or {}
+	run(args)!
+	os.write_file(stamp_file, stamp)!
+}
+
+// build_spirv_libs builds the four libraries into vendor/bin/spirv/<spirv_id()>/
 // (include/, lib/ with static libraries) unless that directory is complete:
 // it is built beside its final place and moved in last, with the commits in
 // `.commit`.
-fn build_spirv() !string {
+fn build_spirv_libs() !string {
 	dest := os.join_path(vendor_bin, 'spirv', spirv_id())
 	want := spirv_libs.map('${it.name} ${it.commit}').join('\n') + '\n'
 	marker := os.join_path(dest, '.commit')
@@ -397,14 +440,13 @@ fn build_stb_vorbis() !string {
 }
 
 fn main() {
-	if '--spirv' in os.args {
-		println(build_spirv() or {
-			eprintln('deps: ${err}')
-			exit(1)
-		})
-		return
-	}
-	if '--wuffs' in os.args || '--stb-vorbis' in os.args {
+	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--spirv' in os.args {
+		if '--spirv' in os.args {
+			println(build_spirv() or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		if '--wuffs' in os.args {
 			println(build_wuffs() or {
 				eprintln('deps: ${err}')
@@ -472,4 +514,9 @@ fn main() {
 		exit(1)
 	}
 	println('ok   stb_vorbis: ${stb_obj.replace(root + '/', '')}')
+	spirv_dir := build_spirv() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   SPIR-V compiler: ${spirv_dir.replace(root + '/', '')}')
 }

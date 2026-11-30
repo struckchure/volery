@@ -37,3 +37,15 @@ S1 is valuable on its own and unblocks the 2D and 3D examples. S3 and S4 are the
 | glslang and SPIRV-Cross are large C++ builds | Release binaries where they exist; static libraries built once into `vendor/bin/`; their C APIs mean no C++ in our bindings |
 | Run-time compilation stalls the first frame that uses a variant | Pipelines are skipped until ready (Bevy's behaviour); the S6 warm-up list covers known startup variants; compiling on worker threads comes later |
 | D3D11 needs HLSL bytecode | sokol compiles HLSL source with d3dcompiler at run time, as it does today; we hand it source |
+
+## S4 decisions — 2026-11-30
+
+The oracle is sokol-shdc itself: our libraries are at the commits sokol-tools pins (S3), and our sokol-shdc binary was built from floooh/sokol-tools `8ddcfe3` (2026-11-05, the source of sokol-tools-bin `f32f75b`). S4 ports what that sokol-shdc does for our inputs, so every variant in `shaders/gen` should come out with the same `ShaderVariant` and byte-identical stage sources. Identical sources make identical screenshots on every backend follow, so the screenshot gates only confirm the switch-over.
+
+| Part | Where | Why |
+|---|---|---|
+| GLSL → SPIR-V, glslang's reflection of the bindings, the optimizer passes | `internal/glslang/volery_glslang.cc` (C++ glue, our code; built by `deps.vsh --spirv`), bound by `internal/glslang` | sokol-shdc allocates backend slots from glslang's program reflection of the live resources, which glslang's C API does not expose. The glue repeats `spirv.cc` line for line with the C++ API (parse settings, `mapIO`, `buildReflection`, the pass list). |
+| Depth-texture and comparison-sampler use | `internal/spirv_cross/volery_spirv_cross.cc` (C++ glue) | sokol-shdc reads SPIRV-Cross's protected `comparison_ids`; the glue does it through a subclass. |
+| SPIR-V → MSL, HLSL 5, GLSL 430/410; reflection | `internal/spirv_cross` (V bindings to SPIRV-Cross's C API) and `pkg/shader/compile` (V) | The C API wraps the same C++ calls `spirvcross.cc` and `reflection.cc` make. |
+| Annotations, slot allocation, `ShaderVariant` | `pkg/shader/compile` (`volery.pkg.shader.compile`) | Ports `input.cc` for the tags our composer emits (`@vs`, `@fs`, `@end`, `@program`, `@image_sample_type`, `@sampler_type`), `BindSlotMap`, and the YAML generator's mapping. A submodule, so only programs that compile shaders link the C++ libraries. |
+| Parity | `tools/shader_parity.vsh` | Compiles every variant listed in `shaders/gen/<dialect>/index.tsv` and compares with sokol-shdc's reflection and sources. |

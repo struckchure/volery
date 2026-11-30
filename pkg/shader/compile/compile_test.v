@@ -1,0 +1,129 @@
+module compile
+
+import volery.pkg.shader
+
+// A small program with every resource kind volery uses. The variants of
+// the real shaders are checked against sokol-shdc by
+// tools/shader_parity.vsh; these cover the API and the slot rules.
+const source = '@vs vs
+layout(binding = 0) uniform Params {
+    mat4 mvp;
+    vec4 tint;
+} params;
+struct Item { vec4 pos; };
+layout(binding = 4) readonly buffer Items { Item items[]; };
+layout(location = 0) in vec3 position;
+layout(location = 2) in ivec2 index;
+layout(location = 0) out vec4 color;
+void main() {
+    gl_Position = params.mvp * (vec4(position, 1.0) + items[index.x].pos);
+    color = params.tint;
+}
+@end
+
+@fs fs
+@image_sample_type depth_tex depth
+@sampler_type shadow_smp comparison
+layout(binding = 1) uniform FsParams {
+    vec4 a;
+    vec4 b;
+} fs_params;
+layout(binding = 2) uniform texture2D color_tex;
+layout(binding = 6) uniform texture2D depth_tex;
+layout(binding = 3) uniform sampler color_smp;
+layout(binding = 5) uniform sampler shadow_smp;
+layout(location = 0) in vec4 color;
+layout(location = 0) out vec4 frag_color;
+void main() {
+    float lit = texture(sampler2DShadow(depth_tex, shadow_smp), vec3(0.5, 0.5, 0.5));
+    frag_color = texture(sampler2D(color_tex, color_smp), vec2(0.5)) * color * fs_params.a * lit + fs_params.b;
+}
+@end
+
+@program prog vs fs
+'
+
+fn test_compile_metal() {
+	vs := compile(source, .metal_macos, 'test.glsl')!
+	assert vs.len == 1
+	v := vs[0]
+	assert v.program == 'prog'
+	assert v.vertex.entry == 'main0'
+	assert v.vertex.source.contains('#include <metal_stdlib>')
+	assert v.attrs.map('${it.slot}:${it.base_type}') == ['0:float', '2:sint']
+	assert v.uniform_blocks.map('${it.struct_name}@${it.slot}/${it.msl_buffer_n} ${it.size}') == [
+		'Params@0/0 80',
+		'FsParams@1/1 32',
+	]
+	// Views by sokol slot; Metal numbers storage buffers after the 8
+	// uniform buffer slots and textures from 0.
+	assert v.views.map('${it.kind}@${it.slot} msl ${it.msl_texture_n}/${it.msl_buffer_n}') == [
+		'texture@2 msl 0/0',
+		'storage_buffer@4 msl 0/8',
+		'texture@6 msl 1/0',
+	]
+	assert v.views[2].sample_type == .depth
+	assert v.samplers.map('${it.name}@${it.slot} ${it.sampler_type}').sorted() == [
+		'color_smp@3 filtering',
+		'shadow_smp@5 comparison',
+	]
+	assert v.pairs.len == 2
+}
+
+fn test_compile_gl_names_uniforms_and_pairs() {
+	v := compile(source, .glsl410, 'test.glsl')![0]
+	assert v.vertex.entry == 'main'
+	assert v.vertex.source.starts_with('#version 410')
+	// Params mixes mat4 and vec4 (float): flattened into one vec4 array.
+	assert v.uniform_blocks[0].glsl_uniforms.map('${it.glsl_name} ${it.typ}[${it.array_count}]') == [
+		'Params float4[5]',
+	]
+	assert v.pairs.map(it.glsl_name).sorted() == ['color_tex_color_smp', 'depth_tex_shadow_smp']
+	assert v.views[1].glsl_binding_n == 4
+}
+
+fn test_compile_hlsl_registers() {
+	v := compile(source, .hlsl5, 'test.glsl')![0]
+	assert v.vertex.d3d11_target == 'vs_5_0'
+	assert v.fragment.d3d11_target == 'ps_5_0'
+	assert v.attrs.map('${it.hlsl_sem_name}${it.hlsl_sem_index}') == ['TEXCOORD0', 'TEXCOORD2']
+	// Read-only storage buffers and textures share the t registers.
+	assert v.views.map(it.hlsl_register_t_n) == [0, 0, 1]
+}
+
+fn test_compile_errors_name_the_source_and_snippet() {
+	compile('@vs vs\nvoid main() { nope(); }\n@end\n@fs fs\nvoid main() {}\n@end\n@program p vs fs\n',
+		.metal_macos, 'broken.glsl') or {
+		assert err.msg().starts_with('broken.glsl (vs, metal_macos):')
+		assert err.msg().contains('nope')
+		return
+	}
+	assert false
+}
+
+fn test_unknown_tag_is_an_error() {
+	compile('@block common\n@end\n', .metal_macos, 'x.glsl') or {
+		assert err.msg().contains('unknown meta tag: @block')
+		return
+	}
+	assert false
+}
+
+fn test_parse_input_strips_comments_keeping_lines() {
+	inp := parse_input('@vs a // trailing\n/* one\ntwo */ x\n@end\n')!
+	assert inp.lines.len == 4
+	assert inp.snippets[0].lines == [1, 2]
+	assert inp.lines[2].trim_space() == 'x'
+}
+
+fn test_split_lines_matches_pystring() {
+	assert split_lines('a\r\nb\rc\n') == ['a', 'b', 'c']
+	assert split_lines('a\n\nb') == ['a', '', 'b']
+	assert split_lines('') == []string{}
+}
+
+fn test_variant_is_a_shader_variant() {
+	v := compile(source, .glsl430, 'test.glsl')![0]
+	assert v.dialect == shader.Dialect.glsl430
+	assert v.vertex.source.starts_with('#version 430')
+}

@@ -493,14 +493,15 @@ fn main() {
 	sdl3_watch := progress('deps SDL3')
 	have_sdl3 := sdl3_installed()
 	elapsed('deps SDL3', sdl3_watch)
-	// volery.internal.wuffs and volery.internal.stb_vorbis link objects
-	// built by tools/deps.vsh.
-	wuffs_watch := progress('deps Wuffs, stb_vorbis')
+	// volery.internal.wuffs, volery.internal.stb_vorbis, volery.internal.glslang
+	// and volery.internal.spirv_cross link objects and libraries built by
+	// tools/deps.vsh (the SPIR-V libraries take a few minutes the first time).
+	wuffs_watch := progress('deps Wuffs, stb_vorbis, SPIR-V')
 	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs',
-		'--stb-vorbis'])
-	elapsed('deps Wuffs, stb_vorbis', wuffs_watch)
+		'--stb-vorbis', '--spirv'])
+	elapsed('deps Wuffs, stb_vorbis, SPIR-V', wuffs_watch)
 	if wuffs_res.exit_code != 0 {
-		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis:\n${wuffs_res.output}')
+		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis --spirv:\n${wuffs_res.output}')
 		exit(1)
 	}
 	files := v_files()
@@ -508,6 +509,7 @@ fn main() {
 		'version',
 		'layout',
 		'shaders',
+		'shader-parity',
 		'imports',
 		'format',
 		'vet',
@@ -524,6 +526,12 @@ fn main() {
 			// Engine shader variants and shaders/gen/variants.v, which
 			// `volery.render` imports (spec §3.5); unchanged ones are skipped.
 			'shaders' { run('shaders', ['run', os.join_path(root, 'tools', 'shaders.vsh')]) }
+			// Run-time shader compilation (volery.pkg.shader.compile) must give
+			// every variant sokol-shdc built above (S4 of the run-time shader
+			// compilation plan), until sokol-shdc is retired.
+			'shader-parity' {
+				run('shader-parity', ['run', os.join_path(root, 'tools', 'shader_parity.vsh')])
+			}
 			'imports' { check_imports(files) }
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }
