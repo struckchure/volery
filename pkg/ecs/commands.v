@@ -228,14 +228,29 @@ pub fn (mut c Commands) fetch_param(mut w World, meta &SystemMeta, field FieldIn
 
 fn (mut c Commands) reserve() Entity {
 	mut w := unsafe { c.world }
+	w.commands_mu.lock()
+	defer {
+		w.commands_mu.unlock()
+	}
 	return w.allocator.alloc()
+}
+
+// command_bundle_info is `bundle_info` for commands, which parallel systems
+// queue concurrently: registering a new bundle or component mutates the
+// world's registries.
+fn (mut w World) command_bundle_info[K](b &K) &BundleInfo {
+	w.commands_mu.lock()
+	defer {
+		w.commands_mu.unlock()
+	}
+	return w.bundle_info(b) or { panic(err) }
 }
 
 // spawn reserves an entity and queues its components (one component or an
 // `@[volery.ecs.Bundle]` struct).
 pub fn (mut c Commands) spawn[K](b K) EntityCommands {
 	mut w := unsafe { c.world }
-	info := w.bundle_info(&b) or { panic(err) }
+	info := w.command_bundle_info(&b)
 	e := c.reserve()
 	c.queue.push_bundle(.spawn, e, info, &b, .replace, false)
 	return EntityCommands{
@@ -367,7 +382,7 @@ pub fn (ec EntityCommands) id() Entity {
 
 fn (ec EntityCommands) push[K](b K, mode InsertMode, try_ bool) EntityCommands {
 	mut w := unsafe { ec.world }
-	info := w.bundle_info(&b) or { panic(err) }
+	info := w.command_bundle_info(&b)
 	mut q := ec.queue
 	q.push_bundle(.insert, ec.entity, info, &b, mode, try_)
 	return ec

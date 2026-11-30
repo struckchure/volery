@@ -2,6 +2,7 @@ module ecs
 
 import volery.pkg.reflect
 import log
+import sync
 
 // World holds every entity, component and resource (Bevy's world/mod.rs).
 // Phase 2 has one thread, so the world is used through `mut` references.
@@ -22,6 +23,11 @@ mut:
 	// resource_entities maps a resource's component id to its entity.
 	resource_entities map[ComponentId]Entity
 	is_resource       ComponentId
+	// commands_mu serializes what `Commands` does to the world from
+	// parallel systems: reserving entities and registering bundles (Bevy
+	// reserves with atomics and registers at apply time). Exclusive world
+	// access does not take it.
+	commands_mu &sync.Mutex = sync.new_mutex()
 	// command_queue is the world's own queue (`commands()`).
 	command_queue &CommandQueue = &CommandQueue{}
 	// hook_queue holds commands from hooks and observers, applied when the
