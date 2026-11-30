@@ -261,6 +261,7 @@ const run_examples = [
 	'examples/app/plugin_group.v',
 	'examples/app/settings.v',
 	'examples/asset/custom_asset.v',
+	'examples/audio/audio.v',
 	'examples/async_tasks/async_compute.v',
 	'examples/diagnostics/log_diagnostics.v',
 	'examples/ecs/change_detection.v',
@@ -492,12 +493,14 @@ fn main() {
 	sdl3_watch := progress('deps SDL3')
 	have_sdl3 := sdl3_installed()
 	elapsed('deps SDL3', sdl3_watch)
-	// volery.internal.wuffs links an object built by tools/deps.vsh.
-	wuffs_watch := progress('deps Wuffs')
-	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs'])
-	elapsed('deps Wuffs', wuffs_watch)
+	// volery.internal.wuffs and volery.internal.stb_vorbis link objects
+	// built by tools/deps.vsh.
+	wuffs_watch := progress('deps Wuffs, stb_vorbis')
+	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs',
+		'--stb-vorbis'])
+	elapsed('deps Wuffs, stb_vorbis', wuffs_watch)
 	if wuffs_res.exit_code != 0 {
-		eprintln('FAIL deps: tools/deps.vsh --wuffs:\n${wuffs_res.output}')
+		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis:\n${wuffs_res.output}')
 		exit(1)
 	}
 	files := v_files()

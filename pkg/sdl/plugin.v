@@ -97,6 +97,13 @@ mut:
 }
 
 fn run(mut a app.App, settings SdlSettings, surfaces bool, script_opt ?ScriptedInput) app.AppExit {
+	// Early returns shut the app down too. Once SDL is up, the teardown
+	// defer below shuts down first, before windows are destroyed and SDL
+	// quits (`App.shutdown` runs its hooks once; defers run last-in,
+	// first-out, so this one is then a no-op).
+	defer {
+		a.shutdown()
+	}
 	if a.plugins_state() != .cleaned {
 		for a.plugins_state() == .adding {
 		}
@@ -130,6 +137,9 @@ fn run(mut a app.App, settings SdlSettings, surfaces bool, script_opt ?ScriptedI
 		}
 	}
 	defer {
+		// Shutdown hooks (audio) release their SDL resources while SDL and
+		// the windows are still alive.
+		a.shutdown()
 		window.prepare_backend_shutdown()
 		for _, mut nw in st.natives {
 			nw.destroy()

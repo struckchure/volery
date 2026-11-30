@@ -41,6 +41,17 @@ mut:
 	plugins_state      PluginsState
 	update_schedule    ?ecs.ScheduleLabel
 	sub_apps           []SubAppEntry
+	shutdown_hooks     []ShutdownHookEntry
+	shut_down          bool
+}
+
+// ShutdownHook releases a runtime resource when the app shuts down (see
+// `App.add_shutdown_hook`).
+pub type ShutdownHook = fn (mut a App)
+
+struct ShutdownHookEntry {
+	key  string
+	hook ShutdownHook = unsafe { nil }
 }
 
 // App.new returns an app with Bevy's defaults: the `Main` schedule (run
@@ -113,14 +124,68 @@ pub fn (mut a App) update() {
 // run runs the app's runner and returns how the app exited. It panics
 // while a plugin is building. The default runner finishes the plugins,
 // runs one update and returns. Unlike Bevy, the app is not consumed: the
-// runner gets the app itself, and is reset to the default runner.
+// runner gets the app itself, and is reset to the default runner. The
+// built-in runners shut the app down on every return path (see
+// `shutdown`); `run` also calls `shutdown` after any runner returns, as a
+// fallback for custom runners.
 pub fn (mut a App) run() AppExit {
 	if a.is_building_plugins() {
 		panic('App::run() was called while a plugin was building.')
 	}
 	runner := a.s.runner
 	a.s.runner = run_once
-	return runner(mut a)
+	result := runner(mut a)
+	a.shutdown()
+	return result
+}
+
+// add_shutdown_hook registers `hook` under a unique `key`, to run on the
+// main thread when the app shuts down. Plugins call it from `build` for
+// runtime resources that must be released before the process or a shared
+// native provider (SDL) goes away, such as an audio device. Hooks run in
+// reverse registration order, so dependents close before their providers.
+// It fails for an empty or duplicate key, after `finish`/`cleanup`, or once
+// the app has shut down. Hooks cannot fail: each must finish its own
+// retirement and report problems itself. (Bevy has no counterpart; there,
+// `Drop` releases devices when the app is dropped.)
+pub fn (mut a App) add_shutdown_hook(key string, hook fn (mut a App)) ! {
+	if key == '' {
+		return error('a shutdown hook needs a key')
+	}
+	if a.s.shut_down {
+		return error('shutdown hook `${key}`: the app has already shut down')
+	}
+	if a.s.plugins_state in [.finished, .cleaned] {
+		return error('shutdown hook `${key}`: hooks cannot be added after App::finish()')
+	}
+	for e in a.s.shutdown_hooks {
+		if e.key == key {
+			return error('shutdown hook `${key}` is already registered')
+		}
+	}
+	a.s.shutdown_hooks << ShutdownHookEntry{key, hook}
+}
+
+// shutdown runs the shutdown hooks, newest first, at most once per app;
+// later calls do nothing. It does not clear the world, call plugin
+// `cleanup`, or shut SDL down. The built-in runners call it on every
+// return path (the SDL runner before it destroys windows and quits SDL);
+// apps that drive `update()` themselves, and custom runners, call it
+// before tearing down anything the hooks' resources depend on.
+pub fn (mut a App) shutdown() {
+	if a.s.shut_down {
+		return
+	}
+	a.s.shut_down = true
+	for i := a.s.shutdown_hooks.len - 1; i >= 0; i-- {
+		e := a.s.shutdown_hooks[i]
+		e.hook(mut a)
+	}
+}
+
+// is_shut_down reports whether `shutdown` has run.
+pub fn (a &App) is_shut_down() bool {
+	return a.s.shut_down
 }
 
 // set_runner sets the function `run` calls.
@@ -334,9 +399,12 @@ pub fn (mut a App) add_message[M]() &App {
 }
 
 // run_once is the default runner: it waits until every plugin is ready,
-// finishes and cleans them up, runs one update and returns the exit the
-// update asked for, or success.
+// finishes and cleans them up, runs one update, shuts the app down and
+// returns the exit the update asked for, or success.
 pub fn run_once(mut a App) AppExit {
+	defer {
+		a.shutdown()
+	}
 	for a.plugins_state() == .adding {
 	}
 	a.finish()

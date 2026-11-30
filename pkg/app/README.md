@@ -16,6 +16,7 @@ Status: T1 (test inventory), T11a (`App`, plugins, plugin groups) and T11b (`Mai
 - **`AppExit`** (T11b) is a struct with a `code` (0 is success) instead of Rust's enum with `NonZero<u8>`; `str()` prints `Success` / `Error(n)` like Bevy's `Debug`.
 - **`FrameCountPlugin`** (T11b) lives in `app` until Phase 3 adds `volery.pkg.diagnostic`; Bevy's tuple field is `FrameCount.count`.
 - **`TerminalCtrlCHandlerPlugin`** (T11b) installs a SIGINT handler with vlib's `os.signal_opt` (Bevy uses the `ctrlc` crate). Bevy's `register_exit_handler` list is left out until something needs it.
+- **Shutdown hooks** (Phase 10 audio, T10d; no Bevy counterpart, where `Drop` releases devices): `add_shutdown_hook(key, hook) !` registers a main-thread hook under a unique key (from a plugin's `build`; not after `finish` or shutdown). `shutdown()` runs the hooks newest first, at most once per app; it does not clear the world, call plugin `cleanup` or quit SDL. `run_once`, `ScheduleRunnerPlugin` and the SDL runner call it on every return path (the SDL runner before destroying windows and quitting SDL), and `run()` calls it after any runner as a fallback. Apps that drive `update()` themselves call it. `run()` can still be called again; hooks do not run again.
 - **`PanicHandlerPlugin`** (T11b) does nothing, as Bevy's does on native targets without `error_panic_hook`.
 
 ## Bevy tests

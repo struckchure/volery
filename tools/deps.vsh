@@ -7,10 +7,13 @@
 //   Windows, downloaded and sha256-checked; on Linux (no official binaries)
 //   built with CMake from the vendor/SDL submodule;
 // - volery_wuffs.o, internal/wuffs's C glue with Wuffs (vendor/wuffs),
-//   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows).
+//   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows);
+// - volery_stb_vorbis.o, internal/stb_vorbis's C glue with stb_vorbis
+//   (vendor/stb), compiled the same way.
 //
 //   v run tools/deps.vsh             # everything for this machine (inits vendor/SDL on Linux)
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
+//   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
 //   v run tools/deps.vsh --all       # also sokol-shdc for every other platform (CI, Windows)
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -54,6 +57,11 @@ const sdl3_mingw_sha256 = 'd2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe66695
 // Wuffs: the vendor/wuffs submodule commit (tag v0.4.0-alpha.11).
 // internal/wuffs/wuffs.c.v links vendor/bin/wuffs/<first 8>/volery_wuffs.o.
 const wuffs_commit = '60ff5c2f589c52540fe18587e4381a3b0f667a39'
+
+// stb: the vendor/stb submodule commit (nothings/stb master, 2026-11-19;
+// stb_vorbis v1.25). internal/stb_vorbis/stb_vorbis.c.v links
+// vendor/bin/stb/<first 8>/volery_stb_vorbis.o.
+const stb_commit = '6b5799bae8a1fe3792691ef4b72ae26434c3e799'
 
 fn host_platform() string {
 	$if macos {
@@ -231,27 +239,29 @@ fn fetch_sdl3() !string {
 	return dest
 }
 
-// build_wuffs compiles internal/wuffs/volery_wuffs.c into
-// vendor/bin/wuffs/, unless the object there was built from the same glue,
-// Wuffs commit and compiler command (its `.stamp`).
-fn build_wuffs() !string {
-	glue := os.join_path(root, 'internal', 'wuffs')
-	src := os.join_path(root, 'vendor', 'wuffs')
-	if !os.exists(os.join_path(src, 'release', 'c', 'wuffs-v0.4.c')) {
-		return error('vendor/wuffs is not checked out; run `git submodule update --init vendor/wuffs`')
+// build_glue compiles internal/<name>/volery_<name>.c into
+// vendor/bin/<lib>/<commit>/, unless the object there was built from the
+// same glue, library commit and compiler command (its `.stamp`).
+fn build_glue(g Glue) !string {
+	glue := os.join_path(root, 'internal', g.name)
+	src := os.join_path(root, 'vendor', g.lib)
+	if !os.exists(os.join_path(src, g.marker)) {
+		return error('vendor/${g.lib} is not checked out; run `git submodule update --init vendor/${g.lib}`')
 	}
 	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
-	if head != wuffs_commit {
-		return error('vendor/wuffs is at ${head}, want ${wuffs_commit}; run `git submodule update vendor/wuffs`')
+	if head != g.commit {
+		return error('vendor/${g.lib} is at ${head}, want ${g.commit}; run `git submodule update vendor/${g.lib}`')
 	}
-	dest := os.join_path(vendor_bin, 'wuffs', wuffs_commit[..8])
-	obj := os.join_path(dest, 'volery_wuffs.o')
+	dest := os.join_path(vendor_bin, g.lib, g.commit[..8])
+	c_file := 'volery_${g.name}.c'
+	h_file := 'volery_${g.name}.h'
+	obj := os.join_path(dest, 'volery_${g.name}.o')
 	default_cc := $if windows { 'gcc' } $else { 'cc' }
 	cc := os.getenv_opt('CC') or { default_cc }
 	cc_args := [cc, '-O2', '-std=c99', '-fPIC', '-I', glue, '-I', src, '-c',
-		os.join_path(glue, 'volery_wuffs.c'), '-o', obj]
-	stamp := sha256.hexhash(os.read_file(os.join_path(glue, 'volery_wuffs.c'))! +
-		os.read_file(os.join_path(glue, 'volery_wuffs.h'))! + wuffs_commit + cc_args.join(' ').replace(root, ''))
+		os.join_path(glue, c_file), '-o', obj]
+	stamp := sha256.hexhash(os.read_file(os.join_path(glue, c_file))! +
+		os.read_file(os.join_path(glue, h_file))! + g.commit + cc_args.join(' ').replace(root, ''))
 	stamp_file := os.join_path(dest, '.stamp')
 	if os.exists(obj) && (os.read_file(stamp_file) or { '' }) == stamp {
 		return obj
@@ -268,13 +278,44 @@ fn build_wuffs() !string {
 	return obj
 }
 
+// C glue objects: `name` is the internal/<name> directory and the
+// vendor/bin/<lib>/<commit>/volery_<name>.o object; `marker` is a file that
+// exists once the vendor/<lib> submodule is checked out.
+struct Glue {
+	name   string
+	lib    string
+	commit string
+	marker string
+}
+
+const wuffs_glue = Glue{'wuffs', 'wuffs', wuffs_commit, 'release/c/wuffs-v0.4.c'}
+const stb_vorbis_glue = Glue{'stb_vorbis', 'stb', stb_commit, 'stb_vorbis.c'}
+
+// build_wuffs compiles internal/wuffs/volery_wuffs.c (see build_glue).
+fn build_wuffs() !string {
+	return build_glue(wuffs_glue)
+}
+
+// build_stb_vorbis compiles internal/stb_vorbis/volery_stb_vorbis.c (see
+// build_glue).
+fn build_stb_vorbis() !string {
+	return build_glue(stb_vorbis_glue)
+}
+
 fn main() {
-	if '--wuffs' in os.args {
-		obj := build_wuffs() or {
-			eprintln('deps: ${err}')
-			exit(1)
+	if '--wuffs' in os.args || '--stb-vorbis' in os.args {
+		if '--wuffs' in os.args {
+			println(build_wuffs() or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
 		}
-		println(obj)
+		if '--stb-vorbis' in os.args {
+			println(build_stb_vorbis() or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		return
 	}
 	if '--sdl3-path' in os.args {
@@ -325,4 +366,9 @@ fn main() {
 		exit(1)
 	}
 	println('ok   Wuffs: ${wuffs_obj.replace(root + '/', '')}')
+	stb_obj := build_stb_vorbis() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   stb_vorbis: ${stb_obj.replace(root + '/', '')}')
 }

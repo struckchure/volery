@@ -55,6 +55,9 @@ pub const init_gamepad = u32(C.SDL_INIT_GAMEPAD)
 pub const init_events = u32(C.SDL_INIT_EVENTS)
 
 fn C.SDL_Init(flags u32) bool
+fn C.SDL_InitSubSystem(flags u32) bool
+fn C.SDL_QuitSubSystem(flags u32)
+fn C.SDL_WasInit(flags u32) u32
 fn C.SDL_Quit()
 fn C.SDL_GetError() &char
 fn C.SDL_GetVersion() i32
@@ -64,6 +67,23 @@ fn C.SDL_free(mem voidptr)
 // init initialises the given subsystems (`init_video | init_audio`).
 pub fn init(flags u32) bool {
 	return C.SDL_Init(flags)
+}
+
+// init_sub_system initialises subsystems; each successful call needs a
+// matching `quit_sub_system` (SDL counts them).
+pub fn init_sub_system(flags u32) bool {
+	return C.SDL_InitSubSystem(flags)
+}
+
+// quit_sub_system releases subsystems initialised with `init_sub_system`.
+pub fn quit_sub_system(flags u32) {
+	C.SDL_QuitSubSystem(flags)
+}
+
+// was_init returns which of `flags`' subsystems are initialised (all of
+// them for 0).
+pub fn was_init(flags u32) u32 {
+	return C.SDL_WasInit(flags)
 }
 
 // quit shuts every subsystem down.

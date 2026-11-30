@@ -259,7 +259,7 @@ kb_text_shape is a lighter single-header alternative for shaping and segmentatio
 
 **Animation (bevy_animation).** `AnimationClip` with curves that can target any animatable field, not just transforms. `AnimationGraph` with blend and additive nodes and masks. `AnimationPlayer` with transitions, animation events, morph targets, skinning, and skinned-mesh culling from animated joint bounds (0.19). Curves and easing functions come from `engine.math`.
 
-**Audio (bevy_audio).** `AudioPlayer`, playback settings, sinks with volume, speed and pause, global volume, and spatial audio with listener and emitters. sokol_audio only provides a raw output stream, so the mixer, resampler and spatialiser are written in V. Decoders: dr_wav, stb_vorbis, dr_flac, dr_mp3. AAC/MP4 needs an extra decoder (gap register).
+**Audio (bevy_audio).** `AudioPlayer`, playback settings, sinks with volume, speed and pause, global volume, and spatial audio with listener and emitters. Output uses SDL3 raw audio streams (D21), with the mixer, resampler and spatialiser written in V. C decoders: stb_vorbis by default; dr_wav, dr_flac and dr_mp3 behind flags. The 2026-11-16 approved first slice is short Ogg play-once with completion, sink removal and safe shutdown; spatial and streaming follow later. AAC/MP4 needs an extra decoder (gap register).
 
 **Input (bevy_input, bevy_gilrs).** `ButtonInput` for keys, mouse buttons and gamepad buttons, logical and physical key codes, mouse motion and wheel, touch, gestures (pinch, rotate, double tap), and gamepads with axes, dead zones and rumble. sokol_app supplies keyboard, mouse and touch; gamepads and gestures need separate code.
 

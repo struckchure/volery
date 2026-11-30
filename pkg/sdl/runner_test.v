@@ -2,6 +2,7 @@ module sdl
 
 import volery.pkg.app
 import volery.pkg.ecs
+import volery.internal.sdl3
 import volery.pkg.input
 import volery.pkg.window
 
@@ -57,4 +58,38 @@ fn test_runner_scripted_close() {
 	// Closing at frame 3 despawns the window at frame 4; the app exits
 	// there, well before the script's 20 frames.
 	assert seen.frames < 10
+}
+
+@[heap]
+struct ShutdownSeen {
+mut:
+	ran         bool
+	sdl_events  bool
+	window_open bool
+}
+
+// Shutdown hooks run before the runner destroys windows and quits SDL,
+// on the normal exit path (T10d; audio closes its device there).
+fn test_runner_shuts_down_before_sdl_quits() {
+	mut seen := &ShutdownSeen{}
+	mut a := app.App.new()
+	a.add_plugins(window.WindowPlugin{})
+	a.add_plugins(input.InputPlugin{})
+	a.add_plugins(SdlPlugin{
+		script: ScriptedInput{
+			exit_after: 3
+		}
+	})
+	a.add_shutdown_hook('sdl_runner_test', fn [mut seen] (mut a app.App) {
+		seen.ran = true
+		seen.sdl_events = sdl3.was_init(sdl3.init_events) != 0
+		seen.window_open = a.world().entities_with[window.Window]().len > 0
+	})!
+	exit := a.run()
+	assert exit.is_success()
+	assert seen.ran
+	assert seen.sdl_events
+	assert seen.window_open
+	assert sdl3.was_init(sdl3.init_events) == 0
+	assert a.is_shut_down()
 }

@@ -52,3 +52,38 @@ fn test_audio_stream_converts_s16_to_f32() {
 	assert out[0] == 0.5 && out[1] == -0.5
 	assert get_audio_stream_queued(stream) == 0
 }
+
+@[heap]
+struct CallbackSeen {
+mut:
+	calls int
+	asked i32
+}
+
+fn fill_half(userdata voidptr, stream &AudioStream, additional i32, _ i32) {
+	mut seen := unsafe { &CallbackSeen(userdata) }
+	seen.calls++
+	seen.asked += additional
+	buf := []f32{len: int(additional) / 4, init: 0.5}
+	put_audio_stream_raw(stream, buf.data, additional)
+}
+
+fn test_get_callback_fills_a_stream_on_read() {
+	spec := AudioSpec{
+		format:   audio_f32
+		channels: 2
+		freq:     48000
+	}
+	stream := create_audio_stream(&spec, &spec)
+	assert stream != unsafe { nil }, get_error()
+	defer {
+		destroy_audio_stream(stream)
+	}
+	mut seen := &CallbackSeen{}
+	assert set_audio_stream_get_callback(stream, fill_half, seen), get_error()
+	mut out := []f32{len: 2 * 300}
+	assert get_audio_stream_data(stream, mut out) == 300 * 8
+	assert seen.calls >= 1
+	assert seen.asked == 300 * 8
+	assert out.all(it == 0.5)
+}

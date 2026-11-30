@@ -7,6 +7,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 | `sokol/` | [floooh/sokol](https://github.com/floooh/sokol) at `f3a42297dfe64edb390deaa5883728a558499eb5` (2026-11-08). `internal/sokol_gfx` compiles `sokol_gfx.h` and `sokol_log.h` from it. | git submodule (`git clone --recurse-submodules`, or `git submodule update --init`) |
 | `SDL/` | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) at tag `release-3.4.20` (`f00dc919ca35b9756316e86c4777392de442f9b2`). Only Linux builds from it. | git submodule with `update = none`: `tools/deps.vsh` checks it out on Linux |
 | `wuffs/` | [google/wuffs-mirror-release-c](https://github.com/google/wuffs-mirror-release-c) at tag `v0.4.0-alpha.11` (`60ff5c2f589c52540fe18587e4381a3b0f667a39`): Wuffs' single-file C release. `internal/wuffs` decodes PNG, JPEG, BMP, TGA and QOI with it. v0.4 is still tagged alpha, but it is the first release with JPEG, TGA and QOI. | git submodule |
+| `stb/` | [nothings/stb](https://github.com/nothings/stb) at `6b5799bae8a1fe3792691ef4b72ae26434c3e799` (master, 2026-11-19). `internal/stb_vorbis` decodes Ogg Vorbis with its `stb_vorbis.c` (v1.25), memory API only. Public domain or MIT (the file's end; `LICENSE`). Only `stb_vorbis.c` is compiled. | git submodule |
 | `bin/` | Downloaded and built binaries. **Git-ignored**: never commit anything here. | `v run tools/deps.vsh` |
 
 ## vendor/bin
@@ -17,6 +18,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 | `bin/sdl3/3.4.20/macos/SDL3.framework` | `SDL3-3.4.20.dmg` from the [release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20): the `macos-arm64_x86_64` slice of its xcframework | sha256 `36b7e4ce…` (GitHub's asset digest) |
 | `bin/sdl3/3.4.20/windows/` | `SDL3-devel-3.4.20-mingw.tar.gz` from the release: its `x86_64-w64-mingw32` tree (`include/`, `lib/`, `bin/SDL3.dll`) | sha256 `d2d3bf3f…` |
 | `bin/sdl3/3.4.20/linux/` | `vendor/SDL` built with CMake (Release, no tests or examples; extra options from `SDL3_CMAKE_ARGS`) | the submodule commit, kept in `.commit` |
+| `bin/stb/6b5799ba/volery_stb_vorbis.o` | `internal/stb_vorbis/volery_stb_vorbis.c` compiled with stb_vorbis at `-O2`, like Wuffs | rebuilt when the glue, the stb commit or the command changes (`.stamp`) |
 | `bin/wuffs/60ff5c2f/volery_wuffs.o` | `internal/wuffs/volery_wuffs.c` compiled with Wuffs at `-O2` (`$CC`, else `cc`; `gcc` on Windows) | rebuilt when the glue, the Wuffs commit or the command changes (`.stamp`) |
 
 sokol's files at the pinned commit (checked when the submodule replaced the old `thirdparty/sokol` copy):
@@ -27,10 +29,18 @@ a8d55de21694410740e752ea8e57c4103d5951d20339ba9712e24232adef9a42  sokol_log.h
 72f9367756dba68918b8955092c14503934681862eee33cc16495a02f40025ef  LICENSE
 ```
 
+stb's files at the pinned commit (checked when the submodule was added, 2026-11-30):
+
+```
+97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764  stb_vorbis.c
+eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7  LICENSE
+```
+
 ## Bumping a dependency
 
 - **sokol:** `git -C vendor/sokol fetch --depth 1 origin <commit> && git -C vendor/sokol checkout <commit>`, then pick the matching `sokol-tools-bin` commit and its hashes in `tools/deps.vsh`. Update this file.
 - **Wuffs:** check out the new tag in `vendor/wuffs`, then update `wuffs_commit` in `tools/deps.vsh` and the object path in `internal/wuffs/wuffs.c.v`.
+- **stb:** check out the new commit in `vendor/stb`, then update `stb_commit` in `tools/deps.vsh`, the object path in `internal/stb_vorbis/stb_vorbis.c.v`, and this file.
 - **SDL3:** check out the new tag in `vendor/SDL` and update `sdl3_version`, `sdl3_commit` and the two release hashes in `tools/deps.vsh`, the version in the `internal/sdl3/sdl3.c.v` paths, and this file.
 
 ## Adding a C library

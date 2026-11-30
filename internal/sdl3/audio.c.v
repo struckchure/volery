@@ -31,6 +31,8 @@ fn C.SDL_GetAudioStreamAvailable(stream &C.SDL_AudioStream) i32
 fn C.SDL_GetAudioStreamQueued(stream &C.SDL_AudioStream) i32
 fn C.SDL_FlushAudioStream(stream &C.SDL_AudioStream) bool
 fn C.SDL_ResumeAudioStreamDevice(stream &C.SDL_AudioStream) bool
+fn C.SDL_PauseAudioStreamDevice(stream &C.SDL_AudioStream) bool
+fn C.SDL_SetAudioStreamGetCallback(stream &C.SDL_AudioStream, callback voidptr, userdata voidptr) bool
 fn C.SDL_DestroyAudioStream(stream &C.SDL_AudioStream)
 
 // get_current_audio_driver returns the audio driver in use, or ''.
@@ -48,6 +50,37 @@ pub fn create_audio_stream(src &AudioSpec, dst &AudioSpec) &AudioStream {
 // it. Without a callback, the caller pushes data with `put_audio_stream_data`.
 pub fn open_audio_device_stream(device u32, spec &AudioSpec) &AudioStream {
 	return C.SDL_OpenAudioDeviceStream(device, spec, unsafe { nil }, unsafe { nil })
+}
+
+// AudioStreamCallback is SDL's `SDL_AudioStreamCallback`. For a device
+// stream opened with `open_audio_device_stream_callback`, SDL calls it on
+// its audio thread, holding the stream's lock and the device's lock, when
+// it needs more input: `additional_amount` bytes in the stream's input
+// format are needed now (0 or more; it varies from call to call), out of
+// `total_amount` it is about to read. The callback adds data with
+// `put_audio_stream_raw`. Closing the device (`destroy_audio_stream`)
+// takes the device lock, so once it returns the callback is not running
+// and will not run again (checked in SDL 3.4.20's SDL_audio.c,
+// SDL_audiocvt.c).
+pub type AudioStreamCallback = fn (userdata voidptr, stream &AudioStream, additional_amount i32, total_amount i32)
+
+// open_audio_device_stream_callback opens a device (paused) with a stream
+// bound to it whose input `callback` provides on SDL's audio thread.
+pub fn open_audio_device_stream_callback(device u32, spec &AudioSpec, callback AudioStreamCallback, userdata voidptr) &AudioStream {
+	return C.SDL_OpenAudioDeviceStream(device, spec, voidptr(callback), userdata)
+}
+
+// set_audio_stream_get_callback makes `callback` provide input for any
+// stream, called (on the reading thread) when data is read from it.
+// Device-free tests drive an audio callback this way.
+pub fn set_audio_stream_get_callback(stream &AudioStream, callback AudioStreamCallback, userdata voidptr) bool {
+	return C.SDL_SetAudioStreamGetCallback(stream, voidptr(callback), userdata)
+}
+
+// put_audio_stream_raw queues `len` bytes at `data` in the stream's input
+// format. Safe to call from the stream's callback.
+pub fn put_audio_stream_raw(stream &AudioStream, data voidptr, len i32) bool {
+	return C.SDL_PutAudioStreamData(stream, data, len)
 }
 
 // put_audio_stream_data queues `data` in the stream's input format.
@@ -79,6 +112,11 @@ pub fn flush_audio_stream(stream &AudioStream) bool {
 // resume_audio_stream_device starts playback of a device stream.
 pub fn resume_audio_stream_device(stream &AudioStream) bool {
 	return C.SDL_ResumeAudioStreamDevice(stream)
+}
+
+// pause_audio_stream_device pauses playback of a device stream.
+pub fn pause_audio_stream_device(stream &AudioStream) bool {
+	return C.SDL_PauseAudioStreamDevice(stream)
 }
 
 // destroy_audio_stream frees a stream (and closes its device, if opened

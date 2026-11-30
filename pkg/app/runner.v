@@ -17,8 +17,8 @@ pub:
 pub type RunMode = RunLoop | RunOnce
 
 // ScheduleRunnerPlugin runs a headless app (Bevy's `ScheduleRunnerPlugin`):
-// once, or in a loop until an `AppExit` message. The default is a loop
-// with no wait.
+// once, or in a loop until an `AppExit` message, then shuts the app down
+// (`App.shutdown`). The default is a loop with no wait.
 pub struct ScheduleRunnerPlugin {
 pub:
 	run_mode RunMode = RunLoop{}
@@ -45,6 +45,10 @@ pub fn ScheduleRunnerPlugin.run_loop(wait time.Duration) ScheduleRunnerPlugin {
 pub fn (p ScheduleRunnerPlugin) build(mut a App) {
 	mode := p.run_mode
 	a.set_runner(fn [mode] (mut a App) AppExit {
+		// Shut down on every return path.
+		defer {
+			a.shutdown()
+		}
 		if a.plugins_state() != .cleaned {
 			for a.plugins_state() == .adding {
 			}

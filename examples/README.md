@@ -111,6 +111,16 @@ VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 | [`custom_asset.v`](asset/custom_asset.v) | Bevy's `examples/asset/custom_asset.rs`, adapted to run headless: a RON-based custom asset with a custom loader. | prints, exits |
 | [`hot_asset_reloading.v`](asset/hot_asset_reloading.v) | Loads a text asset with the file watcher on, edits the file and prints the reloaded text. | prints |
 
+### `audio/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`audio.v`](audio/audio.v) | Bevy's `examples/audio/audio.rs`, adapted: plays the generated tone `assets/fixtures/audio/sine440.ogg` once through `AudioPlayer`. By default it renders offline through the production mixer (no device) and prints the clip's frames, peak and RMS; `VOLERY_AUDIO_DEVICE=1` plays it on the default playback device and exits when it has finished (exit 1 without a device). | prints, exits |
+
+```sh
+VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
+```
+
 ### `async_tasks/`
 
 | Example | What it does | Runs as |

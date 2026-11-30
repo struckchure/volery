@@ -80,6 +80,7 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.internal.sokol_gfx` | `render` |
 | `volery.internal.sdl3` | `sdl`, `audio` |
 | `volery.internal.wuffs` | `image` |
+| `volery.internal.stb_vorbis` | `audio` |
 <!-- allowlist:end -->
 
 ## Submodules and notes (Phase 3)
@@ -106,3 +107,7 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 | `volery.pkg.settings` | settings groups in TOML |
 
 `ecs` imports `reflect` (the bridge in `ecs/reflect_bridge.v`). Example assets live in `assets/` at the repository root (Bevy's layout); `AssetPlugin` resolves `assets` against the working directory or `VOLERY_ASSET_ROOT`.
+
+## Phase 10 notes
+
+`volery.pkg.audio` (first slice, 2026-11-30) decodes Ogg Vorbis through `volery.internal.stb_vorbis` (stb_vorbis from `vendor/stb`) and outputs through `volery.internal.sdl3`; see [pkg/audio/README.md](../pkg/audio/README.md). Bevy's `examples/audio/` port is in `examples/audio/`.

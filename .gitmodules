@@ -11,3 +11,7 @@
 	path = vendor/wuffs
 	url = https://github.com/google/wuffs-mirror-release-c
 	shallow = true
+[submodule "vendor/stb"]
+	path = vendor/stb
+	url = https://github.com/nothings/stb
+	shallow = true
