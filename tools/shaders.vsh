@@ -150,7 +150,10 @@ fn main() {
 	}
 	os.mkdir_all(gen_dir) or { panic(err) }
 	mut built := 0
-	mut sources := os.glob(os.join_path(src_dir, '*.glsl')) or { []string{} }
+	// Not os.glob: on a path that repeats a component (CI checks out to
+	// …/volery/volery) it also returns a parent directory as a match.
+	mut sources := (os.ls(src_dir) or { []string{} }).filter(it.ends_with('.glsl')).map(os.join_path(src_dir,
+		it)).filter(os.is_file(it))
 	sources.sort()
 	for src in sources {
 		name := os.file_name(src).all_before_last('.')

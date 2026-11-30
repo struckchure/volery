@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "repository": "https://github.com/vlang/v",
-  "base_commit": "57c464060990fc14129a194f01b59428aadc4d68",
-  "patch": "tools/compiler-patches/57c46406-generic-fixes.patch",
-  "patch_sha256": "8654c213d474cdbeba0233eba70a09e12204a8ece78b01f02276a7f2a24cf254",
+  "base_commit": "f4a07899ae493c175b42bc059bbe24a56e18c7c3",
+  "patch": "tools/compiler-patches/f4a07899-generic-fixes.patch",
+  "patch_sha256": "a246b93679f9ffd336f3ea97d7472c0739b407bc696e4d0f442da4a4dce0d1e8",
   "patched_sources": {
     "vlib/v/transform/monomorphize.v": "bd8d15846258caf5016b706e77aa2392436365bac4ad3b6d6369340ffbb24bb3",
     "vlib/v/transform/fn.v": "fa5b2589101a65cf051e3cb65baba4a54b060b695293f3144e9821ce96342f42",
     "vlib/v/types/checker_tail.v": "19a8c69a97d8d662f96fec3b4750facf89111f214d61cf329f048fec4a4993e5",
-    "vlib/v/markused/markused.v": "a56abe822a718b1661d49e5c8fe6f4ab03f280326766079866084b13c9c896da"
+    "vlib/v/markused/markused.v": "3be78407e2f5f4279433cb13ea0bd860b2f1d536d0af1a9630443694a19c8f53"
   }
 }

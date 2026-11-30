@@ -16,9 +16,9 @@ fn cancel_signal(signal os.Signal) {
 	C.volery_toolchain_cancel_set(int(signal))
 }
 
-const approved_base = '57c464060990fc14129a194f01b59428aadc4d68'
-const approved_patch = '8654c213d474cdbeba0233eba70a09e12204a8ece78b01f02276a7f2a24cf254'
-const patch_path = 'tools/compiler-patches/57c46406-generic-fixes.patch'
+const approved_base = 'f4a07899ae493c175b42bc059bbe24a56e18c7c3'
+const approved_patch = 'a246b93679f9ffd336f3ea97d7472c0739b407bc696e4d0f442da4a4dce0d1e8'
+const patch_path = 'tools/compiler-patches/f4a07899-generic-fixes.patch'
 const gc_path = 'thirdparty/tcc/lib/libgc.a'
 const windows_gc_object = 'thirdparty/libgc/gc.o'
 const windows_atomic_object = 'thirdparty/libatomic_ops/atomic_ops.o'
@@ -26,7 +26,7 @@ const source_hashes = {
 	'vlib/v/transform/monomorphize.v': 'bd8d15846258caf5016b706e77aa2392436365bac4ad3b6d6369340ffbb24bb3'
 	'vlib/v/transform/fn.v':           'fa5b2589101a65cf051e3cb65baba4a54b060b695293f3144e9821ce96342f42'
 	'vlib/v/types/checker_tail.v':     '19a8c69a97d8d662f96fec3b4750facf89111f214d61cf329f048fec4a4993e5'
-	'vlib/v/markused/markused.v':      'a56abe822a718b1661d49e5c8fe6f4ab03f280326766079866084b13c9c896da'
+	'vlib/v/markused/markused.v':      '3be78407e2f5f4279433cb13ea0bd860b2f1d536d0af1a9630443694a19c8f53'
 }
 
 struct Manifest {
@@ -271,7 +271,7 @@ fn command(args []string, cwd string, log string, seconds int) !string {
 	mut env := isolated_environment(os.environ(), os.user_os() == 'windows')
 	env['GIT_TERMINAL_PROMPT'] = '0'
 	env['GIT_CONFIG_NOSYSTEM'] = '1'
-	env['GIT_CONFIG_GLOBAL'] = os.path_devnull
+	env['GIT_CONFIG_GLOBAL'] = git_devnull
 	env['GIT_NO_REPLACE_OBJECTS'] = '1'
 	env['V_MACOS_V3_NO_FALLBACK'] = '1'
 	p.set_environment(env)
@@ -336,9 +336,14 @@ fn command(args []string, cwd string, log string, seconds int) !string {
 	return output
 }
 
+// git_devnull is the null device as git spells it on every platform: Git for
+// Windows maps `/dev/null` to NUL itself, but cannot open `\\.\nul`
+// (os.path_devnull there), which failed `git init` in Windows CI.
+const git_devnull = '/dev/null'
+
 fn git(args []string, cwd string, log string) !string {
-	mut argv := ['git', '-c', 'core.hooksPath=${os.path_devnull}', '-c', 'core.fsmonitor=false',
-		'-c', 'core.attributesFile=${os.path_devnull}', '-c', 'core.longpaths=true']
+	mut argv := ['git', '-c', 'core.hooksPath=${git_devnull}', '-c', 'core.fsmonitor=false', '-c',
+		'core.attributesFile=${git_devnull}', '-c', 'core.longpaths=true']
 	argv << args
 	return command(argv, cwd, log, 180)
 }

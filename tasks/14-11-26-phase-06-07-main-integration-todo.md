@@ -50,30 +50,31 @@ adapters have passed.
 
 ## I3 — materials and 2D
 
-- [ ] Keep generic Phase 5 material APIs and add concrete StandardMaterial
+- [x] Keep generic Phase 5 material APIs and add concrete StandardMaterial
   without duplicate public definitions.
-- [ ] Integrate sprite, ColorMaterial alpha/UV, generic Material2d specialization,
+- [x] Integrate sprite, ColorMaterial alpha/UV, generic Material2d specialization,
   instances, tiles, and wireframe with canonical view phases.
-- [ ] Prove existing custom Phase 5 shaders still compile and render.
+- [x] Prove existing custom Phase 5 shaders still compile and render.
 
 Depends on I1–I2. Verification: material/phase tests and bounded 2D readback.
 
 ## I4 — physical 3D rendering
 
 - [x] Port packed light/cluster payload and physical material shader semantics.
-- [ ] Integrate shadow/environment/prepass resources with canonical view lifetime.
-- [ ] Verify 256th-light, BRDF, furnace, shadow, normal, and depth probes.
+- [x] Integrate shadow/environment/prepass resources with canonical view lifetime.
+- [x] Verify 256th-light, BRDF, furnace, shadow, normal, and depth probes.
+  (256th light: CPU `lighting_bounds_test` only; the rest natively, slices 4–6.)
 
 Depends on I3. Preserve pre-exposure and bounded sampler contracts.
 
 ## I5 — remaining render integration
 
-- [ ] Integrate tone/bloom/AA and image-target policies with existing view targets.
-- [ ] Integrate canonical GPU teardown hooks, prepared-asset destruction, and
+- [x] Integrate tone/bloom/AA and image-target policies with existing view targets.
+- [x] Integrate canonical GPU teardown hooks, prepared-asset destruction, and
   last-window removal/recreation; resource owners must release before device
   shutdown rather than retaining the old callback renderer's lifecycle.
-- [ ] Integrate instanced gizmos and standalone light-gizmo bridge.
-- [ ] Adapt controllers and glTF/Khronos acceptance examples to the shared stack.
+- [x] Integrate instanced gizmos and standalone light-gizmo bridge.
+- [x] Adapt controllers and glTF/Khronos acceptance examples to the shared stack.
 
 Depends on I3–I4. Verification: focused lifecycle tests and native workflows.
 
@@ -285,10 +286,10 @@ The exact repository checker remains mandatory before committing. Landing this
 checkpoint does not mark unrun Phase 6–7 acceptance or external platform gates
 complete; their unchecked entries remain follow-up work, not implied passes.
 
-- [ ] Review diff and ensure generated binaries/secrets are excluded.
-- [ ] Fetch and reconcile the current destination without history rewriting.
-- [ ] Commit with task-prefixed message after required check.
-- [ ] Push normally to authorized main and verify its remote commit.
+- [x] Review diff and ensure generated binaries/secrets are excluded.
+- [x] Fetch and reconcile the current destination without history rewriting.
+- [x] Commit with task-prefixed message after required check.
+- [x] Push normally to authorized main and verify its remote commit.
 
 Requires I6's exact checker and an honest acceptance record. No Phase 8
 implementation before the remaining Phase 6–7 work is finished.

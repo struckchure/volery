@@ -1,10 +1,9 @@
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
-@@ -3806,6 +3806,22 @@
- 	if !flat.source_type_shape(typ_id).has(.bracketed)
+@@ -3807,6 +3807,22 @@
  		&& !flat.source_type_syntax(typ_id).underscored() {
  		return
-+	}
+ 	}
 +	// Every resolution step, including early argument canonicalization, belongs
 +	// to the writing declaration's scope, not the ambient transform body.
 +	old_module := t.cur_module
@@ -20,9 +19,10 @@
 +		t.cur_file = old_file
 +		t.tc.cur_module = old_tc_module
 +		t.tc.cur_file = old_tc_file
- 	}
++	}
  	clean_id := transform_trimmed_type_id(typ_id)
  	if clean_id == 0 { return }
+ 	shape := flat.source_type_shape(clean_id)
 @@ -4020,6 +4036,15 @@
  		}
  	}
@@ -132,12 +132,10 @@
  		for nested in syntax.generic_app_args() {
  			parts << t.canonical_generic_specialization_arg(nested)
  		}
-@@ -16584,6 +16661,49 @@
- 		}
- 	}
+@@ -16586,6 +16663,49 @@
  	return clean_id
-+}
-+
+ }
+ 
 +// canonical_generic_app_base gives the base of a generic application its
 +// module path, as specialization keys spell it. A field annotation such as
 +// `ecs.Reader[asset.Event[A]]` keeps its writing file's import alias
@@ -179,9 +177,11 @@
 +		return flat.source_type_composition_two(.qualified, flat.source_type_id(found), suffix)
 +	}
 +	return base
- }
- 
++}
++
  fn (t &Transformer) generic_fixed_array_type_arg_from_short_suffix_id(suffix_id u32) ?u32 {
+ 	clean := t.trimmed_type_id(suffix_id)
+ 	syntax := flat.source_type_syntax(clean)
 --- a/vlib/v/transform/fn.v
 +++ b/vlib/v/transform/fn.v
 @@ -1713,7 +1713,13 @@
@@ -248,7 +248,7 @@
  		}
 --- a/vlib/v/markused/markused.v
 +++ b/vlib/v/markused/markused.v
-@@ -980,6 +980,7 @@
+@@ -961,6 +961,7 @@
  		a:                     a
  		tc:                    tc
  		receiver_method_cache: &MarkusedMethodCache{}
@@ -256,7 +256,7 @@
  		local_walk_scratch:    &MarkusedLocalWalkScratch{}
  		decl_name_cache:       &DeclNameCache{}
  
-@@ -2749,6 +2750,7 @@
+@@ -2719,6 +2720,7 @@
  	a                     &flat.FlatAst             = unsafe { nil }
  	tc                    &types.TypeChecker        = unsafe { nil }
  	receiver_method_cache &MarkusedMethodCache      = unsafe { nil }
@@ -264,7 +264,7 @@
  	local_walk_scratch    &MarkusedLocalWalkScratch = unsafe { nil }
  	decl_name_cache       &DeclNameCache            = unsafe { nil }
  
-@@ -5854,6 +5856,7 @@
+@@ -5824,6 +5826,7 @@
  		a:                     c.a
  		tc:                    wtc
  		receiver_method_cache: &MarkusedMethodCache{}
@@ -272,19 +272,17 @@
  		local_walk_scratch:    &MarkusedLocalWalkScratch{}
  		decl_name_cache:       &DeclNameCache{}
  
-@@ -9017,9 +9020,39 @@
- 		return base_type.value_type.source_type_id()
- 	}
+@@ -8993,7 +8996,37 @@
  	return none
-+}
-+
+ }
+ 
 +// CallReturnTypeCache memoizes top_level_call_return_type_name.
 +@[heap]
 +struct CallReturnTypeCache {
 +mut:
 +	types map[string]u32
- }
- 
++}
++
 +// top_level_call_return_type_name is the return type of a call, cached per call
 +// and local scope: resolving a call resolves its receiver, which in a method
 +// chain (`a.f(x).f(y).f(z)`) is the previous call, reached here along more than

@@ -1,12 +1,12 @@
 # Compiler patches
 
-Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/57c46406-generic-fixes.patch](tools/compiler-patches/57c46406-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
+Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/f4a07899-generic-fixes.patch](tools/compiler-patches/f4a07899-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
 
 **How it is applied.** `tools/check.vsh` (and `v run tools/bootstrap_v.vsh`) check out the pinned V commit in `.cache/toolchains/`, apply the patch with `git apply`, check the sha256 of every patched file against [.v-toolchain.json](.v-toolchain.json) and `tools/toolchain/toolchain.v`, and build `v_patched`. Nothing in your own V checkout changes ([docs/v-toolchain.md](docs/v-toolchain.md)).
 
 **Changing it.** Edit the four files in a copy of the patched tree, regenerate the patch with `diff -u --label a/<path> --label b/<path>` against a clean checkout of the base commit, check it with `git -C <clean checkout> apply --check`, then update the patch sha256 and the four source hashes in both files above.
 
-**Upstreaming.** None of these is in upstream V yet (checked against `57c4640`, 2026-11-15). All four are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A and B are described from their code comments and the Volery code that hit them.
+**Upstreaming.** None of these is in upstream V yet (checked against `57c4640`, 2026-11-15; the patch applied unchanged to `f4a0789` on 2026-11-30, upstream touched only `markused.v`, in an unrelated commit). All four are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A and B are described from their code comments and the Volery code that hit them.
 
 | Fix | File | Problem | Status |
 |---|---|---|---|
