@@ -16,6 +16,28 @@ fn load(path string) !([]u8, int, int) {
 	return d.rgba, d.width, d.height
 }
 
+// downscale averages each k×k block of an RGBA image (rounded to nearest).
+fn downscale(src []u8, w int, h int, k int) []u8 {
+	ow, oh := w / k, h / k
+	mut out := []u8{len: ow * oh * 4}
+	n := k * k
+	for y in 0 .. oh {
+		for x in 0 .. ow {
+			for c in 0 .. 4 {
+				mut sum := 0
+				for dy in 0 .. k {
+					row := ((y * k + dy) * w + x * k) * 4 + c
+					for dx in 0 .. k {
+						sum += src[row + dx * 4]
+					}
+				}
+				out[(y * ow + x) * 4 + c] = u8((sum + n / 2) / n)
+			}
+		}
+	}
+	return out
+}
+
 fn main() {
 	mut args := os.args[1..].clone()
 	mut tolerance := 2
@@ -42,13 +64,25 @@ fn main() {
 		eprintln('usage: v run tools/imgdiff.vsh <reference.png> <actual.png> [--tolerance N] [--max-share F]')
 		exit(2)
 	}
-	a, aw, ah := load(files[0]) or {
+	a0, aw0, ah0 := load(files[0]) or {
 		eprintln('imgdiff: ${files[0]}: ${err}')
 		exit(2)
 	}
 	b, bw, bh := load(files[1]) or {
 		eprintln('imgdiff: ${files[1]}: ${err}')
 		exit(2)
+	}
+	mut aw := aw0
+	mut ah := ah0
+	mut a := a0.clone()
+	// References are captured on a Retina Mac (scale 2); CI displays run at
+	// scale 1. A reference that is an exact whole multiple of the screenshot
+	// is box-filtered down to its size first.
+	if (aw != bw || ah != bh) && bw > 0 && bh > 0 && aw % bw == 0 && ah % bh == 0
+		&& aw / bw == ah / bh && aw / bw > 1 {
+		a = downscale(a, aw, ah, aw / bw)
+		aw, ah = bw, bh
+		println('reference ${aw0}x${ah0} box-filtered to ${aw}x${ah}')
 	}
 	if aw != bw || ah != bh {
 		println('FAIL size ${bw}x${bh}, reference ${aw}x${ah}')

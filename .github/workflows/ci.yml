@@ -19,9 +19,11 @@ env:
 jobs:
   checks:
     name: Checks (Linux)
-    runs-on: ubuntu-latest
-    # Includes isolated compiler bootstrap and the complete shader manifests.
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    # Includes isolated compiler bootstrap, the complete shader manifests and
+    # every test directory cold (`-nocache`): about 40 minutes of tests on a
+    # 10-core M4, so several times that on a 4-core runner.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,6 +55,37 @@ jobs:
 
       - name: Add V to PATH
         run: echo "$HOME/v" >> "$GITHUB_PATH"
+
+      # Examples and SDL tests link SDL3, built from vendor/SDL as in the
+      # Graphics job (same cache key); without it they fail to compile.
+      - name: Install SDL3 build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config libgl-dev libegl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+
+      # tools/deps.vsh checks vendor/SDL even when the build is cached.
+      - name: Check out vendor/SDL
+        run: git submodule update --init --checkout --depth 1 vendor/SDL
+
+      - name: Read pinned SDL commit
+        id: sdl-pin
+        run: echo "sha=$(git rev-parse HEAD:vendor/SDL)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SDL3 build
+        id: cache-sdl3
+        uses: actions/cache@v4
+        with:
+          path: vendor/bin/sdl3
+          key: sdl3-${{ runner.os }}-${{ steps.sdl-pin.outputs.sha }}-x11
+
+      - name: Build SDL3 from vendor/SDL (X11 video only)
+        if: steps.cache-sdl3.outputs.cache-hit != 'true'
+        env:
+          SDL3_CMAKE_ARGS: -DSDL_WAYLAND=OFF
+        run: v run tools/deps.vsh --sdl3-path
 
       - name: Run tools/check.vsh
         run: |

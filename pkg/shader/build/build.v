@@ -10,6 +10,8 @@
 module build
 
 import os
+import math
+import runtime
 import crypto.sha256
 import strings
 import volery.pkg.shader
@@ -193,7 +195,12 @@ pub fn build(lib &Library, specs []RootSpec, opts Options) !Result {
 	mut res := Result{}
 	os.mkdir_all(opts.out_dir)!
 	shdc_id := os.file_name(os.dir(os.dir(opts.shdc))) + '/' + os.file_name(opts.shdc)
-	mut embeds := []VariantFiles{}
+	// Pass 1 composes every variant (V, sequential) and lists the stale ones;
+	// pass 2 runs sokol-shdc on those in parallel (one process each, no
+	// shared state); pass 3 reads the reflections in manifest order, so the
+	// index is the same however the compiles were scheduled.
+	mut items := []BuildItem{}
+	mut jobs := []CompileJob{}
 	for spec in specs {
 		root_key := shader.Shader.from_glsl('', lib.prefix + spec.path).module_key() or {
 			return error('${spec.path}: malformed path')
@@ -223,18 +230,35 @@ pub fn build(lib &Library, specs []RootSpec, opts Options) !Result {
 					res.skipped++
 				} else {
 					os.write_file(src_file, composed.source)!
-					r := os.exec([opts.shdc, '--input', src_file, '--output', os.join_path(dir, name),
-						'--slang', dialect.str(), '--format', 'bare_yaml', '--no-log-cmdline',
-						'--tmpdir', dir])
-					if r.exit_code != 0 {
-						return error('${spec.path} [${shader.defs_string(canon)}] (${dialect}), composed source in ${src_file}:\n${r.output}')
-					}
-					os.write_file(stamp_file, stamp)!
-					res.compiled++
-					if opts.log {
-						println('built ${root_key} [${shader.defs_string(canon)}] ${dialect}')
+					jobs << CompileJob{
+						argv:       [opts.shdc, '--input', src_file, '--output',
+							os.join_path(dir, name), '--slang', dialect.str(), '--format', 'bare_yaml',
+							'--no-log-cmdline', '--tmpdir', dir]
+						stamp_file: stamp_file
+						stamp:      stamp
+						label:      '${root_key} [${shader.defs_string(canon)}] ${dialect}'
+						context:    '${spec.path} [${shader.defs_string(canon)}] (${dialect}), composed source in ${src_file}'
 					}
 				}
+				items << BuildItem{
+					spec_path: spec.path
+					root_key:  root_key
+					key:       key
+					canon:     canon
+					dialect:   dialect
+					dir:       dir
+					yaml_file: yaml_file
+				}
+			}
+		}
+	}
+	run_compile_jobs(jobs, opts.log)!
+	res.compiled = jobs.len
+	mut embeds := []VariantFiles{}
+	for item in items {
+		spec_path, root_key, key, canon, dialect, dir, yaml_file := item.spec_path, item.root_key, item.key, item.canon, item.dialect, item.dir, item.yaml_file
+		{
+			{
 				programs := shader.parse_reflection(os.read_file(yaml_file)!)!
 				for p in programs {
 					mut files := VariantFiles{
@@ -275,7 +299,7 @@ pub fn build(lib &Library, specs []RootSpec, opts Options) !Result {
 					shader.check_slots(&v)!
 					for u in v.uniform_blocks {
 						if dialect.is_gl() && u.glsl_uniforms.any(it.typ == .invalid) {
-							return error('${spec.path} (${dialect}): uniform block `${u.struct_name}` has a member type sokol cannot upload on GL (mixed blocks allow float, vecN, int, ivecN and mat4 only)')
+							return error('${spec_path} (${dialect}): uniform block `${u.struct_name}` has a member type sokol cannot upload on GL (mixed blocks allow float, vecN, int, ivecN and mat4 only)')
 						}
 					}
 					files.variant = v
@@ -296,6 +320,59 @@ pub fn build(lib &Library, specs []RootSpec, opts Options) !Result {
 	res.table = os.join_path(opts.out_dir, 'variants.v')
 	os.write_file(res.table, table_source(opts.module_name))!
 	return res
+}
+
+// BuildItem is one variant of one dialect, in manifest order.
+struct BuildItem {
+	spec_path string
+	root_key  string
+	key       u64
+	canon     []shader.ShaderDefVal
+	dialect   shader.Dialect
+	dir       string
+	yaml_file string
+}
+
+// CompileJob is one sokol-shdc run for a stale variant.
+struct CompileJob {
+	argv       []string
+	stamp_file string
+	stamp      string
+	label      string // for the build log
+	context    string // for errors
+}
+
+// run_compile_jobs runs sokol-shdc for every job on `VJOBS` (default: all
+// cores) threads. A variant's stamp is written only after it compiled, so an
+// interrupted or failed build recompiles exactly what is missing.
+fn run_compile_jobs(jobs []CompileJob, log bool) ! {
+	if jobs.len == 0 {
+		return
+	}
+	n := math.min(runtime.nr_jobs(), jobs.len)
+	mut threads := []thread string{}
+	for w in 0 .. n {
+		threads << spawn compile_chunk(jobs, w, n, log)
+	}
+	errs := threads.wait().filter(it != '')
+	if errs.len > 0 {
+		return error(errs[0])
+	}
+}
+
+fn compile_chunk(jobs []CompileJob, first int, step int, log bool) string {
+	for i := first; i < jobs.len; i += step {
+		job := jobs[i]
+		r := os.exec(job.argv)
+		if r.exit_code != 0 {
+			return '${job.context}:\n${r.output}'
+		}
+		os.write_file(job.stamp_file, job.stamp) or { return '${job.stamp_file}: ${err}' }
+		if log {
+			println('built ${job.label}')
+		}
+	}
+	return ''
 }
 
 struct VariantFiles {
