@@ -206,6 +206,11 @@ jobs:
       V_MACOS_V3_NO_FALLBACK: "1"
       MESA_VERSION: 26.2.6
       MESA_SHA256: da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388
+      # makev.bat clones the latest vlang/vc, which can need files newer than
+      # the V pin (thirdparty/stdatomic/win/atomic.h at f4a0789). Bootstrap
+      # from the newest vc generated from an ancestor of the pin instead
+      # (V 520c064, three commits before f4a0789).
+      WIN_VC_COMMIT: 99533a7cecef5d59f7bf01ee5034f24b759ce294
     steps:
       - uses: actions/checkout@v4
         with:
@@ -220,19 +225,23 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/v
-          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}
+          key: v-${{ runner.os }}-${{ steps.pin.outputs.sha }}-vc-${{ env.WIN_VC_COMMIT }}
 
-      - name: Clone V at the pinned commit
+      - name: Clone V and vc at the pinned commits
         if: steps.cache-v.outputs.cache-hit != 'true'
         run: |
           git clone https://github.com/vlang/v ~/v
           git -C ~/v checkout "${{ steps.pin.outputs.sha }}"
+          git init -q ~/v/vc
+          git -C ~/v/vc fetch -q --depth 1 https://github.com/vlang/vc "$WIN_VC_COMMIT"
+          git -C ~/v/vc checkout -q FETCH_HEAD
 
-      # V's Windows build script is makev.bat at the pinned commit (README).
+      # V's Windows build script is makev.bat at the pinned commit (README);
+      # `latest_tcc` fetches TCC; `--local` then builds from the vc cloned above.
       - name: Build V
         if: steps.cache-v.outputs.cache-hit != 'true'
         shell: cmd
-        run: cd /d %USERPROFILE%\v && makev.bat
+        run: cd /d %USERPROFILE%\v && makev.bat latest_tcc && makev.bat --local
 
       # GCC with complete D3D11 and DXGI headers, as V's own Windows CI uses
       # (vlang/v .github/workflows/windows_ci_gcc.yml, same pinned action).
