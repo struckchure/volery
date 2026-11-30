@@ -1,0 +1,47 @@
+# Todo: verification owed on Linux and Windows
+
+Written 2026-11-30. The user's direction: land work on a green macOS
+`v run tools/check.vsh` (plus the Metal screenshot gate for rendering
+changes); assume Linux works; Windows is tested later by someone else. Every
+item below was skipped on purpose, not passed. Tick each with the machine,
+command and result when someone runs it.
+
+## Linux (GitHub CI `CI` workflow, or any x86-64 Ubuntu 24.04 machine)
+
+Last CI evidence: run 46445722860 (branch `ci-fixes`, before the last fixes)
+built V at `f4a0789`, compiled every shader variant and built and ran all 12
+screenshot examples on GL; it failed only on screenshot size. Run 46467491765
+(with the fixes below) was cancelled by the user at ~10 min.
+
+- [ ] **Checks (Linux):** `v run tools/check.vsh` green, now that the job builds
+  SDL3 from `vendor/SDL` and has a 240-minute limit. Watch the shader step time
+  with the parallel `pkg/shader/build` (was 60 min sequential on CI).
+- [ ] **Graphics (Linux, GL):** `xvfb-run … tools/screenshots.vsh --backend gl`
+  green with `imgdiff` box-filtering the 2× Retina references to 1×. The 12
+  captures from run 46445722860 pass locally at the GL tolerance (worst
+  `custom_shader_instancing` 0.98 %, limit 2 %).
+- [ ] **Phase 6–7 GL suite** (integration todo I6, "Metal/GL suite"): the
+  acceptance slices were run on Metal only.
+- [ ] **Audio on Linux:** `v -W test pkg/audio internal/sdl3 internal/stb_vorbis`;
+  the dummy-driver tests assume SDL3 was built with its dummy audio driver
+  (on by default). Native playback needs a machine with a sound device.
+- [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
+
+## Windows (someone with a Windows machine, or the CI Windows job)
+
+- [ ] **V bootstrap:** `makev.bat latest_tcc && makev.bat --local` with vlang/vc
+  pinned at `99533a7` (V `520c064`, three commits before the `f4a0789` pin);
+  the latest vc needs `thirdparty/stdatomic/win/atomic.h`, absent at the pin.
+- [ ] **Patched compiler:** `v run tools/bootstrap_v.vsh` succeeds with git
+  given `/dev/null` (Git for Windows could not open `\\.\nul`).
+- [ ] **`v run tools/check.vsh`** green.
+- [ ] **D3D11 and GL screenshot gates** (`tools/screenshots.vsh --backend d3d11`
+  and `--backend gl`), with scaled references where the display is 1×.
+- [ ] **Audio on Windows:** focused tests and one audible run of
+  `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
+
+## Still owed on macOS (needs a person, not another OS)
+
+- [ ] Camera controllers driven by real mouse and keyboard
+  (`free_camera_controller`, `pan_orbit_camera_cad` with `VOLERY_INTERACTIVE=1`).
+- [ ] Wuffs vs vlib decoder benchmarks (c-libraries todo W5).
