@@ -220,7 +220,11 @@ pub fn defs_string(defs []ShaderDefVal) string {
 // variant_key identifies a variant of shader `module` (its module path)
 // built with `defs` (canonical, so order does not matter).
 pub fn variant_key(module string, defs []ShaderDefVal) u64 {
-	return fnv1a.sum64_string(module + '|' + defs_string(defs))
+	return variant_key_from_canonical_defs(module, defs_string(defs))
+}
+
+fn variant_key_from_canonical_defs(module string, canonical string) u64 {
+	return fnv1a.sum64_string(module + '|' + canonical)
 }
 
 // VariantTable finds compiled variants by shader, dialect and defs. A
