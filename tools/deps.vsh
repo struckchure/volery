@@ -9,12 +9,16 @@
 // - volery_wuffs.o, internal/wuffs's C glue with Wuffs (vendor/wuffs),
 //   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows);
 // - volery_stb_vorbis.o, internal/stb_vorbis's C glue with stb_vorbis
-//   (vendor/stb), compiled the same way.
+//   (vendor/stb), compiled the same way;
+// - with --spirv only (until run-time shader compilation uses them, S4):
+//   glslang, SPIRV-Tools and SPIRV-Cross static libraries, built with CMake
+//   from their vendor/ submodules into vendor/bin/spirv/<id>/.
 //
 //   v run tools/deps.vsh             # everything for this machine (inits vendor/SDL on Linux)
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
 //   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
-//   v run tools/deps.vsh --all       # also sokol-shdc for every other platform (CI, Windows)
+//   v run tools/deps.vsh --spirv     # the SPIR-V compiler libraries only; print their directory
+//   v run tools/deps.vsh --all      # also sokol-shdc for every other platform (CI, Windows)
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
 //
@@ -278,6 +282,96 @@ fn build_glue(g Glue) !string {
 	return obj
 }
 
+// The SPIR-V shader compiler, the libraries sokol-shdc is built on (run-time
+// shader compilation, S3): glslang (GLSL → SPIR-V), SPIRV-Tools (the
+// optimizer passes sokol-shdc runs), SPIRV-Headers (needed by SPIRV-Tools'
+// build) and SPIRV-Cross (SPIR-V → MSL, HLSL, GLSL, with reflection). The
+// commits are the ones floooh/sokol-tools pins in ext/ (unchanged since
+// c785fcf, 2025-04-16; still so at 5dd1001, 2026-11-24), so our output can
+// match sokol-shdc's. No release binaries exist for these commits: all four
+// are built from their vendor/ submodules with CMake on every OS.
+struct SpirvLib {
+	name   string // vendor/<name>
+	commit string
+	marker string // a file present once the submodule is checked out
+}
+
+const spirv_libs = [
+	SpirvLib{'SPIRV-Headers', '7c2f5333e9c662620581361dffc327a99800bb52', 'include/spirv/unified1/spirv.h'},
+	SpirvLib{'SPIRV-Tools', '3f7cbaf327681af51ba65bc83bd1e42ddb9681b2', 'CMakeLists.txt'},
+	SpirvLib{'glslang', 'ba1640446f3826a518721d1f083f3a8cca1120c3', 'CMakeLists.txt'},
+	SpirvLib{'SPIRV-Cross', '68300dc07ac3dc592dbbdb87e02d5180f984ad12', 'CMakeLists.txt'},
+]
+
+// spirv_id names the install directory vendor/bin/spirv/<id>/: the first 8
+// hex digits of the sha256 of the four commits, in spirv_libs order.
+fn spirv_id() string {
+	return sha256.hexhash(spirv_libs.map(it.commit).join('\n'))[..8]
+}
+
+// spirv_cmake configures, builds and installs one CMake project into prefix.
+fn spirv_cmake(name string, work string, prefix string, opts []string) ! {
+	build := os.join_path(work, name)
+	mut cfg := ['cmake', '-S', os.join_path(root, 'vendor', name), '-B', build,
+		'-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_PREFIX=${prefix}', '-DCMAKE_INSTALL_LIBDIR=lib',
+		'-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DBUILD_SHARED_LIBS=OFF']
+	if os.exists_in_system_path('ninja') {
+		cfg << ['-G', 'Ninja']
+	}
+	cfg << opts
+	run(cfg)!
+	run(['cmake', '--build', build, '--parallel'])!
+	run(['cmake', '--install', build])!
+}
+
+// build_spirv builds the four libraries into vendor/bin/spirv/<spirv_id()>/
+// (include/, lib/ with static libraries) unless that directory is complete:
+// it is built beside its final place and moved in last, with the commits in
+// `.commit`.
+fn build_spirv() !string {
+	dest := os.join_path(vendor_bin, 'spirv', spirv_id())
+	want := spirv_libs.map('${it.name} ${it.commit}').join('\n') + '\n'
+	marker := os.join_path(dest, '.commit')
+	if os.exists(marker) && os.read_file(marker)! == want {
+		return dest
+	}
+	for l in spirv_libs {
+		src := os.join_path(root, 'vendor', l.name)
+		if !os.exists(os.join_path(src, l.marker)) {
+			return error('vendor/${l.name} is not checked out; run `git submodule update --init --depth 1 vendor/${l.name}`')
+		}
+		head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+		if head != l.commit {
+			return error('vendor/${l.name} is at ${head}, want ${l.commit}; run `git submodule update vendor/${l.name}`')
+		}
+	}
+	work := dest + '.build'
+	out := dest + '.part'
+	os.rmdir_all(work) or {}
+	os.rmdir_all(out) or {}
+	headers := os.join_path(root, 'vendor', 'SPIRV-Headers')
+	spirv_cmake('SPIRV-Headers', work, out, ['-DSPIRV_HEADERS_ENABLE_TESTS=OFF',
+		'-DSPIRV_HEADERS_ENABLE_INSTALL=ON'])!
+	spirv_cmake('SPIRV-Tools', work, out, ['-DSPIRV-Headers_SOURCE_DIR=${headers}',
+		'-DSPIRV_SKIP_TESTS=ON', '-DSPIRV_SKIP_EXECUTABLES=ON', '-DSPIRV_WERROR=OFF',
+		'-DSPIRV_TOOLS_BUILD_STATIC=ON'])!
+	// glslang without its own optimizer hook: sokol-shdc runs SPIRV-Tools'
+	// passes itself, and so will we (S4).
+	spirv_cmake('glslang', work, out, ['-DENABLE_OPT=OFF', '-DGLSLANG_TESTS=OFF',
+		'-DENABLE_GLSLANG_BINARIES=OFF', '-DENABLE_HLSL=OFF', '-DBUILD_EXTERNAL=OFF',
+		'-DGLSLANG_ENABLE_INSTALL=ON'])!
+	spirv_cmake('SPIRV-Cross', work, out, ['-DSPIRV_CROSS_STATIC=ON', '-DSPIRV_CROSS_SHARED=OFF',
+		'-DSPIRV_CROSS_CLI=OFF', '-DSPIRV_CROSS_ENABLE_TESTS=OFF', '-DSPIRV_CROSS_ENABLE_C_API=ON',
+		'-DSPIRV_CROSS_ENABLE_CPP=OFF', '-DSPIRV_CROSS_ENABLE_REFLECT=OFF',
+		'-DSPIRV_CROSS_ENABLE_UTIL=OFF'])!
+	os.write_file(os.join_path(out, '.commit'), want)!
+	os.rmdir_all(dest) or {}
+	os.mkdir_all(os.dir(dest))!
+	os.mv(out, dest)!
+	os.rmdir_all(work) or {}
+	return dest
+}
+
 // C glue objects: `name` is the internal/<name> directory and the
 // vendor/bin/<lib>/<commit>/volery_<name>.o object; `marker` is a file that
 // exists once the vendor/<lib> submodule is checked out.
@@ -303,6 +397,13 @@ fn build_stb_vorbis() !string {
 }
 
 fn main() {
+	if '--spirv' in os.args {
+		println(build_spirv() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		})
+		return
+	}
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args {
 		if '--wuffs' in os.args {
 			println(build_wuffs() or {

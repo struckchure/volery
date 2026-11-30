@@ -25,6 +25,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Audio on Linux:** `v -W test pkg/audio internal/sdl3 internal/stb_vorbis`;
   the dummy-driver tests assume SDL3 was built with its dummy audio driver
   (on by default). Native playback needs a machine with a sound device.
+- [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` builds
+  glslang, SPIRV-Tools and SPIRV-Cross (needs CMake, a C++ compiler and Python 3).
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -37,6 +39,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **`v run tools/check.vsh`** green.
 - [ ] **D3D11 and GL screenshot gates** (`tools/screenshots.vsh --backend d3d11`
   and `--backend gl`), with scaled references where the display is 1×.
+- [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` with
+  the same compiler V uses (mingw gcc): MSVC-built static libraries won't link.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 
