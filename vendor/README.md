@@ -16,6 +16,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 | `SPIRV-Tools/` | [KhronosGroup/SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) at `3f7cbaf327681af51ba65bc83bd1e42ddb9681b2` (2025-04-14). The optimizer passes sokol-shdc runs on glslang's output. | git submodule; built by `tools/deps.vsh --spirv` |
 | `SPIRV-Headers/` | [KhronosGroup/SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers) at `7c2f5333e9c662620581361dffc327a99800bb52` (2025-04-09). Headers SPIRV-Tools builds against. | git submodule |
 | `SPIRV-Cross/` | [KhronosGroup/SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) at `68300dc07ac3dc592dbbdb87e02d5180f984ad12` (2025-04-11). SPIR-V to MSL, HLSL and GLSL, with reflection, through its C API. | git submodule; built by `tools/deps.vsh --spirv` |
+| `taffy/` | [DioxusLabs/taffy](https://github.com/DioxusLabs/taffy) at tag `v0.14.0` (`77f385683c1d698c91a23a259f87fdddf26925fb`), the version Bevy pins. **Test data only, never built:** `tools/taffy_fixtures.vsh` converts its `tests/xml` fixtures into the generated tests of `pkg/ui/layout` (the Taffy port is pure V). MIT. | git submodule; only needed to regenerate the fixtures |
 | `bin/` | Downloaded and built binaries. **Git-ignored**: never commit anything here. | `v run tools/deps.vsh` |
 
 ## vendor/bin
@@ -53,6 +54,7 @@ eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7  LICENSE
 - **stb:** check out the new commit in `vendor/stb`, then update `stb_commit` in `tools/deps.vsh`, the object path in `internal/stb_vorbis/stb_vorbis.c.v`, and this file.
 - **FreeType, HarfBuzz, SheenBidi, libunibreak:** check out the new commit in `vendor/<name>`, update its `CLib` commit (and source list, if upstream moved files) in `tools/deps.vsh`, the archive path in `internal/<binding>/<binding>.c.v`, and this file.
 - **glslang, SPIRV-Tools, SPIRV-Headers, SPIRV-Cross:** move all four together to the commits a newer floooh/sokol-tools pins in `ext/` (and the matching `sokol-tools-bin`), then update `spirv_libs` in `tools/deps.vsh` and this file.
+- **Taffy:** check out the new tag in `vendor/taffy`, run `v run tools/taffy_fixtures.vsh`, port the algorithm changes in `pkg/ui/layout` until the fixtures pass, and update this file and `pkg/ui/layout/FIXTURES.md`.
 - **SDL3:** check out the new tag in `vendor/SDL` and update `sdl3_version`, `sdl3_commit` and the two release hashes in `tools/deps.vsh`, the version in the `internal/sdl3/sdl3.c.v` paths, and this file.
 
 ## Adding a C library

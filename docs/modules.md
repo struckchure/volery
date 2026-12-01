@@ -114,6 +114,12 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 
 `ecs` imports `reflect` (the bridge in `ecs/reflect_bridge.v`). Example assets live in `assets/` at the repository root (Bevy's layout); `AssetPlugin` resolves `assets` against the working directory or `VOLERY_ASSET_ROOT`.
 
+## Phase 8 notes
+
+| Module | Holds |
+|---|---|
+| `volery.pkg.ui.layout` | Pure-V port of the Taffy 0.14 subset Bevy uses (flexbox, grid with numeric line placement, block with margin collapse, leaf measure, cache, rounding). A concrete node arena (`LayoutTree`, `TaffyTree[C]` for measure contexts) replaces Taffy's tree traits. Verified against Taffy's XML fixtures (`vendor/taffy`, test data only) converted by `tools/taffy_fixtures.vsh`; see [pkg/ui/layout/FIXTURES.md](../pkg/ui/layout/FIXTURES.md) |
+
 ## Phase 10 notes
 
 `volery.pkg.audio` (first slice, 2026-11-30) decodes Ogg Vorbis through `volery.internal.stb_vorbis` (stb_vorbis from `vendor/stb`) and outputs through `volery.internal.sdl3`; see [pkg/audio/README.md](../pkg/audio/README.md). Bevy's `examples/audio/` port is in `examples/audio/`.

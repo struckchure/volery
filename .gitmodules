@@ -47,3 +47,7 @@
 	path = vendor/libunibreak
 	url = https://github.com/adah1972/libunibreak
 	shallow = true
+[submodule "vendor/taffy"]
+	path = vendor/taffy
+	url = https://github.com/DioxusLabs/taffy
+	shallow = true
