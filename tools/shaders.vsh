@@ -1,92 +1,42 @@
 #!/usr/bin/env -S v run
 
-// shaders.vsh compiles shaders/*.glsl (sokol-annotated GLSL) with the
-// pinned sokol-shdc into C headers in shaders/gen/ (git-ignored):
+// shaders.vsh sets up the shader variant tables. Variants are compiled at
+// run time (tasks/15-11-26-runtime-shader-compilation-plan.md, S5–S6):
+// the first time a program asks for a variant, `volery.pkg.shader.compile`
+// composes and compiles it, and keeps it in the table's cache/ for later
+// runs. This writes the tables:
 //
-//   v run tools/shaders.vsh            # rebuild what changed
-//   v run tools/shaders.vsh --force    # rebuild everything
+//   shaders/gen/variants.v         module `gen`, the engine's shaders/
+//   assets/shaders/gen/variants.v  module `gen`, the examples' assets/shaders
+//                                  (asset paths `shaders/…`) over the engine's
 //
-// sokol-shdc writes one GL dialect per run, so each shader gets two headers:
+//   v run tools/shaders.vsh                  # write the tables
+//   v run tools/shaders.vsh --warm           # also compile every variant of
+//                                            # the variants.manifest files now
+//   v run tools/shaders.vsh --spike-headers  # sokol-shdc C headers for the
+//                                            # Phase 0 spike (spikes/sdl3_sokol)
 //
-//   shaders/gen/<name>.h          Metal (macOS), HLSL 5 (D3D11), GLSL 4.30
-//   shaders/gen/<name>.glsl410.h  GLSL 4.10, for GL on macOS (its GL stops at 4.1)
+// A program's own shaders get a table the same way:
 //
-// A stamp file holds the hash of the source, the sokol-shdc pin and the
-// targets; a shader whose stamp matches and whose headers exist is skipped.
-// (These C headers serve the Phase 0 spike, spikes/sdl3_sokol.)
-//
-// Then it builds the engine's shader variants (spec §3.5, D5) with
-// `volery.shader.build`: every root listed in shaders/variants.manifest is
-// preprocessed for each def set of its key space and compiled for every
-// dialect (Metal, HLSL 5, GLSL 4.30, GLSL 4.10) into shaders/gen/<dialect>/,
-// skipping variants whose stamp matches, and shaders/gen/variants.v (module
-// `volery.shaders.gen`) lists them as `shader.ShaderVariant`s with the
-// sources embedded. A program's own shaders go through the same step:
-//
-//   v run tools/shaders.vsh --src <dir> --prefix shaders/ --out <dir> --module <name>
+//   v run tools/shaders.vsh --src <dir> --prefix shaders/ --out <dir> --module <name> [--warm]
 //
 // (`--prefix` is the asset path of `<dir>`, so `<dir>/x.glsl` is the module
-// `/shaders/x`; `<dir>/variants.manifest` lists the roots; engine modules
-// can be imported.) The repository's own assets/shaders (the examples'
-// material shaders) are built this way by default, into assets/shaders/gen
-// (module `volery.assets.shaders.gen`).
+// `/shaders/x`; engine modules can be imported.)
+//
+// variants.manifest is a warm-up list: `--warm` compiles the variants it
+// enumerates (every dialect) so a program's first frames do not; VJOBS
+// sets the threads. sokol-shdc builds nothing here any more, except the
+// spike's headers; `tools/shader_parity.vsh` uses it as the reference.
 import os
+import runtime
 import crypto.sha256
+import volery.pkg.shader
 import volery.pkg.shader.build
+import volery.pkg.shader.compile
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const src_dir = os.join_path(root, 'shaders')
 const gen_dir = os.join_path(src_dir, 'gen')
-
-struct Output {
-	suffix string // appended to the shader name
-	slang  string // sokol-shdc --slang value
-}
-
-const outputs = [
-	Output{'.h', 'metal_macos:hlsl5:glsl430'},
-	Output{'.glsl410.h', 'glsl410'},
-]
-
-fn shdc_path() string {
-	res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--path'])
-	if res.exit_code != 0 {
-		eprintln('shaders: tools/deps.vsh failed:\n${res.output}')
-		exit(1)
-	}
-	// The last line: compiler notices about deps.vsh come before it.
-	return res.output.trim_space().all_after_last('\n').trim_space()
-}
-
-fn stamp_of(src string, shdc string) !string {
-	mut text := os.read_file(src)!
-	// The binary's path below sokol-shdc/ holds the sokol-tools-bin commit
-	// and platform (deps.vsh). Written as under the old .cache/ location so
-	// moving the binaries to vendor/bin/ kept every stamp valid.
-	text += '\n/.cache/sokol-shdc/' + shdc.replace('\\', '/').all_after('/sokol-shdc/')
-	for o in outputs {
-		text += '\n' + o.suffix + '=' + o.slang
-	}
-	return sha256.hexhash(text)
-}
-
-fn up_to_date(name string, stamp string) bool {
-	stamp_file := os.join_path(gen_dir, name + '.stamp')
-	if (os.read_file(stamp_file) or { '' }) != stamp {
-		return false
-	}
-	return outputs.all(os.exists(os.join_path(gen_dir, name + it.suffix)))
-}
-
-fn compile(shdc string, src string, name string) ! {
-	for o in outputs {
-		out := os.join_path(gen_dir, name + o.suffix)
-		res := os.exec([shdc, '--input', src, '--output', out, '--slang', o.slang])
-		if res.exit_code != 0 {
-			return error('${os.file_name(src)} (${o.slang}):\n${res.output}')
-		}
-	}
-}
 
 fn arg(name string, default string) string {
 	i := os.args.index(name)
@@ -96,87 +46,136 @@ fn arg(name string, default string) string {
 	return default
 }
 
-fn build_variants(shdc string, force bool) {
-	src := os.real_path(arg('--src', src_dir))
-	build_dir(shdc, force, src, arg('--prefix', 'embedded://'), arg('--out', gen_dir), arg('--module',
-		'gen'))
+fn fail(msg string) {
+	eprintln('shaders: ${msg}')
+	exit(1)
 }
 
-// build_dir builds the variants of the manifest in `src`. A program's own
-// shaders (any `src` other than the engine's) import engine modules, so
-// the engine library is loaded under them.
-fn build_dir(shdc string, force bool, src string, prefix string, out string, module_name string) {
-	mut lib := build.load_library(src, prefix, ['gen']) or {
-		eprintln('shaders: ${err}')
-		exit(1)
+// table writes the table of `dirs` into `out` and, with --warm, compiles
+// the variants listed in `manifest` (the first dir's).
+fn table(dirs []shader.SourceDir, out string, module_name string, warm bool) {
+	path := build.write_source_table(out, module_name, dirs) or {
+		fail(err.msg())
+		return
 	}
-	if src != os.real_path(src_dir) {
-		engine := build.load_library(src_dir, 'embedded://', ['gen']) or {
-			eprintln('shaders: ${err}')
-			exit(1)
+	println('table ${path.replace(root + '/', '')}')
+	if warm {
+		warm_up(dirs, out)
+	}
+}
+
+struct WarmJob {
+	module string
+	defs   []shader.ShaderDefVal
+	d      shader.Dialect
+}
+
+fn warm_up(dirs []shader.SourceDir, out string) {
+	manifest := os.join_path(dirs[0].dir, 'variants.manifest')
+	text := os.read_file(manifest) or { return }
+	specs := build.parse_manifest(text) or {
+		fail('${manifest}: ${err}')
+		return
+	}
+	mut jobs := []WarmJob{}
+	for spec in specs {
+		key := shader.Shader.from_glsl('', dirs[0].prefix + spec.path).module_key() or {
+			fail('${spec.path}: malformed path')
+			return
 		}
-		for k, v in engine.shaders {
-			if k !in lib.shaders {
-				lib.shaders[k] = v
+		for base in spec.def_sets() {
+			for d in shader.all_dialects() {
+				mut defs := base.clone()
+				defs << spec.dialect_defs[d.str()] or { []shader.ShaderDefVal{} }
+				jobs << WarmJob{key, defs, d}
 			}
 		}
 	}
-	manifest := os.read_file(os.join_path(src, 'variants.manifest')) or {
-		eprintln('shaders: ${err}')
-		exit(1)
+	t := shader.VariantTable.from_sources(dirs, os.join_path(out, 'cache'), compile.variant_compiler())
+	n := if os.getenv('VJOBS') != '' { os.getenv('VJOBS').int() } else { runtime.nr_jobs() }
+	threads := if n < 1 { 1 } else { n }
+	mut ts := []thread string{}
+	for i in 0 .. threads {
+		ts << spawn warm_chunk(&t, jobs, i, threads)
 	}
-	specs := build.parse_manifest(manifest) or {
-		eprintln('shaders: ${err}')
-		exit(1)
+	mut errs := []string{}
+	for th in ts {
+		e := th.wait()
+		if e != '' {
+			errs << e
+		}
 	}
-	res := build.build(lib, specs, build.Options{
-		shdc:        shdc
-		out_dir:     out
-		force:       force
-		module_name: module_name
-	}) or {
-		eprintln('shaders: ${err}')
-		exit(1)
+	if errs.len > 0 {
+		fail(errs.join('\n'))
 	}
-	println('${res.compiled + res.skipped} variants (${res.compiled} compiled, ${res.skipped} unchanged) → ${os.dir(res.table)}')
+	println('warm ${jobs.len} variants in ${os.join_path(out, 'cache').replace(root + '/', '')}')
 }
 
-fn main() {
-	force := '--force' in os.args
-	shdc := shdc_path()
-	if '--src' in os.args {
-		build_variants(shdc, force)
-		return
+fn warm_chunk(t &shader.VariantTable, jobs []WarmJob, first int, step int) string {
+	for i := first; i < jobs.len; i += step {
+		j := jobs[i]
+		t.get(j.module, j.d, j.defs) or { return err.msg() }
 	}
+	return ''
+}
+
+// spike_headers compiles shaders/*.glsl with sokol-shdc into C headers for
+// the Phase 0 spike: shaders/gen/<name>.h (Metal, HLSL 5, GLSL 4.30) and
+// <name>.glsl410.h (GL on macOS), skipping those whose stamp matches.
+fn spike_headers() {
+	res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--path'])
+	if res.exit_code != 0 {
+		fail('tools/deps.vsh failed:\n${res.output}')
+	}
+	shdc := res.output.trim_space().all_after_last('\n').trim_space()
+	outputs := [['.h', 'metal_macos:hlsl5:glsl430'], ['.glsl410.h', 'glsl410']]
 	os.mkdir_all(gen_dir) or { panic(err) }
-	mut built := 0
-	// Not os.glob: on a path that repeats a component (CI checks out to
-	// …/volery/volery) it also returns a parent directory as a match.
 	mut sources := (os.ls(src_dir) or { []string{} }).filter(it.ends_with('.glsl')).map(os.join_path(src_dir,
 		it)).filter(os.is_file(it))
 	sources.sort()
 	for src in sources {
 		name := os.file_name(src).all_before_last('.')
-		stamp := stamp_of(src, shdc) or { panic(err) }
-		if !force && up_to_date(name, stamp) {
+		mut text := os.read_file(src) or { panic(err) }
+		text += '\n' + shdc.replace('\\', '/').all_after('/sokol-shdc/')
+		stamp := sha256.hexhash(text)
+		stamp_file := os.join_path(gen_dir, name + '.stamp')
+		if (os.read_file(stamp_file) or { '' }) == stamp
+			&& outputs.all(os.exists(os.join_path(gen_dir, name + it[0]))) {
 			println('skip ${name} (unchanged)')
 			continue
 		}
-		compile(shdc, src, name) or {
-			eprintln('shaders: ${err}')
-			exit(1)
+		for o in outputs {
+			r := os.exec([shdc, '--input', src, '--output', os.join_path(gen_dir, name + o[0]),
+				'--slang', o[1]])
+			if r.exit_code != 0 {
+				fail('${os.file_name(src)} (${o[1]}):\n${r.output}')
+			}
 		}
-		os.write_file(os.join_path(gen_dir, name + '.stamp'), stamp) or { panic(err) }
+		os.write_file(stamp_file, stamp) or { panic(err) }
 		println('built ${name}')
-		built++
 	}
-	println('${built} of ${sources.len} shaders compiled')
-	build_variants(shdc, force)
-	// The examples' shaders (assets/shaders, asset paths `shaders/…`), as
-	// the module `volery.assets.shaders.gen`.
+}
+
+fn main() {
+	warm := '--warm' in os.args
+	if '--spike-headers' in os.args {
+		spike_headers()
+		return
+	}
+	engine := shader.SourceDir{src_dir, 'embedded://'}
+	if '--src' in os.args {
+		src := os.real_path(arg('--src', src_dir))
+		mut dirs := [shader.SourceDir{src, arg('--prefix', 'shaders/')}]
+		if src != src_dir {
+			dirs << engine
+		}
+		table(dirs, arg('--out', os.join_path(src, 'gen')), arg('--module', 'gen'), warm)
+		return
+	}
+	table([engine], gen_dir, 'gen', warm)
 	assets_src := os.join_path(root, 'assets', 'shaders')
-	if os.exists(os.join_path(assets_src, 'variants.manifest')) {
-		build_dir(shdc, force, os.real_path(assets_src), 'shaders/', os.join_path(assets_src,
-			'gen'), 'gen')
+	if os.exists(assets_src) {
+		table([shader.SourceDir{assets_src, 'shaders/'}, engine], os.join_path(assets_src,
+			'gen'), 'gen', warm)
 	}
 }

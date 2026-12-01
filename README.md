@@ -44,11 +44,11 @@ v run tools/bootstrap_v.vsh   # builds .cache/toolchains/v/<hash>/v_patched if n
 ### 3. Fetch dependencies and build shaders
 
 ```sh
-v run tools/deps.vsh       # sokol-shdc and SDL3 into vendor/bin/ (downloaded and hash-checked; SDL3 built from source on Linux)
-v run tools/shaders.vsh    # engine shaders → shaders/gen, example shaders → assets/shaders/gen
+v run tools/deps.vsh       # SDL3, C glue and the shader compiler libraries into vendor/bin/ (hash-checked downloads; SDL3 built from source on Linux; glslang/SPIRV built with CMake)
+v run tools/shaders.vsh    # shader tables: shaders/gen/variants.v, assets/shaders/gen/variants.v
 ```
 
-Rerun `tools/shaders.vsh` after changing any `.glsl` file or `variants.manifest`. It skips variants that haven't changed.
+Shaders are compiled at run time, the first time a program uses a variant, and kept in `shaders/gen/cache/` (and `assets/shaders/gen/cache/`) for later runs; changed `.glsl` files are picked up automatically. `v run tools/shaders.vsh --warm` compiles every variant listed in `variants.manifest` ahead of time.
 
 **SDL3.** Only the window, input and render examples need it; headless examples and most tests do not.
 

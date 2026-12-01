@@ -7,7 +7,10 @@ import volery.pkg.color
 import volery.pkg.mesh
 import volery.pkg.shape
 import volery.pkg.transform
+import os
 import volery.shaders.gen
+import volery.pkg.shader
+import volery.pkg.shader.build
 import volery.pkg.window
 
 // Render plugin tests without a GPU: the sub-app, its schedule and window
@@ -124,12 +127,20 @@ fn test_cameras_are_extracted_as_views() {
 	assert views[0].viewport[2] > 0
 }
 
-// Every engine variant converts to a sokol description for its dialect,
-// with its stages, uniform blocks and pairs in place.
+// The first variant of every root in the engine's warm-up list compiles
+// and converts to a sokol description, with its stages, uniform blocks and
+// pairs in place.
 fn test_shader_variants_convert_to_sokol_descriptions() {
 	t := gen.table()
-	for v in t.load_all(.metal_macos, 200) or { panic(err) } {
-		d := shader_desc(&v) or { panic('${v.module} ${v.dialect}: ${err}') }
+	specs := build.parse_manifest(os.read_file(os.join_path(os.dir(@FILE), '..', '..', 'shaders', 'variants.manifest')) or {
+		panic(err)
+	}) or { panic(err) }
+	for spec in specs {
+		module := shader.Shader.from_glsl('', 'embedded://' + spec.path).module_key() or {
+			panic(spec.path)
+		}
+		v := t.get(module, .metal_macos, spec.def_sets()[0]) or { panic(err) }
+		d := shader_desc(v) or { panic('${v.module} ${v.dialect}: ${err}') }
 		assert !isnil(d.vertex_func.source) || !isnil(d.compute_func.source)
 		for ub in v.uniform_blocks {
 			assert d.uniform_blocks[ub.slot].size == u32(ub.size)

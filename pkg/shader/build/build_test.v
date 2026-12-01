@@ -35,7 +35,15 @@ fn test_variant_key_ignores_order() {
 // Every engine variant compiles for every backend dialect; D18: sokol-shdc
 // applies no clip-space fixup of its own, so GL vertex code has exactly
 // the one depth remap Volery adds and the other dialects none.
+//
+// Opt-in since sokol-shdc left the build (runtime shader compilation plan,
+// S6): about 20 minutes for every variant. VOLERY_SHDC_TESTS=1 runs it;
+// tools/shader_parity.vsh covers the same build.
 fn test_engine_variants_compile_for_every_dialect() {
+	if os.getenv('VOLERY_SHDC_TESTS') != '1' {
+		eprintln('skipping: set VOLERY_SHDC_TESTS=1 to build every variant with sokol-shdc')
+		return
+	}
 	bin := shdc() or { return }
 	src := os.join_path(repo, 'shaders')
 	// Per process: two runs at once must not delete each other's output.
@@ -106,4 +114,22 @@ fn test_engine_variants_compile_for_every_dialect() {
 	r := os.exec([@VEXE, '-path', vpath, 'run', app])
 	assert r.exit_code == 0, r.output
 	assert r.output.trim_space().int() == expected / shader.all_dialects().len // the glsl410 index
+}
+
+fn test_relative_path() {
+	assert relative_path('/a/b/gen', '/a/b') == '..'
+	assert relative_path('/a/x/gen', '/a/b/shaders') == '../../b/shaders'
+	assert relative_path('/a/b', '/a/b') == '.'
+}
+
+// The generated table points at its sources relative to itself.
+fn test_write_source_table() {
+	out := os.join_path(os.temp_dir(), 'volery_source_table_${os.getpid()}', 'gen')
+	defer {
+		os.rmdir_all(os.dir(out)) or {}
+	}
+	path := write_source_table(out, 'gen', [shader.SourceDir{os.dir(out), 'shaders/'}])!
+	text := os.read_file(path)!
+	assert text.contains("shader.SourceDir{os.join_path(here, '..'), 'shaders/'}")
+	assert text.contains('compile.variant_compiler()')
 }

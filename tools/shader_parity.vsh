@@ -1,25 +1,47 @@
 #!/usr/bin/env -S v run
 
 // shader_parity.vsh checks run-time shader compilation against sokol-shdc
-// (runtime shader compilation plan, S4): every variant `tools/shaders.vsh`
-// built into shaders/gen/ is compiled again with volery.pkg.shader.compile
-// from the composed source beside it, and must give the same
+// (runtime shader compilation plan, S4): it builds every variant of
+// shaders/variants.manifest with the pinned sokol-shdc into
+// .cache/shader-parity/ (`volery.pkg.shader.build`, skipping unchanged
+// ones), then compiles each again with volery.pkg.shader.compile from the
+// composed source beside it, which must give the same
 // `shader.ShaderVariant`: the same reflection and byte-identical stage
-// sources.
+// sources. sokol-shdc is used for nothing else (S6); this is opt-in, not a
+// `tools/check.vsh` step.
 //
-//   v run tools/shader_parity.vsh [--dialect D]... [--filter TEXT] [--limit N]
+//   v run tools/shader_parity.vsh [--dialect D]... [--filter TEXT] [--limit N] [--no-build]
 //
 // --dialect limits the run to some dialects (default: all four); --filter
 // to variants whose file name contains TEXT; --limit to the first N per
-// dialect. VJOBS sets the threads (default: all cores). Exits 1 on any
+// dialect; --no-build compares the reference already built. VJOBS sets the threads (default: all cores). Exits 1 on any
 // difference, listing the first few with the fields that differ.
 import os
 import runtime
 import volery.pkg.shader
 import volery.pkg.shader.compile
+import volery.pkg.shader.build
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
-const gen_dir = os.join_path(root, 'shaders', 'gen')
+const gen_dir = os.join_path(root, '.cache', 'shader-parity')
+
+// build_reference builds the manifest's variants with sokol-shdc.
+fn build_reference() ! {
+	res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--path'])
+	if res.exit_code != 0 {
+		return error('tools/deps.vsh failed:\n${res.output}')
+	}
+	shdc := res.output.trim_space().all_after_last('\n').trim_space()
+	src := os.join_path(root, 'shaders')
+	lib := build.load_library(src, 'embedded://', ['gen'])!
+	specs := build.parse_manifest(os.read_file(os.join_path(src, 'variants.manifest'))!)!
+	r := build.build(lib, specs, build.Options{
+		shdc:    shdc
+		out_dir: gen_dir
+		log:     false
+	})!
+	println('ref  ${r.compiled + r.skipped} variants (${r.compiled} built with sokol-shdc) in .cache/shader-parity')
+}
 
 struct Job {
 	dialect shader.Dialect
@@ -153,6 +175,12 @@ fn run_chunk(jobs []Job) []string {
 }
 
 fn main() {
+	if '--no-build' !in os.args {
+		build_reference() or {
+			eprintln('shader_parity: ${err}')
+			exit(2)
+		}
+	}
 	mut dialects := []shader.Dialect{}
 	for name in arg_values('--dialect') {
 		dialects << shader.dialect_from(name) or {
@@ -168,7 +196,7 @@ fn main() {
 	mut jobs := []Job{}
 	for d in dialects {
 		jobs << jobs_for(d, filter, limit) or {
-			eprintln('shader_parity: ${d}: ${err} (run `v run tools/shaders.vsh` first)')
+			eprintln('shader_parity: ${d}: ${err} (drop --no-build)')
 			exit(2)
 		}
 	}

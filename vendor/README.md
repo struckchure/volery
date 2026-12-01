@@ -18,7 +18,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 
 | Path | Source | Check |
 |---|---|---|
-| `bin/sokol-shdc/f32f75b0/<platform>/sokol-shdc` | [floooh/sokol-tools-bin](https://github.com/floooh/sokol-tools-bin) `f32f75b0809f08e7cf9f5f456bc16b3f3576e981` (2026-11-05), the last build before the sokol commit above | sha256 per platform in `tools/deps.vsh` |
+| `bin/sokol-shdc/f32f75b0/<platform>/sokol-shdc` | [floooh/sokol-tools-bin](https://github.com/floooh/sokol-tools-bin) `f32f75b0809f08e7cf9f5f456bc16b3f3576e981` (2026-11-05), the last build before the sokol commit above | sha256 per platform in `tools/deps.vsh`; fetched only on request (`--sokol-shdc`, `--path`, `--all`) since shaders compile at run time: the reference of `tools/shader_parity.vsh` and the Phase 0 spike's header compiler |
 | `bin/sdl3/3.4.20/macos/SDL3.framework` | `SDL3-3.4.20.dmg` from the [release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.20): the `macos-arm64_x86_64` slice of its xcframework | sha256 `36b7e4ce…` (GitHub's asset digest) |
 | `bin/sdl3/3.4.20/windows/` | `SDL3-devel-3.4.20-mingw.tar.gz` from the release: its `x86_64-w64-mingw32` tree (`include/`, `lib/`, `bin/SDL3.dll`) | sha256 `d2d3bf3f…` |
 | `bin/sdl3/3.4.20/linux/` | `vendor/SDL` built with CMake (Release, no tests or examples; extra options from `SDL3_CMAKE_ARGS`) | the submodule commit, kept in `.commit` |

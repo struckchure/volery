@@ -2,7 +2,9 @@
 
 // deps.vsh sets up the binaries in vendor/bin/ (git-ignored; vendor/README.md):
 // - sokol-shdc, the shader compiler matching the vendor/sokol submodule,
-//   downloaded and sha256-checked;
+//   downloaded and sha256-checked, on request only: shaders are compiled at
+//   run time now, and sokol-shdc is just tools/shader_parity.vsh's
+//   reference and the Phase 0 spike's header compiler;
 // - SDL3, which internal/sdl3 links against: the official release on macOS and
 //   Windows, downloaded and sha256-checked; on Linux (no official binaries)
 //   built with CMake from the vendor/SDL submodule;
@@ -15,11 +17,12 @@
 //   glue of internal/glslang and internal/spirv_cross (needs CMake, a C++
 //   compiler and Python 3; a few minutes the first time).
 //
-//   v run tools/deps.vsh             # everything for this machine (inits vendor/SDL on Linux)
+//   v run tools/deps.vsh             # everything for this machine but sokol-shdc (inits vendor/SDL on Linux)
+//   v run tools/deps.vsh --sokol-shdc # also sokol-shdc for this machine
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
 //   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
 //   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
-//   v run tools/deps.vsh --all      # also sokol-shdc for every other platform (CI, Windows)
+//   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
 //
@@ -471,7 +474,14 @@ fn main() {
 	all := '--all' in os.args
 	host := host_platform()
 	mut host_path := ''
+	// sokol-shdc is only the reference of tools/shader_parity.vsh and the
+	// compiler of the Phase 0 spike's headers (run-time shader compilation
+	// plan, S6): fetched on request, not by default.
+	want_shdc := all || '--path' in os.args || '--sokol-shdc' in os.args
 	for b in shdc_binaries {
+		if !want_shdc {
+			break
+		}
 		if !all && b.platform != host {
 			continue
 		}

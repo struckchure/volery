@@ -183,6 +183,7 @@ jobs:
         run: |
           "$VOLERY_V" run tools/deps.vsh
           "$VOLERY_V" run tools/shaders.vsh
+          "$VOLERY_V" run tools/shaders.vsh --spike-headers
 
       - name: SDL3 binding tests
         run: xvfb-run -a -s '-screen 0 1280x1024x24' "$VOLERY_V" -W test internal/sdl3
@@ -328,6 +329,7 @@ jobs:
         run: |
           "$VOLERY_V" run tools/deps.vsh
           "$VOLERY_V" run tools/shaders.vsh
+          "$VOLERY_V" run tools/shaders.vsh --spike-headers
 
       - name: Build the spike (D3D11 and GL)
         run: |

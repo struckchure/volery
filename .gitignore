@@ -45,3 +45,11 @@ assets/shaders/gen/
 
 # Screenshot gate output (tools/screenshots.vsh)
 /build/
+
+# `v run tools/x.vsh` leftovers: compiled tool binaries and temp build dirs
+/tools/*
+!/tools/*.vsh
+!/tools/*.v
+!/tools/*.md
+!/tools/*/
+/tools/.*.v3cc.*/

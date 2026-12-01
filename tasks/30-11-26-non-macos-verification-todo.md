@@ -27,8 +27,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (on by default). Native playback needs a machine with a sound device.
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` builds
   glslang, SPIRV-Tools and SPIRV-Cross (needs CMake, a C++ compiler and Python 3).
-- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` (a check step) on
-  Linux: the glue links with `-lstdc++`.
+- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Linux (opt-in
+  since S6: it fetches sokol-shdc and builds the reference itself); the glue
+  links with `-lstdc++`. Every render test and example now compiles its
+  shaders at run time (S5), so the check and screenshot gates exercise the
+  compiler on Linux too.
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -43,7 +46,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and `--backend gl`), with scaled references where the display is 1×.
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` with
   the same compiler V uses (mingw gcc): MSVC-built static libraries won't link.
-- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Windows.
+- [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Windows
+  (opt-in; renders compile shaders at run time since S5).
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 

@@ -132,8 +132,24 @@ fn test_standard_view_uniform_uses_extracted_exposure() {
 fn test_standard_generated_stage_view_mirror_and_lighting_abi() {
 	t := gen.table()
 	mut variants := []shader.ShaderVariant{}
+	// Each optional vertex attribute alone, and all of them.
+	optional := ['VERTEX_NORMALS', 'VERTEX_UVS_A', 'VERTEX_UVS_B', 'VERTEX_TANGENTS', 'VERTEX_COLORS',
+		'MAY_DISCARD']
+	mut sets := [][]shader.ShaderDefVal{}
+	sets << [shader.def_bool('VERTEX_POSITIONS', true)]
+	for o in optional {
+		sets << [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool(o, true)]
+	}
+	sets << optional.map(shader.def_bool(it, true))
+	sets[sets.len - 1] << shader.def_bool('VERTEX_POSITIONS', true)
 	for d in shader.all_dialects() {
-		variants << t.load_module('pbr::render::standard_material', d) or { panic(err) }
+		for set in sets {
+			mut defs := set.clone()
+			if d == .glsl410 {
+				defs << shader.def_uint('PER_OBJECT_BUFFER_BATCH_SIZE', 64)
+			}
+			variants << *(t.get('pbr::render::standard_material', d, defs) or { panic(err) })
+		}
 	}
 	assert variants.len > 0
 	for variant in variants {

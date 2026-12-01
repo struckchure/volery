@@ -1,0 +1,181 @@
+module shader
+
+import os
+import sync
+
+// Run-time shader compilation (tasks/15-11-26-runtime-shader-compilation-plan.md,
+// S5): a table made with `VariantTable.from_sources` composes a variant
+// from the shader sources the first time it is asked for, compiles it with
+// the given compiler (`volery.pkg.shader.compile`, which this module cannot
+// import), and keeps it in a `VariantStore`, so a later run reads it back
+// instead of compiling again. Only the variants a program uses are ever
+// compiled.
+
+// SourceDir is a directory of `.glsl` shaders and the asset path its files
+// have: `embedded://` for the engine's shaders (`dir/pbr/render/mesh.glsl`
+// is the module `pbr::render::mesh`), `shaders/` for a program's assets
+// (the module `/shaders/pbr/render/mesh`). Its `gen` sub-directory (the
+// generated output) is skipped.
+pub struct SourceDir {
+pub:
+	dir    string
+	prefix string
+}
+
+// SourceLibrary is every shader of some source directories, by module
+// path. It resolves imports for `compose`.
+pub struct SourceLibrary {
+pub mut:
+	shaders map[string]&Shader
+}
+
+// resolve_module implements `ModuleResolver`.
+pub fn (l &SourceLibrary) resolve_module(key string) ?&Shader {
+	return l.shaders[key] or { return none }
+}
+
+// load_sources loads every `.glsl` file under `dirs`, skipping `skip`
+// sub-directories. A module found in an earlier directory wins over a
+// later one (a program's shaders before the engine's).
+pub fn load_sources(dirs []SourceDir, skip []string) !SourceLibrary {
+	mut lib := SourceLibrary{}
+	for sd in dirs {
+		mut files := []string{}
+		collect_glsl(sd.dir, sd.dir, skip, mut files)
+		files.sort()
+		for f in files {
+			rel := f[sd.dir.len + 1..].replace('\\', '/')
+			s := Shader.from_glsl(os.read_file(f)!, sd.prefix + rel)
+			key := s.module_key() or { return error('${rel}: malformed module path') }
+			if key !in lib.shaders {
+				lib.shaders[key] = &Shader{
+					...s
+				}
+			}
+		}
+	}
+	return lib
+}
+
+fn collect_glsl(root string, dir string, skip []string, mut out []string) {
+	for e in os.ls(dir) or { [] } {
+		p := os.join_path(dir, e)
+		if os.is_dir(p) {
+			if p[root.len + 1..].replace('\\', '/') !in skip {
+				collect_glsl(root, p, skip, mut out)
+			}
+		} else if e.ends_with('.glsl') {
+			out << p
+		}
+	}
+}
+
+// CompileFn compiles a composed shader (annotated GLSL) for `dialect`
+// into one variant per program; `name` names it in messages.
+pub type CompileFn = fn (source string, dialect Dialect, name string) ![]ShaderVariant
+
+// VariantCompiler is a run-time shader compiler: `version` identifies it
+// and every option that changes its output (part of the store's key).
+pub struct VariantCompiler {
+pub:
+	version string
+	compile CompileFn = unsafe { nil }
+}
+
+// SourceVariants is the run-time side of a table: its sources (loaded on
+// first use), compiler, store and the variants made so far.
+@[heap]
+struct SourceVariants {
+mut:
+	mu       &sync.Mutex = sync.new_mutex()
+	dirs     []SourceDir
+	lib      SourceLibrary
+	loaded   bool
+	compiler VariantCompiler
+	store    VariantStore
+	made     map[string]&ShaderVariant
+}
+
+// VariantTable.from_sources is the table that compiles variants at run time
+// from the shaders in `dirs` with `compiler`, keeping them in the store in
+// `cache_dir`. Nothing is read until a variant is asked for.
+pub fn VariantTable.from_sources(dirs []SourceDir, cache_dir string, compiler VariantCompiler) VariantTable {
+	return VariantTable{
+		src: &SourceVariants{
+			dirs:     dirs
+			compiler: compiler
+			store:    VariantStore.on_disk(cache_dir)
+		}
+	}
+}
+
+// library loads the sources once and returns them; read-only afterwards.
+fn (mut s SourceVariants) library() !&SourceLibrary {
+	s.mu.lock()
+	defer {
+		s.mu.unlock()
+	}
+	if !s.loaded {
+		s.lib = load_sources(s.dirs, ['gen'])!
+		s.loaded = true
+	}
+	return &s.lib
+}
+
+// get composes, then reads the variant from the store or compiles it.
+// Compiles run outside the lock, so threads warming a table up compile in
+// parallel; two threads asking for the same new variant both compile it.
+fn (mut s SourceVariants) get(module string, dialect Dialect, defs []ShaderDefVal) !&ShaderVariant {
+	canon := canonical_defs(defs)
+	key := variant_key(module, canon)
+	id := '${dialect}:${key}'
+	s.mu.lock()
+	if v := s.made[id] {
+		s.mu.unlock()
+		return v
+	}
+	s.mu.unlock()
+	lib := s.library()!
+	root := lib.shaders[module] or {
+		return error('shader `${module}`: no source among ${s.dirs.map(it.dir)}')
+	}
+	composed := compose(root, DefSet.from(canon, root.shader_defs), lib) or {
+		return error('shader `${module}` [${defs_string(canon)}]: ${err.msg()}')
+	}
+	ck := VariantCacheKey.new(module, canon, dialect, composed.source, s.compiler.version)
+	mut v := &ShaderVariant{}
+	if stored := s.store.get(ck) {
+		v = &ShaderVariant{
+			...stored
+		}
+	} else {
+		if isnil(s.compiler.compile) {
+			return error('shader `${module}` [${defs_string(canon)}]: no ${dialect} variant and no shader compiler')
+		}
+		progs := s.compiler.compile(composed.source, dialect, module) or {
+			return error('shader `${module}` [${defs_string(canon)}] (${dialect}): ${err.msg()}')
+		}
+		if progs.len != 1 {
+			return error('shader `${module}`: ${progs.len} programs, want one')
+		}
+		v = &ShaderVariant{
+			...progs[0]
+			module: module
+			key:    key
+			defs:   defs_string(canon)
+		}
+		check_slots(v)!
+		for u in v.uniform_blocks {
+			if dialect.is_gl() && u.glsl_uniforms.any(it.typ == .invalid) {
+				return error('shader `${module}` (${dialect}): uniform block `${u.struct_name}` has a member type sokol cannot upload on GL (mixed blocks allow float, vecN, int, ivecN and mat4 only)')
+			}
+		}
+		// The store is a cache: a variant that cannot be written is still
+		// used, and compiled again next run.
+		s.store.put(ck, *v) or {}
+	}
+	s.mu.lock()
+	s.made[id] = v
+	s.mu.unlock()
+	return v
+}

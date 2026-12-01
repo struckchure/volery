@@ -509,7 +509,6 @@ fn main() {
 		'version',
 		'layout',
 		'shaders',
-		'shader-parity',
 		'imports',
 		'format',
 		'vet',
@@ -523,15 +522,10 @@ fn main() {
 		ok := match step {
 			'version' { check_version() }
 			'layout' { check_layout() }
-			// Engine shader variants and shaders/gen/variants.v, which
-			// `volery.render` imports (spec §3.5); unchanged ones are skipped.
+			// The shader variant tables (shaders/gen/variants.v, which
+			// `volery.render` imports, and the examples'); variants are
+			// compiled at run time (runtime shader compilation plan, S5–S6).
 			'shaders' { run('shaders', ['run', os.join_path(root, 'tools', 'shaders.vsh')]) }
-			// Run-time shader compilation (volery.pkg.shader.compile) must give
-			// every variant sokol-shdc built above (S4 of the run-time shader
-			// compilation plan), until sokol-shdc is retired.
-			'shader-parity' {
-				run('shader-parity', ['run', os.join_path(root, 'tools', 'shader_parity.vsh')])
-			}
 			'imports' { check_imports(files) }
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }

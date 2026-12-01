@@ -228,15 +228,17 @@ fn variant_key_from_canonical_defs(module string, canonical string) u64 {
 }
 
 // VariantTable finds compiled variants by shader, dialect and defs. A
-// table is either a list of variants in memory (`VariantTable.new`) or a
-// directory written by `tools/shaders.vsh` (`VariantTable.on_disk`), whose
-// variants are read the first time they are asked for: programs no longer
-// embed every compiled variant (tasks/15-11-26-runtime-shader-compilation-plan.md, S1).
+// table is a list of variants in memory (`VariantTable.new`), a directory
+// of variants compiled ahead of time (`VariantTable.on_disk`, read the
+// first time a variant is asked for), or shader sources compiled at run
+// time (`VariantTable.from_sources`, what `tools/shaders.vsh` generates;
+// tasks/15-11-26-runtime-shader-compilation-plan.md, S5).
 pub struct VariantTable {
 mut:
 	index    map[string]int
 	variants []ShaderVariant
-	disk     &DiskVariants = unsafe { nil }
+	disk     &DiskVariants   = unsafe { nil }
+	src      &SourceVariants = unsafe { nil }
 }
 
 // DiskVariants is the on-disk side of a table: each dialect's index
@@ -302,6 +304,10 @@ pub fn (t &VariantTable) len() int {
 // error naming the shader and defs when the build did not enumerate that
 // def set (spec §3.5; the module's manifest entry must list it).
 pub fn (t &VariantTable) get(module string, dialect Dialect, defs []ShaderDefVal) !&ShaderVariant {
+	if !isnil(t.src) {
+		mut s := unsafe { &SourceVariants(t.src) }
+		return s.get(module, dialect, defs)
+	}
 	key := variant_key(module, defs)
 	id := '${dialect}:${key}'
 	if isnil(t.disk) {
