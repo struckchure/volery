@@ -18,7 +18,7 @@ Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan
 ## Layout track
 
 - [x] T8f: `tools/taffy_fixtures.vsh` (vendored Taffy `v0.14.0` XML → committed V tables, filtered); Taffy port: arena, style, flexbox, block with margin collapse, leaf, cache, rounding; flex, block, leaf, blockflex, contain fixtures pass. 2026-12-01 (macOS): `vendor/taffy` submodule (test data only); fixtures encoded as strings (big struct-literal tables made the C compiler slow); flex 2512, block 932, leaf 56, blockflex 44, contain 20 pass, 156 skipped (float, `flex-wrap: balance`); see `pkg/ui/layout/FIXTURES.md`. The grid algorithm lands here too, since style and dispatch reference it; its fixtures are T8g.
-- [ ] T8g: Taffy grid (numeric lines, `repeat`, `minmax`, `fit-content`, `fr`, dense flow); grid, blockgrid, gridflex fixtures pass (H1).
+- [x] T8g: Taffy grid (numeric lines, `repeat`, `minmax`, `fit-content`, `fr`, dense flow); grid, blockgrid, gridflex fixtures pass (H1). 2026-12-02 (macOS): grid 2120, blockgrid 56, gridflex 24 pass; 12 skipped (named lines and template areas, which Bevy never sets). Track lists are parsed at run time from the string-encoded trees.
 - [ ] T8h: `pkg/ui`: `Node`/`Val` mapping, `UiSurface`, layout system, `ComputedNode`, stack and z-index, rotation-aware `CalculatedClip`, overflow and scroll, `UiScale`, `UiTransform`, ghost nodes, `FixedNode`, `UiTargetCamera`; port Bevy's layout tests (incl. margin collapse).
 - [ ] T8i: `pkg/ui_render`: sorted phase, CPU clipping, quad shader (radius, borders, AA), backgrounds, borders, outlines, box shadows, gradients, `ImageNode` slicing and tiling, debug overlay; batching broken only by image change.
 
@@ -30,7 +30,7 @@ Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan
 
 ## Gates
 
-- [ ] H1: Taffy fixtures for ported features pass.
+- [x] H1: Taffy fixtures for ported features pass. 2026-12-02: 5764 of 5764 converted fixtures pass, 168 skipped for features Bevy does not enable (`pkg/ui/layout/FIXTURES.md`).
 - [ ] H2: shaping tests on Latin, Arabic, Devanagari, CJK pass.
 - [ ] H3: screenshots match on Metal (GL, D3D11 owed off-Mac).
 - [ ] H4: `v run tools/check.vsh` green on macOS.
