@@ -1,0 +1,36 @@
+# Phase 8 — Text and UI: todo
+
+Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan.md). Tick each box in the commit that lands it.
+
+## Decisions
+
+- [x] Q1: text stack chosen by the user 2026-12-01: A, FreeType + HarfBuzz + SheenBidi + libunibreak. Recorded in the spec §8, roadmap D6 and the plan.
+- [x] Q2–Q8: defaults recorded in the plan (Taffy V port with vendored XML fixtures; RGBA atlas; no subpixel bins; no dictionary segmentation; system fonts last and opt-in; `Hovered`/`Pressed`; Noto subsets for H2).
+
+## Text track
+
+- [x] T8a: vendor the text libraries (per Q1) as pinned submodules; `tools/deps.vsh` builds them; `internal/<lib>` bindings with focused tests; `vendor/README.md`, `docs/modules.md` allowlist. 2026-12-01 (macOS): FreeType 2.15.0, HarfBuzz 15.2.0, SheenBidi 3.0.0, libunibreak 8.0.1 as submodules; `deps.vsh --text` compiles them with `cc`/`c++` into static archives (no CMake, 38 s cold); bindings `internal/{freetype,harfbuzz,sheenbidi,unibreak}` (FreeType through a small flat-struct glue); focused tests pass, HarfBuzz output equal to `hb-shape`. Test font `assets/fonts/FiraMono-subset.ttf` (OFL, from Bevy). Linux/Windows builds owed.
+- [ ] T8b: `pkg/text` fonts: `Font` asset and loader, embedded default `FiraMono-subset.ttf`, collection with family and `asset_id:` alias, rebuild on removal, `FontSource` resolution and fallback over loaded fonts; port `font.rs` and `text.rs` tests (`FontSource` flatten, `FontSize::eval`).
+- [ ] T8c: shaping and lines: itemize (bidi levels, scripts), font selection, shape into `ShapedParagraph`, `break_lines(width)`, `align`, `LineHeight`, `LetterSpacing`, `InlineBox`, underline/strikethrough metrics, `LineBreak` modes; H2 fixtures and tests (Latin, Arabic, Devanagari, CJK).
+- [ ] T8d: glyph atlas: dynamic atlas builder in `pkg/image`, `FontAtlasSet` keyed as Bevy, 2 px padding, page sizes `max(512, next_pow2(glyph + 4))`, `FontSmoothing::None` threshold and nearest sampler, GPU upload on growth; 1021 px regression test.
+- [ ] T8e: text components and systems (`TextFont`, `TextColor`, `TextLayout`, `TextSpan`, `RemSize`, dirty detection, `ComputedTextBlock`, `TextLayoutInfo`), `Text2d` through `InstanceSprites`; `examples/2d/text2d.v` with a Metal screenshot reference.
+
+## Layout track
+
+- [ ] T8f: `tools/taffy_fixtures.vsh` (vendored Taffy `v0.14.0` XML → committed V tables, filtered); Taffy port: arena, style, flexbox, block with margin collapse, leaf, cache, rounding; flex, block, leaf, blockflex, contain fixtures pass.
+- [ ] T8g: Taffy grid (numeric lines, `repeat`, `minmax`, `fit-content`, `fr`, dense flow); grid, blockgrid, gridflex fixtures pass (H1).
+- [ ] T8h: `pkg/ui`: `Node`/`Val` mapping, `UiSurface`, layout system, `ComputedNode`, stack and z-index, rotation-aware `CalculatedClip`, overflow and scroll, `UiScale`, `UiTransform`, ghost nodes, `FixedNode`, `UiTargetCamera`; port Bevy's layout tests (incl. margin collapse).
+- [ ] T8i: `pkg/ui_render`: sorted phase, CPU clipping, quad shader (radius, borders, AA), backgrounds, borders, outlines, box shadows, gradients, `ImageNode` slicing and tiling, debug overlay; batching broken only by image change.
+
+## Joining up
+
+- [ ] T8j: `Text` in UI (two-phase measure, `FixedMeasure` for `NoWrap`), `Hovered` / `Pressed` with a minimal hit test.
+- [ ] T8k: acceptance examples with Metal references: `ui/text/text`, `ui/layout/flex_layout`, `ui/layout/grid`, `ui/widgets/button`, `ui/styling/borders`, `ui/styling/box_shadow`, `ui/styling/gradients`, `ui/scroll_and_overflow/overflow`, `ui/scroll_and_overflow/scroll`, `2d/text2d`, `testbed/ui`; `window/window_resizing`, `window/custom_cursor_image` moved from Phase 5; report; GL/D3D11 entries added to the non-macOS todo.
+- [ ] T8l (optional, last): system font discovery (CoreText first), opt-in.
+
+## Gates
+
+- [ ] H1: Taffy fixtures for ported features pass.
+- [ ] H2: shaping tests on Latin, Arabic, Devanagari, CJK pass.
+- [ ] H3: screenshots match on Metal (GL, D3D11 owed off-Mac).
+- [ ] H4: `v run tools/check.vsh` green on macOS.

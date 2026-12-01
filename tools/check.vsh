@@ -11,6 +11,7 @@
 // `no_asm_test_dirs`. It exits non-zero on the first failing step and prints
 // what failed.
 import arrays
+import crypto.sha256
 import os
 import runtime
 import time
@@ -230,8 +231,10 @@ fn check_vet(files []string) bool {
 }
 
 // examples_dir holds the example binaries the `examples` step builds and
-// the `examples-run` step runs.
-const examples_dir = os.join_path(os.temp_dir(), 'volery_check_examples')
+// the `examples-run` step runs. It is per checkout (a hash of the repository
+// path), so checks of two worktrees running at once do not replace each
+// other's binaries.
+const examples_dir = os.join_path(os.temp_dir(), 'volery_check_examples_${sha256.hexhash(root)[..8]}')
 
 fn example_binary(f string) string {
 	return os.join_path(examples_dir, rel(f).replace('/', '_').trim_string_right('.v'))
@@ -496,12 +499,12 @@ fn main() {
 	// volery.internal.wuffs, volery.internal.stb_vorbis, volery.internal.glslang
 	// and volery.internal.spirv_cross link objects and libraries built by
 	// tools/deps.vsh (the SPIR-V libraries take a few minutes the first time).
-	wuffs_watch := progress('deps Wuffs, stb_vorbis, SPIR-V')
+	wuffs_watch := progress('deps Wuffs, stb_vorbis, SPIR-V, text')
 	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs',
-		'--stb-vorbis', '--spirv'])
-	elapsed('deps Wuffs, stb_vorbis, SPIR-V', wuffs_watch)
+		'--stb-vorbis', '--spirv', '--text'])
+	elapsed('deps Wuffs, stb_vorbis, SPIR-V, text', wuffs_watch)
 	if wuffs_res.exit_code != 0 {
-		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis --spirv:\n${wuffs_res.output}')
+		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis --spirv --text:\n${wuffs_res.output}')
 		exit(1)
 	}
 	files := v_files()
