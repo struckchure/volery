@@ -9,8 +9,14 @@ import volery.pkg.image
 // collection and the embedded default font, the glyph atlases and text
 // pipeline, and the font registration and change detection systems, in
 // that order in `PostUpdate` (Bevy's `TextPlugin`). Bevy's clipboard plugin
-// and text editing are not part of it yet.
-pub struct TextPlugin {}
+// and text editing are not part of it yet. `system_font_discovery` is Bevy's
+// cargo feature of that name: installed fonts resolve by family name, generic
+// families map to the system defaults and characters no loaded font has fall
+// back to installed fonts (macOS so far).
+pub struct TextPlugin {
+pub:
+	system_font_discovery bool
+}
 
 // build registers the assets, resources and systems.
 pub fn (p TextPlugin) build(mut a app.App) {
@@ -27,6 +33,11 @@ pub fn (p TextPlugin) build(mut a app.App) {
 	a.add_systems(app.post_update, ecs.system(LoadFontAssetsIntoFontCollection{}))
 	a.add_systems(app.post_update, ecs.system(DetectTextNeedsRerender{}).after(ecs.system_set[LoadFontAssetsIntoFontCollection]()))
 	mut w := a.world_mut()
+	if p.system_font_discovery {
+		mut cx_ref := w.resource_mut[FontCx]()
+		mut cx := cx_ref.bypass()
+		cx.enable_system_fonts()
+	}
 	mut fonts_ref := w.resource_mut[asset.Assets[Font]]()
 	mut fonts := fonts_ref.bypass()
 	id := default_font_handle().id

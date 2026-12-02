@@ -8,7 +8,7 @@ const text_log = vlog.target('volery.text')
 
 // GenericFontFamily is a CSS generic family (Bevy's `GenericFontFamily`).
 // Without system fonts a generic family resolves only when it was mapped
-// with `FontCx.set_generic_family`.
+// with `FontCx.set_generic_family`; with them it maps to the system default.
 pub enum GenericFontFamily as u8 {
 	serif
 	sans_serif

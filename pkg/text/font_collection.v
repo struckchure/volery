@@ -82,6 +82,7 @@ mut:
 	by_id          map[u32]&FaceData
 	order          []&FaceData // registration order, for fallback
 	next_face_id   u32 = 1
+	system         SystemFonts // installed fonts, when enabled (system_fonts.v)
 }
 
 fn face_cache_key(data []u8, index int) string {
@@ -242,7 +243,7 @@ pub fn (cx &FontCx) face(id u32) ?&FaceData {
 }
 
 // faces returns every registered face in registration order (the fallback
-// order: there is no system font discovery, decision Q6).
+// order; with system fonts on, CoreText's fallback adds faces on demand).
 pub fn (cx &FontCx) faces() []&FaceData {
 	return cx.order
 }
@@ -259,7 +260,8 @@ pub fn (cx &FontCx) get_family(source FontSource) ?string {
 			for id in cx.generic_families(source) {
 				return cx.family_name(id)
 			}
-			return none
+			// A system default that loads when text first uses it.
+			return cx.generic_backup[int(source)] or { return none }
 		}
 		else {
 			return none
@@ -310,6 +312,9 @@ pub fn (mut cx FontCx) clear() {
 	cx.by_name = map[string]int{}
 	cx.generic = map[int]int{}
 	cx.order = []
+	// System font files register again when text next names them; their bytes
+	// stay cached, so the stale faces are reused.
+	cx.system.loaded = map[string]bool{}
 }
 
 // drop_stale_faces frees the faces `clear` set aside that were not
@@ -327,6 +332,9 @@ pub fn (mut cx FontCx) restore_generic_families() {
 	backup := cx.generic_backup.clone()
 	cx.generic_backup = map[int]string{}
 	for g, name in backup {
+		if cx.system.enabled {
+			cx.load_system_family(name)
+		}
 		cx.set_generic_family(unsafe { GenericFontFamily(g) }, name) or {
 			text_log.warn('Failed to restore generic font family mapping: ${unsafe { GenericFontFamily(g) }} -> ${name}, ${err.msg()}')
 		}

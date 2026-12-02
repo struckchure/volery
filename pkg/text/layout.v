@@ -291,6 +291,11 @@ pub fn (mut cx FontCx) shape(input ShapeInput) !ShapedParagraph {
 		linebreak: input.linebreak
 		styles:    if input.styles.len > 0 { input.styles } else { [TextStyle{}] }
 	}
+	if cx.system.enabled {
+		for st in p.styles {
+			cx.ensure_system_families(st.families)
+		}
+	}
 	p.boxes = input.boxes.map(InlineBoxItem{
 		...it
 		width:  it.width * input.scale
@@ -570,6 +575,13 @@ fn (mut cx FontCx) shape_item(text string, start int, end int, infos []CharInfo,
 		g_end := i + 1
 		mut f := cx.select_face(stack, text, g_start, g_end) or {
 			return error('text: no font is loaded')
+		}
+		// With system fonts on, a grapheme no loaded font covers asks CoreText.
+		if cx.system.enabled && coverage(f, text, g_start, g_end) != .complete {
+			base := if stack.len > 0 { stack[0].family } else { '' }
+			if cx.system_fallback(text[g_start..g_end], base) {
+				f = cx.select_face(stack, text, g_start, g_end) or { f }
+			}
 		}
 		// A grapheme with nothing to map keeps the current face.
 		if sf := seg_face {
