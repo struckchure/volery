@@ -4,6 +4,9 @@ module ecs
 // WorldId. Commands and the message params live in commands.v and
 // message.v.
 
+// system_param marks `Query` as SystemParam; it is never called.
+pub fn (_ Query[Q]) system_param() {}
+
 // init_param builds the query's plan and records its access.
 pub fn (mut q Query[Q]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	q.plan = build_plan[Q](mut w)!
@@ -26,6 +29,9 @@ mut:
 	q     Query[Q]
 	items []Q // the match; an array because `Q`'s `&T` fields cannot default
 }
+
+// system_param marks `Single` as SystemParam; it is never called.
+pub fn (_ Single[Q]) system_param() {}
 
 // init_param records the access of the underlying query.
 pub fn (mut s Single[Q]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
@@ -61,6 +67,9 @@ mut:
 pub fn (mut p Populated[Q]) count() int {
 	return p.q.count()
 }
+
+// system_param marks `Populated` as SystemParam; it is never called.
+pub fn (_ Populated[Q]) system_param() {}
 
 // init_param records the access of the underlying query.
 pub fn (mut p Populated[Q]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
@@ -115,6 +124,9 @@ fn resource_access(id ComponentId, write bool) FilteredAccess {
 	}
 	return f
 }
+
+// system_param marks `Res` as SystemParam; it is never called.
+pub fn (_ Res[H]) system_param() {}
 
 // init_param records read access to the resource.
 pub fn (mut r Res[H]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
@@ -201,6 +213,9 @@ mut:
 	this_run u32
 }
 
+// system_param marks `ResMut` as SystemParam; it is never called.
+pub fn (_ ResMut[H]) system_param() {}
+
 // init_param records write access to the resource.
 pub fn (mut r ResMut[H]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	id := w.register_component[H]()
@@ -284,6 +299,9 @@ mut:
 	world &World = unsafe { nil }
 }
 
+// system_param marks `WorldAccess` as SystemParam; it is never called.
+pub fn (_ WorldAccess) system_param() {}
+
 // init_param makes the system exclusive or records read-all access.
 pub fn (mut a WorldAccess) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	if field.write {
@@ -309,6 +327,9 @@ pub fn (a &WorldAccess) get() &World {
 pub fn (mut a WorldAccess) get_mut() &World {
 	return a.world
 }
+
+// system_param marks `WorldId` as SystemParam; it is never called.
+pub fn (_ WorldId) system_param() {}
 
 // init_param needs no access: a `WorldId` field is the id of the world the
 // system runs in (Bevy's `WorldId` param).

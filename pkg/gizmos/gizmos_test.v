@@ -282,3 +282,15 @@ fn test_app_system_param_buffers_visible_before_last_and_clear_each_frame() {
 	assert world.resource[Observations]().counts == [1, 0]
 	assert world.resource[GizmoFrame]().groups.len == 0
 }
+
+fn is_system_param[T]() bool {
+	$if T is ecs.SystemParam {
+		return true
+	}
+	return false
+}
+
+// SystemParam is a marker (see ecs.QueryTerm); Gizmos must declare it.
+fn test_gizmos_is_a_system_param() {
+	assert is_system_param[Gizmos]()
+}

@@ -321,6 +321,9 @@ fn compute_pool_threads() int {
 // libraries).
 pub struct MainThread {}
 
+// system_param marks `MainThread` as SystemParam; it is never called.
+pub fn (_ MainThread) system_param() {}
+
 // init_param marks the system as main-thread only.
 pub fn (mut m MainThread) init_param(mut _ World, mut meta SystemMeta, _ FieldInfo) ! {
 	meta.main_thread = true

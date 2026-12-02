@@ -11,6 +11,9 @@ struct MetadataReference {
 	counts &MetadataClaimCounts
 }
 
+// component_reference marks `MetadataReference` as ComponentReference; it is never called.
+fn (_ MetadataReference) component_reference() {}
+
 fn (reference MetadataReference) component_claim(mut world DeferredWorld) ?ComponentClaim {
 	mut counts := reference.counts
 	counts.claims++

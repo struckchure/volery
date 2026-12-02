@@ -3,9 +3,14 @@ module asset
 import volery.pkg.ecs
 
 // Copies remain ids; the containing asset owns one claim per dependency field.
+// Implementers have `dependency_id() UntypedAssetId`. The interface is a
+// marker (see ecs.QueryTerm for why it declares only `asset_dependency`).
 pub interface AssetDependency {
-	dependency_id() UntypedAssetId
+	asset_dependency()
 }
+
+// asset_dependency marks `Handle` as AssetDependency; it is never called.
+pub fn (_ Handle[A]) asset_dependency() {}
 
 // dependency_id returns this handle's untyped id for automatic asset dependency tracking.
 pub fn (handle Handle[A]) dependency_id() UntypedAssetId {

@@ -23,6 +23,9 @@ fn (store &Store[A]) reference_key(id AssetId[A]) string {
 	return 'unresolved:${typeof[A]().idx}:${ownership_key(id)}'
 }
 
+// component_reference_audit marks `Handle` as ComponentReferenceAudit; it is never called.
+pub fn (_ Handle[A]) component_reference_audit() {}
+
 // component_reference_key returns the handle's ownership audit key, or an empty key for a zero handle.
 pub fn (handle Handle[A]) component_reference_key(world &ecs.World) string {
 	if !world.contains_resource[Assets[A]]() {

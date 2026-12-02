@@ -1,9 +1,11 @@
 module ecs
 
 // Read-only companion to ComponentReference. Keys identify ownership lifetimes,
-// not recycled ids. Only explicit debug audits walk the world.
+// not recycled ids. Only explicit debug audits walk the world. Implementers
+// have `component_reference_key(world &World) string`; the interface is a
+// marker, see ComponentReference.
 pub interface ComponentReferenceAudit {
-	component_reference_key(world &World) string
+	component_reference_audit()
 }
 
 type ComponentReferenceAuditVisitor = fn (value voidptr, world &World) []string

@@ -131,6 +131,9 @@ mut:
 	current &P = unsafe { nil }
 }
 
+// system_param marks `Extract` as SystemParam; it is never called.
+pub fn (_ Extract[P]) system_param() {}
+
 // init_param checks that `P` is read-only.
 pub fn (mut x Extract[P]) init_param(mut w ecs.World, mut _ ecs.SystemMeta, _ ecs.FieldInfo) ! {
 	$for f in P.fields {

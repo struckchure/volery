@@ -19,6 +19,9 @@ mut:
 	transform     math.Affine3      = math.affine3t_identity[f32]()
 }
 
+// system_param marks `Gizmos` as SystemParam; it is never called.
+pub fn (_ Gizmos) system_param() {}
+
 // init_param registers exclusive frame access and shared configuration access.
 pub fn (mut g Gizmos) init_param(mut w ecs.World, mut meta ecs.SystemMeta, field ecs.FieldInfo) ! {
 	g.buffer_access.init_param(mut w, mut meta, field)!

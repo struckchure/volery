@@ -35,14 +35,19 @@ pub:
 	alts  []Term
 }
 
-// QueryTerm is implemented by every wrapper and filter type. `reset` points
-// a wrapper at a row; `advance_by(n)` moves it `n` rows further along its
-// table; filters do nothing.
+// QueryTerm is implemented by every wrapper and filter type. It is a
+// marker: queries only test `$if f.typ is QueryTerm` and call the methods
+// on the concrete field type, which has
+//   `term(mut w World, write bool) Term` (how it takes part in matching),
+//   `reset(c ColumnView)` (points a wrapper at a row) and
+//   `advance_by(n int)` (moves it `n` rows along its table; filters do
+//   nothing).
+// The interface declares only `query_term`, which nothing calls: the
+// compiler checks every used generic method whose name an interface
+// declares by scanning all used functions per specialization, which with
+// the three real names cost over 2 GB of compiler memory per example build.
 pub interface QueryTerm {
-	term(mut w World, write bool) Term
-mut:
-	advance_by(n int)
-	reset(c ColumnView)
+	query_term()
 }
 
 // ColumnView is one component of one entity, for `reset`: its value and
@@ -67,6 +72,9 @@ pub fn (mut _ With[K]) advance_by(n int) {}
 // reset does nothing: filters hold no per-row data.
 pub fn (mut _ With[K]) reset(c ColumnView) {}
 
+// query_term marks `With[K]` as a QueryTerm; it is never called.
+pub fn (_ With[K]) query_term() {}
+
 // term describes this field to `Query[D]`.
 pub fn (_ With[K]) term(mut w World, write bool) Term {
 	return Term{
@@ -83,6 +91,9 @@ pub fn (mut _ Without[K]) advance_by(n int) {}
 
 // reset does nothing: filters hold no per-row data.
 pub fn (mut _ Without[K]) reset(c ColumnView) {}
+
+// query_term marks `Without[K]` as a QueryTerm; it is never called.
+pub fn (_ Without[K]) query_term() {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ Without[K]) term(mut w World, write bool) Term {
@@ -101,6 +112,9 @@ pub fn (mut _ Added[K]) advance_by(n int) {}
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Added[K]) reset(c ColumnView) {}
 
+// query_term marks `Added[K]` as a QueryTerm; it is never called.
+pub fn (_ Added[K]) query_term() {}
+
 // term describes this field to `Query[D]`.
 pub fn (_ Added[K]) term(mut w World, write bool) Term {
 	return Term{
@@ -118,6 +132,9 @@ pub fn (mut _ Changed[K]) advance_by(n int) {}
 
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Changed[K]) reset(c ColumnView) {}
+
+// query_term marks `Changed[K]` as a QueryTerm; it is never called.
+pub fn (_ Changed[K]) query_term() {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ Changed[K]) term(mut w World, write bool) Term {
@@ -145,6 +162,9 @@ pub fn (mut _ Or[N]) advance_by(n int) {}
 
 // reset does nothing: the row filter reads ticks separately.
 pub fn (mut _ Or[N]) reset(c ColumnView) {}
+
+// query_term marks `Or[N]` as a QueryTerm; it is never called.
+pub fn (_ Or[N]) query_term() {}
 
 // term describes this field to `Query[Q]`. A field of `N` that is a plain
 // struct of filters is one alternative needing all of them (a Rust tuple
@@ -196,6 +216,9 @@ pub fn (mut h Has[K]) reset(c ColumnView) {
 	h.value = c.present
 }
 
+// query_term marks `Has[K]` as a QueryTerm; it is never called.
+pub fn (_ Has[K]) query_term() {}
+
 // term describes this field to `Query[D]`.
 pub fn (_ Has[K]) term(mut w World, write bool) Term {
 	return Term{
@@ -225,6 +248,9 @@ pub fn (mut _ Allow[K]) advance_by(n int) {}
 
 // reset does nothing: filters hold no per-row data.
 pub fn (mut _ Allow[K]) reset(c ColumnView) {}
+
+// query_term marks `Allow[K]` as a QueryTerm; it is never called.
+pub fn (_ Allow[K]) query_term() {}
 
 // term describes this field to `Query[D]`.
 pub fn (_ Allow[K]) term(mut w World, write bool) Term {

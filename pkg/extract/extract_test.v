@@ -309,3 +309,15 @@ fn test_extract_param_resource_and_temporary_entities() {
 	a.update()
 	assert sub.world().resource[Level]().n == 7
 }
+
+fn is_system_param[T]() bool {
+	$if T is ecs.SystemParam {
+		return true
+	}
+	return false
+}
+
+// SystemParam is a marker (see ecs.QueryTerm); Extract must declare it.
+fn test_extract_is_a_system_param() {
+	assert is_system_param[Extract[ecs.Commands]]()
+}
