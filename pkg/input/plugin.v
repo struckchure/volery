@@ -33,7 +33,7 @@ pub fn (p InputPlugin) build(mut a app.App) {
 		.init_resource[AccumulatedMouseMotion]()
 		.init_resource[AccumulatedMouseScroll]()
 		.init_resource[Touches]()
-	set := ecs.system_set[InputSystems]()
+	set := ecs.set(InputSystems{})
 	a.add_systems(app.pre_update, ecs.system(KeyboardInputSystem{}).in_set(set), ecs.system(MouseButtonInputSystem{}).in_set(set),
 		ecs.system(AccumulateMouseMotionSystem{}).in_set(set), ecs.system(AccumulateMouseScrollSystem{}).in_set(set),
 		ecs.system(TouchScreenInputSystem{}).in_set(set))

@@ -7,6 +7,7 @@ import volery.pkg.color
 import volery.pkg.ecs
 import volery.pkg.math
 import volery.pkg.sprite
+import volery.pkg.text
 import volery.pkg.ui
 
 // Clipping tests ported from Bevy 0.20 `bevy_ui_render/src/clipping.rs`, plus
@@ -313,4 +314,41 @@ fn test_extraction_of_sliced_and_tiled_images() ! {
 	mesh := build_ui_mesh(w.resource_ptr[ExtractedUiNodes]().nodes)
 	// One image: one batch
 	assert mesh.batches.len == 1
+}
+
+fn test_text_extracts_glyph_shadow_and_underline_quads() ! {
+	mut a := app.App.new()
+	a.add_plugins(text.TextPlugin{})
+	a.add_plugins(ui.UiPlugin{})
+	a.add_plugins(UiExtractPlugin{})
+	a.add_systems(app.post_update, ecs.system(camera.VisibilityPropagate{}).in_set(ecs.set(camera.VisibilitySystems.visibility_propagate)))
+	mut w := a.world_mut()
+	w.spawn(camera.Camera{
+		computed: camera.ComputedCameraValues{
+			target_info: camera.RenderTargetInfo{
+				physical_size: math.UVec2{200, 100}
+				scale_factor:  1
+			}
+		}
+	})
+	e := w.spawn(ui.Text{'Hi'})
+	w.insert(e, ui.Node{
+		padding: ui.ui_rect_all(ui.px(5))
+	})!
+	w.insert(e, ui.TextShadow{})!
+	w.insert(e, text.Underline{})!
+	w.insert(e, text.TextColor{color.srgb(1, 0, 0)})!
+	a.update()
+	a.update()
+	nodes := w.get_resource[ExtractedUiNodes]() or { return error('no nodes') }.nodes
+	glyphs := nodes.filter(it.flags == flag_textured && it.z_order == z_text)
+	shadows := nodes.filter(it.flags == flag_textured && it.z_order == z_text_shadow)
+	lines := nodes.filter(it.flags == 0 && it.z_order == z_text_decoration)
+	assert glyphs.len == 2
+	assert shadows.len == 2
+	assert lines.len == 1
+	assert glyphs[0].color[0] > 0.9 && glyphs[0].color[1] < 0.01
+	// Glyphs start inside the padding
+	assert glyphs[0].transform.translation.x - glyphs[0].size.x / 2 >= 5
+	assert shadows[0].transform.translation.x > glyphs[0].transform.translation.x
 }

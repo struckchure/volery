@@ -87,6 +87,10 @@ pub fn (p UiRenderPlugin) build(mut a app.App) {
 		// CPU only (tests, headless apps)
 		return
 	}
+	// Image nodes and text glyph atlases sample GPU images
+	if !a.is_plugin_added[render.ImageRenderAssetPlugin]() {
+		a.add_plugins(render.ImageRenderAssetPlugin{})
+	}
 	mut sub := a.sub_app_mut(render.render_app)
 	sub.add_systems(render.render_schedule, ecs.system(PrepareUi{ state: ptr }).in_set(ecs.set(render.RenderSystems.queue)))
 	mut ctx := render.context()

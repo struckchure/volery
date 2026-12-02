@@ -142,6 +142,7 @@ struct ExtractIds {
 	bg_grad     ecs.ComponentId
 	border_grad ecs.ComponentId
 	image_node  ecs.ComponentId
+	text        ecs.ComponentId
 }
 
 // ExtractUiNodes collects the quads of every UI node in stack order into
@@ -168,6 +169,7 @@ fn (mut s ExtractUiNodes) run() ! {
 		bg_grad:     w.register_component[ui.BackgroundGradient]()
 		border_grad: w.register_component[ui.BorderGradient]()
 		image_node:  w.register_component[ui.ImageNode]()
+		text:        w.register_component[ui.Text]()
 	}
 	if !w.contains_resource[ExtractedUiNodes]() {
 		w.init_resource[ExtractedUiNodes]()
@@ -391,6 +393,11 @@ fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, ima
 			extract_image(img, computed, transform, cam, z + z_image, clip, image_size(images,
 				img.image), mut out)
 		}
+	}
+
+	// Text
+	if _ := w.get_by_id(e, ids.text) {
+		extract_text(w, e, computed, transform, cam, z, clip, images, mut out)
 	}
 }
 

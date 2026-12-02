@@ -26,7 +26,7 @@ Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan
 
 ## Joining up
 
-- [ ] T8j: `Text` in UI (two-phase measure, `FixedMeasure` for `NoWrap`), `Hovered` / `Pressed` with a minimal hit test.
+- [x] T8j: `Text` in UI (two-phase measure, `FixedMeasure` for `NoWrap`), `Hovered` / `Pressed` with a minimal hit test. 2026-12-02 (macOS): `ui.Text`, `TextShadow`, `TextNodeFlags`; `MeasureTextSystem` (one shaping, min/max content, re-break per measure call on the measure's own copy) and `TextSystem` at the content-box size; glyph, shadow, background and decoration quads in `ui_render`. `Hovered` / `Pressed` / `InteractionDisabled` via `UiHitTestSystem` (topmost visible, unclipped node under the cursor). Tests: wrapping, `NoWrap`, hit test, text extraction. `examples/ui/text.v` checked on Metal (reference committed). Fixes found on the way: `UiRenderPlugin` now adds `ImageRenderAssetPlugin` (textured UI quads drew white), `InputSystems` is a plain set (type sets cannot be ordered against), and a compiler type-loss workaround in `pkg/time/plugin.v`.
 - [ ] T8k: acceptance examples with Metal references: `ui/text/text`, `ui/layout/flex_layout`, `ui/layout/grid`, `ui/widgets/button`, `ui/styling/borders`, `ui/styling/box_shadow`, `ui/styling/gradients`, `ui/scroll_and_overflow/overflow`, `ui/scroll_and_overflow/scroll`, `2d/text2d`, `testbed/ui`; `window/window_resizing`, `window/custom_cursor_image` moved from Phase 5; report; GL/D3D11 entries added to the non-macOS todo.
 - [ ] T8l (optional, last): system font discovery (CoreText first), opt-in.
 
