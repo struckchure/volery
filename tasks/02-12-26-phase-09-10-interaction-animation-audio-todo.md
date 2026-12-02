@@ -12,13 +12,17 @@ Tick each task here, in the plan and in the phase spec in the same commit.
 
 ## Phase 9 — interaction and widgets (spec T1–T8)
 
-- [ ] **T9a — picking core.** `pkg/picking`: `PointerId`, `PointerLocation`,
+- [x] **T9a — picking core.** `pkg/picking`: `PointerId`, `PointerLocation`,
   `PointerPress`, mouse and touch input, `PointerHits` messages, `HoverMap`,
   `Pickable`, `PickingSettings`, flat event structs (Over, Out, Enter, Leave,
   Press, Release, Click, Move, Cancel, Scroll, DragStart, Drag, DragEnd,
   DragEnter, DragOver, DragDrop, DragLeave) dispatched through observers and
   bubbling up `ChildOf`. Tests: event order, bubbling, `PointerEnter` bubbling as
   Bevy 0.20, drag sequence. (spec T1)
+  Done 2026-12-02: `pkg/picking` (README lists the differences) and the ECS's
+  `EventTraversal`. `$VP -nocache test pkg/picking`: 17 + 1 tests passed (peak
+  1.3 GB); `pkg/ecs/observer_test.v` passed. `PointerEnter` bubbles as Bevy's
+  code does; Bevy's own `enter_leave_events` counts assume it does not (README).
 - [ ] **T9b — UI backend.** Replaces the hit test in `pkg/ui/interaction.v`;
   `Hovered`/`Pressed` driven by picking; clipping and stack order respected.
 - [ ] **T9c — sprite backend**; `picking/simple_picking`, `picking/sprite_picking`.

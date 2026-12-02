@@ -27,6 +27,15 @@ module ecs
 @[attribute]
 pub struct Propagate {}
 
+// EventTraversal is a propagating event with its own route (Bevy's
+// `Traversal`, given with `#[entity_event(propagate = T)]`): besides the
+// marker it has `fn (e &E) traverse(w &World, current Entity) ?Entity`,
+// returning the next entity or none to stop. Without it the event follows
+// `ChildOf`.
+pub interface EventTraversal {
+	event_traversal()
+}
+
 // Add is triggered when component `K` is added to `entity`.
 pub struct Add[K] {
 pub:
@@ -476,12 +485,28 @@ pub fn (mut w World) trigger[E](ev E) {
 	if propagates && target != entity_placeholder {
 		mut visited := 0
 		for keep_going {
-			parent := w.propagation_parent(ctx.entity) or { break }
+			mut next := ?Entity(none)
+			$if E is EventTraversal {
+				next = event.traverse(w, ctx.entity)
+			} $else {
+				next = w.propagation_parent(ctx.entity)
+			}
+			parent := next or { break }
 			visited++
 			if visited > 10000 {
 				break
 			}
 			ctx.entity = parent
+			// The event's own target follows, as Bevy's `set_event_target`.
+			$for f in E.fields {
+				$if f.typ is Entity {
+					if f.name == 'entity' {
+						unsafe {
+							*(&Entity(voidptr(&event.$(f.name)))) = parent
+						}
+					}
+				}
+			}
 			w.run_observers(key, parent, mut ctx)
 		}
 	}

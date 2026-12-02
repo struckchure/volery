@@ -191,3 +191,44 @@ fn test_observer_commands_and_run_if() {
 	mut q := w.query[CountA]()
 	assert q.count(w) == 1
 }
+
+// A propagating event with its own route: up `TestParent`, then to `hop`.
+@[Propagate]
+struct Routed {
+	entity Entity
+	hop    u64
+}
+
+fn (_ Routed) event_traversal() {}
+
+fn (r &Routed) traverse(w &World, current Entity) ?Entity {
+	if p := w.get[TestParent](current) {
+		return p.p
+	}
+	if current.to_bits() != r.hop {
+		return Entity.from_bits(r.hop)
+	}
+	return none
+}
+
+struct OnRouted {
+mut:
+	ev  On[Routed]
+	log ResMut[ObsLog]
+}
+
+fn (mut o OnRouted) run() ! {
+	// The event's own target follows the propagation (Bevy's `set_event_target`).
+	assert o.ev.event().entity == o.ev.entity()
+	o.log.get_mut().items << 'at ${o.ev.entity().index()}'
+}
+
+fn test_custom_traversal() {
+	mut w := obs_world()
+	extra := w.spawn(ObsA{})
+	root := w.spawn(ObsA{})
+	leaf := w.spawn(TestParent{root})
+	w.add_observer(observer(OnRouted{}))
+	w.trigger(Routed{leaf, extra.to_bits()})
+	assert obs_items(w) == ['at ${leaf.index()}', 'at ${root.index()}', 'at ${extra.index()}']
+}
