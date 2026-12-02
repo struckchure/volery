@@ -3,6 +3,7 @@ module ui
 import volery.pkg.app
 import volery.pkg.camera
 import volery.pkg.ecs
+import volery.pkg.input_focus
 import volery.pkg.math
 import volery.pkg.picking
 import volery.pkg.text
@@ -161,4 +162,39 @@ fn test_changing_text_remeasures() ! {
 	a.update()
 	after := (w.get[ComputedNode](e) or { return error('no node') }).size.x
 	assert after > before * 3
+}
+
+// Automatic directional navigation picks neighbours from the laid-out nodes
+// (Bevy's `AutoDirectionalNavigator`).
+fn test_auto_directional_navigation() ! {
+	mut a, _ := picking_test_app(math.vec2(0, 0))
+	mut w := a.world_mut()
+	w.init_resource[input_focus.InputFocus]()
+	mut ids := []ecs.Entity{}
+	for p in [[f32(10), 10], [f32(200), 10], [f32(10), 150]] {
+		e := w.spawn(Node{
+			position_type: .absolute
+			left:          px(p[0])
+			top:           px(p[1])
+			width:         px(50)
+			height:        px(50)
+		})
+		w.insert(e, AutoDirectionalNavigation{})!
+		ids << e
+	}
+	a.update()
+	w.insert_resource(input_focus.InputFocus.from_entity(ids[0]))
+	assert auto_directional_navigate(mut w, .east)! == ids[1]
+	assert auto_directional_navigate(mut w, .west)! == ids[0]
+	assert auto_directional_navigate(mut w, .south)! == ids[2]
+	// Nothing further south: an error, and the focus stays.
+	if _ := auto_directional_navigate(mut w, .south) {
+		assert false, 'expected no neighbour'
+	}
+	focus := unsafe {
+		&input_focus.InputFocus(w.get_resource[input_focus.InputFocus]() or {
+			return error('none')
+		})
+	}
+	assert focus.get()? == ids[2]
 }

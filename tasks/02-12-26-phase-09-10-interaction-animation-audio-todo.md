@@ -46,9 +46,16 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   cast tests and three of ours). `picking/mesh_picking` and
   `picking/simple_picking` written, `v -check` only; the mesh_picking
   screenshot is taken with the phase's screenshots in T9m.
-- [ ] **T9e — input focus.** `InputFocus`, `InputFocusVisible`, focus gained/lost,
+- [x] **T9e — input focus.** `InputFocus`, `InputFocusVisible`, focus gained/lost,
   autofocus, `TabIndex`/`TabGroup`, directional navigation (map and automatic
   neighbours); `ui/widgets/tab_navigation`, `ui/navigation/directional_navigation`. (spec T2)
+  Done 2026-12-02: `pkg/input_focus` (focus, `FocusedInput`, `AcquireFocus`,
+  gained/lost, autofocus, tab and directional navigation, pointer focus),
+  `ui.AutoDirectionalNavigation`; the button activates on Enter and Space.
+  ECS: an event with `EventTraversal` propagates without `@[Propagate]`
+  (generic events' attributes are invisible to V). Tests: `pkg/input_focus`
+  9 + 11, `pkg/ui/widget_text_test.v` 6, `pkg/ui_widgets` 5. Both examples
+  pass `v -check`.
 - [ ] **T9f — headless widgets** (`pkg/ui_widgets`): button, checkbox, radio group,
   slider, scrollbar, menu, tabs; `ui/widgets/standard_widgets` (screenshot). (spec T3)
 - [ ] **T9g — `EditableText`**: caret, selection, editing keys, IME, clipboard
