@@ -240,12 +240,22 @@ fn example_binary(f string) string {
 	return os.join_path(examples_dir, rel(f).replace('/', '_').trim_string_right('.v'))
 }
 
+// build_skipped are examples the `examples` step does not build, with the
+// reason; examples/EXAMPLES.md lists them too. Remove an entry once it builds.
+const build_skipped = {
+	'examples/2d/text2d.v': 'needs about 12 GB to compile, over the 10 GB limit (Phase 8 T8e-shot)'
+}
+
 fn check_examples(files []string) bool {
 	os.rmdir_all(examples_dir) or {}
 	os.mkdir_all(examples_dir) or {}
 	mut ok := true
 	for f in files {
 		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {
+			continue
+		}
+		if why := build_skipped[rel(f)] {
+			println('skip build ${rel(f)}: ${why}')
 			continue
 		}
 		ok = run('build ${rel(f)}', ['-W', '-o', example_binary(f), f]) && ok

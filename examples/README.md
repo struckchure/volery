@@ -1,6 +1,6 @@
 # Examples
 
-Volery's examples, grouped like Bevy's `examples/` directory. Most are ports of a Bevy example of the same name; the first line of each file says which, and what it does.
+Volery's examples, grouped like Bevy's `examples/` directory. [EXAMPLES.md](EXAMPLES.md) says how each one is tested, and why not when it isn't. Most are ports of a Bevy example of the same name; the first line of each file says which, and what it does.
 
 ## Running an example
 
@@ -35,7 +35,7 @@ VP=$(v run tools/bootstrap_v.vsh)
 VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 ```
 
-**They don't build at the moment.** Every render build embeds all 23,840 compiled shader variants, which takes the compiler past its 10 GiB memory limit. Step S1 of [the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md) fixes that.
+They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md](EXAMPLES.md) has each example's build memory and how it is tested.
 
 ### Options
 
