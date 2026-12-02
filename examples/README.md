@@ -276,6 +276,23 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`timers.v`](timing/timers.v) | A repeating timer resource and a one-shot timer component, on fixed 0.25 s frames. | prints, exits |
 | [`virtual_time.v`](timing/virtual_time.v) | Virtual time is paused, resumed and sped up while real time runs on. | prints, exits |
 
+### `ui/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`borders.v`](ui/borders.v) | Bevy's ui/styling/borders: bordered nodes with per-side widths and rounded corners. | window, screenshot |
+| [`box_shadow.v`](ui/box_shadow.v) | Bevy's ui/styling/box_shadow, with a text readout and keys in place of its Feathers panel. | window, screenshot |
+| [`button.v`](ui/button.v) | Bevy's ui/widgets/button: a headless `Button` restyled from `Hovered` and `Pressed`. | window, screenshot |
+| [`directional_navigation.v`](ui/directional_navigation.v) | Bevy's ui/navigation/directional_navigation: scattered buttons navigated with the arrow keys by automatic directional navigation; Enter clicks. No gamepad. | window, interactive |
+| [`flex_layout.v`](ui/flex_layout.v) | Bevy's ui/layout/flex_layout: `AlignItems` and `JustifyContent` combinations. | window, screenshot |
+| [`generic_font_families.v`](ui/generic_font_families.v) | Bevy's ui/text/generic_font_families with system fonts (macOS). | window, screenshot |
+| [`gradients.v`](ui/gradients.v) | Bevy's ui/styling/gradients: linear, radial and conic gradients; buttons switch the colour space. | window, screenshot |
+| [`grid.v`](ui/grid.v) | Bevy's ui/layout/grid: an app frame laid out with CSS grid. | window, screenshot |
+| [`overflow.v`](ui/overflow.v) | Bevy's ui/scroll_and_overflow/overflow: clipping of an oversized image; hovered nodes are outlined. | window, screenshot |
+| [`scroll.v`](ui/scroll.v) | Bevy's ui/scroll_and_overflow/scroll: scroll lists driven by the wheel over picking's hover map; pressing an item removes it. | window, screenshot |
+| [`tab_navigation.v`](ui/tab_navigation.v) | Bevy's ui/widgets/tab_navigation: buttons in four tab groups (one modal) visited with Tab and Shift+Tab; the focus is outlined. | window, interactive |
+| [`text.v`](ui/text.v) | Bevy's ui/text/text: UI text with a colour animation and an FPS readout. | window, screenshot |
+
 ### `window/`
 
 | Example | What it does | Runs as |
