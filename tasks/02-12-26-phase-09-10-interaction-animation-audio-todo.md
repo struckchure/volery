@@ -78,7 +78,9 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   (`v -check`); custom cursor images now work as in Bevy:
   `window.CustomCursorImage` takes an image handle, atlas, flips, rect and
   hotspot, `image.TextureAtlas` exists (Bevy's place), and `pkg/sdl` cuts,
-  flips and caches the cursor (`custom_cursor.v`, 4 tests). `testbed/ui` open.
+  flips and caches the cursor (`custom_cursor.v`, 4 tests). `testbed/ui`
+  written with Grid, Borders, BoxShadow, TextWrap (for Bevy's asset-heavy Text)
+  and Overflow (`v -check`); its EditableText scene waits for T9g.
 - [ ] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
   `examples/EXAMPLES.md`, roadmap Phase 9 "done", non-macOS todo appended.
 
