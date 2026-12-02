@@ -30,6 +30,7 @@ pub fn (p UiPlugin) build(mut a app.App) {
 	a.init_resource[text.RemSize]()
 	add_ui_systems(mut a)
 	a.add_plugins(UiPickingPlugin{})
+	a.add_plugins(UiAccessibilityPlugin{})
 }
 
 fn uset(s UiSystems) ecs.SystemSet {

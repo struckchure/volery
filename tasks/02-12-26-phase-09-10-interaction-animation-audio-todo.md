@@ -64,7 +64,11 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   Done 2026-12-02: `pkg/clipboard` on SDL3 (allowlist: `clipboard` may import
   `volery.internal.sdl3`), clipboard data by MIME type in `internal/sdl3`;
   3 of 3 tests, including SDL text and PNG image round trips (dummy video).
-- [ ] **T9i — a11y**: `AccessibleLabel`, accessibility tree data. (spec T6)
+- [x] **T9i — a11y**: `AccessibleLabel`, accessibility tree data. (spec T6)
+  Done 2026-12-02: `pkg/a11y` (node data, resources, `build_tree`),
+  `pkg/ui/accessibility.v` (`AccessibleLabel`, `Label`, image and label roles,
+  bounds and transforms, interaction-state observers; `UiPlugin` adds it).
+  Tests: `pkg/a11y` 2, `pkg/ui/accessibility_test.v` 2.
 - [ ] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
   `feathers_counter`, `feathers_number_input`, `feathers_gallery` (screenshot). (spec T5)
 - [ ] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
