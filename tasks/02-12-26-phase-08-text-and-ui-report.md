@@ -44,7 +44,7 @@ records how every example is tested.
 
 | Item | Why | Now in |
 |---|---|---|
-| `2d/text2d` reference | The build needs about 12 GB; the compiler's limit is 10 GB (it reached 10.7 GB). Skipped by the user's call; `check.vsh` skips its build (`build_skipped`). The systems are covered by `pkg/sprite_render/text2d_test.v`. | The compile-memory work; `examples/EXAMPLES.md` |
+| `2d/text2d` reference | Its build reached the 10 GB limit before the memory cuts; they report 4.7 GB since, unverified here. Skipped by the user's call; `check.vsh` skips its build (`build_skipped`). The systems are covered by `pkg/sprite_render/text2d_test.v`. | One build and run, then a reference; `examples/EXAMPLES.md` |
 | `testbed/ui` | Deferred by the user to close the phase (Bevy's is 4,178 lines). | Phase 9 spec, T8 |
 | `window/window_resizing`, `window/custom_cursor_image` | Deferred by the user (moved here from Phase 5). | Phase 9 spec, T8 |
 | GL / D3D11 screenshots, Linux and Windows system fonts | Need another OS or backend. | [Non-macOS todo](30-11-26-non-macos-verification-todo.md) |
@@ -74,5 +74,7 @@ Differences from Bevy kept on purpose:
   a same-named identifier in another module (a field `labels` broke
   `pkg/app`; a test variable `run` clashed with a function). Worked around by
   renaming; evidence for the compiler-patch review.
-- **Build memory.** UI examples build in 6–8 GB, 3D ones in about 5.4 GB, and 2D
-  sprite examples in 8.6–8.8 GB; `text2d` is the only one over the limit.
+- **Build memory.** Before the compiler memory cuts (`097d412`, merged into this
+  phase) UI examples built in 6–8 GB, 3D ones in about 5.4 GB, 2D sprite examples
+  in 8.6–8.8 GB, and `text2d` hit the 10 GB limit. The cuts report `text2d` at
+  4.7 GB; re-measuring is deferred (no compute on examples for now).
