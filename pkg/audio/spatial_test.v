@@ -46,14 +46,14 @@ fn test_ear_gains_formula() {
 	assert near(l4, 0.125) && near(r4, 1.0 / 36)
 }
 
-fn test_spatial_downmix_averages_stereo() {
+fn test_spatial_downmix_sums_stereo() {
 	mut m := Mixer.new()!
 	src := AudioSource.from_pcm([f32(0.4), 0.2, 0.4, 0.2], 2, 48000)!
 	m.play_with(&src, 0, gain_l: 0.5, gain_r: 0.25, spatial: true)!
 	mut out := []f32{len: 4}
 	m.render(mut out)
-	// (0.4 + 0.2) / 2 = 0.3 (rodio sums to 0.6; D21's documented fix).
-	assert math.abs(out[0] - 0.15) < 1e-7 && math.abs(out[1] - 0.075) < 1e-7
+	// 0.4 + 0.2 = 0.6, as rodio sums (Bevy's behaviour, D21).
+	assert math.abs(out[0] - 0.3) < 1e-7 && math.abs(out[1] - 0.15) < 1e-7
 	m.shutdown()
 }
 

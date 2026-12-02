@@ -63,8 +63,8 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
   changes pitch and tempo, as rodio's, and can change while playing), a
   played range that may loop (the seam interpolates to the range start),
   pause, seek, per-ear gains, accumulation into interleaved f32 stereo, then
-  a final clamp to [-1, 1]. A spatial stereo clip is averaged to mono before
-  the ear gains. The same `MixerCore.mix` runs in `Mixer.render` (tests) and
+  a final clamp to [-1, 1]. A spatial stereo clip is summed to mono before
+  the ear gains, as rodio does. The same `MixerCore.mix` runs in `Mixer.render` (tests) and
   in the SDL3 callback (`output.v`), which splits each demand into chunks of
   at most `chunk_frames` (1024) frames in a preallocated buffer. The callback
   allocates, locks, frees and logs nothing, and touches no GC-scanned memory:
@@ -128,10 +128,6 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
 - Removing only `AudioSink` stops the sound and, as in Bevy, the player plays
   again because its `AudioPlayer` remains; remove both or despawn.
 - Gain changes ramp over 5 ms instead of stepping (see "Gain cadence").
-- Spatial playback averages a stereo clip's channels before the ear gains;
-  rodio 0.22.2's `ChannelVolume` sums them (its division by the channel
-  count is computed and discarded), doubling the level (D21's open question
-  2; this is the recommended fix, recorded as a divergence).
 - Sink controls take `mut` receivers and apply at the end of the frame
   (Bevy's take `&self` and reach rodio within 5 ms). `try_seek` always
   succeeds for a non-negative position (clips are decoded, so always

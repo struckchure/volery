@@ -247,8 +247,9 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 					l := l0 + (s[2 * j] - l0) * t
 					r := r0 + (s[2 * j + 1] - r0) * t
 					if v.spatial {
-						// Downmixed by averaging (rodio sums; D21).
-						x := (l + r) * 0.5
+						// Downmixed by summing, as rodio 0.22.2's `ChannelVolume`
+						// does (Bevy's behaviour; decided 2026-12-02, D21).
+						x := l + r
 						out[2 * f] += x * gl
 						out[2 * f + 1] += x * gr
 					} else {
