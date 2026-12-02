@@ -40,7 +40,7 @@ Phases 5, 6 (instanced sprite pipeline for `Text2d`), 4 (assets, atlases). C lib
 - [x] **T6 — `Node` mapping, UI systems** (layout, clipping, scroll, z-order, scaling, transforms).
 - [x] **T7 — UI rendering** (backgrounds, borders, radius, shadows, gradients, outlines, images).
 - [x] **T8 — `Text` in UI**, `Hovered` / `Pressed`.
-- [x] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`). Closed 2026-12-02 ([report](../../tasks/02-12-26-phase-08-text-and-ui-report.md)): those two and `testbed/ui` moved to Phase 9; the `2d/text2d` reference waits on compile memory.
+- [x] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`). Done 2026-12-02 ([report](../../tasks/02-12-26-phase-08-text-and-ui-report.md)): those two and `testbed/ui` moved to Phase 9; the `2d/text2d` reference waits on compile memory.
 
 ## 6. Acceptance
 

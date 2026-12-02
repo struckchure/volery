@@ -2,7 +2,7 @@
 
 Spec: [docs/phases/phase-08-text-and-ui.md](../docs/phases/phase-08-text-and-ui.md).
 Plan and todo: [plan](01-12-26-phase-08-text-and-ui-plan.md),
-[todo](01-12-26-phase-08-text-and-ui-todo.md). Closed 2026-12-02 on macOS (Metal).
+[todo](01-12-26-phase-08-text-and-ui-todo.md). Done 2026-12-02 on macOS (Metal).
 
 ## What landed
 
