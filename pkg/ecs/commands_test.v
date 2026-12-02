@@ -522,3 +522,36 @@ fn test_queued_references_survive_gc() {
 		assert world.get[WStr](e)?.s == 'queued ${i}'
 	}
 }
+
+struct W12 {
+	a u32
+	b u32
+	c u32
+}
+
+struct WList {
+mut:
+	xs []u32
+}
+
+// Queued component bytes start on 8-byte boundaries, so the collector sees the
+// pointers inside them even after an odd-sized component (T8i-gc).
+fn test_queued_parts_are_pointer_aligned() {
+	mut world := World.new()
+	mut queue := CommandQueue{}
+	mut commands := Commands.new(mut queue, world)
+	commands.spawn(W12{1, 2, 3}).insert(W8{4}).insert(WList{[u32(5), 6]})
+	assert queue.cmds.len == 1
+	for p in queue.cmds[0].parts {
+		assert p.offset % 8 == 0
+	}
+	queue.apply(mut world)
+	gc_collect()
+	mut found := false
+	for e in world.entities_with_id(world.component_id[WList]() or { panic('no WList id') }) {
+		got := world.get[WList](e) or { panic('missing WList') }
+		assert got.xs == [u32(5), 6]
+		found = true
+	}
+	assert found
+}

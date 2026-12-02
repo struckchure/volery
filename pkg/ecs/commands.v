@@ -160,7 +160,10 @@ fn (mut q CommandQueue) push_custom(name string, f fn (mut w World) !) {
 }
 
 // merge appends parts (replacing any already queued for the same
-// component) and copies their bytes into one scanned block.
+// component) and copies their bytes into one scanned block. Each part starts
+// on an 8-byte boundary: the collector only finds pointers at aligned
+// addresses, so a part packed after, say, a 20-byte component would hide its
+// array or string pointers and the collector would free them (T8i-gc).
 fn (mut c Command) merge(parts []BundlePart, src voidptr) {
 	mut kept := []BundlePart{}
 	for p in c.parts {
@@ -170,10 +173,10 @@ fn (mut c Command) merge(parts []BundlePart, src voidptr) {
 	}
 	mut size := 0
 	for p in kept {
-		size += p.size
+		size += align8(p.size)
 	}
 	for p in parts {
-		size += p.size
+		size += align8(p.size)
 	}
 	data := unsafe { &u8(malloc(if size > 0 { size } else { 1 })) }
 	mut at := 0
@@ -181,17 +184,23 @@ fn (mut c Command) merge(parts []BundlePart, src voidptr) {
 	for p in kept {
 		unsafe { vmemcpy(data + at, c.data + p.offset, p.size) }
 		out << BundlePart{p.id, at, p.size}
-		at += p.size
+		at += align8(p.size)
 	}
 	for p in parts {
 		unsafe { vmemcpy(data + at, &u8(src) + p.offset, p.size) }
 		out << BundlePart{p.id, at, p.size}
-		at += p.size
+		at += align8(p.size)
 	}
 	// A merged command no longer matches one bundle's edge cache entry.
 	c.bundle_id = -1
 	c.parts = out
 	c.data = data
+}
+
+// align8 rounds `n` up to a multiple of 8.
+@[inline]
+fn align8(n int) int {
+	return (n + 7) & ~7
 }
 
 // Commands queues world changes (Bevy's `Commands`). As a system param it
