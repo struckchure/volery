@@ -2,6 +2,7 @@ module ui_widgets
 
 import volery.pkg.app
 import volery.pkg.ecs
+import volery.pkg.input_focus
 
 // Headless widgets, ported from Bevy 0.20 `bevy_ui_widgets`: behaviour only
 // (state components, observers and events), styled by the app or by Feathers.
@@ -13,6 +14,7 @@ pub struct UiWidgetsPlugins {}
 // build adds each widget's plugin.
 pub fn (p UiWidgetsPlugins) build(mut a app.App) {
 	a.add_plugins(ButtonPlugin{})
+	a.add_plugins(input_focus.PointerFocusPlugin{})
 }
 
 // Activate is a widget's action: a button clicked, or pressed with Enter or

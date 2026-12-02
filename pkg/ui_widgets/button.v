@@ -2,13 +2,15 @@ module ui_widgets
 
 import volery.pkg.app
 import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.input_focus
 import volery.pkg.picking
 import volery.pkg.ui
 
 // The headless button, ported from Bevy 0.20 `bevy_ui_widgets/src/button.rs`.
 // It keeps `ui.Pressed` while a pointer holds it and triggers `Activate` on a
-// click (or on the press, with `ActivateOnPress`). Keyboard activation arrives
-// with input focus (Phase 9 T9e).
+// click (or on the press, with `ActivateOnPress`), or on Enter or Space while
+// focused.
 
 // Button marks a headless button (Bevy's `Button`).
 pub struct Button {}
@@ -22,6 +24,7 @@ pub struct ButtonPlugin {}
 
 // build adds the observers.
 pub fn (p ButtonPlugin) build(mut a app.App) {
+	a.add_observer(ecs.observer(ButtonOnKeyEvent{}))
 	a.add_observer(ecs.observer(ButtonOnPointerDown{}))
 	a.add_observer(ecs.observer(ButtonOnPointerUp{}))
 	a.add_observer(ecs.observer(ButtonOnPointerClick{}))
@@ -34,6 +37,28 @@ struct ButtonState {
 	disabled ecs.Has[ui.InteractionDisabled]
 	on_press ecs.Has[ActivateOnPress]
 	_        ecs.With[Button]
+}
+
+struct ButtonOnKeyEvent {
+mut:
+	ev       ecs.On[input_focus.FocusedInput[input.KeyboardInput]]
+	q        ecs.Query[ButtonState]
+	commands ecs.Commands
+}
+
+// run activates a focused, enabled button on Enter or Space (Bevy's
+// `button_on_key_event`).
+fn (mut o ButtonOnKeyEvent) run() ! {
+	e := o.ev.entity()
+	st := o.q.get(e) or { return }
+	if st.disabled.value {
+		return
+	}
+	k := o.ev.event().input
+	if !k.repeat && k.state == .pressed && (k.key_code == .enter || k.key_code == .space) {
+		o.ev.propagate(false)
+		o.commands.trigger(Activate{e})
+	}
 }
 
 struct ButtonOnPointerClick {

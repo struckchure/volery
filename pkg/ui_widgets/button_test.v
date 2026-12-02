@@ -1,6 +1,8 @@
 module ui_widgets
 
 import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.input_focus
 import volery.pkg.picking
 import volery.pkg.ui
 
@@ -24,7 +26,8 @@ fn button_world() ecs.World {
 	w.init_resource[Activations]()
 	for o in [ecs.observer(ButtonOnPointerDown{}), ecs.observer(ButtonOnPointerUp{}),
 		ecs.observer(ButtonOnPointerClick{}), ecs.observer(ButtonOnPointerDragEnd{}),
-		ecs.observer(ButtonOnPointerCancel{}), ecs.observer(CountActivate{})] {
+		ecs.observer(ButtonOnPointerCancel{}), ecs.observer(ButtonOnKeyEvent{}),
+		ecs.observer(CountActivate{})] {
 		w.add_observer(o)
 	}
 	return w
@@ -109,4 +112,24 @@ fn test_button_stops_propagation() {
 		entity: b
 	})
 	assert activations(w).len == 0, 'the release stopped at the button'
+}
+
+fn key(code input.KeyCode, repeat bool) input.KeyboardInput {
+	return input.KeyboardInput{
+		key_code: code
+		state:    .pressed
+		repeat:   repeat
+	}
+}
+
+fn test_button_activates_on_enter_and_space() {
+	mut w := button_world()
+	b := w.spawn(Button{})
+	for k in [key(.enter, false), key(.space, false), key(.enter, true), key(.key_a, false)] {
+		w.trigger(input_focus.FocusedInput[input.KeyboardInput]{
+			entity: b
+			input:  k
+		})
+	}
+	assert activations(w) == [b, b], 'Enter and Space, not repeats or other keys'
 }
