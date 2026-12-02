@@ -88,18 +88,21 @@ Tick each task here, in the plan and in the phase spec in the same commit.
 
 Audio (interleaved with Phase 9):
 
-- [ ] **T10h — live sink controls**: volume, speed (pitch-changing resampling),
+- [x] **T10h — live sink controls**: volume, speed (pitch-changing resampling),
   pause, mute, seek; 5 ms gain ramps; read-back through atomics. (spec T1)
-- [ ] **T10i — playback modes and global volume**: Loop, Despawn, Remove,
+  Done 2026-12-02 (agent, reviewed): live controls on the mixer (gain, speed as resampling, pause, seek, played position through atomics); `AudioSink`/`SpatialAudioSink` with Bevy's `AudioSinkPlayback` surface, applied once a frame; gains ramp over 5 ms (README). `controls_test` 14.
+- [x] **T10i — playback modes and global volume**: Loop, Despawn, Remove,
   `GlobalVolume`; `audio/audio_control`, `audio/pitch`. (spec T3)
-- [ ] **T10j — spatial audio**: `SpatialListener`, `SpatialAudioSink`,
+  Done 2026-12-02 (agent, reviewed): Loop/Despawn/Remove, all `PlaybackSettings` fields, start-only `GlobalVolume`, `Volume` helpers, `Pitch`; `audio/audio_control` and `audio/pitch` (`v -check`). `modes_test` 15.
+- [x] **T10j — spatial audio**: `SpatialListener`, `SpatialAudioSink`,
   `DefaultSpatialScale`, two-ear inverse-square gains; `audio/spatial_audio_3d`;
   offline statistics tests. (spec T3)
-- [ ] **T10k — WAV** via dr_wav behind `-d volery_wav`. FLAC, MP3 and streaming
+  Done 2026-12-02 (agent, reviewed): `SpatialListener`, `SpatialAudioSink`, `SpatialScale`/`DefaultSpatialScale`, rodio 0.22.2's exact ear formula; `audio/spatial_audio_3d` without the 3D scene (`v -check`). `spatial_test` 7. Open: stereo spatial downmix averages (rodio sums), awaiting the user (D21).
+- [x] **T10k — WAV** via dr_wav behind `-d volery_wav`. FLAC, MP3 and streaming
   deferred. (spec T2)
 
 Animation (after T9f):
-
+  Done 2026-12-02 (agent, reviewed): dr_wav v0.14.6 vendored (`vendor/dr_libs`, tag `wav-0.14.6`), `internal/dr_wav`, `deps.vsh --dr-wav`, `-d volery_wav` loader, generated `sine440.wav`. `wav_test` 2 (with the flag 1), `internal/dr_wav` 1.
 - [ ] **T10l — curves, clips, player**: D19 curve set, `AnimationTargetId`,
   `AnimatedField`, `AnimationPlayer` (play, pause, seek, speed, repeat);
   `animation/animated_transform`, `animation/eased_motion`. (spec T4)

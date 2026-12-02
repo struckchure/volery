@@ -123,6 +123,9 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`audio_control.v`](audio/audio_control.v) | Bevy's audio/audio_control: volume, speed, pause and mute on a playing sink, with scripted keys; offline render by default (`VOLERY_AUDIO_DEVICE=1` plays). | prints, exits |
+| [`pitch.v`](audio/pitch.v) | Bevy's audio/pitch: sine tones from `Pitch`, offline render by default. | prints, exits |
+| [`spatial_audio_3d.v`](audio/spatial_audio_3d.v) | Bevy's audio/spatial_audio_3d without its 3D scene: an emitter circling a two-ear listener; prints positions and per-ear RMS. | prints, exits |
 | [`audio.v`](audio/audio.v) | Bevy's `examples/audio/audio.rs`, adapted: plays the generated tone `assets/fixtures/audio/sine440.ogg` once through `AudioPlayer`. By default it renders offline through the production mixer (no device) and prints the clip's frames, peak and RMS; `VOLERY_AUDIO_DEVICE=1` plays it on the default playback device and exits when it has finished (exit 1 without a device). | prints, exits |
 
 ```sh

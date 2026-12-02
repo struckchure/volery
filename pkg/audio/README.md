@@ -1,51 +1,108 @@
 # volery.pkg.audio
 
 Bevy 0.20.1's `bevy_audio` in V, rebuilt on Volery's own mixer and SDL3 output
-(D21) instead of rodio. Phase 10, first slice (T10b–T10g in
-[the plan](../../tasks/16-11-26-phase-10-audio-first-slice-plan.md)): an Ogg
-Vorbis clip loaded through `AssetServer`, played once through `AudioPlayer`,
-completion reported on its `AudioSink`, stopped when the sink goes, and the
-device closed before SDL quits.
+(D21) instead of rodio. Phase 10: the first slice (T10b–T10g in
+[the plan](../../tasks/16-11-26-phase-10-audio-first-slice-plan.md)) played an
+Ogg Vorbis clip once; T10h–T10k added live sink controls, the playback modes
+and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
 
 ## Supported
 
 - **`AudioSource`** assets from `.ogg` / `.oga` (Ogg Vorbis), decoded fully
   on the asset IO pool by `volery.internal.stb_vorbis` (stb_vorbis v1.25,
-  `vendor/stb`). Mono and stereo, 1 Hz–384 kHz, at most 2^26 samples. Corrupt
-  headers fail the load; a body truncated after valid headers decodes to the
-  frames before the cut. `AudioSource.from_pcm` builds a clip from samples.
-- **`AudioPlayer`** (requires `PlaybackSettings`), **`PlaybackSettings`** with
-  `mode: .once`, `volume` and `speed` applied when the sound starts
-  (`PlaybackSettings.once().with_volume(Volume.linear(0.5)).with_speed(2)`),
-  **`Volume`** (`linear`, `decibels`, `silent`, `to_linear`, `to_decibels`).
-- **`AudioSink`**: inserted when the sound starts; `empty()` is true once it
-  has finished or been stopped. Once mode leaves the entity and the sink in
-  place, as in Bevy.
-- **`AudioPlugin{voices: 32, command_capacity: 256, sample_rate: 48000,
-  backend: .device}`** and the **`AudioOutput`** resource holding the
-  `Mixer`. `backend: .manual` opens no device: the app calls
-  `AudioOutput.mixer.render` (tests, offline rendering, the example's default).
+  `vendor/stb`), and, built with `-d volery_wav` (Bevy's `wav` feature), from
+  `.wav` by `volery.internal.dr_wav` (dr_wav v0.14.6, `vendor/dr_libs`: PCM,
+  float, A-law, µ-law, ADPCM; RIFF, RIFX, RF64, Wave64). The loader picks the
+  decoder from the file's first bytes. Mono and stereo, 1 Hz–384 kHz, at most
+  2^26 samples. Corrupt headers fail the load; a truncated body decodes to
+  the frames before the cut. `AudioSource.from_pcm` builds a clip from
+  samples; **`Pitch`** (`Pitch.new(hz, duration).source()`) renders rodio's
+  48 kHz sine.
+- **`AudioPlayer`** (requires `PlaybackSettings`) and **`PlaybackSettings`**
+  with Bevy's fields: `mode` (`.once`, `.loop`, `.despawn`, `.remove`;
+  constructors `once()`, `looping()`, `despawn()`, `remove()`), `volume`,
+  `speed`, `paused`, `muted`, `spatial`, `spatial_scale`, `start_position`,
+  `duration` (builders `paused()`, `muted()`, `with_volume`, `with_speed`,
+  `with_spatial`, `with_spatial_scale`, `with_start_position`,
+  `with_duration`). `start_position` skips into the clip, `duration` caps
+  what plays from there; `.loop` repeats that range. `.despawn` despawns the
+  entity and `.remove` removes `AudioPlayer`, the sink, `PlaybackSettings` and
+  the marker once the sound is empty (`PlaybackDespawnMarker`,
+  `PlaybackRemoveMarker`, as Bevy).
+- **`Volume`** (`linear`, `decibels`, `silent`, `to_linear`, `to_decibels`,
+  `increase_by_percentage`, `decrease_by_percentage`, `scale_to_factor`,
+  `fade_towards`, `*`, `/`) and **`GlobalVolume`**
+  (`AudioPlugin.global_volume`), which, as in Bevy, scales a sound only when
+  it starts: the sink's volume is `settings.volume × global`.
+- **`AudioSink`** and **`SpatialAudioSink`**, inserted when the sound starts,
+  with Bevy's `AudioSinkPlayback` surface (embedded `SinkControls`):
+  `volume` / `set_volume`, `speed` / `set_speed`, `play`, `pause`,
+  `toggle_playback`, `is_paused`, `mute`, `unmute`, `toggle_mute`,
+  `is_muted` (the volume is kept while muted), `stop`, `empty`, `position`
+  and `try_seek`. Removing a sink (or despawning) stops its sound; Once mode
+  leaves the entity and the sink in place, as in Bevy.
+- **Spatial audio**: `PlaybackSettings.spatial` plays the sound from the
+  entity's `GlobalTransform` to the first **`SpatialListener`**'s ears
+  (`SpatialListener.new(gap)`, default gap 4; requires `Transform`), scaled
+  by `spatial_scale` or the **`DefaultSpatialScale`** resource
+  (`AudioPlugin.default_spatial_scale`, **`SpatialScale.new` / `new_2d`**).
+  `UpdateEmitterPositions` and `UpdateListenerPositions` follow changed
+  transforms, listeners and settings after transform propagation, as Bevy's
+  systems do. `SpatialAudioSink.set_emitter_position`, `set_ears_position`,
+  `set_listener_position` place them by hand; `ear_gains` is the formula.
+- **`AudioPlugin{global_volume, default_spatial_scale, voices: 32,
+  command_capacity: 256, sample_rate: 48000, backend: .device}`** and the
+  **`AudioOutput`** resource holding the `Mixer`. `backend: .manual` opens no
+  device: the app calls `AudioOutput.mixer.render` (tests, offline
+  rendering, the examples' default).
 
 ## Design (D21, D7)
 
 - **Mixer kernel** (`mixer.v`): a fixed voice pool; per voice, linear
-  interpolation at a fixed step (`source rate / output rate × speed`, so speed
-  changes pitch, as rodio does), fixed gain, accumulation into interleaved f32
-  stereo, then a final clamp to [-1, 1]. The same `MixerCore.mix` runs in
-  `Mixer.render` (tests) and in the SDL3 callback (`output.v`), which splits
-  each demand into chunks of at most `chunk_frames` (1024) frames in a
-  preallocated buffer. The callback allocates, locks, frees and logs nothing,
-  and touches no GC-scanned memory: the core is C `calloc`ed plain values.
-  (SDL's own queue inside `SDL_PutAudioStreamData` uses SDL's allocator.)
+  interpolation at a step of `source rate / output rate × speed` (speed
+  changes pitch and tempo, as rodio's, and can change while playing), a
+  played range that may loop (the seam interpolates to the range start),
+  pause, seek, per-ear gains, accumulation into interleaved f32 stereo, then
+  a final clamp to [-1, 1]. A spatial stereo clip is averaged to mono before
+  the ear gains. The same `MixerCore.mix` runs in `Mixer.render` (tests) and
+  in the SDL3 callback (`output.v`), which splits each demand into chunks of
+  at most `chunk_frames` (1024) frames in a preallocated buffer. The callback
+  allocates, locks, frees and logs nothing, and touches no GC-scanned memory:
+  the core is C `calloc`ed plain values.
+- **Gain cadence and ramps (settled in T10h, following D21 and spec §3):**
+  control changes reach the audio thread at the next callback (the command
+  ring is drained at the start of every callback; at most `chunk_frames`
+  later, 21 ms at 1024 frames and 48 kHz). Every gain change (volume, mute,
+  spatial ear gains) then ramps linearly from the current gain to the new
+  one over 5 ms (`ramp_ms`, 240 frames at 48 kHz), so nothing steps. rodio
+  instead applies a new volume as a step at its next 5 ms control poll, and
+  new spatial gains as a step every 10 ms; those steps click (D21's open
+  question 1). Speed, pause, seek and stop apply at the callback boundary
+  without a ramp, as rodio's do.
 - **Transport** (`transport.v`): a single-producer, single-consumer ring of
-  plain-value commands (`Play`, `Stop`) from the main thread; per-slot
-  atomic "retired generation" readback from the audio thread.
+  plain-value commands (`Play`, `Stop`, `SetGain`, `SetSpeed`, `Pause`,
+  `Seek`) from the main thread; per-slot atomics read back the retired
+  generation and the played position.
+- **Sinks** (`audio.v`, Spec §7 "`Arc<Mutex<…>>` sinks"): a sink component
+  holds plain values only. Its methods record the wanted state; once a frame
+  `PlayQueuedAudio` (exclusive, `PostUpdate`, the mixer's only producer)
+  sends what changed and reads back `empty()` and `position()` from the
+  atomics, without change-marking the sinks (Bevy's change inside rodio). A
+  command that finds the ring full is retried next frame. So controls work
+  from any system, parallel ones included, and take effect at the end of the
+  frame.
 - **Ownership** (`runtime.v`): the main thread owns voice slots. A clip's
   samples are a `malloc_noscan` block (never scanned); the asset value and the
   `Mixer`'s slot table both root it, so a playing clip survives asset removal,
   replacement or reload. The slot keeps its root until the audio side reports
   the voice retired (end or Stop); stale `VoiceId`s (slot + never-reused
   generation) cannot touch a recycled slot.
+- **Spatial** (`ear_gains`): rodio 0.22.2's `Spatial::set_positions`
+  (`~/.cargo/registry/src/*/rodio-0.22.2/src/source/spatial.rs`, the rodio
+  Bevy 0.20 builds with), on the main thread: per ear, `min(1, 1 / d²)` times
+  `min(1, ((d_this − d_other) / gap + 1) / 4 + 0.5)`. No HRTF, no Doppler.
+  The ear gains multiply the sink's volume into the two gains sent to the
+  mixer.
 - **Policies** (T10a): a `Play` that finds no free voice or a full ring is
   rejected with a warning (once per episode) and the player stays pending,
   retried on later frames. A `Stop` is never dropped: with the ring full it
@@ -66,27 +123,46 @@ device closed before SDL quits.
 
 - Clips are decoded once at load, not lazily at play time from encoded bytes.
 - `AudioLoader` takes `ogg` and `oga`; Bevy's `vorbis` feature also lists
-  `spx` (Speex), which stb_vorbis cannot decode.
+  `spx` (Speex), which stb_vorbis cannot decode. With `-d volery_wav` it
+  takes `wav` (dr_wav instead of Bevy's hound).
 - Removing only `AudioSink` stops the sound and, as in Bevy, the player plays
   again because its `AudioPlayer` remains; remove both or despawn.
+- Gain changes ramp over 5 ms instead of stepping (see "Gain cadence").
+- Spatial playback averages a stereo clip's channels before the ear gains;
+  rodio 0.22.2's `ChannelVolume` sums them (its division by the channel
+  count is computed and discarded), doubling the level (D21's open question
+  2; this is the recommended fix, recorded as a divergence).
+- Sink controls take `mut` receivers and apply at the end of the frame
+  (Bevy's take `&self` and reach rodio within 5 ms). `try_seek` always
+  succeeds for a non-negative position (clips are decoded, so always
+  seekable); `position()` reports the seek target until the next frame.
+  `position()` after `stop()` is 0, as rodio's.
+- `Pitch` renders to an `AudioSource`; Bevy plays it as its own asset type
+  through the generic `AudioPlayer<Pitch>` (`Decodable`), which Volery does
+  not have.
 
-## Deferred (not in this slice)
+## Deferred
 
-Live controls (volume, speed, pause, mute, seek, position) and gain ramps;
-`Loop`, `Despawn` and `Remove` modes; `GlobalVolume`; spatial audio
-(`SpatialListener`, spatial sinks, downmix); streaming music; WAV, FLAC and MP3
-behind flags; custom `Decodable` sources and `Pitch`; device selection and
-hot-plug.
+Streaming music; FLAC and MP3 (off by default in Bevy too); custom
+`Decodable` sources; device selection and hot-plug.
 
 ## Tests
 
-`v -nocache -W test pkg/audio`: kernel vectors (silence, mono/stereo, exact
+`v -nocache test pkg/audio`: kernel vectors (silence, mono/stereo, exact
 end boundaries, gain, two-voice clamp, up/down/fractional resampling, speed),
 stop/stale ids, voice and queue saturation with ledgered stops, shutdown, an
-allocation check of the kernel, the SPSC ring across two threads, the
-callback through an SDL conversion stream against offline renders for
-variable demands, SDL's dummy driver end to end, no-device policy, the
-fixture through `AssetServer` and the mixer against its reference statistics
-(`assets/fixtures/audio/README.md`), and the ECS path (queued load, sink,
-completion, despawn/removal, saturation, forced asset removal, world clear,
-app shutdown).
+allocation check of the kernel (also with every control command), the SPSC
+ring across two threads, the callback through an SDL conversion stream
+against offline renders for variable demands, SDL's dummy driver end to end,
+no-device policy, the fixture through `AssetServer` and the mixer against its
+reference statistics (`assets/fixtures/audio/README.md`), the ECS path
+(queued load, sink, completion, despawn/removal, saturation, forced asset
+removal, world clear, app shutdown); `controls_test.v` (5 ms ramps per ear,
+speed changes, pause, seek, position, stop, full queue, every sink control
+through an app); `modes_test.v` (loops and their seam, ranges, loop seek,
+Loop/Despawn/Remove, paused and muted settings, `GlobalVolume` at start
+only, start position and duration, builders, `Pitch`); `spatial_test.v`
+(the ear formula, the downmix, per-ear RMS for known listener and emitter
+positions, listener and emitter moves, scales, no listener, controls with
+ears). `v -nocache -d volery_wav test pkg/audio/wav_test.v` loads and plays
+the WAV fixture; `v -nocache test internal/dr_wav` tests the decoder.

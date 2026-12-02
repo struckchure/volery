@@ -41,6 +41,9 @@ pub:
 	owner u64
 	// stopped is true when a Stop had been requested for it.
 	stopped bool
+	// position is where it was, in seconds of its clip from the start of
+	// its range (0 after a Stop, as rodio's).
+	position f64
 }
 
 // PlayRejection is why `Mixer.play` did not start a voice.
@@ -79,8 +82,30 @@ mut:
 	// audio side has retired it (D7); nil when the slot is free.
 	samples        &f32 = unsafe { nil }
 	owner          u64
+	rate           int
 	stop_requested bool
 	stop_queued    bool
+}
+
+// PlayOptions are a voice's starting state (`Mixer.play_with`).
+@[params]
+pub struct PlayOptions {
+pub:
+	// gain_l and gain_r are the linear gains of the left and right output
+	// channels (both the sound's volume, unless spatial).
+	gain_l f32 = 1
+	gain_r f32 = 1
+	// speed scales pitch and tempo (1 = original).
+	speed f32 = 1
+	// start and end bound the played range in clip frames; end 0 = the
+	// clip's end.
+	start int
+	end   int
+	// looping repeats the range until stopped.
+	looping bool
+	// spatial averages a stereo clip to mono before the ear gains.
+	spatial bool
+	paused  bool
 }
 
 // OutputState is where a mixer's output is.
@@ -149,6 +174,11 @@ pub fn (m &Mixer) is_shut_down() bool {
 // (the ECS layer passes the entity). It never blocks: when every slot is
 // taken or the ring is full, the play is rejected.
 pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !VoiceId {
+	return m.play_with(src, owner, gain_l: gain, gain_r: gain, speed: speed)
+}
+
+// play_with starts `src` with the given starting state (see `play`).
+pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !VoiceId {
 	match m.state {
 		.shut_down {
 			return PlayError{
@@ -177,13 +207,20 @@ pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !Voi
 			detail: 'invalid clip'
 		}
 	}
-	if !(speed > 0) || math.is_inf(f64(speed), 0) || speed > 256 {
+	if !valid_speed(o.speed) {
 		return PlayError{
 			reason: .invalid
-			detail: 'speed ${speed} is not in (0, 256]'
+			detail: 'speed ${o.speed} is not in (0, 256]'
 		}
 	}
-	g := if gain > 0 && !math.is_inf(f64(gain), 0) { gain } else { f32(0) }
+	end := if o.end <= 0 || o.end > src.frames { src.frames } else { o.end }
+	start := if o.start < 0 {
+		0
+	} else if o.start > end {
+		end
+	} else {
+		o.start
+	}
 	mut slot := -1
 	for i, s in m.slots {
 		if !s.in_use {
@@ -197,6 +234,8 @@ pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !Voi
 		}
 	}
 	generation := m.next_generation
+	// The slot is retired: the audio side no longer writes its position.
+	stdatomic.store_u64(unsafe { &m.core.positions[slot] }, 0)
 	ok := m.core.commands.push(Command{
 		kind:       .play
 		slot:       slot
@@ -205,8 +244,14 @@ pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !Voi
 		frames:     src.frames
 		channels:   src.channels
 		rate:       src.sample_rate
-		gain:       g
-		speed:      speed
+		gain:       clean_gain(o.gain_l)
+		gain_r:     clean_gain(o.gain_r)
+		speed:      o.speed
+		start:      start
+		end:        end
+		looping:    o.looping
+		spatial:    o.spatial
+		flag:       o.paused
 	})
 	if !ok {
 		return PlayError{
@@ -219,8 +264,110 @@ pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !Voi
 		generation: generation
 		samples:    src.samples
 		owner:      owner
+		rate:       src.sample_rate
 	}
 	return VoiceId{slot, generation}
+}
+
+fn valid_speed(speed f32) bool {
+	return speed > 0 && !math.is_inf(f64(speed), 0) && speed <= 256
+}
+
+fn clean_gain(g f32) f32 {
+	return if g > 0 && !math.is_inf(f64(g), 0) { g } else { f32(0) }
+}
+
+// live returns the slot of `id` while it may still play: taken by that
+// generation and not being stopped.
+fn (m &Mixer) live(id VoiceId) ?int {
+	if m.state == .shut_down || id.slot < 0 || id.slot >= m.slots.len {
+		return none
+	}
+	s := m.slots[id.slot]
+	if !s.in_use || s.generation != id.generation || s.stop_requested {
+		return none
+	}
+	return id.slot
+}
+
+// send pushes a control command for a live voice. It returns false only
+// when the ring is full (the caller retries on a later frame); a stale or
+// stopping voice needs nothing and returns true.
+fn (mut m Mixer) send(id VoiceId, c Command) bool {
+	slot := m.live(id) or { return true }
+	return m.core.commands.push(Command{
+		...c
+		slot:       slot
+		generation: id.generation
+	})
+}
+
+// set_gain changes a voice's left and right gains, ramped over `ramp_ms`
+// on the audio side. False when the command queue is full.
+pub fn (mut m Mixer) set_gain(id VoiceId, gain_l f32, gain_r f32) bool {
+	return m.send(id, Command{
+		kind:   .set_gain
+		gain:   clean_gain(gain_l)
+		gain_r: clean_gain(gain_r)
+	})
+}
+
+// set_speed changes a voice's speed (pitch and tempo) from the next
+// callback; an invalid speed is ignored. False when the queue is full.
+pub fn (mut m Mixer) set_speed(id VoiceId, speed f32) bool {
+	if !valid_speed(speed) {
+		return true
+	}
+	return m.send(id, Command{
+		kind:  .set_speed
+		speed: speed
+	})
+}
+
+// set_paused pauses or resumes a voice. False when the queue is full.
+pub fn (mut m Mixer) set_paused(id VoiceId, paused bool) bool {
+	return m.send(id, Command{
+		kind: .pause
+		flag: paused
+	})
+}
+
+// seek moves a voice to `secs` seconds from the start of its range (past
+// the end: a non-looping voice ends; a looping one wraps). False when the
+// queue is full.
+pub fn (mut m Mixer) seek(id VoiceId, secs f64) bool {
+	slot := m.live(id) or { return true }
+	frames := if secs > 0 { secs * f64(m.slots[slot].rate) } else { 0 }
+	if !m.send(id, Command{
+		kind:  .seek
+		value: frames
+	})
+	{
+		return false
+	}
+	// Read back at once; the callback confirms it.
+	stdatomic.store_u64(unsafe { &m.core.positions[slot] }, math.f64_bits(frames))
+	return true
+}
+
+// position returns how far a voice has played, in seconds of its clip
+// from the start of its range (loops keep counting, as rodio's), read back
+// from the audio side after its last callback. 0 for a voice that is not
+// playing.
+pub fn (m &Mixer) position(id VoiceId) f64 {
+	if m.state == .shut_down || id.slot < 0 || id.slot >= m.slots.len {
+		return 0
+	}
+	s := m.slots[id.slot]
+	if !s.in_use || s.generation != id.generation || s.rate < 1 {
+		return 0
+	}
+	return m.slot_position(id.slot)
+}
+
+fn (m &Mixer) slot_position(slot int) f64 {
+	bits := stdatomic.load_u64(unsafe { &m.core.positions[slot] })
+	return math.f64_from_bits(bits) / f64(m.slots[slot].rate)
 }
 
 // stop stops a voice. It is never lost: when the ring is full, the stop
@@ -286,7 +433,12 @@ pub fn (mut m Mixer) poll() []Retired {
 	for i in 0 .. m.slots.len {
 		s := m.slots[i]
 		if s.in_use && stdatomic.load_u64(unsafe { &m.core.done[i] }) == s.generation {
-			out << Retired{VoiceId{i, s.generation}, s.owner, s.stop_requested}
+			out << Retired{
+				voice:    VoiceId{i, s.generation}
+				owner:    s.owner
+				stopped:  s.stop_requested
+				position: if s.rate > 0 { m.slot_position(i) } else { 0 }
+			}
 			m.slots[i] = Slot{}
 		}
 	}

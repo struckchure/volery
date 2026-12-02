@@ -15,6 +15,10 @@
 	path = vendor/stb
 	url = https://github.com/nothings/stb
 	shallow = true
+[submodule "vendor/dr_libs"]
+	path = vendor/dr_libs
+	url = https://github.com/mackron/dr_libs
+	shallow = true
 [submodule "vendor/glslang"]
 	path = vendor/glslang
 	url = https://github.com/KhronosGroup/glslang

@@ -10,6 +10,10 @@ import sync.stdatomic
 enum CommandKind as u8 {
 	play
 	stop
+	set_gain  // gain (left) and gain_r, ramped over 5 ms
+	set_speed // speed
+	pause     // flag: paused or playing
+	seek      // value: source frames from the range start
 }
 
 struct Command {
@@ -21,8 +25,15 @@ mut:
 	frames     int
 	channels   int
 	rate       int
-	gain       f32
+	gain       f32 // left ear (or both, unless spatial)
+	gain_r     f32
 	speed      f32
+	start      int // first frame of the played range
+	end        int // one past its last frame
+	value      f64
+	looping    bool
+	spatial    bool // downmix to mono before the ear gains
+	flag       bool
 }
 
 // Ring is the command ring. `head` is written only by the producer, `tail`
