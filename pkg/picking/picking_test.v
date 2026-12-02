@@ -656,3 +656,31 @@ fn test_events_bubble_to_the_window() {
 	})
 	assert take_log(mut w).filter(it.starts_with('at ')) == ['at ${child.index()}']
 }
+
+fn test_cursor_follows_the_hovered_entity() {
+	mut w := picking_world()
+	w.init_resource[DefaultCursor]()
+	w.init_resource[OverrideCursor]()
+	win := w.spawn(window.Window{})
+	parent := w.spawn(EntityCursor{window.CursorIcon(window.SystemCursorIcon.pointer)})
+	child := w.spawn(Pickable{})
+	w.entity(parent).add_child(child)
+	mut hm := w.resource_mut[HoverMap]()
+	hm.get_mut().insert(pointer_mouse, [EntityHit{child, make_hit(win)}])
+	w.run_system_once(UpdateCursor{}) or { panic(err) }
+	icon := *(w.get[window.CursorIcon](win) or { panic('no icon') })
+	assert icon is window.SystemCursorIcon && icon == window.SystemCursorIcon.pointer
+	// The override wins.
+	mut o := w.resource_mut[OverrideCursor]()
+	o.get_mut().cursor = EntityCursor{window.CursorIcon(window.SystemCursorIcon.wait)}
+	w.run_system_once(UpdateCursor{}) or { panic(err) }
+	icon2 := *(w.get[window.CursorIcon](win) or { panic('no icon') })
+	assert icon2 is window.SystemCursorIcon && icon2 == window.SystemCursorIcon.wait
+	// Nothing hovered, no override: the default.
+	o.get_mut().cursor = none
+	mut hm2 := w.resource_mut[HoverMap]()
+	hm2.get_mut().map.clear()
+	w.run_system_once(UpdateCursor{}) or { panic(err) }
+	icon3 := *(w.get[window.CursorIcon](win) or { panic('no icon') })
+	assert icon3 is window.SystemCursorIcon && icon3 == window.SystemCursorIcon.default
+}
