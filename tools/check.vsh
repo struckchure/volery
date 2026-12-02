@@ -243,7 +243,7 @@ fn example_binary(f string) string {
 // build_skipped are examples the `examples` step does not build, with the
 // reason; examples/EXAMPLES.md lists them too. Remove an entry once it builds.
 const build_skipped = {
-	'examples/2d/text2d.v': 'needs about 12 GB to compile, over the 10 GB limit (Phase 8 T8e-shot)'
+	'examples/2d/text2d.v': 'reached the 10 GB compile limit before the memory cuts (097d412 reports 4.7 GB since; unverified, Phase 8 T8e-shot)'
 }
 
 fn check_examples(files []string) bool {

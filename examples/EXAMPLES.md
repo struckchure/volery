@@ -1,8 +1,15 @@
 # Example test status
 
-How each example is tested, and why when it isn't. Last measured 2026-12-02 on
-macOS (Metal, 16 GB Mac), with the pinned patched compiler and its 10 GB memory
-limit. What the examples do is in [README.md](README.md).
+How each example is tested, and why when it isn't. What the examples do is in
+[README.md](README.md).
+
+**Build memory figures are out of date.** They were measured 2026-12-02 on macOS
+(Metal, 16 GB Mac) with the pinned patched compiler and its 10 GB limit, *before*
+the compiler memory cuts (commit `097d412`: marker interfaces, unchained generic
+calls) were merged. Those cuts lower every render build: the commit reports
+`2d/sprites` 7.3 → 3.2 GB, `window/clear_color` 4.0 → 2.2 GB and `2d/text2d` from
+over the limit to 4.7 GB, and `2d/2d_shapes` now measures 3.1 GB. Read the figures
+below as upper bounds until they are measured again; nothing else here changed.
 
 | Status | Meaning |
 |---|---|
@@ -18,13 +25,13 @@ Every example is built by `tools/check.vsh`, except those in its `build_skipped`
 
 | Example | Why | What it needs |
 |---|---|---|
-| `2d/text2d.v` | The build needs about 12 GB; the compiler stops at its 10 GB limit (it reached 10.7 GB). The code is written and `pkg/sprite_render/text2d_test.v` covers the systems, but the example has never run, so it has no reference. `tools/check.vsh` skips its build (`build_skipped`). | The compile-memory work (generic instantiation in the compiler), or a build with `-no-memory-limit` on a machine with the memory. Then a Metal reference (Phase 8 T8e-shot). |
+| `2d/text2d.v` | Before the memory cuts its build hit the 10 GB limit (it reached 10.7 GB). Commit `097d412` reports 4.7 GB since, but that has not been checked on this tree, and the example has never run, so it has no reference. `pkg/sprite_render/text2d_test.v` covers the systems. `tools/check.vsh` still skips its build (`build_skipped`). | One build and run to confirm, then drop it from `build_skipped` and add a Metal reference (Phase 8 T8e-shot). Deferred: no compute on examples for now. |
 
 ## Screenshot
 
 | Example | Build memory | Notes |
 |---|---|---|
-| `2d/2d_shapes.v` | under 10 GB | |
+| `2d/2d_shapes.v` | 3.1 (after the cuts) | |
 | `2d/mesh2d.v` | under 10 GB | Also checks pixels itself. |
 | `shader/animate_shader.v`, `fallback_image.v`, `shader_defs.v`, `shader_material.v` | under 10 GB | |
 | `shader_advanced/custom_phase_item.v`, `custom_shader_instancing.v`, `custom_vertex_attribute.v`, `specialized_mesh_pipeline.v` | under 10 GB | |
@@ -41,7 +48,7 @@ Scripted window input: `app/drag_and_drop.v`, every `input/` example, `window/cl
 
 ## Self-check (run by hand)
 
-All of these build under the limit and exited 0 on 2026-12-02. Peak compiler memory in GB:
+All of these built under the limit and exited 0 on 2026-12-02 (before the memory cuts). Peak compiler memory in GB, from that run:
 
 | Example | Build memory | Notes |
 |---|---|---|
