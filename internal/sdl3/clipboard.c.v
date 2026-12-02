@@ -21,12 +21,12 @@ pub fn has_clipboard_text() bool {
 }
 
 // Clipboard data by MIME type (SDL 3's clipboard data API), for images.
-type ClipboardDataCallback = fn (userdata voidptr, mime_type &char, size &usize) voidptr
+type ClipboardDataCallback = fn (userdata voidptr, mime_type &char, size &uint) voidptr
 
 type ClipboardCleanupCallback = fn (userdata voidptr)
 
-fn C.SDL_SetClipboardData(callback ClipboardDataCallback, cleanup ClipboardCleanupCallback, userdata voidptr, mime_types &&char, num_mime_types usize) bool
-fn C.SDL_GetClipboardData(mime_type &char, size &usize) voidptr
+fn C.SDL_SetClipboardData(callback ClipboardDataCallback, cleanup ClipboardCleanupCallback, userdata voidptr, mime_types &&char, num_mime_types uint) bool
+fn C.SDL_GetClipboardData(mime_type &char, size &uint) voidptr
 fn C.SDL_HasClipboardData(mime_type &char) bool
 
 // ClipboardPayload is data offered on the clipboard under one MIME type; SDL
@@ -34,11 +34,11 @@ fn C.SDL_HasClipboardData(mime_type &char) bool
 // bytes live in C memory, owned by SDL until its cleanup callback.
 struct ClipboardPayload {
 	data voidptr
-	size usize
+	size uint
 	mime &char
 }
 
-fn clipboard_data_cb(userdata voidptr, mime_type &char, size &usize) voidptr {
+fn clipboard_data_cb(userdata voidptr, mime_type &char, size &uint) voidptr {
 	p := unsafe { &ClipboardPayload(userdata) }
 	if unsafe { C.strcmp(mime_type, p.mime) } != 0 {
 		unsafe {
@@ -67,10 +67,10 @@ fn clipboard_cleanup_cb(userdata voidptr) {
 pub fn set_clipboard_data(mime string, data []u8) bool {
 	unsafe {
 		mut p := &ClipboardPayload(C.malloc(sizeof(ClipboardPayload)))
-		p.data = C.malloc(usize(data.len))
+		p.data = C.malloc(uint(data.len))
 		C.memcpy(p.data, data.data, data.len)
-		p.size = usize(data.len)
-		p.mime = &char(C.malloc(usize(mime.len + 1)))
+		p.size = uint(data.len)
+		p.mime = &char(C.malloc(uint(mime.len + 1)))
 		C.memcpy(p.mime, mime.str, mime.len + 1)
 		types := [p.mime]
 		return C.SDL_SetClipboardData(clipboard_data_cb, clipboard_cleanup_cb, p, &types[0],
@@ -80,7 +80,7 @@ pub fn set_clipboard_data(mime string, data []u8) bool {
 
 // get_clipboard_data returns the clipboard data offered as `mime`, or none.
 pub fn get_clipboard_data(mime string) ?[]u8 {
-	mut size := usize(0)
+	mut size := uint(0)
 	ptr := C.SDL_GetClipboardData(&char(mime.str), &size)
 	if ptr == unsafe { nil } {
 		return none
