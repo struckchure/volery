@@ -33,7 +33,7 @@ Plan and todo: [plan](01-12-26-phase-08-text-and-ui-plan.md),
 | H1 — layout | Passed: 5,764 of 5,764 converted fixtures. |
 | H2 — text | Passed: shaping tests on Latin, Arabic, Devanagari and CJK. |
 | H3 — screenshots | Passed on Metal for the Phase 8 examples that were kept (below). GL and D3D11 are owed off-Mac (non-macOS todo). |
-| H4 — checks | `tools/check.vsh` green on macOS (see the todo for the run). |
+| H4 — checks | Passed on macOS: 248 of 248 tests (patched compiler), format and vet clean, the earlier gates green; example builds not run by the user's call (see the todo). |
 
 Metal references committed: `ui/text`, `button`, `flex_layout`, `grid`,
 `borders`, `box_shadow`, `gradients`, `overflow`, `scroll`, and
