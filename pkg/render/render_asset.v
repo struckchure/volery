@@ -242,7 +242,7 @@ fn (mut s PrepareRenderAssets[A, G]) run() ! {
 			if err is RetryNextUpdate {
 				q.pending << p
 			} else {
-				log.error('preparing ${typeof[G]().name} failed: ${err}')
+				log_prepare_error(typeof[G]().name, err)
 			}
 			continue
 		}
@@ -253,4 +253,12 @@ fn (mut s PrepareRenderAssets[A, G]) run() ! {
 		}
 		store.assets[p.key] = g
 	}
+}
+
+// log_prepare_error is not generic on purpose: inside a generic function
+// instantiated from another module, the pinned compiler binds the constant
+// `log` to the module `volery.pkg.log` and emits a call to a missing
+// `log.error` (compiler name-capture bug).
+fn log_prepare_error(name string, err IError) {
+	log.error('preparing ${name} failed: ${err}')
 }

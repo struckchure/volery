@@ -184,6 +184,20 @@ pub fn (mut p TrackedRenderPass) set_bind_group(index int, g &BindGroup) {
 	}
 }
 
+// clear_bindings drops the pending views, samplers and bind groups, for a
+// draw whose pipeline binds none: sokol requires the applied bindings to
+// match the pipeline's exactly, so a fullscreen pass drawn after material
+// items must not re-apply their leftover views.
+pub fn (mut p TrackedRenderPass) clear_bindings() {
+	for i in 0 .. p.pending.views.len {
+		p.pending.views[i] = sg.View{}
+	}
+	for i in 0 .. p.pending.samplers.len {
+		p.pending.samplers[i] = sg.Sampler{}
+	}
+	p.bind_groups = [4]u64{}
+}
+
 // set_uniforms sets uniform block `slot` to `data`; equal bytes to the
 // applied block are skipped. `data` must live until the next draw.
 pub fn (mut p TrackedRenderPass) set_uniforms(slot int, data []u8) {

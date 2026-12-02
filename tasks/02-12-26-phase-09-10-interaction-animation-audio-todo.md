@@ -73,7 +73,18 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   Tests: `pkg/a11y` 2, `pkg/ui/accessibility_test.v` 2.
 - [ ] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
   `feathers_counter`, `feathers_number_input`, `feathers_gallery` (screenshot). (spec T5)
-- [ ] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
+- [x] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
+  Done 2026-12-02 (agent, reviewed): `pkg/dev_tools/infinite_grid` (Bevy's
+  grid, shader ported to GLSL in `shaders/dev_tools/`, drawn first in the
+  transparent 3D phase), `pkg/gizmos/transform_gizmo` (Bevy's cursor and mouse
+  hit tests, drag math split out for tests), `pkg/gizmos_render/transform_gizmo_render`,
+  `gizmos/transform_gizmo` (keys and a label replace Bevy's Feathers controls).
+  Tests: 9 + 21 + 4; `pkg/render` 16 of 16 after the added
+  `TrackedRenderPass.clear_bindings()`. The example builds (2.6 GB) after a
+  fix in `pkg/render/render_asset.v` (compiler name capture of the `log`
+  constant in a generic); the agent's one Metal run showed grid and gizmo.
+  Found: `-check` crashes in the compiler's transform pass for examples that
+  import `ui_widgets`, but the builds succeed (`ui/button` 2.9 GB).
 - [ ] **T9l — moved examples**: `testbed/ui` subset (Text, Grid, Borders, BoxShadow,
   Overflow, EditableText), `window/window_resizing`, `window/custom_cursor_image`. (spec T8)
   2026-12-02: `window/window_resizing` and `window/custom_cursor_image` written

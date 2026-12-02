@@ -50,3 +50,24 @@ Repeat native probes with `-d volery_gl`. Their image checks are CPU pixel
 predictions, not approved screenshot references. Metal/GL/D3D11 runtime,
 GPU depth occlusion against a scene, and the full `v run tools/check.vsh`
 remain unverified until the integration owner runs them.
+
+## Transform gizmo rendering
+
+`transform_gizmo_render/` ports Bevy's `transform_gizmo_render.rs`: unlit,
+unculled `StandardMaterial` handle meshes on render layer 15 under a
+`TransformGizmoRoot`, drawn by an order-1 overlay camera. Differences:
+
+- Add `TransformGizmoRenderPlugin` explicitly (after `pbr.PbrPlugin`); Bevy's
+  `GizmoPlugin` adds it when `PbrPlugin` exists, but this module keeps
+  `gizmos_render` free of `pbr`.
+- The overlay camera clears nothing (`ClearColorConfig.none`): Volery only
+  merges cameras into one main texture without view batch hooks, so the
+  overlay loads the preceding scene colour instead of relying on first-use
+  clears.
+- `propagate_transforms_for` is replaced by setting the root's, parts' and
+  overlay camera's `GlobalTransform` in `UpdateGizmoMeshes`.
+- `TransformGizmoRenderStep` lives here (Bevy puts it in `bevy_app`).
+
+```sh
+v -W test pkg/gizmos_render/transform_gizmo_render
+```

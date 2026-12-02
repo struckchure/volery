@@ -15,6 +15,9 @@ axis - | VERTEX_COLORS
 
 root environment/skybox.glsl
 
+# dev_tools infinite grid: a fullscreen pass, target formats/MSAA are pipeline state.
+root dev_tools/infinite_grid.glsl
+
 root pbr/render/prepass.glsl
 axis - | NORMAL_PREPASS
 axis - | VERTEX_UVS_A
