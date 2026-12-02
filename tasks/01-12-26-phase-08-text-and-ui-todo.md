@@ -10,10 +10,11 @@ Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan
 ## Text track
 
 - [x] T8a: vendor the text libraries (per Q1) as pinned submodules; `tools/deps.vsh` builds them; `internal/<lib>` bindings with focused tests; `vendor/README.md`, `docs/modules.md` allowlist. 2026-12-01 (macOS): FreeType 2.15.0, HarfBuzz 15.2.0, SheenBidi 3.0.0, libunibreak 8.0.1 as submodules; `deps.vsh --text` compiles them with `cc`/`c++` into static archives (no CMake, 38 s cold); bindings `internal/{freetype,harfbuzz,sheenbidi,unibreak}` (FreeType through a small flat-struct glue); focused tests pass, HarfBuzz output equal to `hb-shape`. Test font `assets/fonts/FiraMono-subset.ttf` (OFL, from Bevy). Linux/Windows builds owed.
-- [ ] T8b: `pkg/text` fonts: `Font` asset and loader, embedded default `FiraMono-subset.ttf`, collection with family and `asset_id:` alias, rebuild on removal, `FontSource` resolution and fallback over loaded fonts; port `font.rs` and `text.rs` tests (`FontSource` flatten, `FontSize::eval`).
-- [ ] T8c: shaping and lines: itemize (bidi levels, scripts), font selection, shape into `ShapedParagraph`, `break_lines(width)`, `align`, `LineHeight`, `LetterSpacing`, `InlineBox`, underline/strikethrough metrics, `LineBreak` modes; H2 fixtures and tests (Latin, Arabic, Devanagari, CJK).
-- [ ] T8d: glyph atlas: dynamic atlas builder in `pkg/image`, `FontAtlasSet` keyed as Bevy, 2 px padding, page sizes `max(512, next_pow2(glyph + 4))`, `FontSmoothing::None` threshold and nearest sampler, GPU upload on growth; 1021 px regression test.
-- [ ] T8e: text components and systems (`TextFont`, `TextColor`, `TextLayout`, `TextSpan`, `RemSize`, dirty detection, `ComputedTextBlock`, `TextLayoutInfo`), `Text2d` through `InstanceSprites`; `examples/2d/text2d.v` with a Metal screenshot reference.
+- [x] T8b: `pkg/text` fonts: `Font` asset and loader, embedded default `FiraMono-subset.ttf`, collection with family and `asset_id:` alias, rebuild on removal, `FontSource` resolution and fallback over loaded fonts; port `font.rs` and `text.rs` tests (`FontSource` flatten, `FontSize::eval`). 2026-12-02 (macOS): font, collection, `FontSource` and `FontSize` tests ported and passing.
+- [x] T8c: shaping and lines: itemize (bidi levels, scripts), font selection, shape into `ShapedParagraph`, `break_lines(width)`, `align`, `LineHeight`, `LetterSpacing`, `InlineBox`, underline/strikethrough metrics, `LineBreak` modes; H2 fixtures and tests (Latin, Arabic, Devanagari, CJK). 2026-12-02 (macOS): HarfBuzz shaping, SheenBidi itemizing, libunibreak breaking; Latin, Arabic, Devanagari and CJK tests pass on Noto subsets (H2). Newline clusters draw no glyph.
+- [x] T8d: glyph atlas: dynamic atlas builder in `pkg/image`, `FontAtlasSet` keyed as Bevy, 2 px padding, page sizes `max(512, next_pow2(glyph + 4))`, `FontSmoothing::None` threshold and nearest sampler, GPU upload on growth; 1021 px regression test. 2026-12-02 (macOS): atlas tests pass, including the 1021 px regression.
+- [x] T8e: text components and systems (`TextFont`, `TextColor`, `TextLayout`, `TextSpan`, `RemSize`, dirty detection, `ComputedTextBlock`, `TextLayoutInfo`), `Text2d` through `InstanceSprites`; `examples/2d/text2d.v` with a Metal screenshot reference. 2026-12-02 (macOS): components, systems and `Text2d` tests pass; the same pipeline draws UI text correctly on Metal (`ui/text`, T8j). Owed: the `text2d` Metal reference, since building it needs about 12 GB (render generics); see T8e-shot.
+- [ ] T8e-shot: `examples/2d/text2d.v` Metal reference, once the compile-memory work (separate thread) brings sprite-rendering examples under the 10 GB compiler limit.
 
 ## Layout track
 
@@ -32,6 +33,6 @@ Plan: [01-12-26-phase-08-text-and-ui-plan.md](01-12-26-phase-08-text-and-ui-plan
 ## Gates
 
 - [x] H1: Taffy fixtures for ported features pass. 2026-12-02: 5764 of 5764 converted fixtures pass, 168 skipped for features Bevy does not enable (`pkg/ui/layout/FIXTURES.md`).
-- [ ] H2: shaping tests on Latin, Arabic, Devanagari, CJK pass.
+- [x] H2: shaping tests on Latin, Arabic, Devanagari, CJK pass.
 - [ ] H3: screenshots match on Metal (GL, D3D11 owed off-Mac).
 - [ ] H4: `v run tools/check.vsh` green on macOS.

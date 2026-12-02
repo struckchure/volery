@@ -1,6 +1,7 @@
 module ui
 
 import math as stdmath
+import volery.pkg.text
 import volery.pkg.camera
 import volery.pkg.ecs
 import volery.pkg.math
@@ -170,9 +171,9 @@ fn (mut s UiLayoutSystem) run() ! {
 	if !w.contains_resource[UiSurface]() {
 		w.init_resource[UiSurface]()
 	}
-	rem_size := if r := w.get_resource[RemSize]() { r.size } else { default_rem_size_px }
+	rem_size := if r := w.get_resource[text.RemSize]() { r.size } else { default_rem_size_px }
 	mut rem_changed := first
-	if t := w.resource_ticks[RemSize]() {
+	if t := w.resource_ticks[text.RemSize]() {
 		rem_changed = rem_changed || t.is_changed(last, this)
 	}
 	mut surf := w.resource_ptr[UiSurface]()

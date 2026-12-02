@@ -1,6 +1,7 @@
 module ui
 
 import volery.pkg.app
+import volery.pkg.text
 import volery.pkg.ecs
 import volery.pkg.transform
 
@@ -25,7 +26,7 @@ pub fn (p UiPlugin) build(mut a app.App) {
 	a.init_resource[UiScale]()
 	a.init_resource[UiSurface]()
 	a.init_resource[UiStack]()
-	a.init_resource[RemSize]()
+	a.init_resource[text.RemSize]()
 	add_ui_systems(mut a)
 }
 

@@ -1,6 +1,7 @@
 module ui
 
 import volery.pkg.camera
+import volery.pkg.text
 import volery.pkg.color
 import volery.pkg.ecs
 import volery.pkg.math
@@ -586,16 +587,8 @@ pub mut:
 	scale f32 = 1
 }
 
-// default_rem_size_px is Bevy's `DEFAULT_REM_SIZE_PX`.
-pub const default_rem_size_px = f32(20)
-
-// RemSize is the root font size in logical pixels that `Rem` values scale
-// (Bevy's `bevy_text::RemSize` resource). It moves to `volery.pkg.text` when
-// the text track lands.
-pub struct RemSize {
-pub mut:
-	size f32 = default_rem_size_px
-}
+// default_rem_size_px is Bevy's `DEFAULT_REM_SIZE_PX` (`text`'s).
+pub const default_rem_size_px = text.default_rem_size_px
 
 // EmSize is a node's font size in logical pixels (Bevy's `bevy_text::EmSize`).
 pub struct EmSize {

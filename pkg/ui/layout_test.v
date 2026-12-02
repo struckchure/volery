@@ -1,6 +1,7 @@
 module ui
 
 import math as stdmath
+import volery.pkg.text
 import volery.pkg.app
 import volery.pkg.camera
 import volery.pkg.ecs
@@ -523,7 +524,7 @@ fn test_rem_sized_node_is_rem_sized() ! {
 	})
 	a.update()
 	assert w.get[ComputedNode](e)?.size == math.vec2(2 * default_rem_size_px, 3 * default_rem_size_px)
-	mut rs := w.resource_mut[RemSize]()
+	mut rs := w.resource_mut[text.RemSize]()
 	rs.get_mut().size = 10
 	a.update()
 	assert w.get[ComputedNode](e)?.size == math.vec2(20, 30)
