@@ -591,11 +591,13 @@ pub fn (mut t TaffyTree[C]) remove_node(node NodeId) !NodeId {
 // compute_layout_with_context lays out the tree, calling `measure` for leaves with
 // their context (`none` when the leaf has no context).
 pub fn (mut t TaffyTree[C]) compute_layout_with_context(root NodeId, available_space AvailableSize, measure fn (inputs LayoutInput, node NodeId, context ?&C, style &Style) LayoutOutput) ! {
-	contexts := &t.contexts
-	t.LayoutTree.compute_layout_with_measure(root, available_space, fn [contexts, measure] [C](inputs LayoutInput, node NodeId, style &Style) LayoutOutput {
+	// Not named `contexts`: the pinned compiler binds a captured local to a
+	// same-named `__global` of another module (render's `contexts`).
+	node_contexts := &t.contexts
+	t.LayoutTree.compute_layout_with_measure(root, available_space, fn [node_contexts, measure] [C](inputs LayoutInput, node NodeId, style &Style) LayoutOutput {
 		key := u64(node)
-		if key in contexts {
-			return measure(inputs, node, unsafe { &contexts[key] }, style)
+		if key in node_contexts {
+			return measure(inputs, node, unsafe { &node_contexts[key] }, style)
 		}
 		return measure(inputs, node, none, style)
 	})!
