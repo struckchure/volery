@@ -32,15 +32,15 @@ Phases 5, 6 (instanced sprite pipeline for `Text2d`), 4 (assets, atlases). C lib
 
 ## 5. Tasks
 
-- [ ] **T1 — font reader and rasteriser** (or C bindings, per Q1); glyph atlas.
-- [ ] **T2 — shaping, bidi, line breaking**; script samples (Latin, Arabic, Devanagari, CJK).
-- [ ] **T3 — text layout and `Text2d`**; `2d/text2d`.
-- [ ] **T4 — Taffy port: flexbox, block, leaf, cache, rounding**; fixtures.
-- [ ] **T5 — Taffy port: grid**; fixtures.
-- [ ] **T6 — `Node` mapping, UI systems** (layout, clipping, scroll, z-order, scaling, transforms).
-- [ ] **T7 — UI rendering** (backgrounds, borders, radius, shadows, gradients, outlines, images).
-- [ ] **T8 — `Text` in UI**, `Hovered` / `Pressed`.
-- [ ] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`).
+- [x] **T1 — font reader and rasteriser** (or C bindings, per Q1); glyph atlas.
+- [x] **T2 — shaping, bidi, line breaking**; script samples (Latin, Arabic, Devanagari, CJK).
+- [x] **T3 — text layout and `Text2d`**; `2d/text2d`.
+- [x] **T4 — Taffy port: flexbox, block, leaf, cache, rounding**; fixtures.
+- [x] **T5 — Taffy port: grid**; fixtures.
+- [x] **T6 — `Node` mapping, UI systems** (layout, clipping, scroll, z-order, scaling, transforms).
+- [x] **T7 — UI rendering** (backgrounds, borders, radius, shadows, gradients, outlines, images).
+- [x] **T8 — `Text` in UI**, `Hovered` / `Pressed`.
+- [x] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`). Closed 2026-12-02 ([report](../../tasks/02-12-26-phase-08-text-and-ui-report.md)): those two and `testbed/ui` moved to Phase 9; the `2d/text2d` reference waits on compile memory.
 
 ## 6. Acceptance
 

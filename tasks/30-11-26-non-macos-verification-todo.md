@@ -22,14 +22,18 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `custom_shader_instancing` 0.98 %, limit 2 %).
 - [ ] **Phase 6–7 GL suite** (integration todo I6, "Metal/GL suite"): the
   acceptance slices were run on Metal only.
+- [ ] **Phase 8 UI screenshots on GL (gate H3):** `ui/text`, `button`,
+  `flex_layout`, `grid`, `borders`, `box_shadow`, `gradients`, `overflow`, `scroll`
+  against their Metal references. `ui/generic_font_families` needs system fonts,
+  so it is Metal only until fontconfig is bound.
 - [ ] **Audio on Linux:** `v -W test pkg/audio internal/sdl3 internal/stb_vorbis`;
   the dummy-driver tests assume SDL3 was built with its dummy audio driver
   (on by default). Native playback needs a machine with a sound device.
 - [ ] **Text libraries (Phase 8 T8a):** `v run tools/deps.vsh --text` and
   `v -W test internal/freetype internal/harfbuzz internal/sheenbidi internal/unibreak`
   (HarfBuzz links `-lstdc++`).
-- [ ] **System fonts (Phase 8 T8l):** discovery is CoreText only; Linux
-  (fontconfig) and Windows (DirectWrite) report no installed fonts until bound.
+- [ ] **System fonts (Phase 8 T8l):** discovery is CoreText only, so Linux reports
+  no installed fonts until fontconfig is bound (`internal/coretext` has stubs).
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` builds
   glslang, SPIRV-Tools and SPIRV-Cross (needs CMake, a C++ compiler and Python 3).
 - [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Linux (opt-in
@@ -48,11 +52,13 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   given `/dev/null` (Git for Windows could not open `\\.\nul`).
 - [ ] **`v run tools/check.vsh`** green.
 - [ ] **D3D11 and GL screenshot gates** (`tools/screenshots.vsh --backend d3d11`
-  and `--backend gl`), with scaled references where the display is 1×.
+  and `--backend gl`), with scaled references where the display is 1×. Phase 8
+  adds the nine UI references (gate H3); `ui/generic_font_families` is Metal only
+  until DirectWrite is bound.
 - [ ] **Text libraries (Phase 8 T8a):** `v run tools/deps.vsh --text` with
   mingw gcc/g++ and the four binding tests.
-- [ ] **System fonts (Phase 8 T8l):** discovery is CoreText only; Linux
-  (fontconfig) and Windows (DirectWrite) report no installed fonts until bound.
+- [ ] **System fonts (Phase 8 T8l):** discovery is CoreText only, so Windows
+  reports no installed fonts until DirectWrite is bound.
 - [ ] **SPIR-V compiler libraries (S3):** `v run tools/deps.vsh --spirv` with
   the same compiler V uses (mingw gcc): MSVC-built static libraries won't link.
 - [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Windows
