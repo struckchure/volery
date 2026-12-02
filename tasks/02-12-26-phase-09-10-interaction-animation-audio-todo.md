@@ -60,7 +60,10 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   slider, scrollbar, menu, tabs; `ui/widgets/standard_widgets` (screenshot). (spec T3)
 - [ ] **T9g — `EditableText`**: caret, selection, editing keys, IME, clipboard
   copy/paste. (spec T4)
-- [ ] **T9h — clipboard** (`pkg/clipboard`, SDL3 text and image). (spec T6)
+- [x] **T9h — clipboard** (`pkg/clipboard`, SDL3 text and image). (spec T6)
+  Done 2026-12-02: `pkg/clipboard` on SDL3 (allowlist: `clipboard` may import
+  `volery.internal.sdl3`), clipboard data by MIME type in `internal/sdl3`;
+  3 of 3 tests, including SDL text and PNG image round trips (dummy video).
 - [ ] **T9i — a11y**: `AccessibleLabel`, accessibility tree data. (spec T6)
 - [ ] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
   `feathers_counter`, `feathers_number_input`, `feathers_gallery` (screenshot). (spec T5)
