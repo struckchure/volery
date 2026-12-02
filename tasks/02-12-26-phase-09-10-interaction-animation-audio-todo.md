@@ -40,8 +40,12 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   `compute_pixel_space_point` tests, blocking and depth, alpha threshold).
   `picking/sprite_picking` written (generated images), `v -check` only.
   `simple_picking` needs mesh picking: moved to T9d.
-- [ ] **T9d — mesh backend** (ray cast with bounding-box pre-pass, `MeshPickingPlugin`);
+- [x] **T9d — mesh backend** (ray cast with bounding-box pre-pass, `MeshPickingPlugin`);
   `picking/mesh_picking` (screenshot).
+  Done 2026-12-02: `pkg/picking/mesh_picking.v`; 13 of 13 tests (Bevy's ten ray
+  cast tests and three of ours). `picking/mesh_picking` and
+  `picking/simple_picking` written, `v -check` only; the mesh_picking
+  screenshot is taken with the phase's screenshots in T9m.
 - [ ] **T9e — input focus.** `InputFocus`, `InputFocusVisible`, focus gained/lost,
   autofocus, `TabIndex`/`TabGroup`, directional navigation (map and automatic
   neighbours); `ui/widgets/tab_navigation`, `ui/navigation/directional_navigation`. (spec T2)

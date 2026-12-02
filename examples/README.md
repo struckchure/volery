@@ -213,6 +213,8 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`mesh_picking.v`](picking/mesh_picking.v) | Bevy's picking/mesh_picking: 3D shapes recoloured by pointer events and turned by dragging, with the nearest hit and its normal drawn as gizmos; the ground ignores picking. No extrusion row (no extrusion meshes yet). | window, interactive |
+| [`simple_picking.v`](picking/simple_picking.v) | Bevy's picking/simple_picking: clicking the text stacks a cube; hovering recolours the text; dragging turns cubes. | window, interactive |
 | [`sprite_picking.v`](picking/sprite_picking.v) | Bevy's picking/sprite_picking: sprites with every anchor and an animated atlas sprite, recoloured by pointer over, out, press and release; hits only opaque texels. Generated images replace Bevy's bird and character. | window, interactive |
 
 ### `reflection/`

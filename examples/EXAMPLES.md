@@ -36,6 +36,8 @@ for a screenshot. Behaviour is tested in the packages.
 | Example | Notes |
 |---|---|
 | `picking/sprite_picking.v` | Needs a real pointer. `pkg/sprite/picking_backend_test.v` covers the backend. |
+| `picking/simple_picking.v` | Needs a real pointer. `pkg/picking` and `pkg/ui` tests cover the backends. |
+| `picking/mesh_picking.v` | Screenshot planned at the end of Phase 9 (T9m). `pkg/picking/mesh_picking_test.v` covers the ray cast. |
 
 ## Screenshot
 

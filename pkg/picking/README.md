@@ -8,7 +8,9 @@ The pipeline is Bevy's. Input (`PointerInputPlugin`) turns window events into
 entities; backends write `PointerHits`; `GenerateHoverMap` builds `HoverMap`
 (top layer first, nearest first, until an entity blocks); `PointerEvents`
 compares it with `PreviousHoverMap` and the input to trigger the events.
-Backends are separate plugins: UI (`pkg/ui`, T9b), sprites (T9c), meshes (T9d).
+Backends are separate plugins: UI (`pkg/ui`, `UiPickingPlugin`, added by
+`UiPlugin`), sprites (`pkg/sprite`, `SpritePickingPlugin`) and meshes
+(`MeshPickingPlugin`, here, opt-in as in Bevy).
 The window itself is a hit behind everything (`UpdateWindowHits`).
 
 ## Differences from Bevy
@@ -39,9 +41,21 @@ The window itself is a hit behind everything (`UpdateWindowHits`).
 - Map iteration is in insertion order, so events for several entities in one
   frame come in a fixed order (Bevy's hash maps give no order).
 
+## Mesh picking
+
+`mesh_picking.v` is Bevy's `mesh_picking` module: `MeshPickingPlugin`,
+`mesh_ray_cast` (Bevy's `MeshRayCast::cast_ray`: world bounding boxes first,
+nearest first, then triangles until the nearest blocking hit),
+`ray_mesh_intersection`, `ray_triangle_intersection` (Möller–Trumbore) and
+`ray_aabb_intersection_3d`. Bevy's borrowed closures in `MeshRayCastSettings`
+are optional function fields; the culling pass runs on one thread (Bevy uses
+`par_iter`). Meshes are found through their `camera.Aabb`, as in Bevy.
+
 ## Tests
 
 `picking_test.v`: Bevy's hover tests (`update_is_hovered_*`, the six capture
 tests), `enter_leave_events` (see above), hover map layering and blocking,
 interaction state, click order and multi-click counts, the drag sequence, and
-bubbling to the window. `app_test.v`: the plugins in an `App` with window events.
+bubbling to the window. `app_test.v`: the plugins in an `App` with window events. `mesh_picking_test.v`:
+Bevy's ten ray cast tests, world-space hit data, the box test, and casting over
+meshes in a world (nearest first, blocking, visibility).
