@@ -1,0 +1,69 @@
+# Todo: Phases 9 and 10 — interaction, widgets, animation and audio
+
+Written 2026-12-02. [Plan and decisions](02-12-26-phase-09-10-interaction-animation-audio-plan.md).
+Task ids: `T9x` for Phase 9; Phase 10 continues after the audio slice's `T10a`–`T10g`.
+Tick each task here, in the plan and in the phase spec in the same commit.
+
+## Setup
+
+- [ ] **T9-setup — worktree builds.** Submodules initialised from the main checkout's
+  clones, `tools/deps.vsh` run, `$VP -nocache test pkg/ui` green.
+
+## Phase 9 — interaction and widgets (spec T1–T8)
+
+- [ ] **T9a — picking core.** `pkg/picking`: `PointerId`, `PointerLocation`,
+  `PointerPress`, mouse and touch input, `PointerHits` messages, `HoverMap`,
+  `Pickable`, `PickingSettings`, flat event structs (Over, Out, Enter, Leave,
+  Press, Release, Click, Move, Cancel, Scroll, DragStart, Drag, DragEnd,
+  DragEnter, DragOver, DragDrop, DragLeave) dispatched through observers and
+  bubbling up `ChildOf`. Tests: event order, bubbling, `PointerEnter` bubbling as
+  Bevy 0.20, drag sequence. (spec T1)
+- [ ] **T9b — UI backend.** Replaces the hit test in `pkg/ui/interaction.v`;
+  `Hovered`/`Pressed` driven by picking; clipping and stack order respected.
+- [ ] **T9c — sprite backend**; `picking/simple_picking`, `picking/sprite_picking`.
+- [ ] **T9d — mesh backend** (ray cast with bounding-box pre-pass, `MeshPickingPlugin`);
+  `picking/mesh_picking` (screenshot).
+- [ ] **T9e — input focus.** `InputFocus`, `InputFocusVisible`, focus gained/lost,
+  autofocus, `TabIndex`/`TabGroup`, directional navigation (map and automatic
+  neighbours); `ui/widgets/tab_navigation`, `ui/navigation/directional_navigation`. (spec T2)
+- [ ] **T9f — headless widgets** (`pkg/ui_widgets`): button, checkbox, radio group,
+  slider, scrollbar, menu, tabs; `ui/widgets/standard_widgets` (screenshot). (spec T3)
+- [ ] **T9g — `EditableText`**: caret, selection, editing keys, IME, clipboard
+  copy/paste. (spec T4)
+- [ ] **T9h — clipboard** (`pkg/clipboard`, SDL3 text and image). (spec T6)
+- [ ] **T9i — a11y**: `AccessibleLabel`, accessibility tree data. (spec T6)
+- [ ] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
+  `feathers_counter`, `feathers_number_input`, `feathers_gallery` (screenshot). (spec T5)
+- [ ] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
+- [ ] **T9l — moved examples**: `testbed/ui` subset (Text, Grid, Borders, BoxShadow,
+  Overflow, EditableText), `window/window_resizing`, `window/custom_cursor_image`. (spec T8)
+- [ ] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
+  `examples/EXAMPLES.md`, roadmap Phase 9 "done", non-macOS todo appended.
+
+## Phase 10 — animation and audio
+
+Audio (interleaved with Phase 9):
+
+- [ ] **T10h — live sink controls**: volume, speed (pitch-changing resampling),
+  pause, mute, seek; 5 ms gain ramps; read-back through atomics. (spec T1)
+- [ ] **T10i — playback modes and global volume**: Loop, Despawn, Remove,
+  `GlobalVolume`; `audio/audio_control`, `audio/pitch`. (spec T3)
+- [ ] **T10j — spatial audio**: `SpatialListener`, `SpatialAudioSink`,
+  `DefaultSpatialScale`, two-ear inverse-square gains; `audio/spatial_audio_3d`;
+  offline statistics tests. (spec T3)
+- [ ] **T10k — WAV** via dr_wav behind `-d volery_wav`. FLAC, MP3 and streaming
+  deferred. (spec T2)
+
+Animation (after T9f):
+
+- [ ] **T10l — curves, clips, player**: D19 curve set, `AnimationTargetId`,
+  `AnimatedField`, `AnimationPlayer` (play, pause, seek, speed, repeat);
+  `animation/animated_transform`, `animation/eased_motion`. (spec T4)
+- [ ] **T10m — graph, transitions, masks, events**; `animation/animation_graph`,
+  `animation/animation_events`. (spec T5)
+- [ ] **T10n — skinning and morph targets** (render side, culling bounds);
+  `animation/custom_skinned_mesh`. (spec T6)
+- [ ] **T10o — glTF skins, animations, morphs** wired into clips and scenes;
+  `animation/animated_mesh`, `animation/morph_targets` (screenshot). (spec T7)
+- [ ] **T10p — checks and report**: `v run tools/check.vsh` green on macOS, report,
+  roadmap Phase 10 "done", non-macOS todo appended. (spec T8)
