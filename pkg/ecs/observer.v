@@ -145,10 +145,11 @@ mut:
 	propagate       &bool = unsafe { nil }
 }
 
-// ObserverParam is implemented by `On[E]`.
+// ObserverParam is implemented by `On[E]`, which has
+// `set_trigger(ctx voidptr)`. It is a marker, like SystemParam: only
+// `observer_param`, which nothing calls, is declared.
 pub interface ObserverParam {
-mut:
-	set_trigger(ctx voidptr)
+	observer_param()
 }
 
 // On gives an observer its event (Bevy's `On<E>`).
@@ -156,6 +157,9 @@ pub struct On[E] {
 mut:
 	ctx TriggerCtx
 }
+
+// observer_param marks `On` as ObserverParam; it is never called.
+pub fn (_ On[E]) observer_param() {}
 
 // set_trigger receives the trigger.
 pub fn (mut o On[E]) set_trigger(ctx voidptr) {

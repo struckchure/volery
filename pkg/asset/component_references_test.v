@@ -290,3 +290,51 @@ fn test_asset_resource_replacement_rebinds_component_claims() {
 	world.despawn(entity)
 	assert new_assets.reference_count(handle.id) == 0
 }
+
+fn is_component_reference[T]() bool {
+	$if T is ecs.ComponentReference {
+		return true
+	}
+	return false
+}
+
+fn is_component_reference_audit[T]() bool {
+	$if T is ecs.ComponentReferenceAudit {
+		return true
+	}
+	return false
+}
+
+fn is_reference_source[T]() bool {
+	$if T is ecs.ComponentReferenceSource {
+		return true
+	}
+	return false
+}
+
+fn is_reference_source_removal[T]() bool {
+	$if T is ecs.ComponentReferenceSourceRemoval {
+		return true
+	}
+	return false
+}
+
+fn is_asset_dependency[T]() bool {
+	$if T is AssetDependency {
+		return true
+	}
+	return false
+}
+
+// The interfaces are markers (see ecs.QueryTerm): a missing marker method
+// would not fail to compile, ownership tracking would just stop.
+fn test_marker_interfaces_are_implemented() {
+	assert is_component_reference[Handle[Picture]]()
+	assert is_component_reference_audit[Handle[Picture]]()
+	assert is_reference_source[Assets[Picture]]()
+	assert is_reference_source_removal[Assets[Picture]]()
+	assert is_asset_dependency[Handle[Picture]]()
+	assert is_asset_dependency[ExplicitDependency]()
+	assert !is_component_reference[Picture]()
+	assert !is_asset_dependency[Picture]()
+}

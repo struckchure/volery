@@ -239,7 +239,7 @@ The cursor sets each `&T` field to the column base once per table and adds one p
 
 **Q3 — Systems (D1).** A system is a struct with a `run() !` method. `add_systems[T](.update)` zero-initialises `T` (field defaults apply), then for each field:
 
-- `$if f.typ is ecs.SystemParam` → a param: `init_param` records access; `fetch_param` runs before each `run()` and may return `ecs.Skipped`.
+- `$if f.typ is ecs.SystemParam` → a param: `init_param` records access; `fetch_param` runs before each `run()` and may return `ecs.Skipped`. (Since 2026-12-02 the interface declares only the marker `system_param()`, see D01; a param type needs all three.)
 - a `&ecs.World` field → the system is exclusive.
 - a struct field containing params → a param group, by recursion.
 - anything else → local state.

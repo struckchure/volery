@@ -13,11 +13,15 @@ pub mut:
 	value T
 }
 
-// PipeInput is implemented by `In[T]`; the input is passed as a pointer.
+// PipeInput is implemented by `In[T]`, which has `set_input(p voidptr)`;
+// the input is passed as a pointer. It is a marker, like SystemParam: only
+// `pipe_input`, which nothing calls, is declared.
 pub interface PipeInput {
-mut:
-	set_input(p voidptr)
+	pipe_input()
 }
+
+// pipe_input marks `In` as PipeInput; it is never called.
+pub fn (_ In[T]) pipe_input() {}
 
 // set_input copies the value `p` points at into the input.
 pub fn (mut i In[T]) set_input(p voidptr) {
