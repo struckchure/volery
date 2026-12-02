@@ -35,9 +35,46 @@ pub mut:
 	// final_aabb is set by `take_gpu_data` (Bevy keeps it once the data
 	// moved to the render world).
 	final_aabb ?shape.Aabb3d
+	// morph_targets are the vertex displacements of each morph target,
+	// target by target, vertex by vertex (Bevy's `morph_targets`), and
+	// morph_target_names their names (Bevy's `morph_target_names`).
+	morph_targets      []MorphAttributes
+	morph_target_names []string
 mut:
 	attributes []MeshAttributeData
 	indices    ?Indices
+}
+
+// set_morph_targets sets the displacements, `count_vertices()` per target
+// (Bevy's `set_morph_targets`).
+pub fn (mut m Mesh) set_morph_targets(targets []MorphAttributes) ! {
+	vc := m.count_vertices()
+	if vc > 0 && targets.len % vc != 0 {
+		return error('morph targets: ${targets.len} displacements for ${vc} vertices')
+	}
+	if vc > 0 && targets.len / vc > max_morph_weights {
+		return error('Bevy only supports up to ${max_morph_weights} morph targets (individual poses), tried to create a model with ${targets.len / vc} morph targets')
+	}
+	if vc * morph_component_count > max_morph_texture_width * max_morph_texture_width {
+		return error('Too many vertex components in morph target, max is ${max_morph_texture_width * max_morph_texture_width}, got ${vc}×${morph_component_count} = ${vc * morph_component_count}')
+	}
+	m.morph_targets = targets.clone()
+}
+
+// has_morph_targets reports whether the mesh has morph targets.
+pub fn (m &Mesh) has_morph_targets() bool {
+	return m.morph_targets.len > 0
+}
+
+// morph_target_count is the number of morph targets.
+pub fn (m &Mesh) morph_target_count() int {
+	vc := m.count_vertices()
+	return if vc == 0 { 0 } else { m.morph_targets.len / vc }
+}
+
+// set_morph_target_names names the targets (Bevy's `set_morph_target_names`).
+pub fn (mut m Mesh) set_morph_target_names(names []string) {
+	m.morph_target_names = names.clone()
 }
 
 // Mesh.new returns an empty mesh.
@@ -407,6 +444,8 @@ pub fn (m Mesh) with_computed_normals() Mesh {
 pub fn (m &Mesh) clone_mesh() Mesh {
 	mut out := *m
 	out.attributes = m.attributes.clone()
+	out.morph_targets = m.morph_targets.clone()
+	out.morph_target_names = m.morph_target_names.clone()
 	return out
 }
 

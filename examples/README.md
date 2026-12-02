@@ -101,6 +101,18 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`tonemapping.v`](3d/tonemapping.v) | HDR colours through all ten tonemapping methods, with MSAA off and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons. | window |
 | [`wireframe.v`](3d/wireframe.v) | 3D meshes drawn as wireframes. The captured images are for inspection; nothing is compared. | window |
 
+### `animation/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`animated_mesh.v`](animation/animated_mesh.v) | Bevy's animation/animated_mesh on a generated skinned glTF strip (Fox.glb is not in the repo). | window |
+| [`animated_transform.v`](animation/animated_transform.v) | Bevy's animation/animated_transform: a clip built in code animates translation, rotation and scale. | window |
+| [`animation_events.v`](animation/animation_events.v) | Bevy's animation/animation_events: events in a clip trigger observers (no bloom). | window |
+| [`animation_graph.v`](animation/animation_graph.v) | Bevy's animation/animation_graph: blend weights set with keys 1–3 and the arrows. | window, interactive |
+| [`custom_skinned_mesh.v`](animation/custom_skinned_mesh.v) | Bevy's animation/custom_skinned_mesh: a mesh skinned in code (no checker texture or gizmos). | window |
+| [`eased_motion.v`](animation/eased_motion.v) | Bevy's animation/eased_motion: an easing curve drives a clip. | window |
+| [`morph_targets.v`](animation/morph_targets.v) | Bevy's animation/morph_targets on a generated two-target grid; logs the target names. | window, screenshot (pending review) |
+
 ### `app/`
 
 | Example | What it does | Runs as |

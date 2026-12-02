@@ -2,7 +2,8 @@
 // - `Vertex` is the vertex stage's inputs, at Bevy's attribute locations
 //   (position 0, normal 1, uv 2, uv_b 3, tangent 4, color 5), read into an
 //   `UncompressedVertex` by `decompress_vertex`. Compressed attributes
-//   (Phase 7), skinning and morph targets (Phase 10) are not ported yet.
+//   (Phase 7) are not ported yet. Skinned meshes add joint indices and
+//   weights at Bevy's locations 6 and 7; morphed meshes the vertex index.
 // - `VertexOutput` is an interface block, `vertex_output` in the vertex
 //   stage and `mesh` in the fragment stage (Bevy's fragment parameter
 //   name). Its `position` is gl_Position / gl_FragCoord.
@@ -20,6 +21,10 @@ layout(location = 3) in vec2 vertex_uv_b;
 layout(location = 4) in vec4 vertex_tangent;
 @if(VERTEX_COLORS)
 layout(location = 5) in vec4 vertex_color;
+@if(SKINNED)
+layout(location = 6) in uvec4 vertex_joint_indices;
+@if(SKINNED)
+layout(location = 7) in vec4 vertex_joint_weights;
 }
 
 struct UncompressedVertex {
@@ -36,6 +41,12 @@ struct UncompressedVertex {
     vec4 tangent;
     @if(VERTEX_COLORS)
     vec4 color;
+    @if(SKINNED)
+    uvec4 joint_indices;
+    @if(SKINNED)
+    vec4 joint_weights;
+    @if(MORPH_TARGETS)
+    uint index;
 };
 
 @if(VOLERY_VERTEX)
@@ -54,6 +65,12 @@ UncompressedVertex decompress_vertex(uint instance_index) {
     uncompressed_vertex.tangent = vertex_tangent;
 @if(VERTEX_COLORS)
     uncompressed_vertex.color = vertex_color;
+@if(SKINNED)
+    uncompressed_vertex.joint_indices = vertex_joint_indices;
+@if(SKINNED)
+    uncompressed_vertex.joint_weights = vertex_joint_weights;
+@if(MORPH_TARGETS)
+    uncompressed_vertex.index = uint(gl_VertexIndex);
     return uncompressed_vertex;
 }
 

@@ -45,6 +45,11 @@ fn prepare_render_mesh(source &mesh.Mesh, material gltf.GltfMaterial) !mesh.Mesh
 			generate_tangents_for_channel(mut result, channel)!
 		}
 	}
+	if source.has_morph_targets() && result.count_vertices() != source.count_vertices() {
+		// Generated flat normals or tangent splits duplicate vertices; the
+		// displacements are per source vertex.
+		return error('gltf_scene: morph targets need authored normals (and tangents for normal maps)')
+	}
 	return result
 }
 

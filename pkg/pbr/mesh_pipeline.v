@@ -48,6 +48,18 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 			descriptors << attr.at_shader_location(u32(i))
 		}
 	}
+	// Skinning and morph targets (Bevy's `setup_morph_and_skinning_defs`),
+	// on the storage-buffer backends only.
+	if storage_dialect() && (skinned_layout(layout) || k.has(mesh_key_morph_targets)) {
+		if skinned_layout(layout) {
+			defs << shader.def_bool('SKINNED', true)
+			descriptors << mesh.attribute_joint_index.at_shader_location(6)
+			descriptors << mesh.attribute_joint_weight.at_shader_location(7)
+		}
+		if k.has(mesh_key_morph_targets) {
+			defs << shader.def_bool('MORPH_TARGETS', true)
+		}
+	}
 	if k.has(mesh_key_may_discard) {
 		defs << shader.def_bool('MAY_DISCARD', true)
 	}
@@ -135,6 +147,16 @@ pub fn (p &MeshPipeline) per_object_buffer_defs() []shader.ShaderDefVal {
 	return []
 }
 
+// storage_dialect reports whether the device's shaders have storage
+// buffers (every dialect but GL 4.1), without querying sokol, so it is safe
+// before the device exists.
+fn storage_dialect() bool {
+	if dialect := render.context().shader_dialect() {
+		return dialect != .glsl410
+	}
+	return false
+}
+
 // mesh_view_key returns the mesh pipeline key bits of a view: its target
 // formats, MSAA, projection and in-shader tonemapping (the entries of
 // Bevy's `ViewKeyCache`).
@@ -180,6 +202,7 @@ pub fn (st &MeshMaterialState) draw_mesh(mut pass render.TrackedRenderPass, item
 	if isnil(st.instance_buffer) || item.batch_len() == 0 {
 		return .skip
 	}
+	st.skin_morph.bind(mut pass, &gm)
 	mut buf := st.instance_buffer
 	render.draw_mesh(mut pass, &gm, item, mut buf)
 	return .success

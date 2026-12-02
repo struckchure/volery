@@ -32,13 +32,13 @@ Audio: Phase 4 (assets), Phase 5 (`volery.sdl` / SDL3 audio). Animation: Phases 
 
 ## 5. Tasks
 
-- [ ] **T1 — audio output and mixer** (SDL3 stream, voice pool, SPSC ring, ramps).
-- [ ] **T2 — decoders** (WAV, Vorbis; FLAC / MP3 flags) per §8 Q1.
-- [ ] **T3 — audio ECS** (players, settings, sinks, global volume, spatial); `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `audio/pitch`.
-- [ ] **T4 — curves and clips** (D19), `AnimationTargetId`, animated fields; `animation/animated_transform`, `animation/eased_motion`.
-- [ ] **T5 — animation graph and player**, transitions, masks, events; `animation/animation_graph`, `animation/animation_events`.
-- [ ] **T6 — skinning and morph targets** (render side); `animation/custom_skinned_mesh`.
-- [ ] **T7 — glTF skins, animations, morphs**; `animation/animated_mesh`, `animation/morph_targets`.
+- [x] **T1 — audio output and mixer** (SDL3 stream, voice pool, SPSC ring, ramps).
+- [x] **T2 — decoders** (WAV, Vorbis; FLAC / MP3 flags) per §8 Q1.
+- [x] **T3 — audio ECS** (players, settings, sinks, global volume, spatial); `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `audio/pitch`.
+- [x] **T4 — curves and clips** (D19), `AnimationTargetId`, animated fields; `animation/animated_transform`, `animation/eased_motion`.
+- [x] **T5 — animation graph and player**, transitions, masks, events; `animation/animation_graph`, `animation/animation_events`.
+- [x] **T6 — skinning and morph targets** (render side); `animation/custom_skinned_mesh`.
+- [x] **T7 — glTF skins, animations, morphs**; `animation/animated_mesh`, `animation/morph_targets`.
 - [ ] **T8 — report.**
 
 ## 6. Acceptance

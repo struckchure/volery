@@ -116,14 +116,18 @@ Audio (interleaved with Phase 9):
 
 Animation (after T9f):
   Done 2026-12-02 (agent, reviewed): dr_wav v0.14.6 vendored (`vendor/dr_libs`, tag `wav-0.14.6`), `internal/dr_wav`, `deps.vsh --dr-wav`, `-d volery_wav` loader, generated `sine440.wav`. `wav_test` 2 (with the flag 1), `internal/dr_wav` 1.
-- [ ] **T10l — curves, clips, player**: D19 curve set, `AnimationTargetId`,
+- [x] **T10l — curves, clips, player**: D19 curve set, `AnimationTargetId`,
   `AnimatedField`, `AnimationPlayer` (play, pause, seek, speed, repeat);
   `animation/animated_transform`, `animation/eased_motion`. (spec T4)
-- [ ] **T10m — graph, transitions, masks, events**; `animation/animation_graph`,
+  Done 2026-12-02 (agent, reviewed): `pkg/animation`: one `AnimValue` kind, D19 curve sum type plus a `CustomCurve` wrapper for any `curve.Curve[V]`, `animated_field[C, V]` with compile-time field offsets, `AnimationTargetId` (Bevy's UUID scheme), clips, `ActiveAnimation`, `AnimationPlayer`, integer-keyed evaluators; `animated_transform`, `eased_motion`.
+- [x] **T10m — graph, transitions, masks, events**; `animation/animation_graph`,
   `animation/animation_events`. (spec T5)
-- [ ] **T10n — skinning and morph targets** (render side, culling bounds);
+  Done 2026-12-02 (agent, reviewed): flat `AnimationGraph` (clip, blend, additive, 64 mask groups, Bevy's threading), `AnimationTransitions`, events through observers, `.animgraph.ron` loading (parses Bevy's Fox graph); `animation_graph`, `animation_events`. `pkg/animation` 4 files, 39 tests (Bevy's event, target id, sampling, rot2 and subgraph tests ported).
+- [x] **T10n — skinning and morph targets** (render side, culling bounds);
   `animation/custom_skinned_mesh`. (spec T6)
-- [ ] **T10o — glTF skins, animations, morphs** wired into clips and scenes;
+  Done 2026-12-02 (agent, reviewed): `SkinnedMesh`, inverse bindposes, `MorphWeights`/`MeshMorphWeights`, joint matrices and morph weights in per-frame storage buffers (views 17–19), skinned bounds; skinning/morph shaders ported to GLSL; `custom_skinned_mesh`. Morph deltas use storage buffers, not textures: Bevy 0.20 uses textures only on uniform-buffer platforms (plan decision corrected). Open: skinning in prepass/shadows, the GL 4.1 path, previous-frame joints for motion vectors.
+- [x] **T10o — glTF skins, animations, morphs** wired into clips and scenes;
   `animation/animated_mesh`, `animation/morph_targets` (screenshot). (spec T7)
+  Done 2026-12-02 (agent, reviewed): glTF morph targets and names, animations to clips (LINEAR, STEP, CUBICSPLINE; weights as wide curves), `AnimationPlayer`/`AnimationTargetId`/`AnimatedBy`/`SkinnedMesh`/`MorphWeights` spawned as Bevy's loader does; generated CC0 fixtures in `assets/fixtures/animation/`; `animated_mesh`, `morph_targets` (built 3.65 GB footprint, run once with `ci/pending/morph_targets.ron`; screenshot shows the morph). Tests: gltf 6, gltf_scene 6, mesh 5, pbr 20, render 16.
 - [ ] **T10p — checks and report**: `v run tools/check.vsh` green on macOS, report,
   roadmap Phase 10 "done", non-macOS todo appended. (spec T8)

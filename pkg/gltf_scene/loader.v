@@ -1,5 +1,6 @@
 module gltf_scene
 
+import volery.pkg.animation
 import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.camera
@@ -20,6 +21,12 @@ pub:
 	scenes    []asset.Handle[world_serialization.WorldAsset]
 	materials []asset.Handle[pbr.StandardMaterial]
 	meshes    map[string]asset.Handle[mesh.Mesh]
+	// animations are the `#AnimationN` clips; named_animations by glTF
+	// name (Bevy's `Gltf::animations` / `named_animations`).
+	animations       []asset.Handle[animation.AnimationClip]
+	named_animations map[string]asset.Handle[animation.AnimationClip]
+	// skins are the `#InverseBindMatricesN` assets.
+	skins []asset.Handle[mesh.SkinnedMeshInverseBindposes]
 }
 
 pub struct GltfSceneLoader {
@@ -69,6 +76,22 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 		handle := ctx.add_labeled_asset[image.Image]('Image${index}', pixels.image)
 		g.asset_dependencies << asset.ExplicitDependency{handle.id.untyped()}
 	}
+	mut skins := []asset.Handle[mesh.SkinnedMeshInverseBindposes]{}
+	for index, skin in g.skins {
+		skins << ctx.add_labeled_asset[mesh.SkinnedMeshInverseBindposes]('InverseBindMatrices${index}',
+			mesh.SkinnedMeshInverseBindposes{inverse_bindposes(skin)})
+	}
+	clips, clip_names := animation_clips(&g)!
+	mut animations := []asset.Handle[animation.AnimationClip]{}
+	mut named_animations := map[string]asset.Handle[animation.AnimationClip]{}
+	for index, clip in clips {
+		h := ctx.add_labeled_asset[animation.AnimationClip]('Animation${index}', clip)
+		animations << h
+		if clip_names[index] != '' {
+			named_animations[clip_names[index]] = h
+		}
+	}
+	roots := animation_roots(&g)
 	default_material := ctx.add_labeled_asset[pbr.StandardMaterial]('PbrDefaultMaterial',
 		pbr.StandardMaterial{ metallic: 1, perceptual_roughness: 1 })
 	g.asset_dependencies << asset.ExplicitDependency{default_material.id.untyped()}
@@ -81,6 +104,9 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 		mut implicit := ?asset.Handle[pbr.StandardMaterial](none)
 		for entry in prepared_scenes[index] {
 			node := g.nodes[entry.index]
+			if node.skin != -1 {
+				used['Skin${node.skin}'] = asset.ExplicitDependency{skins[node.skin].id.untyped()}
+			}
 			if node.mesh == -1 {
 				continue
 			}
@@ -104,12 +130,21 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 				materials:        materials
 				meshes:           scene_meshes
 				default_material: implicit
+				rig:              SceneRig{roots, skins}
 			}
 			dependencies: used.values()
 		}
 		scenes << ctx.add_labeled_asset[world_serialization.WorldAsset]('Scene${index}', scene)
 	}
-	return GltfSceneAsset{ source: g, scenes: scenes, materials: materials, meshes: meshes }
+	return GltfSceneAsset{
+		source:           g
+		scenes:           scenes
+		materials:        materials
+		meshes:           meshes
+		animations:       animations
+		named_animations: named_animations
+		skins:            skins
+	}
 }
 
 // A scene recipe needs indices and static component metadata, not source image
@@ -124,6 +159,15 @@ fn blueprint_source(g &gltf.Gltf, index int, prepared []PreparedNode) gltf.Gltf 
 		cameras:   []gltf.GltfCamera{len: g.cameras.len}
 		lights:    []gltf.GltfLight{len: g.lights.len}
 	}
+	// Skins without their accessor data: spawning maps the joints and takes
+	// the inverse bind poses from the labelled assets.
+	for skin in g.skins {
+		result.skins << gltf.GltfSkin{
+			name:     skin.name
+			joints:   skin.joints
+			skeleton: skin.skeleton
+		}
+	}
 	result.scenes[index] = g.scenes[index]
 	for entry in prepared {
 		node := g.nodes[entry.index]
@@ -137,7 +181,11 @@ fn blueprint_source(g &gltf.Gltf, index int, prepared []PreparedNode) gltf.Gltf 
 		if node.mesh != -1 {
 			mut primitives := []gltf.GltfPrimitive{}
 			for source in g.meshes[node.mesh].primitives {
-				primitives << gltf.GltfPrimitive{ material: source.material }
+				// Target counts (not their data) size `MorphWeights`.
+				primitives << gltf.GltfPrimitive{
+					material: source.material
+					targets:  []map[string]gltf.AccessorData{len: source.targets.len}
+				}
 			}
 			result.meshes[node.mesh] = gltf.GltfMesh{
 				name:       g.meshes[node.mesh].name
@@ -156,12 +204,13 @@ struct GltfBlueprint {
 	materials        []asset.Handle[pbr.StandardMaterial]
 	meshes           map[string]asset.Handle[mesh.Mesh]
 	default_material ?asset.Handle[pbr.StandardMaterial]
+	rig              SceneRig
 }
 
 fn (blueprint GltfBlueprint) instantiate(mut world ecs.World, root ecs.Entity) !world_serialization.WorldInstance {
 	converted := pbr.GltfPbrAssets{ materials: blueprint.materials }
 	instance := spawn_scene_assets(&blueprint.source, blueprint.index, &converted, mut world,
-		blueprint.options, blueprint.meshes, blueprint.default_material)!
+		blueprint.options, blueprint.meshes, blueprint.default_material, blueprint.rig)!
 	// Transform propagation walks from hierarchy roots. Preserve an authored
 	// root transform; supply identity when the caller only inserted a scene root.
 	if _ := world.get[transform.Transform](root) {
@@ -198,6 +247,8 @@ pub fn (plugin GltfScenePlugin) build(mut application app.App) {
 	asset.init_asset[gltf.GltfMaterial](mut application)
 	asset.init_asset[gltf.GltfScene](mut application)
 	asset.init_asset[mesh.Mesh](mut application)
+	asset.init_asset[mesh.SkinnedMeshInverseBindposes](mut application)
+	asset.init_asset[animation.AnimationClip](mut application)
 	asset.init_asset[pbr.StandardMaterial](mut application)
 	asset.init_asset[image.Image](mut application)
 	asset.register_loader[GltfSceneLoader, GltfSceneAsset, gltf.GltfLoaderSettings](mut application,
