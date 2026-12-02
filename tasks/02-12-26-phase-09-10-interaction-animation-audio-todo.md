@@ -71,8 +71,19 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   `pkg/ui/accessibility.v` (`AccessibleLabel`, `Label`, image and label roles,
   bounds and transforms, interaction-state observers; `UiPlugin` adds it).
   Tests: `pkg/a11y` 2, `pkg/ui/accessibility_test.v` 2.
-- [ ] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
+- [x] **T9j — Feathers**: theme and semantic tokens, then controls in gallery order;
   `feathers_counter`, `feathers_number_input`, `feathers_gallery` (screenshot). (spec T5)
+  Done 2026-12-02 (agent, reviewed): `pkg/feathers` with every control the
+  three examples use (all but `virtual_keyboard`), tokens and the dark theme
+  generated from Bevy's, fonts and icons in `assets/feathers`; supporting
+  pieces: `app.HierarchyPropagatePlugin` (Bevy's, 17 tests), UI materials
+  (`quads.UiMaterialPlugin`, `MaterialNode`), feathers shaders, `ComputedNode`
+  nodes without `Node` stacked and drawn (scrollbar thumbs). Widgets are
+  constructors returning `EntityCommands` with `?Contents` children (not the
+  spec's `ChildSpawner` callback: it cannot reach `Commands`). Tests:
+  `pkg/feathers` 20 files, `pkg/app` 6, `pkg/ui` 34, `pkg/ui_render` 4. All
+  three examples build (6.5–7.4 GB footprint); none run yet. Open: HSL/Okhsl
+  hue sliders draw red→cyan (no HSL gradient space in UI); no screen check yet.
 - [x] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
   Done 2026-12-02 (agent, reviewed): `pkg/dev_tools/infinite_grid` (Bevy's
   grid, shader ported to GLSL in `shaders/dev_tools/`, drawn first in the

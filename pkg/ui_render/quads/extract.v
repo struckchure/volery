@@ -47,6 +47,7 @@ pub mut:
 	z_order   f32
 	camera    ecs.Entity
 	image_key string // empty: untextured
+	material  string // UI material key (`MaterialNode`); empty: the UI pipeline
 	image_id  asset.AssetId[image.Image]
 	transform math.Affine2 = math.affine2_identity
 	size      math.Vec2
@@ -58,7 +59,7 @@ pub mut:
 	radius_x  [4]f32 // top left, top right, bottom right, bottom left
 	radius_y  [4]f32
 	border    [4]f32 // left, top, right, bottom
-	params    [4]f32 // gradient line / centre, or shadow blur
+	params    [4]f32 // gradient line / centre, shadow blur, or material values
 	range     [2]f32 // gradient stop range
 	clip      ?ui.CalculatedClip
 }
@@ -143,6 +144,7 @@ struct ExtractIds {
 	border_grad ecs.ComponentId
 	image_node  ecs.ComponentId
 	text        ecs.ComponentId
+	material    ecs.ComponentId
 }
 
 // ExtractUiNodes collects the quads of every UI node in stack order into
@@ -170,6 +172,7 @@ fn (mut s ExtractUiNodes) run() ! {
 		border_grad: w.register_component[ui.BorderGradient]()
 		image_node:  w.register_component[ui.ImageNode]()
 		text:        w.register_component[ui.Text]()
+		material:    w.register_component[MaterialNode]()
 	}
 	if !w.contains_resource[ExtractedUiNodes]() {
 		w.init_resource[ExtractedUiNodes]()
@@ -191,11 +194,16 @@ fn image_size(images ?&asset.Assets[image.Image], h asset.Handle[image.Image]) ?
 }
 
 fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, images ?&asset.Assets[image.Image], debug UiDebugOptions, mut out []ExtractedUiNode) {
-	np := w.get_by_id(e, ids.node) or { return }
+	// Nodes without `ui.Node` (a scrollbar thumb: Bevy's extraction queries
+	// `ComputedNode`, not `Node`) are drawn from their computed node.
+	display_none := if np := w.get_by_id(e, ids.node) {
+		unsafe { &ui.Node(np) }.display == .none
+	} else {
+		false
+	}
 	cp := w.get_by_id(e, ids.computed) or { return }
 	gp := w.get_by_id(e, ids.global) or { return }
 	tp := w.get_by_id(e, ids.target) or { return }
-	node := unsafe { &ui.Node(np) }
 	computed := unsafe { &ui.ComputedNode(cp) }
 	transform := unsafe { &ui.UiGlobalTransform(gp) }.affine
 	cam := unsafe { &ui.ComputedUiTargetCamera(tp) }.camera or { return }
@@ -237,7 +245,7 @@ fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, ima
 			}
 		}
 	}
-	if !visible || computed.is_empty() || node.display == .none {
+	if !visible || computed.is_empty() || display_none {
 		return
 	}
 	rx, ry := radius_arrays(computed.border_radius)
@@ -392,6 +400,26 @@ fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, ima
 		if !img.color.is_fully_transparent() {
 			extract_image(img, computed, transform, cam, z + z_image, clip, image_size(images,
 				img.image), mut out)
+		}
+	}
+
+	// Material node (Bevy's `extract_ui_material_nodes`): the node's quad with
+	// its border widths and radii, uv 0..1 over the node.
+	if p := w.get_by_id(e, ids.material) {
+		mn := unsafe { &MaterialNode(p) }
+		if mn.material != '' {
+			out << ExtractedUiNode{
+				z_order:   z + z_material
+				camera:    cam
+				material:  mn.material
+				transform: transform
+				size:      computed.size
+				radius_x:  rx
+				radius_y:  ry
+				border:    border
+				params:    mn.params
+				clip:      clip
+			}
 		}
 	}
 

@@ -52,6 +52,17 @@ pub fn (n &ComputedNode) contains_point(transform &UiGlobalTransform, point math
 	return d.length_squared() < 1
 }
 
+// normalize_point maps `point` (physical pixels) into the node's normalized
+// space: its centre at the origin and its corners at ±0.5; `none` for an
+// empty node or a singular transform (Bevy's `ComputedNode::normalize_point`).
+pub fn (n &ComputedNode) normalize_point(transform &UiGlobalTransform, point math.Vec2) ?math.Vec2 {
+	if n.size.x <= 0 || n.size.y <= 0 {
+		return none
+	}
+	inverse := transform.try_inverse()?
+	return inverse.transform_point2(point) / n.size
+}
+
 fn f32_abs(x f32) f32 {
 	return if x < 0 { -x } else { x }
 }

@@ -46,6 +46,8 @@ fn stack_root_less(a StackRoot, b StackRoot) int {
 // UiStackSystem rebuilds `UiStack` and writes `ComputedStackIndex` (Bevy's
 // `ui_stack_system`). Roots sort by global z, then local z; unchanged roots keep
 // their order and new or changed ones go on top of equal roots.
+// Children with a `ComputedStackIndex` but no `Node` (a scrollbar thumb) are
+// stacked too, as in Bevy.
 pub struct UiStackSystem {
 mut:
 	world ecs.WorldAccess
@@ -149,7 +151,7 @@ struct ZChild {
 fn update_uistack_recursive(w &ecs.World, ids UiIds, gz_id ecs.ComponentId, z_id ecs.ComponentId, si_id ecs.ComponentId, e ecs.Entity, mut out []ecs.Entity) {
 	out << e
 	mut children := []ZChild{}
-	for c in ui_children(w, ids, e) {
+	for c in ui_stack_children(w, ids, si_id, e) {
 		// Nodes with GlobalZIndex are stack roots of their own.
 		if !has(w, c, si_id) || has(w, c, gz_id) {
 			continue

@@ -37,7 +37,7 @@ Phases 6, 7 (mesh picking, transform gizmo), 8 (UI, text), 5 (input, IME, SDL cl
 - [x] **T2 — input focus and navigation**; `ui/navigation/directional_navigation`, `ui/widgets/tab_navigation`.
 - [x] **T3 — headless widgets**; `ui/widgets/standard_widgets`.
 - [x] **T4 — EditableText.**
-- [ ] **T5 — feathers**; `feathers_gallery`, `feathers_counter`, `feathers_number_input`.
+- [x] **T5 — feathers**; `feathers_gallery`, `feathers_counter`, `feathers_number_input`.
 - [x] **T6 — clipboard, a11y labels.**
 - [x] **T7 — infinite grid, transform gizmo**; `gizmos/transform_gizmo`.
 - [ ] **T8 — examples and report**; examples moved from Phase 8 (`testbed/ui`, and `window/window_resizing`, `window/custom_cursor_image`, which Phase 8 took from Phase 5).

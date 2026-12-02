@@ -143,3 +143,22 @@ fn test_order_of_parented_stack_roots_should_be_preserved_between_frames() {
 	a.update()
 	assert uinodes == w.resource_ptr[UiStack]().uinodes
 }
+
+// A child with a `ComputedStackIndex` but no `Node` (a scrollbar thumb) is
+// stacked above its parent, as Bevy's `ui_stack_system` does; a child with
+// neither is not.
+fn test_stack_includes_children_without_node() {
+	mut a := stack_app()
+	mut w := a.world_mut()
+	root := spawn_label(mut w, 'root', none, none, none)
+	thumb := w.spawn(ComputedStackIndex{})
+	w.insert(thumb, StackLabel{'thumb'}) or { panic(err) }
+	w.insert(thumb, ecs.ChildOf{root}) or { panic(err) }
+	other := w.spawn(StackLabel{'other'})
+	w.insert(other, ecs.ChildOf{root}) or { panic(err) }
+	spawn_label(mut w, 'sibling', none, none, root)
+	a.update()
+	stack := w.get_resource[UiStack]() or { panic('no stack') }
+	assert labels(mut w, stack.uinodes) == ['root', 'thumb', 'sibling']
+	assert (w.get[ComputedStackIndex](thumb) or { panic('none') }).index == 1
+}

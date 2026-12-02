@@ -198,3 +198,26 @@ fn test_auto_directional_navigation() ! {
 	}
 	assert focus.get()? == ids[2]
 }
+
+// A node without `Node` (a scrollbar thumb: computed node, stack index,
+// transform and visibility) is picked above its parent.
+fn test_ui_backend_picks_a_node_without_node() ! {
+	mut a, _ := picking_test_app(math.vec2(10, 10))
+	mut w := a.world_mut()
+	root := w.spawn(Node{
+		width:  px(200)
+		height: px(200)
+	})
+	thumb := w.spawn(ComputedNode{
+		size: math.vec2(20, 20)
+	})
+	w.insert(thumb, ComputedStackIndex{})!
+	w.insert(thumb, UiGlobalTransform{math.affine2_from_translation(math.vec2(10, 10))})!
+	w.insert(thumb, camera.Visibility.inherited)!
+	w.insert(thumb, ecs.ChildOf{root})!
+	a.update()
+	assert (w.get[ComputedStackIndex](thumb) or { return error('none') }).index == 1
+	hits := ui_picking(w)
+	assert hits.len == 1
+	assert hits[0].picks.map(it.entity) == [thumb]
+}

@@ -8,14 +8,15 @@ import volery.pkg.math
 // Vertex building and batching, ported from Bevy 0.20 `bevy_ui_render/src/lib.rs`
 // (`prepare_uinodes`): quads are sorted by z order (one transparent phase keyed by
 // stack index), clipped on the CPU, triangulated, and batched; a batch breaks only
-// when the image (or the camera) changes.
+// when the image, the UI material (`MaterialNode`) or the camera changes.
 
 // vertex_floats is the number of f32s per vertex: position 2, uv 2, point 2,
-// size 2, colour 4, second colour 4, radius x 4, radius y 4, border 4, params 4,
-// range 2, flags 1, padding 1.
+// size 2, colour 4, second colour 4, radius x 4, radius y 4, border 4, params 4
+// (a material node's values), range 2, flags 1, padding 1.
 pub const vertex_floats = 36
 
-// UiBatch is a run of indices drawn with one image for one camera.
+// UiBatch is a run of indices drawn with one image, or one UI material, for one
+// camera.
 pub struct UiBatch {
 pub:
 	camera      ecs.Entity
@@ -23,6 +24,7 @@ pub:
 	image_id    asset.AssetId[image.Image]
 	index_start int
 	index_count int
+	material    string // UI material key; empty: the UI pipeline
 }
 
 // UiMesh is the vertex and index data of a frame's UI, with its batches.
@@ -34,7 +36,8 @@ pub mut:
 }
 
 // build_ui_mesh sorts `nodes` by z order (stably), clips and triangulates them,
-// and groups consecutive quads with the same camera and image into batches.
+// and groups consecutive quads with the same camera, image and material into
+// batches.
 pub fn build_ui_mesh(nodes []ExtractedUiNode) UiMesh {
 	mut order := []int{len: nodes.len, init: index}
 	order.sort_with_compare(fn [nodes] (a &int, b &int) int {
@@ -59,7 +62,7 @@ pub fn build_ui_mesh(nodes []ExtractedUiNode) UiMesh {
 		if m.batches.len > 0 {
 			last := m.batches.last()
 			if last.camera == n.camera && last.image_key == n.image_key
-				&& last.index_start + last.index_count == start {
+				&& last.material == n.material && last.index_start + last.index_count == start {
 				m.batches[m.batches.len - 1] = UiBatch{
 					...last
 					index_count: last.index_count + count
@@ -67,7 +70,14 @@ pub fn build_ui_mesh(nodes []ExtractedUiNode) UiMesh {
 				continue
 			}
 		}
-		m.batches << UiBatch{n.camera, n.image_key, n.image_id, start, count}
+		m.batches << UiBatch{
+			camera:      n.camera
+			image_key:   n.image_key
+			image_id:    n.image_id
+			index_start: start
+			index_count: count
+			material:    n.material
+		}
 	}
 	return m
 }

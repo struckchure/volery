@@ -352,3 +352,35 @@ fn test_text_extracts_glyph_shadow_and_underline_quads() ! {
 	assert glyphs[0].transform.translation.x - glyphs[0].size.x / 2 >= 5
 	assert shadows[0].transform.translation.x > glyphs[0].transform.translation.x
 }
+
+// A node without `ui.Node` (a scrollbar thumb, whose computed node the
+// scrollbar sets) is extracted with its background and border radius, above
+// its parent.
+fn test_extraction_of_a_node_without_node() ! {
+	mut a := ui_test_app()
+	mut w := a.world_mut()
+	parent := w.spawn(ui.Node{
+		width:  ui.px(100)
+		height: ui.px(50)
+	})
+	thumb := w.spawn(ui.ComputedNode{
+		size:          math.vec2(6, 20)
+		border_radius: ui.ResolvedBorderRadius{
+			top_left:     math.vec2(3, 3)
+			top_right:    math.vec2(3, 3)
+			bottom_left:  math.vec2(3, 3)
+			bottom_right: math.vec2(3, 3)
+		}
+	})
+	w.insert(thumb, ui.ComputedStackIndex{})!
+	w.insert(thumb, ui.UiGlobalTransform{})!
+	w.insert(thumb, camera.Visibility.inherited)!
+	w.insert(thumb, ui.BackgroundColor{color.color_white})!
+	w.insert(thumb, ecs.ChildOf{parent})!
+	a.update()
+	nodes := w.resource_ptr[ExtractedUiNodes]().nodes
+	assert nodes.len == 1
+	assert nodes[0].z_order == 1
+	assert nodes[0].size == math.vec2(6, 20)
+	assert nodes[0].radius_x == [f32(3), 3, 3, 3]!
+}

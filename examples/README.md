@@ -300,6 +300,9 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`box_shadow.v`](ui/box_shadow.v) | Bevy's ui/styling/box_shadow, with a text readout and keys in place of its Feathers panel. | window, screenshot |
 | [`button.v`](ui/button.v) | Bevy's ui/widgets/button: a headless `Button` restyled from `Hovered` and `Pressed`. | window, screenshot |
 | [`directional_navigation.v`](ui/directional_navigation.v) | Bevy's ui/navigation/directional_navigation: scattered buttons navigated with the arrow keys by automatic directional navigation; Enter clicks. No gamepad. | window, interactive |
+| [`feathers_counter.v`](ui/feathers_counter.v) | Bevy's ui/widgets/feathers_counter: Feathers buttons changing a counter. | window, interactive |
+| [`feathers_gallery.v`](ui/feathers_gallery.v) | Bevy's ui/widgets/feathers_gallery: every Feathers control. | window, screenshot planned |
+| [`feathers_number_input.v`](ui/feathers_number_input.v) | Bevy's ui/widgets/feathers_number_input: scrubbable number inputs. | window, interactive |
 | [`flex_layout.v`](ui/flex_layout.v) | Bevy's ui/layout/flex_layout: `AlignItems` and `JustifyContent` combinations. | window, screenshot |
 | [`generic_font_families.v`](ui/generic_font_families.v) | Bevy's ui/text/generic_font_families with system fonts (macOS). | window, screenshot |
 | [`gradients.v`](ui/gradients.v) | Bevy's ui/styling/gradients: linear, radial and conic gradients; buttons switch the colour space. | window, screenshot |
