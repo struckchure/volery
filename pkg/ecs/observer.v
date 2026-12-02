@@ -58,11 +58,20 @@ pub:
 	entity Entity
 }
 
-// LifecycleEvent is implemented by the five lifecycle events.
+// LifecycleEvent is implemented by the five lifecycle events, which have
+// `lifecycle_kind() LifecycleKind` and
+// `component_key(mut w World) ComponentId`.
+// The interface is a marker: code tests `$if T is LifecycleEvent` and calls the
+// methods on the concrete type. It declares only `lifecycle_event`, which nothing
+// calls, because the compiler checks every used generic method whose name
+// an interface declares by scanning all used functions per specialization
+// (see QueryTerm).
 pub interface LifecycleEvent {
-	lifecycle_kind() LifecycleKind
-	component_key(mut w World) ComponentId
+	lifecycle_event()
 }
+
+// lifecycle_event marks `Add` as LifecycleEvent; it is never called.
+pub fn (_ Add[K]) lifecycle_event() {}
 
 // lifecycle_kind returns the kind of `Add`.
 pub fn (e Add[K]) lifecycle_kind() LifecycleKind {
@@ -74,6 +83,9 @@ pub fn (e Add[K]) component_key(mut w World) ComponentId {
 	return w.register_component[K]()
 }
 
+// lifecycle_event marks `Insert` as LifecycleEvent; it is never called.
+pub fn (_ Insert[K]) lifecycle_event() {}
+
 // lifecycle_kind returns the kind of `Insert`.
 pub fn (e Insert[K]) lifecycle_kind() LifecycleKind {
 	return .insert
@@ -83,6 +95,9 @@ pub fn (e Insert[K]) lifecycle_kind() LifecycleKind {
 pub fn (e Insert[K]) component_key(mut w World) ComponentId {
 	return w.register_component[K]()
 }
+
+// lifecycle_event marks `Discard` as LifecycleEvent; it is never called.
+pub fn (_ Discard[K]) lifecycle_event() {}
 
 // lifecycle_kind returns the kind of `Discard`.
 pub fn (e Discard[K]) lifecycle_kind() LifecycleKind {
@@ -94,6 +109,9 @@ pub fn (e Discard[K]) component_key(mut w World) ComponentId {
 	return w.register_component[K]()
 }
 
+// lifecycle_event marks `Remove` as LifecycleEvent; it is never called.
+pub fn (_ Remove[K]) lifecycle_event() {}
+
 // lifecycle_kind returns the kind of `Remove`.
 pub fn (e Remove[K]) lifecycle_kind() LifecycleKind {
 	return .remove
@@ -103,6 +121,9 @@ pub fn (e Remove[K]) lifecycle_kind() LifecycleKind {
 pub fn (e Remove[K]) component_key(mut w World) ComponentId {
 	return w.register_component[K]()
 }
+
+// lifecycle_event marks `Despawn` as LifecycleEvent; it is never called.
+pub fn (_ Despawn[K]) lifecycle_event() {}
 
 // lifecycle_kind returns the kind of `Despawn`.
 pub fn (e Despawn[K]) lifecycle_kind() LifecycleKind {
@@ -140,6 +161,9 @@ mut:
 pub fn (mut o On[E]) set_trigger(ctx voidptr) {
 	o.ctx = unsafe { *&TriggerCtx(ctx) }
 }
+
+// system_param marks `On` as SystemParam; it is never called.
+pub fn (_ On[E]) system_param() {}
 
 // init_param does nothing: the trigger arrives before each run.
 pub fn (mut o On[E]) init_param(mut _ World, mut _ SystemMeta, _ FieldInfo) ! {}

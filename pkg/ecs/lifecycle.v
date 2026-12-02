@@ -377,6 +377,9 @@ mut:
 	seen  u64
 }
 
+// system_param marks `RemovedComponents` as SystemParam; it is never called.
+pub fn (_ RemovedComponents[K]) system_param() {}
+
 // init_param registers `K`.
 pub fn (mut r RemovedComponents[K]) init_param(mut w World, mut _ SystemMeta, _ FieldInfo) ! {
 	r.id = w.register_component[K]()

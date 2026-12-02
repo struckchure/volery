@@ -94,6 +94,9 @@ pub mut:
 	value T
 }
 
+// system_param marks `Deferred` as SystemParam; it is never called.
+pub fn (_ Deferred[T]) system_param() {}
+
 // init_param registers the buffer with the system.
 pub fn (mut d Deferred[T]) init_param(mut _ World, mut meta SystemMeta, _ FieldInfo) ! {
 	p := unsafe { &Deferred[T](&d) }

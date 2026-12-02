@@ -145,6 +145,9 @@ pub fn (mut r Ref[K]) reset(c ColumnView) {
 	r.this_run = c.this_run
 }
 
+// query_term marks `Ref[K]` as a QueryTerm; it is never called.
+pub fn (_ Ref[K]) query_term() {}
+
 // term describes this field to `Query[Q]`.
 pub fn (_ Ref[K]) term(mut w World, write bool) Term {
 	return Term{
@@ -261,6 +264,9 @@ pub fn (mut m Mut[K]) reset(c ColumnView) {
 	m.this_run = c.this_run
 	m.reference_write = c.reference_write
 }
+
+// query_term marks `Mut[K]` as a QueryTerm; it is never called.
+pub fn (_ Mut[K]) query_term() {}
 
 // term describes this field to `Query[Q]`: a write access.
 pub fn (_ Mut[K]) term(mut w World, write bool) Term {

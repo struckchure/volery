@@ -2,6 +2,9 @@ module asset
 
 import volery.pkg.ecs
 
+// component_reference marks `Handle` as ComponentReference; it is never called.
+pub fn (_ Handle[A]) component_reference() {}
+
 // component_claim acquires an ECS ownership claim for this handle.
 // Pending reservations participate, not just inserted values.
 pub fn (h Handle[A]) component_claim(mut world ecs.DeferredWorld) ?ecs.ComponentClaim {
@@ -33,6 +36,9 @@ pub fn (assets Assets[A]) reference_source_type() int {
 	return typeof[A]().idx
 }
 
+// reference_source marks `Assets` as ComponentReferenceSource; it is never called.
+pub fn (_ Assets[A]) reference_source() {}
+
 // reference_source_changed marks this store available and binds it to the world's asset server, if present.
 pub fn (assets Assets[A]) reference_source_changed(mut world ecs.DeferredWorld) {
 	mut store := assets.store
@@ -42,6 +48,9 @@ pub fn (assets Assets[A]) reference_source_changed(mut world ecs.DeferredWorld) 
 		bind_store(mut server, assets.store)
 	}
 }
+
+// reference_source_removal marks `Assets` as ComponentReferenceSourceRemoval; it is never called.
+pub fn (_ Assets[A]) reference_source_removal() {}
 
 // reference_source_removed marks this store unavailable and unbinds it from the world's asset server, if present.
 pub fn (assets Assets[A]) reference_source_removed(mut world ecs.DeferredWorld) {

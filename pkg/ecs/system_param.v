@@ -42,11 +42,16 @@ pub mut:
 	ambiguous_with_all bool
 }
 
-// SystemParam is implemented by every param type.
+// SystemParam is implemented by every param type, which has
+// `init_param(mut w World, mut meta SystemMeta, field FieldInfo) !` and
+// `fetch_param(mut w World, meta &SystemMeta, field FieldInfo) !`.
+// The interface is a marker: code tests `$if T is SystemParam` and calls the
+// methods on the concrete type. It declares only `system_param`, which nothing
+// calls, because the compiler checks every used generic method whose name
+// an interface declares by scanning all used functions per specialization
+// (see QueryTerm).
 pub interface SystemParam {
-mut:
-	init_param(mut w World, mut meta SystemMeta, field FieldInfo) !
-	fetch_param(mut w World, meta &SystemMeta, field FieldInfo) !
+	system_param()
 }
 
 fn field_info(name string, write bool, attrs []string) FieldInfo {

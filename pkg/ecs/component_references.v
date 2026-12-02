@@ -3,8 +3,14 @@ module ecs
 // ComponentReference lets another module participate in component ownership
 // without making ECS depend on that module. The generated visitor is separate
 // from user lifecycle hooks, so registering a hook cannot disable tracking.
+// Implementers have `component_claim(mut world DeferredWorld) ?ComponentClaim`.
+// The interface is a marker: code tests `$if T is ComponentReference` and calls the
+// methods on the concrete type. It declares only `component_reference`, which nothing
+// calls, because the compiler checks every used generic method whose name
+// an interface declares by scanning all used functions per specialization
+// (see QueryTerm).
 pub interface ComponentReference {
-	component_claim(mut world DeferredWorld) ?ComponentClaim
+	component_reference()
 }
 
 // A claim belongs to one lifetime, not whichever value later occupies an id.
@@ -14,14 +20,17 @@ pub:
 	release     fn () @[required]
 }
 
+// ComponentReferenceSource and ComponentReferenceSourceRemoval are
+// implemented by types that have `reference_source_type() int` and
+// `reference_source_changed(mut world DeferredWorld)` or
+// `reference_source_removed(mut world DeferredWorld)`; both are markers, see
+// ComponentReference.
 pub interface ComponentReferenceSource {
-	reference_source_type() int
-	reference_source_changed(mut world DeferredWorld)
+	reference_source()
 }
 
 pub interface ComponentReferenceSourceRemoval {
-	reference_source_type() int
-	reference_source_removed(mut world DeferredWorld)
+	reference_source_removal()
 }
 
 type ComponentReferenceVisitor = fn (value voidptr, mut world DeferredWorld) []ComponentClaim

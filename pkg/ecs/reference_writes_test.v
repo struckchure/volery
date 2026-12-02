@@ -11,6 +11,9 @@ struct ClaimProbe {
 	counts &ClaimProbeCounts
 }
 
+// component_reference marks `ClaimProbe` as ComponentReference; it is never called.
+fn (_ ClaimProbe) component_reference() {}
+
 fn (probe ClaimProbe) component_claim(mut world DeferredWorld) ?ComponentClaim {
 	_ = world
 	mut counts := probe.counts

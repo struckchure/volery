@@ -101,6 +101,9 @@ struct IdInsertReference {
 	counts &IdInsertClaimCounts
 }
 
+// component_reference marks `IdInsertReference` as ComponentReference; it is never called.
+fn (_ IdInsertReference) component_reference() {}
+
 fn (reference IdInsertReference) component_claim(mut world DeferredWorld) ?ComponentClaim {
 	mut counts := reference.counts
 	counts.claims++

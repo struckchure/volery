@@ -250,6 +250,9 @@ mut:
 	msgs   &Messages[M] = unsafe { nil }
 }
 
+// system_param marks `MessageReader` as SystemParam; it is never called.
+pub fn (_ MessageReader[M]) system_param() {}
+
 // init_param records read access to `Messages[M]`.
 pub fn (mut r MessageReader[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	id := w.register_component[Messages[M]]()
@@ -294,6 +297,9 @@ mut:
 	reader MessageReader[M]
 }
 
+// system_param marks `PopulatedMessageReader` as SystemParam; it is never called.
+pub fn (_ PopulatedMessageReader[M]) system_param() {}
+
 // init_param records read access to `Messages[M]`.
 pub fn (mut r PopulatedMessageReader[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
 	r.reader.init_param(mut w, mut meta, field)!
@@ -321,6 +327,9 @@ mut:
 	msgs &Messages[M] = unsafe { nil }
 	mark Mut[Messages[M]]
 }
+
+// system_param marks `MessageWriter` as SystemParam; it is never called.
+pub fn (_ MessageWriter[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut wr MessageWriter[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
@@ -368,6 +377,9 @@ mut:
 	cursor MessageCursor
 	msgs   &Messages[M] = unsafe { nil }
 }
+
+// system_param marks `MessageMutator` as SystemParam; it is never called.
+pub fn (_ MessageMutator[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut mm MessageMutator[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {

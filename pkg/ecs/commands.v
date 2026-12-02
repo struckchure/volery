@@ -212,6 +212,9 @@ pub fn Commands.new(mut queue CommandQueue, w &World) Commands {
 	}
 }
 
+// system_param marks `Commands` as SystemParam; it is never called.
+pub fn (_ Commands) system_param() {}
+
 // init_param creates the system's queue. Commands need no component
 // access, but cannot sit beside an exclusive `WorldAccess`.
 pub fn (mut c Commands) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
