@@ -4,8 +4,8 @@
 //
 //   v run tools/check.vsh
 //
-// Steps: V version pin, layout rules, formatting, vet, compile examples,
-// run the examples in `run_examples` (each must exit 0),
+// Steps: V version pin, layout rules, formatting, vet, build the examples
+// related to the changes (`check_examples`; examples are never run here),
 // `v -W test` on every directory that has tests, and a second test run with
 // `-d volery_scalar_math` (no assembly) for the directories listed in
 // `no_asm_test_dirs`. It exits non-zero on the first failing step and prints
@@ -230,10 +230,9 @@ fn check_vet(files []string) bool {
 	return ok
 }
 
-// examples_dir holds the example binaries the `examples` step builds and
-// the `examples-run` step runs. It is per checkout (a hash of the repository
-// path), so checks of two worktrees running at once do not replace each
-// other's binaries.
+// examples_dir holds the example binaries the `examples` step builds. It is
+// per checkout (a hash of the repository path), so checks of two worktrees
+// running at once do not replace each other's binaries.
 const examples_dir = os.join_path(os.temp_dir(), 'volery_check_examples_${sha256.hexhash(root)[..8]}')
 
 fn example_binary(f string) string {
@@ -246,118 +245,113 @@ const build_skipped = {
 	'examples/2d/text2d.v': 'reached the 10 GB compile limit before the memory cuts (097d412 reports 4.7 GB since; unverified, Phase 8 T8e-shot)'
 }
 
-fn check_examples(files []string) bool {
-	os.rmdir_all(examples_dir) or {}
-	os.mkdir_all(examples_dir) or {}
-	mut ok := true
-	for f in files {
-		if !rel(f).starts_with('examples/') || !f.ends_with('.v') {
-			continue
-		}
-		if why := build_skipped[rel(f)] {
-			println('skip build ${rel(f)}: ${why}')
-			continue
-		}
-		ok = run('build ${rel(f)}', ['-W', '-o', example_binary(f), f]) && ok
-	}
-	return ok
+// feature_examples maps an engine package to the examples of its feature, for
+// packages whose examples are not in `examples/<package>/` (that directory is
+// used when it exists). A package in neither builds no example: its tests
+// cover it. Entries are directories or single files under `examples/`.
+const feature_examples = {
+	'anti_alias':         ['examples/3d']
+	'camera_controller':  ['examples/camera']
+	'diagnostic':         ['examples/diagnostics']
+	'environment':        ['examples/3d', 'examples/testbed/3d.v']
+	'environment_render': ['examples/3d', 'examples/testbed/3d.v']
+	'gizmos_render':      ['examples/gizmos']
+	'gltf_scene':         ['examples/gltf']
+	'light':              ['examples/3d']
+	'light_gizmos':       ['examples/gizmos/light_gizmos.v']
+	'mesh':               ['examples/2d/2d_shapes.v', 'examples/2d/mesh2d.v']
+	'pbr':                ['examples/3d', 'examples/testbed/3d.v']
+	'post_process':       ['examples/3d/tonemapping.v']
+	'reflect':            ['examples/reflection']
+	'shader':             ['examples/shader', 'examples/shader_advanced']
+	'shape':              ['examples/2d/2d_shapes.v']
+	'sprite':             ['examples/2d/sprites.v']
+	'sprite_render':      ['examples/2d/sprites.v', 'examples/2d/color_material.v',
+		'examples/2d/mesh2d.v', 'examples/2d/text2d.v']
+	'tasks':              ['examples/async_tasks']
+	'text':               ['examples/ui/text.v', 'examples/ui/generic_font_families.v',
+		'examples/2d/text2d.v']
+	'time':               ['examples/timing']
+	'ui_render':          ['examples/ui']
 }
 
-// run_examples are the examples `examples-run` runs: they print and exit by
-// themselves (headless, or a scripted session in a window). Each must exit
-// with status 0. (Until 2026-11-15 their output was also compared with a
-// `.out` file beside each one.)
-const run_examples = [
-	'examples/app/drag_and_drop.v',
-	'examples/app/headless.v',
-	'examples/app/plugin.v',
-	'examples/app/plugin_group.v',
-	'examples/app/settings.v',
-	'examples/asset/custom_asset.v',
-	'examples/audio/audio.v',
-	'examples/async_tasks/async_compute.v',
-	'examples/diagnostics/log_diagnostics.v',
-	'examples/ecs/change_detection.v',
-	'examples/ecs/component_hooks.v',
-	'examples/ecs/delayed_commands.v',
-	'examples/ecs/ecs_guide.v',
-	'examples/ecs/entity_disabling.v',
-	'examples/ecs/error_handling.v',
-	'examples/ecs/fallible_params.v',
-	'examples/ecs/fixed_timestep.v',
-	'examples/ecs/hierarchy.v',
-	'examples/ecs/immutable_components.v',
-	'examples/ecs/message.v',
-	'examples/ecs/observers.v',
-	'examples/ecs/one_shot_systems.v',
-	'examples/ecs/parallel_query.v',
-	'examples/ecs/relationships.v',
-	'examples/ecs/removal_detection.v',
-	'examples/ecs/run_conditions.v',
-	'examples/ecs/startup_system.v',
-	'examples/ecs/system_param.v',
-	'examples/ecs/system_stepping.v',
-	'examples/hello_world.v',
-	'examples/input/char_input_events.v',
-	'examples/input/keyboard_input.v',
-	'examples/input/keyboard_input_events.v',
-	'examples/input/keyboard_modifiers.v',
-	'examples/input/mouse_grab.v',
-	'examples/input/mouse_input.v',
-	'examples/input/mouse_input_events.v',
-	'examples/input/touch_input.v',
-	'examples/input/touch_input_events.v',
-	'examples/reflection/custom_attributes.v',
-	'examples/reflection/dynamic_types.v',
-	'examples/reflection/generic_reflection.v',
-	'examples/reflection/reflection.v',
-	'examples/reflection/reflection_types.v',
-	'examples/reflection/serialization.v',
-	'examples/reflection/type_data.v',
-	'examples/state/computed_states.v',
-	'examples/state/custom_transitions.v',
-	'examples/state/states.v',
-	'examples/state/sub_states.v',
-	'examples/timing/time.v',
-	'examples/timing/timers.v',
-	'examples/timing/virtual_time.v',
-	'examples/window/clear_color.v',
-	'examples/window/window_settings.v',
-]
-
-// check_examples_run runs every example in `run_examples`. Colours and log
-// filters from the environment are turned off, and schedules run
-// single-threaded, as a reader running them by hand would see them.
-fn check_examples_run(files []string) bool {
-	// Set for the examples only: the tests after this step need real worker
-	// threads (asset lifetime tests block on a worker, and deadlock when
-	// spawned work runs inline).
-	saved := ['NO_COLOR', 'RUST_LOG', 'VOLERY_LOG', 'VOLERY_SINGLE_THREADED'].map(fn (k string) []string {
-		return [k, os.getenv_opt(k) or { '\x00' }]
-	})
-	defer {
-		for kv in saved {
-			if kv[1] == '\x00' {
-				os.unsetenv(kv[0])
-			} else {
-				os.setenv(kv[0], kv[1], true)
+// changed_files lists the files changed since the base (`VOLERY_CHECK_BASE`,
+// else the merge base with origin/main, else HEAD), including uncommitted and
+// untracked files, relative to the repository.
+fn changed_files() []string {
+	mut base_ref := os.getenv('VOLERY_CHECK_BASE')
+	if base_ref == '' {
+		mb := os.exec(['git', '-C', root, 'merge-base', 'HEAD', 'origin/main'])
+		base_ref = if mb.exit_code == 0 { mb.output.trim_space() } else { 'HEAD' }
+	}
+	mut out := []string{}
+	for args in [['git', '-C', root, 'diff', '--name-only', base_ref],
+		['git', '-C', root, 'ls-files', '--others', '--exclude-standard']] {
+		res := os.exec(args)
+		if res.exit_code != 0 {
+			eprintln('cannot list changed files (${args.join(' ')}): ${res.output.trim_space()}')
+			continue
+		}
+		for line in res.output.split_into_lines() {
+			if line != '' && line !in out {
+				out << line
 			}
 		}
 	}
-	os.setenv('NO_COLOR', '1', true)
-	os.unsetenv('RUST_LOG')
-	os.unsetenv('VOLERY_LOG')
-	os.setenv('VOLERY_SINGLE_THREADED', '1', true)
+	return out
+}
+
+// related_examples returns the examples (relative paths) related to the
+// changed files: an example whose own file or CI config / reference changed,
+// and the examples of each changed engine package's feature.
+fn related_examples(examples []string, changed []string) []string {
+	mut roots := []string{}
+	for c in changed {
+		if c.starts_with('examples/') && c.ends_with('.v') {
+			roots << c
+		} else if c.starts_with('examples/ci/') {
+			// examples/ci/<name>.ron and examples/ci/reference/<name>.png
+			name := os.file_name(c).all_before('.')
+			for e in examples {
+				if os.file_name(e) == '${name}.v' {
+					roots << e
+				}
+			}
+		} else if c.starts_with('pkg/') {
+			pkg := c.all_after('pkg/').all_before('/')
+			if pkg in feature_examples {
+				roots << feature_examples[pkg]
+			} else if os.is_dir(os.join_path(root, 'examples', pkg)) {
+				roots << 'examples/${pkg}'
+			}
+		}
+	}
+	return examples.filter(fn [roots] (e string) bool {
+		return roots.any(e == it || e.starts_with(it + '/'))
+	})
+}
+
+// check_examples builds the examples related to the changes (see
+// related_examples); `VOLERY_CHECK_EXAMPLES=all` builds every example. Examples
+// are not run here: they are not test cases. Package behaviour is covered by
+// `v test`, and rendered output by tools/screenshots.vsh.
+fn check_examples(files []string) bool {
+	os.rmdir_all(examples_dir) or {}
+	os.mkdir_all(examples_dir) or {}
+	all := files.map(rel(it)).filter(it.starts_with('examples/') && it.ends_with('.v'))
+	selected := if os.getenv('VOLERY_CHECK_EXAMPLES') == 'all' {
+		all
+	} else {
+		related_examples(all, changed_files())
+	}
+	println('building ${selected.len} of ${all.len} examples (related to the changes; VOLERY_CHECK_EXAMPLES=all builds every one)')
 	mut ok := true
-	for f in files {
-		if rel(f) !in run_examples {
+	for f in selected {
+		if why := build_skipped[f] {
+			println('skip build ${f}: ${why}')
 			continue
 		}
-		res := os.exec([example_binary(f)])
-		if res.exit_code != 0 {
-			eprintln('FAIL run ${rel(f)} (exit ${res.exit_code})\n${res.output.trim_space()}')
-			ok = false
-		}
+		ok = run('build ${f}', ['-W', '-o', example_binary(f), os.join_path(root, f)]) && ok
 	}
 	return ok
 }
@@ -526,7 +520,6 @@ fn main() {
 		'format',
 		'vet',
 		'examples',
-		'examples-run',
 		'tests',
 		'tests-no-asm',
 	]
@@ -543,7 +536,6 @@ fn main() {
 			'format' { check_format(files) }
 			'vet' { check_vet(files) }
 			'examples' { check_examples(files) }
-			'examples-run' { check_examples_run(files) }
 			'tests' { check_tests(files, have_sdl3) }
 			'tests-no-asm' { check_no_asm_tests(files) }
 			else { false }

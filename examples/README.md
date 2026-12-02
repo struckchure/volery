@@ -24,7 +24,7 @@ VOLERY_INTERACTIVE=1 v run examples/window/clear_color.v
 VOLERY_INTERACTIVE=1 v run examples/input/keyboard_input.v
 ```
 
-`tools/check.vsh` builds every example and runs the "prints, exits" and "window, scripted" ones (the `run_examples` list there); each must exit with status 0.
+`tools/check.vsh` builds only the examples related to the changes and runs none of them; examples are not test cases ([EXAMPLES.md](EXAMPLES.md)). `VOLERY_CHECK_EXAMPLES=all` builds every example.
 
 ### The 2D, 3D, camera, gizmo, glTF and testbed examples
 

@@ -14,12 +14,12 @@ below as upper bounds until they are measured again; nothing else here changed.
 | Status | Meaning |
 |---|---|
 | **screenshot** | `v run tools/screenshots.vsh` runs it with `ci/<name>.ron` and compares the frame with `ci/reference/<name>.png` (Metal). |
-| **run** | `tools/check.vsh` builds and runs it (the `run_examples` list); it must exit 0. |
+| **ran** | Ran by hand and exited 0 (headless, or a scripted session in a window). Until 2026-12-02 `tools/check.vsh` ran these on every check; it no longer runs examples. |
 | **self-check** | Builds, runs and exits 0 on its own, checking its own output (pixels read back, values printed). Not in an automated list: run by hand. |
-| **build** | Built by `tools/check.vsh`; nothing checks what it does. |
+| **build** | Built by `tools/check.vsh` when related to the changes; nothing checks what it does. |
 | **not tested** | See the reason. |
 
-Every example is built by `tools/check.vsh`, except those in its `build_skipped` list (the not-tested ones below).
+Examples are not test cases. `tools/check.vsh` only *builds* the examples related to the changes: those whose own file, CI config or reference changed, and those of a changed engine package's feature (`examples/<package>/`, or its `feature_examples` entry). `VOLERY_CHECK_EXAMPLES=all` builds every one; `build_skipped` (the not-tested ones below) are never built. Package behaviour is tested by `v test`, rendered output by `tools/screenshots.vsh`.
 
 ## Not tested
 
@@ -35,12 +35,12 @@ Every example is built by `tools/check.vsh`, except those in its `build_skipped`
 | `2d/mesh2d.v` | under 10 GB | Also checks pixels itself. |
 | `shader/animate_shader.v`, `fallback_image.v`, `shader_defs.v`, `shader_material.v` | under 10 GB | |
 | `shader_advanced/custom_phase_item.v`, `custom_shader_instancing.v`, `custom_vertex_attribute.v`, `specialized_mesh_pipeline.v` | under 10 GB | |
-| `window/clear_color.v`, `window/window_settings.v` | under 10 GB | Also **run** by `check.vsh` with scripted input. |
+| `window/clear_color.v`, `window/window_settings.v` | under 10 GB | Also **ran** with scripted input. |
 | `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/ui` tests cover the hit test). `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
 | `ui/scroll.v` | 8.1 GB | The page is 20,000 px wide, as Chrome lays out the same CSS (`pkg/ui/layout/scroll_blowout_test.v`), so three of the four columns are off-screen. Scrolling needs a real mouse wheel. |
 | `ui/generic_font_families.v` | 6.4 GB | Uses installed fonts (system font discovery, macOS only); the reference depends on the fonts of the macOS version that made it. |
 
-## Run by `check.vsh`
+## Ran (until 2026-12-02, by `check.vsh`)
 
 Headless (print and exit): `hello_world.v`, `app/headless.v`, `app/plugin.v`, `app/plugin_group.v`, `app/settings.v`, `asset/custom_asset.v`, `audio/audio.v` (offline render; `VOLERY_AUDIO_DEVICE=1` for a real device), `async_tasks/async_compute.v`, `diagnostics/log_diagnostics.v`, every `ecs/` example, every `reflection/` example, every `state/` example, every `timing/` example.
 
