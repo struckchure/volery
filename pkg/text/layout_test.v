@@ -129,7 +129,8 @@ fn test_ideographs_break_between_characters_but_not_before_closing_punctuation()
 	text := '你好世界。'
 	mut p := shape_one(mut cx, text, tstyle('Noto Sans SC', 1000))
 	assert visual(p) == ['4=0+1000', '5=3+1000', '2=6+1000', '9=9+1000', '1=12+1000']
-	assert p.clusters.map(it.boundary) == [Boundary.none, .line, .line, .line, .none]
+	// Line opportunities only (word boundaries, Parley's `Boundary::Word`, are not tested here).
+	assert p.clusters.map(it.boundary in [.line, .mandatory]) == [false, true, true, true, false]
 	p.break_lines(3500)
 	assert p.lines.len == 2
 	assert p.lines.map('${it.text_start}..${it.text_end}') == ['0..9', '9..15']

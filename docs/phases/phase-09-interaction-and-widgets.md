@@ -35,8 +35,8 @@ Phases 6, 7 (mesh picking, transform gizmo), 8 (UI, text), 5 (input, IME, SDL cl
 
 - [x] **T1 — picking core and backends** (mesh, sprite, UI); `picking/simple_picking`, `mesh_picking`, `sprite_picking`.
 - [x] **T2 — input focus and navigation**; `ui/navigation/directional_navigation`, `ui/widgets/tab_navigation`.
-- [ ] **T3 — headless widgets**; `ui/widgets/standard_widgets`.
-- [ ] **T4 — EditableText.**
+- [x] **T3 — headless widgets**; `ui/widgets/standard_widgets`.
+- [x] **T4 — EditableText.**
 - [ ] **T5 — feathers**; `feathers_gallery`, `feathers_counter`, `feathers_number_input`.
 - [x] **T6 — clipboard, a11y labels.**
 - [ ] **T7 — infinite grid, transform gizmo**; `gizmos/transform_gizmo`.

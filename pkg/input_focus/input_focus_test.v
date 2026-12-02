@@ -316,3 +316,34 @@ fn test_click_to_focus() {
 	assert (w.get_resource[InputFocus]() or { panic('none') }).get()? == e
 	assert !(w.get_resource[InputFocusVisible]() or { panic('none') }).visible
 }
+
+// Tab through the full plugins: the window's observer moves the focus (and
+// must not conflict with its commands, as an exclusive world access would).
+fn test_tab_key_moves_the_focus() {
+	mut a := app.App.new()
+	a.add_plugins(input.InputPlugin{})
+	a.add_plugins(InputFocusPlugin{})
+	a.add_plugins(InputDispatchPlugin{})
+	a.add_plugins(TabNavigationPlugin{})
+	mut w := a.world_mut()
+	win := w.spawn(window.Window{})
+	w.insert(win, window.PrimaryWindow{}) or { panic(err) }
+	g := w.spawn(tab_group(0))
+	e1 := w.spawn(TabIndex{0})
+	e2 := w.spawn(TabIndex{1})
+	w.entity(g).add_children([e1, e2])
+	a.update()
+	tab := input.KeyboardInput{
+		key_code: .tab
+		state:    .pressed
+		window:   win
+	}
+	for want in [e1, e2, e1] {
+		w = a.world_mut()
+		w.write_message(tab)
+		a.update()
+		w = a.world_mut()
+		assert is_focused(w, want)
+		assert (w.get_resource[InputFocusVisible]() or { panic('none') }).visible
+	}
+}

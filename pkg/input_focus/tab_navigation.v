@@ -298,9 +298,9 @@ fn (mut s SetupTabNavigation) run() ! {
 // `handle_tab_navigation`). It reads the world for navigation and changes the
 // focus through commands, applied when the event finishes.
 pub struct HandleTabNavigation {
+	world ecs.WorldAccess // read-only: with `mut:` it would be exclusive and conflict with Commands
 mut:
 	ev       ecs.On[FocusedInput[input.KeyboardInput]]
-	world    ecs.WorldAccess
 	commands ecs.Commands
 }
 

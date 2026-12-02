@@ -48,4 +48,19 @@ fn add_ui_systems(mut a app.App) {
 	a.add_systems(app.post_update, ecs.system(TextSystem{}).in_set(uset(.post_layout)))
 	a.add_systems(app.post_update, ecs.system(UpdateClippingSystem{}).in_set(uset(.post_layout)))
 	a.add_systems(app.post_update, ecs.system(UiStackSystem{}).in_set(uset(.stack)))
+	add_editable_text_systems(mut a)
+}
+
+// add_editable_text_systems schedules the `EditableText` layout systems around
+// `text.EditableTextSystems` (Bevy's `build_text_interop`).
+fn add_editable_text_systems(mut a app.App) {
+	edits := ecs.set(text.EditableTextSystems.apply)
+	a.configure_sets(app.post_update, edits.after(uset(.layout)).before(uset(.post_layout)))
+	a.add_systems(app.post_update, ecs.system(UpdateEditableTextContentSize{}).in_set(uset(.content))
+		.after(ecs.system_set[text.LoadFontAssetsIntoFontCollection]()).before(edits))
+	a.add_systems(app.post_update, ecs.system(UpdateEditableTextStyles{}).in_set(uset(.content))
+		.after(ecs.system_set[UpdateEditableTextContentSize]()).before(edits))
+	a.add_systems(app.post_update, ecs.system(SyncEditableTextViewports{}).after(uset(.layout))
+		.before(edits))
+	a.add_systems(app.post_update, ecs.system(UpdateEditableTextLayout{}).in_set(uset(.post_layout)))
 }

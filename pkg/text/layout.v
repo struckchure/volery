@@ -167,9 +167,12 @@ pub:
 	advance     f32
 }
 
-// Boundary is the break opportunity before a cluster.
+// Boundary is the break opportunity before a cluster (Parley's
+// `Boundary`): the start of a word (UAX #29), a line break opportunity or a
+// mandatory line break; line boundaries take precedence over word ones.
 pub enum Boundary as u8 {
 	none
+	word
 	line
 	mandatory
 }
@@ -377,8 +380,12 @@ fn analyze(text string, ranges []StyleRange, n_styles int, linebreak LineBreak, 
 		}
 	}
 	lb := unibreak.line_breaks(text, '')
+	wb := unibreak.word_breaks(text, '')
 	for i in 0 .. text.len {
 		mut b := Boundary.none
+		if text[i] & 0xc0 != 0x80 && (i == 0 || wb[i - 1] == unibreak.break_yes) {
+			b = .word
+		}
 		if i > 0 && text[i] & 0xc0 != 0x80 {
 			v := lb[i - 1]
 			if v == unibreak.line_must {

@@ -5,7 +5,7 @@ import volery.pkg.ecs
 
 // Tests ported from Bevy 0.20 `bevy_ui/src/stack.rs`.
 
-struct Label {
+struct StackLabel {
 	name string
 }
 
@@ -20,7 +20,7 @@ fn stack_app() &app.App {
 
 fn spawn_label(mut w ecs.World, name string, global_z ?int, z ?int, parent ?ecs.Entity) ecs.Entity {
 	e := w.spawn(Node{})
-	w.insert(e, Label{name}) or { panic(err) }
+	w.insert(e, StackLabel{name}) or { panic(err) }
 	if g := global_z {
 		w.insert(e, GlobalZIndex{g}) or { panic(err) }
 	}
@@ -34,7 +34,7 @@ fn spawn_label(mut w ecs.World, name string, global_z ?int, z ?int, parent ?ecs.
 }
 
 fn labels(mut w ecs.World, entities []ecs.Entity) []string {
-	return entities.map((w.get[Label](it) or { panic('no label') }).name)
+	return entities.map((w.get[StackLabel](it) or { panic('no label') }).name)
 }
 
 fn test_ui_stack_system() {

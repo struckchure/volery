@@ -56,10 +56,12 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   (generic events' attributes are invisible to V). Tests: `pkg/input_focus`
   9 + 11, `pkg/ui/widget_text_test.v` 6, `pkg/ui_widgets` 5. Both examples
   pass `v -check`.
-- [ ] **T9f — headless widgets** (`pkg/ui_widgets`): button, checkbox, radio group,
+- [x] **T9f — headless widgets** (`pkg/ui_widgets`): button, checkbox, radio group,
   slider, scrollbar, menu, tabs; `ui/widgets/standard_widgets` (screenshot). (spec T3)
-- [ ] **T9g — `EditableText`**: caret, selection, editing keys, IME, clipboard
+  Done 2026-12-02 (agent, reviewed): all eleven headless widgets (checkbox, radio, slider, scrollbar, scroll area, popover, menu, tabs, list, dialog, modal) and `ui/standard_widgets`; Bevy's tests ported where they exist, 53 widget tests; differences in `pkg/ui_widgets/README.md`. Fixed with it: `HandleTabNavigation` took exclusive world access next to `Commands` (B0002 on any key reaching the window); new App-level Tab test. Open: scrollbar thumbs (no `ui.Node`) are not drawn or picked: `pkg/ui` walks `Node`, Bevy walks `ComputedNode`.
+- [x] **T9g — `EditableText`**: caret, selection, editing keys, IME, clipboard
   copy/paste. (spec T4)
+  Done 2026-12-02 (agent, reviewed): Parley's `PlainEditor`, cursor and selection on Volery's layout, Bevy's `EditableText`, `TextEdit`, viewport scrolling (`pkg/text`, README), UI layout of editable text with caret, selection and preedit drawing (`pkg/ui/text_input_layout.v`, `pkg/ui_render/quads/editable_text.v`), and the `TextInput` widget. Tests: `pkg/text` 9 files (editor 12, scroll 25, editing 11), `text_input_layout` 1, `editable_text` quads, `text_input` 9.
 - [x] **T9h — clipboard** (`pkg/clipboard`, SDL3 text and image). (spec T6)
   Done 2026-12-02: `pkg/clipboard` on SDL3 (allowlist: `clipboard` may import
   `volery.internal.sdl3`), clipboard data by MIME type in `internal/sdl3`;

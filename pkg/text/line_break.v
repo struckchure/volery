@@ -146,6 +146,8 @@ pub fn (mut p ShapedParagraph) break_lines(max_advance ?f32) {
 }
 
 fn (mut p ShapedParagraph) break_next(mut b Breaker, layout_max f32) {
+	// Parley's hack: an empty layout ignores the width when breaking; the
+	// lines still report the layout width (`inline_max_coord`).
 	max_advance := if p.text_len == 0 && p.boxes.len == 0 {
 		max_advance_unbounded
 	} else {
@@ -169,7 +171,7 @@ fn (mut p ShapedParagraph) break_next(mut b Breaker, layout_max f32) {
 					} else {
 						BreakReason.regular
 					}
-					p.start_new_line(mut b, reason, max_advance)
+					p.start_new_line(mut b, reason, layout_max)
 					return
 				}
 			}
@@ -187,7 +189,7 @@ fn (mut p ShapedParagraph) break_next(mut b Breaker, layout_max f32) {
 						}
 					} else if is_newline {
 						b.append_cluster(b.line.x, line_height)
-						p.start_new_line(mut b, .explicit, max_advance)
+						p.start_new_line(mut b, .explicit, layout_max)
 						return
 					} else if overflow_anywhere && wrap && b.line.x != 0 {
 						b.mark_emergency()
@@ -200,15 +202,15 @@ fn (mut p ShapedParagraph) break_next(mut b Breaker, layout_max f32) {
 						}
 					} else if is_space && wrap {
 						b.append_cluster(next_x, line_height)
-						p.start_new_line(mut b, .regular, max_advance)
+						p.start_new_line(mut b, .regular, layout_max)
 						return
 					} else if prev := b.prev {
 						b.reset_to(prev)
-						p.start_new_line(mut b, .regular, max_advance)
+						p.start_new_line(mut b, .regular, layout_max)
 						return
 					} else if em := b.emergency {
 						b.reset_to(em)
-						p.start_new_line(mut b, .emergency, max_advance)
+						p.start_new_line(mut b, .emergency, layout_max)
 						return
 					} else {
 						b.append_cluster(next_x, line_height)
@@ -223,7 +225,7 @@ fn (mut p ShapedParagraph) break_next(mut b Breaker, layout_max f32) {
 		b.line.items_end = 1
 	}
 	b.done = true
-	p.start_new_line(mut b, .none, max_advance)
+	p.start_new_line(mut b, .none, layout_max)
 }
 
 fn (mut b Breaker) append_cluster(next_x f32, h f32) {

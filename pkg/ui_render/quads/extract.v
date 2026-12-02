@@ -399,6 +399,8 @@ fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, ima
 	if _ := w.get_by_id(e, ids.text) {
 		extract_text(w, e, computed, transform, cam, z, clip, images, mut out)
 	}
+	// Editable text (glyphs, selection, caret, preedit underline)
+	extract_editable_text(w, e, computed, transform, cam, z, clip, images, mut out)
 }
 
 // debug_color is a stable hue per entity (Bevy's debug overlay colours by entity).
