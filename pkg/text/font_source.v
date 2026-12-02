@@ -207,6 +207,10 @@ pub fn parse_css_families(source string) []FamilyName {
 	return out
 }
 
+// component_reference marks FontSource as an `ecs.ComponentReference` (the
+// interface only declares this never-called marker; see its doc).
+pub fn (_ FontSource) component_reference() {}
+
 // component_claim claims every font handle in the source, so a `TextFont`
 // keeps its fonts loaded (the ECS visitor does not look inside sum types).
 pub fn (s FontSource) component_claim(mut world ecs.DeferredWorld) ?ecs.ComponentClaim {

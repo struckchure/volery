@@ -1,6 +1,7 @@
 module text
 
 import volery.pkg.asset
+import volery.pkg.ecs
 import volery.pkg.math
 
 // Ported from bevy_text text.rs tests.
@@ -97,4 +98,17 @@ fn test_tags_round_trip() {
 	assert tag_string(feature_tabular_figures) == 'tnum'
 	f := FontFeatures{}.enable(feature_small_caps).set(feature_swash, 2)
 	assert f.features == [FontFeature{feature_small_caps, 1}, FontFeature{feature_swash, 2}]
+}
+
+fn is_component_reference[T]() bool {
+	$if T is ecs.ComponentReference {
+		return true
+	}
+	return false
+}
+
+// FontSource keeps its fonts loaded only while the ECS sees it as a component
+// reference, which needs the marker method (a missing marker compiles).
+fn test_font_source_is_a_component_reference() {
+	assert is_component_reference[FontSource]()
 }
