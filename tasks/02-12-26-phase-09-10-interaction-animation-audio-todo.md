@@ -34,7 +34,12 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   `Button` + `Activate`, `HoverMap` for scrolling); each passes `v -check`
   (about 1.4 GB), not built or run. Tests: `pkg/ui` 31 of 31,
   `pkg/ui_render` 1 of 1, `pkg/ui_widgets` 4 of 4.
-- [ ] **T9c — sprite backend**; `picking/simple_picking`, `picking/sprite_picking`.
+- [x] **T9c — sprite backend**; `picking/simple_picking`, `picking/sprite_picking`.
+  Done 2026-12-02: `pkg/sprite/picking_backend.v` (`SpritePickingPlugin`),
+  `image.Image.pixel_alpha`; 7 of 7 tests (Bevy's five
+  `compute_pixel_space_point` tests, blocking and depth, alpha threshold).
+  `picking/sprite_picking` written (generated images), `v -check` only.
+  `simple_picking` needs mesh picking: moved to T9d.
 - [ ] **T9d — mesh backend** (ray cast with bounding-box pre-pass, `MeshPickingPlugin`);
   `picking/mesh_picking` (screenshot).
 - [ ] **T9e — input focus.** `InputFocus`, `InputFocusVisible`, focus gained/lost,

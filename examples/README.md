@@ -209,6 +209,12 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 |---|---|---|
 | [`render_primitives.v`](math/render_primitives.v) | After Bevy's math/render_primitives (2D): ten 2D primitives as meshes with `ColorMaterial`; checks each one's colour. The 3D ones are in `3d/3d_shapes.v`. | window |
 
+### `picking/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`sprite_picking.v`](picking/sprite_picking.v) | Bevy's picking/sprite_picking: sprites with every anchor and an animated atlas sprite, recoloured by pointer over, out, press and release; hits only opaque texels. Generated images replace Bevy's bird and character. | window, interactive |
+
 ### `reflection/`
 
 | Example | What it does | Runs as |

@@ -284,3 +284,23 @@ pub fn (mut l TextureAtlasLayout) add_texture(rect [4]u32) int {
 pub fn (l &TextureAtlasLayout) len() int {
 	return l.textures.len
 }
+
+// pixel_alpha returns the alpha at (x, y), 1 for formats without alpha (the
+// alpha of Bevy's `get_color_at`). It fails outside the image.
+pub fn (img &Image) pixel_alpha(x u32, y u32) !f32 {
+	if x >= img.width || y >= img.height {
+		return error('OutOfBounds')
+	}
+	i := int(y * img.width + x)
+	return match img.format {
+		.rgba8_unorm_srgb, .rgba8_unorm {
+			f32(img.data[i * 4 + 3]) / 255
+		}
+		.rgba32_float {
+			unsafe { *(&f32(&img.data[i * 16 + 12])) }
+		}
+		.r8_unorm {
+			f32(1)
+		}
+	}
+}

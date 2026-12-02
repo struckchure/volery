@@ -27,6 +27,16 @@ Examples are not test cases. `tools/check.vsh` only *builds* the examples relate
 |---|---|---|
 | `2d/text2d.v` | Before the memory cuts its build hit the 10 GB limit (it reached 10.7 GB). Commit `097d412` reports 4.7 GB since, but that has not been checked on this tree, and the example has never run, so it has no reference. `pkg/sprite_render/text2d_test.v` covers the systems. `tools/check.vsh` still skips its build (`build_skipped`). | One build and run to confirm, then drop it from `build_skipped` and add a Metal reference (Phase 8 T8e-shot). Deferred: no compute on examples for now. |
 
+## Type-checked only (Phase 9 and 10)
+
+Phase 9 and 10 examples are written to follow Bevy and checked with `v -check`
+(parser and checker, about 1.5 GB), not built or run, unless the plan lists them
+for a screenshot. Behaviour is tested in the packages.
+
+| Example | Notes |
+|---|---|
+| `picking/sprite_picking.v` | Needs a real pointer. `pkg/sprite/picking_backend_test.v` covers the backend. |
+
 ## Screenshot
 
 | Example | Build memory | Notes |
