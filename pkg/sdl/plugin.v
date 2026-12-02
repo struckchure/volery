@@ -88,6 +88,9 @@ mut:
 	video    bool
 	surfaces bool
 	shift    bool
+	// custom_cursors caches custom cursor images by their parameters (Bevy's
+	// `WinitCustomCursorCache`).
+	custom_cursors map[string]&sdl3.Cursor
 }
 
 struct WindowItem {
@@ -274,6 +277,8 @@ fn (mut s SdlState) sync_windows(mut w ecs.World) {
 			icon := *unsafe { &window.CursorIcon(ip) }
 			if icon is window.SystemCursorIcon {
 				nw.sync_icon(icon)
+			} else if icon is window.CustomCursorImage {
+				nw.sync_custom_icon(w, mut s.custom_cursors, &icon)
 			}
 		}
 		if !nw.closing {

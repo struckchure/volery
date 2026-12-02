@@ -171,6 +171,9 @@ fn C.SDL_HideCursor() bool
 fn C.SDL_CreateSystemCursor(id i32) &C.SDL_Cursor
 fn C.SDL_SetCursor(cursor &C.SDL_Cursor) bool
 fn C.SDL_DestroyCursor(cursor &C.SDL_Cursor)
+fn C.SDL_CreateSurfaceFrom(width i32, height i32, format u32, pixels voidptr, pitch i32) voidptr
+fn C.SDL_DestroySurface(surface voidptr)
+fn C.SDL_CreateColorCursor(surface voidptr, hot_x i32, hot_y i32) &C.SDL_Cursor
 fn C.SDL_StartTextInput(window &C.SDL_Window) bool
 fn C.SDL_StopTextInput(window &C.SDL_Window) bool
 fn C.SDL_GetModState() u16
@@ -290,6 +293,20 @@ pub fn create_system_cursor(id int) &Cursor {
 // set_cursor makes a cursor active.
 pub fn set_cursor(cursor &Cursor) bool {
 	return C.SDL_SetCursor(cursor)
+}
+
+// create_color_cursor creates a cursor from RGBA8 pixels (`width` x
+// `height`, rows top to bottom) with its hotspot; nil on failure.
+pub fn create_color_cursor(width int, height int, rgba []u8, hot_x int, hot_y int) &Cursor {
+	surface := C.SDL_CreateSurfaceFrom(i32(width), i32(height), u32(C.SDL_PIXELFORMAT_RGBA32),
+		rgba.data, i32(width * 4))
+	if surface == unsafe { nil } {
+		return unsafe { nil }
+	}
+	defer {
+		C.SDL_DestroySurface(surface)
+	}
+	return C.SDL_CreateColorCursor(surface, i32(hot_x), i32(hot_y))
 }
 
 // destroy_cursor frees a cursor.

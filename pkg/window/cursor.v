@@ -1,5 +1,9 @@
 module window
 
+import volery.pkg.asset
+import volery.pkg.image
+import volery.pkg.math
+
 // CursorGrabMode is how the cursor is held to a window (Bevy's
 // `CursorGrabMode`).
 pub enum CursorGrabMode {
@@ -56,16 +60,19 @@ pub enum SystemCursorIcon {
 	zoom_out
 }
 
-// CustomCursorImage is a cursor from RGBA8 pixels (Bevy's
-// `CustomCursor::Image`, with pixels instead of an image handle so the
-// window module does not depend on assets).
+// CustomCursorImage is a cursor made from an image asset (Bevy's
+// `CustomCursorImage`): the whole image, an atlas cell or `rect` of it,
+// optionally flipped, with the hotspot in that section's pixels. The window
+// backend resolves it once the image is loaded (Bevy's `bevy_winit` does).
 pub struct CustomCursorImage {
-pub:
-	width     u32
-	height    u32
-	rgba      []u8
-	hotspot_x u32
-	hotspot_y u32
+pub mut:
+	handle        asset.Handle[image.Image]
+	texture_atlas ?image.TextureAtlas
+	flip_x        bool
+	flip_y        bool
+	rect          ?math.URect
+	hotspot_x     u16
+	hotspot_y     u16
 }
 
 // CursorIcon is a window's cursor (Bevy's `CursorIcon` component): a

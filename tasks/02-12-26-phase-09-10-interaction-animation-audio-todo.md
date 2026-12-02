@@ -74,6 +74,11 @@ Tick each task here, in the plan and in the phase spec in the same commit.
 - [ ] **T9k — infinite grid and transform gizmo**; `gizmos/transform_gizmo`. (spec T7)
 - [ ] **T9l — moved examples**: `testbed/ui` subset (Text, Grid, Borders, BoxShadow,
   Overflow, EditableText), `window/window_resizing`, `window/custom_cursor_image`. (spec T8)
+  2026-12-02: `window/window_resizing` and `window/custom_cursor_image` written
+  (`v -check`); custom cursor images now work as in Bevy:
+  `window.CustomCursorImage` takes an image handle, atlas, flips, rect and
+  hotspot, `image.TextureAtlas` exists (Bevy's place), and `pkg/sdl` cuts,
+  flips and caches the cursor (`custom_cursor.v`, 4 tests). `testbed/ui` open.
 - [ ] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
   `examples/EXAMPLES.md`, roadmap Phase 9 "done", non-macOS todo appended.
 

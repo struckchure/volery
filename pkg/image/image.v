@@ -304,3 +304,22 @@ pub fn (img &Image) pixel_alpha(x u32, y u32) !f32 {
 		}
 	}
 }
+
+// TextureAtlas selects one cell of an atlas layout (Bevy's `TextureAtlas`,
+// which lives in `bevy_image`; `volery.pkg.sprite` still has its own).
+pub struct TextureAtlas {
+pub mut:
+	layout asset.Handle[TextureAtlasLayout]
+	index  int
+}
+
+// texture_rect returns the cell's rectangle in pixels, or none for a missing
+// layout or index (Bevy's `TextureAtlas::texture_rect`).
+pub fn (t TextureAtlas) texture_rect(layouts &asset.Assets[TextureAtlasLayout]) ?math.URect {
+	l := layouts.get_handle(t.layout)?
+	if t.index < 0 || t.index >= l.textures.len {
+		return none
+	}
+	r := l.textures[t.index]
+	return math.URect{math.UVec2{r[0], r[1]}, math.UVec2{r[2], r[3]}}
+}

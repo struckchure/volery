@@ -38,6 +38,7 @@ for a screenshot. Behaviour is tested in the packages.
 | `picking/sprite_picking.v` | Needs a real pointer. `pkg/sprite/picking_backend_test.v` covers the backend. |
 | `picking/simple_picking.v` | Needs a real pointer. `pkg/picking` and `pkg/ui` tests cover the backends. |
 | `ui/tab_navigation.v`, `ui/directional_navigation.v` | Need a keyboard and pointer. `pkg/input_focus` and `pkg/ui` tests cover navigation. |
+| `window/window_resizing.v`, `window/custom_cursor_image.v` | Need a keyboard. `pkg/sdl/custom_cursor_test.v` covers the cursor image processing. |
 | `picking/mesh_picking.v` | Screenshot planned at the end of Phase 9 (T9m). `pkg/picking/mesh_picking_test.v` covers the ray cast. |
 
 ## Screenshot
