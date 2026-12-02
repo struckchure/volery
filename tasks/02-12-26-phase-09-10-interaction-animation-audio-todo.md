@@ -23,8 +23,17 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   `EventTraversal`. `$VP -nocache test pkg/picking`: 17 + 1 tests passed (peak
   1.3 GB); `pkg/ecs/observer_test.v` passed. `PointerEnter` bubbles as Bevy's
   code does; Bevy's own `enter_leave_events` counts assume it does not (README).
-- [ ] **T9b — UI backend.** Replaces the hit test in `pkg/ui/interaction.v`;
+- [x] **T9b — UI backend.** Replaces the hit test in `pkg/ui/interaction.v`;
   `Hovered`/`Pressed` driven by picking; clipping and stack order respected.
+  Done 2026-12-02: `pkg/ui/picking_backend.v` (`UiPickingPlugin`, added by
+  `UiPlugin` as Bevy does; text spans picked), `ComputedNode.contains_point`
+  with rounded corners, `interaction_states.v` (Bevy's states; `Hovered` now
+  `picking.Hovered`). `Pressed` is set by the headless `Button`, so
+  `pkg/ui_widgets` started here with `ButtonPlugin` (part of T9f).
+  `ui/button`, `gradients`, `overflow` and `scroll` follow Bevy 0.20 (picking,
+  `Button` + `Activate`, `HoverMap` for scrolling); each passes `v -check`
+  (about 1.4 GB), not built or run. Tests: `pkg/ui` 31 of 31,
+  `pkg/ui_render` 1 of 1, `pkg/ui_widgets` 4 of 4.
 - [ ] **T9c — sprite backend**; `picking/simple_picking`, `picking/sprite_picking`.
 - [ ] **T9d — mesh backend** (ray cast with bounding-box pre-pass, `MeshPickingPlugin`);
   `picking/mesh_picking` (screenshot).

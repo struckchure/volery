@@ -14,6 +14,7 @@ import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.image
 import volery.pkg.input
+import volery.pkg.picking
 import volery.pkg.math
 import volery.pkg.render
 import volery.pkg.sdl
@@ -36,12 +37,12 @@ fn main() {
 		.add_plugins(render.RenderPlugin{})
 	a.add_plugins(text.TextPlugin{})
 		.add_plugins(ui.UiPlugin{})
+		.add_plugins(picking.DefaultPickingPlugins{})
 		.add_plugins(ui_render.UiRenderPlugin{})
 	a.add_plugins(sdl.SdlPlugin{})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 	a.add_systems(app.startup, ecs.system(Setup{}))
 		.add_systems(app.update, ecs.system(SendScroll{}))
-		.add_systems(app.update, ecs.system(RemoveClicked{}))
 		.run()
 }
 
@@ -86,8 +87,9 @@ fn (mut s Setup) run() ! {
 				min_width:     ui.px(200)
 				align_content: .center
 			})
-			.insert(ui.Hovered{})
+			.insert(picking.Hovered{})
 			.insert(HorizontalItem{})
+			.observe(ecs.observer(RemoveOnPress{}))
 	}
 	lists := s.commands.spawn(ui.Node{
 		width:           ui.percent(100)
@@ -234,7 +236,7 @@ fn (mut s Setup) nested(parent ecs.Entity) {
 	}
 }
 
-// SendScroll applies the mouse wheel to the hovered scroll containers, innermost
+// SendScroll applies the mouse wheel to the entities picking hovers, innermost
 // first (Bevy's `send_scroll_events` and `on_scroll_handler`).
 struct SendScroll {
 mut:
@@ -256,14 +258,21 @@ fn (mut s SendScroll) run() ! {
 			delta = math.Vec2{delta.y, delta.x}
 		}
 	}
-	stack := (w.get_resource[ui.UiStack]() or { return }).uinodes.clone()
-	pid := w.component_id[window.PrimaryWindow]() or { return }
-	mut cursor := ?math.Vec2(none)
-	for e in w.entities_with_id(pid) {
-		win := w.get[window.Window](e) or { continue }
-		cursor = win.physical_cursor_position()
+	hover := w.get_resource[picking.HoverMap]() or { return }
+	mut starts := []ecs.Entity{}
+	for _, ph in hover.map {
+		starts << ph.entities()
 	}
-	mut cur := ui.ui_hit_test(w, stack, cursor or { return }) or { return }
+	for start in starts {
+		scroll_from(mut w, start, delta)
+	}
+}
+
+// scroll_from scrolls `start` and its ancestors until the delta is used up (the
+// propagation of Bevy's `Scroll` event).
+fn scroll_from(mut w ecs.World, start ecs.Entity, d math.Vec2) {
+	mut delta := d
+	mut cur := start
 	for {
 		if node := w.get[ui.Node](cur) {
 			if computed := w.get[ui.ComputedNode](cur) {
@@ -295,20 +304,16 @@ fn (mut s SendScroll) run() ! {
 	}
 }
 
-struct ClickedItem {
-	e     ecs.Entity
-	added ecs.Added[ui.Pressed]
-	_     ecs.With[HorizontalItem]
-}
-
-struct RemoveClicked {
+// RemoveOnPress despawns an item when it is pressed with the primary button
+// (Bevy's `.observe(|press: On<PointerPress>, …|)`).
+struct RemoveOnPress {
 mut:
+	ev       ecs.On[picking.PointerPress]
 	commands ecs.Commands
-	q        ecs.Query[ClickedItem]
 }
 
-fn (mut s RemoveClicked) run() ! {
-	for item in s.q.iter() {
-		s.commands.entity(item.e).despawn()
+fn (mut o RemoveOnPress) run() ! {
+	if o.ev.event().button == .primary {
+		o.commands.entity(o.ev.entity()).despawn()
 	}
 }

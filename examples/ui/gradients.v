@@ -13,12 +13,14 @@ import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.image
 import volery.pkg.input
+import volery.pkg.picking
 import volery.pkg.render
 import volery.pkg.sdl
 import volery.pkg.text
 import volery.pkg.time as vtime
 import volery.pkg.ui
 import volery.pkg.ui_render
+import volery.pkg.ui_widgets
 import volery.pkg.window
 
 const color_spaces = [ui.InterpolationColorSpace.oklaba, .linear_rgba]
@@ -35,14 +37,16 @@ fn main() {
 		.add_plugins(render.RenderPlugin{})
 	a.add_plugins(text.TextPlugin{})
 		.add_plugins(ui.UiPlugin{})
+		.add_plugins(picking.DefaultPickingPlugins{})
+		.add_plugins(ui_widgets.UiWidgetsPlugins{})
 		.add_plugins(ui_render.UiRenderPlugin{})
 	a.add_plugins(sdl.SdlPlugin{})
 		.add_plugins(ci_testing.CiTestingPlugin{})
 	a.init_resource[AppSettings]()
+	a.add_observer(ecs.observer(ChangeSpace{}))
 	a.add_systems(app.startup, ecs.system(Setup{}))
 		.add_systems(app.update, ecs.system(Animate{}))
 		.add_systems(app.update, ecs.system(ButtonStyle{}))
-		.add_systems(app.update, ecs.system(ChangeSpace{}))
 		.run()
 }
 
@@ -204,7 +208,8 @@ fn (mut s Setup) button(parent ecs.Entity, caption string) ecs.Entity {
 		align_items:     .center
 		border_radius:   ui.border_radius_all(ui.val_max)
 	})
-		.insert(ui.Hovered{})
+		.insert(ui_widgets.Button{})
+		.insert(picking.Hovered{})
 		.insert(ui.border_color_all(color.color_white))
 		.insert(ui.BackgroundColor{color.color_black})
 		.insert(ecs.ChildOf{parent})
@@ -241,7 +246,7 @@ fn (mut s Animate) run() ! {
 }
 
 struct StyleItem {
-	hovered ecs.Ref[ui.Hovered]
+	hovered ecs.Ref[picking.Hovered]
 	border  ecs.Mut[ui.BorderColor]
 }
 
@@ -264,10 +269,10 @@ fn (mut s ButtonStyle) run() ! {
 	}
 }
 
-struct PressedItem {
+struct ButtonKind {
 	prev ecs.Has[PreviousButton]
 	next ecs.Has[NextButton]
-	_    ecs.Added[ui.Pressed]
+	_    ecs.With[ui_widgets.Button]
 }
 
 struct SpaceLabelItem {
@@ -279,18 +284,20 @@ struct GradientItem {
 	g ecs.Mut[ui.BackgroundGradient]
 }
 
-// ChangeSpace switches the colour space when a button is pressed.
+// ChangeSpace switches the colour space when a button is activated (Bevy's
+// `on_activate_change_space`).
 struct ChangeSpace {
 mut:
+	ev        ecs.On[ui_widgets.Activate]
 	settings  ecs.ResMut[AppSettings]
-	pressed   ecs.Query[PressedItem]
+	buttons   ecs.Query[ButtonKind]
 	captions  ecs.Query[SpaceLabelItem]
 	gradients ecs.Query[GradientItem]
 }
 
 fn (mut s ChangeSpace) run() ! {
 	mut step := 0
-	for p in s.pressed.iter() {
+	if p := s.buttons.get(s.ev.entity()) {
 		if p.prev.value != p.next.value {
 			step = if p.next.value { 1 } else { -1 }
 		}

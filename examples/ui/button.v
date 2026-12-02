@@ -1,6 +1,6 @@
 // button (Bevy's `examples/ui/widgets/button.rs`): a button restyled from its
-// `Hovered` and `Pressed` state. Bevy's headless `Button` widget is a marker here;
-// `ui.UiHitTestSystem` maintains `Hovered` and `Pressed`.
+// `Hovered` and `Pressed` state. The headless `ui_widgets.Button` keeps `Pressed`
+// while the button is held; picking's UI backend keeps `Hovered`.
 import volery
 import volery.pkg.app
 import volery.pkg.asset
@@ -11,11 +11,13 @@ import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.image
 import volery.pkg.input
+import volery.pkg.picking
 import volery.pkg.render
 import volery.pkg.sdl
 import volery.pkg.text
 import volery.pkg.ui
 import volery.pkg.ui_render
+import volery.pkg.ui_widgets
 import volery.pkg.window
 
 const normal_button = color.srgb(0.15, 0.15, 0.15)
@@ -33,6 +35,8 @@ fn main() {
 		.add_plugins(render.RenderPlugin{})
 	a.add_plugins(text.TextPlugin{})
 		.add_plugins(ui.UiPlugin{})
+		.add_plugins(picking.DefaultPickingPlugins{})
+		.add_plugins(ui_widgets.UiWidgetsPlugins{})
 		.add_plugins(ui_render.UiRenderPlugin{})
 	a.add_plugins(sdl.SdlPlugin{})
 		.add_plugins(ci_testing.CiTestingPlugin{})
@@ -40,9 +44,6 @@ fn main() {
 		.add_systems(app.update, ecs.system(UpdateButtonAppearance{}))
 		.run()
 }
-
-// Button marks a button (Bevy's headless `ui_widgets::Button`).
-struct Button {}
 
 struct Setup {
 mut:
@@ -67,8 +68,8 @@ fn (mut s Setup) run() ! {
 		align_items:     .center
 		border_radius:   ui.border_radius_all(ui.val_max)
 	})
-		.insert(Button{})
-		.insert(ui.Hovered{})
+		.insert(ui_widgets.Button{})
+		.insert(picking.Hovered{})
 		.insert(ui.border_color_all(color.color_black))
 		.insert(ui.BackgroundColor{normal_button})
 		.insert(ecs.ChildOf{root})
@@ -84,12 +85,12 @@ fn (mut s Setup) run() ! {
 }
 
 struct ButtonItem {
-	hovered  ecs.Ref[ui.Hovered]
+	hovered  ecs.Ref[picking.Hovered]
 	pressed  ecs.Has[ui.Pressed]
 	bg       ecs.Mut[ui.BackgroundColor]
 	border   ecs.Mut[ui.BorderColor]
 	children ecs.Ref[ecs.Children]
-	_        ecs.With[Button]
+	_        ecs.With[ui_widgets.Button]
 }
 
 struct LabelItem {

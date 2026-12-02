@@ -36,7 +36,7 @@ Examples are not test cases. `tools/check.vsh` only *builds* the examples relate
 | `shader/animate_shader.v`, `fallback_image.v`, `shader_defs.v`, `shader_material.v` | under 10 GB | |
 | `shader_advanced/custom_phase_item.v`, `custom_shader_instancing.v`, `custom_vertex_attribute.v`, `specialized_mesh_pipeline.v` | under 10 GB | |
 | `window/clear_color.v`, `window/window_settings.v` | under 10 GB | Also **ran** with scripted input. |
-| `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/ui` tests cover the hit test). `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
+| `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/picking`, `pkg/ui` and `pkg/ui_widgets` tests cover picking, the UI backend and the button). Since Phase 9 T9b `button`, `gradients`, `overflow` and `scroll` use picking and the headless `Button` as Bevy 0.20 does. `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
 | `ui/scroll.v` | 8.1 GB | The page is 20,000 px wide, as Chrome lays out the same CSS (`pkg/ui/layout/scroll_blowout_test.v`), so three of the four columns are off-screen. Scrolling needs a real mouse wheel. |
 | `ui/generic_font_families.v` | 6.4 GB | Uses installed fonts (system font discovery, macOS only); the reference depends on the fonts of the macOS version that made it. |
 

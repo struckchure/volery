@@ -4,7 +4,9 @@ import volery.pkg.app
 import volery.pkg.camera
 import volery.pkg.ecs
 import volery.pkg.math
+import volery.pkg.picking
 import volery.pkg.text
+import volery.pkg.window
 
 fn setup_text_test_app() &app.App {
 	mut a := app.App.new()
@@ -60,25 +62,91 @@ fn test_text_node_is_measured_wrapped_and_laid_out() ! {
 	assert !flags.needs_measure_fn && !flags.needs_recompute
 }
 
-fn test_hit_test_picks_the_topmost_node_and_sets_hovered() ! {
+// picking_test_app is the text test app with picking, a primary window entity
+// (the camera draws to it), and the mouse pointer at `at` on that window.
+fn picking_test_app(at math.Vec2) (&app.App, ecs.Entity) {
 	mut a := setup_text_test_app()
+	a.add_plugins(picking.PickingPlugin{})
+	a.add_plugins(picking.InteractionPlugin{})
+	mut w := a.world_mut()
+	win := w.spawn(window.PrimaryWindow{})
+	w.spawn(picking.PointerSpawn{picking.pointer_mouse, picking.pointer_location(picking.Location{
+		target:   picking.window_target(win)
+		position: at
+	})})
+	return a, win
+}
+
+fn test_ui_backend_picks_the_topmost_node() ! {
+	mut a, _ := picking_test_app(math.vec2(10, 10))
 	mut w := a.world_mut()
 	root := w.spawn(Node{
 		width:  px(200)
 		height: px(200)
 	})
-	w.insert(root, Hovered{})!
 	child := w.spawn(Node{
 		width:  px(50)
 		height: px(50)
 	})
-	w.insert(child, Hovered{})!
 	w.insert(child, ecs.ChildOf{root})!
 	a.update()
-	stack := w.get_resource[UiStack]() or { return error('no stack') }.uinodes.clone()
-	assert ui_hit_test(w, stack, math.vec2(10, 10))? == child
-	assert ui_hit_test(w, stack, math.vec2(100, 100))? == root
-	assert ui_hit_test(w, stack, math.vec2(300, 10)) == none
+	// The child blocks the root below it (no `Pickable`).
+	hits := ui_picking(w)
+	assert hits.len == 1
+	assert hits[0].picks.map(it.entity) == [child]
+	assert hits[0].order == 0.5
+	// With `Pickable` that does not block, the root is hit too, a little deeper.
+	w.insert(child, picking.Pickable{ should_block_lower: false })!
+	hits2 := ui_picking(w)
+	assert hits2[0].picks.map(it.entity) == [child, root]
+	assert hits2[0].picks[1].hit.depth > hits2[0].picks[0].hit.depth
+}
+
+fn test_ui_backend_drives_hovered() ! {
+	mut a, _ := picking_test_app(math.vec2(100, 100))
+	mut w := a.world_mut()
+	root := w.spawn(Node{
+		width:  px(200)
+		height: px(200)
+	})
+	w.insert(root, picking.Hovered{})!
+	child := w.spawn(Node{
+		width:  px(50)
+		height: px(50)
+	})
+	w.insert(child, picking.Hovered{})!
+	w.insert(child, ecs.ChildOf{root})!
+	a.update()
+	a.update()
+	assert (w.get[picking.Hovered](root) or { return error('none') }).get()
+	assert !(w.get[picking.Hovered](child) or { return error('none') }).get()
+	// Over the child: both are hovered (the root as an ancestor).
+	pm := w.get_resource[picking.PointerMap]() or { return error('no map') }
+	pe := pm.get_entity(picking.pointer_mouse) or { return error('no pointer') }
+	mut pl := w.get_mut[picking.PointerLocation](pe) or { return error('none') }
+	old := pl.get().location or { return error('none') }
+	pl.get_mut().location = picking.Location{
+		target:   old.target
+		position: math.vec2(10, 10)
+	}
+	a.update()
+	assert (w.get[picking.Hovered](root) or { return error('none') }).get()
+	assert (w.get[picking.Hovered](child) or { return error('none') }).get()
+}
+
+fn test_contains_point_respects_rounded_corners() {
+	n := ComputedNode{
+		size:          math.vec2(100, 100)
+		border_radius: ResolvedBorderRadius{
+			top_left: math.vec2(40, 40)
+		}
+	}
+	tf := UiGlobalTransform{}
+	assert n.contains_point(&tf, math.vec2(0, 0))
+	assert n.contains_point(&tf, math.vec2(45, -45)), 'square top-right corner'
+	assert !n.contains_point(&tf, math.vec2(-48, -48)), 'cut off by the rounded top-left corner'
+	assert n.contains_point(&tf, math.vec2(-20, -20))
+	assert !n.contains_point(&tf, math.vec2(60, 0))
 }
 
 fn test_changing_text_remeasures() ! {

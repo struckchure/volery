@@ -3,7 +3,6 @@ module ui
 import volery.pkg.app
 import volery.pkg.text
 import volery.pkg.ecs
-import volery.pkg.input
 import volery.pkg.transform
 
 // The UI plugin, ported from Bevy 0.20 `bevy_ui/src/lib.rs` (layout side; rendering
@@ -20,7 +19,7 @@ pub enum UiSystems {
 }
 
 // UiPlugin adds UI layout: target camera propagation, text measure and layout,
-// layout, stacking, clipping and the `Hovered` / `Pressed` hit test.
+// layout, stacking, clipping, and the UI picking backend (`UiPickingPlugin`).
 pub struct UiPlugin {}
 
 // build initialises the UI resources and schedules the UI systems.
@@ -30,6 +29,7 @@ pub fn (p UiPlugin) build(mut a app.App) {
 	a.init_resource[UiStack]()
 	a.init_resource[text.RemSize]()
 	add_ui_systems(mut a)
+	a.add_plugins(UiPickingPlugin{})
 }
 
 fn uset(s UiSystems) ecs.SystemSet {
@@ -46,6 +46,5 @@ fn add_ui_systems(mut a app.App) {
 		.after(ecs.system_set[text.DetectTextNeedsRerender]()))
 	a.add_systems(app.post_update, ecs.system(TextSystem{}).in_set(uset(.post_layout)))
 	a.add_systems(app.post_update, ecs.system(UpdateClippingSystem{}).in_set(uset(.post_layout)))
-	a.add_systems(app.pre_update, ecs.system(UiHitTestSystem{}).after(ecs.set(input.InputSystems{})))
 	a.add_systems(app.post_update, ecs.system(UiStackSystem{}).in_set(uset(.stack)))
 }
