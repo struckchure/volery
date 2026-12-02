@@ -85,12 +85,12 @@ The references are Metal output. D3D11 and GL are compared within a tolerance, i
 ## Checks and tests
 
 ```sh
-v run tools/check.vsh            # full gate: V pin, layout, shaders, imports, fmt, vet, examples, tests
+v run tools/check.vsh            # full gate: V pin, layout, shaders, imports, fmt, vet, related example builds, tests
 v -W test pkg/ecs                    # one module's tests
 v -W test pkg/render/phase_test.v    # one test file
 ```
 
-Run `tools/check.vsh` before every commit ([AGENTS.md](AGENTS.md)). It takes a while: it builds and runs every example and test.
+Run `tools/check.vsh` before every commit ([AGENTS.md](AGENTS.md)). It takes a while: it builds the examples related to your changes (not every one; examples are not run) and runs every test.
 
 ## Layout
 

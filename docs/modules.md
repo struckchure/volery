@@ -81,6 +81,11 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.internal.sdl3` | `sdl`, `audio` |
 | `volery.internal.wuffs` | `image` |
 | `volery.internal.stb_vorbis` | `audio` |
+| `volery.internal.freetype` | `text` |
+| `volery.internal.harfbuzz` | `text` |
+| `volery.internal.sheenbidi` | `text` |
+| `volery.internal.unibreak` | `text` |
+| `volery.internal.coretext` | `text` |
 | `volery.internal.glslang` | `shader` |
 | `volery.internal.spirv_cross` | `shader` |
 <!-- allowlist:end -->
@@ -109,6 +114,15 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 | `volery.pkg.settings` | settings groups in TOML |
 
 `ecs` imports `reflect` (the bridge in `ecs/reflect_bridge.v`). Example assets live in `assets/` at the repository root (Bevy's layout); `AssetPlugin` resolves `assets` against the working directory or `VOLERY_ASSET_ROOT`.
+
+## Phase 8 notes
+
+| Module | Holds |
+|---|---|
+| `volery.pkg.text` | Bevy `bevy_text`: `Font` assets and loader (embedded `FiraMono-subset.ttf` default), font collection and `FontSource` fallback, shaping (HarfBuzz, SheenBidi itemizing, libunibreak line breaking) into a pointer-free `ShapedParagraph` that `break_lines` / `align` re-run without reshaping, `FontAtlasSet` glyph atlases on `image.DynamicTextureAtlasBuilder`, `TextPipeline`, text components and change detection, opt-in system fonts (`TextPlugin.system_font_discovery`: installed families, generic defaults and per-character fallback through `volery.internal.coretext`, macOS only so far). `Text2d` is in `volery.pkg.sprite_render`, UI `Text` in `volery.pkg.ui` |
+| `volery.pkg.ui` | Bevy `bevy_ui` layout side: `Node`, `Val`, `ComputedNode`, `UiSurface` (implicit viewport grid per root), `UiLayoutSystem`, target camera propagation, `UiStack` / `ZIndex` / `GlobalZIndex`, clipping (`CalculatedClip`, rotated clip rects), `UiTransform`, ghost nodes, `FixedNode`, `ContentSize` / `NodeMeasure`, UI `Text` (measure and layout), `Hovered` / `Pressed` with a minimal hit test. The UI systems are exclusive systems working through component ids. `EmSize` lives here; `RemSize` is `volery.pkg.text`'s, as in Bevy |
+| `volery.pkg.ui_render` | Bevy `bevy_ui_render`: `UiRenderPlugin` (ui pipeline, per-view vertex/index upload in Queue, overlay view hook draw, one draw per batch; shader `shaders/ui_render/ui.glsl`). Extraction, CPU clipping (Sutherland–Hodgman, rotated clip rects) and batching are in `volery.pkg.ui_render.quads`, which does not import `render`, so its tests build without the renderer |
+| `volery.pkg.ui.layout` | Pure-V port of the Taffy 0.14 subset Bevy uses (flexbox, grid with numeric line placement, block with margin collapse, leaf measure, cache, rounding). A concrete node arena (`LayoutTree`, `TaffyTree[C]` for measure contexts) replaces Taffy's tree traits. Verified against Taffy's XML fixtures (`vendor/taffy`, test data only) converted by `tools/taffy_fixtures.vsh`; see [pkg/ui/layout/FIXTURES.md](../pkg/ui/layout/FIXTURES.md) |
 
 ## Phase 10 notes
 

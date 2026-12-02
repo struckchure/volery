@@ -31,3 +31,23 @@
 	path = vendor/SPIRV-Headers
 	url = https://github.com/KhronosGroup/SPIRV-Headers
 	shallow = true
+[submodule "vendor/freetype"]
+	path = vendor/freetype
+	url = https://github.com/freetype/freetype
+	shallow = true
+[submodule "vendor/harfbuzz"]
+	path = vendor/harfbuzz
+	url = https://github.com/harfbuzz/harfbuzz
+	shallow = true
+[submodule "vendor/SheenBidi"]
+	path = vendor/SheenBidi
+	url = https://github.com/mta452/SheenBidi
+	shallow = true
+[submodule "vendor/libunibreak"]
+	path = vendor/libunibreak
+	url = https://github.com/adah1972/libunibreak
+	shallow = true
+[submodule "vendor/taffy"]
+	path = vendor/taffy
+	url = https://github.com/DioxusLabs/taffy
+	shallow = true

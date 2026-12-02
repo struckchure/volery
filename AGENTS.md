@@ -6,4 +6,4 @@ Name plan and task-list files in `tasks/` as `dd-mm-yy-<title>-plan.md` and `dd-
 
 ## Checks
 
-Run `v run tools/check.vsh` before every commit: it checks the V version pin (`.v-version`), the layout (no root `v.mod`), formatting, vet, example builds and `v -W test`. Commit messages for planned work start with the task id (`T3a: …`).
+Run `v run tools/check.vsh` before every commit: it checks the V version pin (`.v-version`), the layout (no root `v.mod`), formatting, vet, builds of the examples related to the changes (examples are not run as tests) and `v -W test`. Commit messages for planned work start with the task id (`T3a: …`).

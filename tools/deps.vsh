@@ -15,13 +15,18 @@
 // - glslang, SPIRV-Tools and SPIRV-Cross static libraries, built with CMake
 //   from their vendor/ submodules into vendor/bin/spirv/<id>/, with the C++
 //   glue of internal/glslang and internal/spirv_cross (needs CMake, a C++
-//   compiler and Python 3; a few minutes the first time).
+//   compiler and Python 3; a few minutes the first time);
+// - the text libraries (Phase 8): FreeType, HarfBuzz, SheenBidi and
+//   libunibreak, compiled from their vendor/ submodules with the C and C++
+//   compilers ($CC/$CXX) into static libraries in
+//   vendor/bin/<name>/<commit>/lib<name>.a (no CMake).
 //
 //   v run tools/deps.vsh             # everything for this machine but sokol-shdc (inits vendor/SDL on Linux)
 //   v run tools/deps.vsh --sokol-shdc # also sokol-shdc for this machine
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
 //   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
 //   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
+//   v run tools/deps.vsh --text      # the text libraries only (combines with --wuffs)
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -70,6 +75,173 @@ const wuffs_commit = '60ff5c2f589c52540fe18587e4381a3b0f667a39'
 // stb_vorbis v1.25). internal/stb_vorbis/stb_vorbis.c.v links
 // vendor/bin/stb/<first 8>/volery_stb_vorbis.o.
 const stb_commit = '6b5799bae8a1fe3792691ef4b72ae26434c3e799'
+
+// The text libraries (Phase 8, tasks/01-12-26-phase-08-text-and-ui-plan.md
+// Q1): each is compiled from a fixed list of its own sources, unmodified
+// (plus our glue, if any), into vendor/bin/<name>/<first 8 of
+// commit>/lib<archive>.a, which internal/<binding> links. Keep the commits in
+// step with the submodules and the #flag lines of the bindings.
+struct CLib {
+	name     string // vendor/<name>
+	archive  string // lib<archive>.a
+	commit   string
+	cxx      bool     // C++ sources (HarfBuzz)
+	sources  []string // relative to vendor/<name>; `@x` is x in the repo (our glue)
+	includes []string // relative to vendor/<name>; `@x` is x in the repo
+	defines  []string
+}
+
+// FreeType 2.15.0 (tag VER-2-15-0), only the modules text needs: TrueType,
+// CFF (with PostScript aux, names and hinter), SFNT tables, the auto-hinter,
+// the anti-aliasing rasteriser and gzip (WOFF). internal/freetype's
+// volery_ftmodule.h lists the same modules; volery_freetype.c is the glue.
+const freetype_lib = CLib{
+	name:     'freetype'
+	archive:  'freetype'
+	commit:   '37515cf56ba3349656049edbed89ffc6f6466f2d'
+	sources:  ['src/base/ftsystem.c', 'src/base/ftinit.c', 'src/base/ftdebug.c', 'src/base/ftbase.c',
+		'src/base/ftbbox.c', 'src/base/ftbitmap.c', 'src/base/ftglyph.c', 'src/base/ftmm.c',
+		'src/base/ftsynth.c', 'src/truetype/truetype.c', 'src/cff/cff.c', 'src/sfnt/sfnt.c',
+		'src/autofit/autofit.c', 'src/pshinter/pshinter.c', 'src/psaux/psaux.c', 'src/psnames/psnames.c',
+		'src/smooth/smooth.c', 'src/gzip/ftgzip.c', '@internal/freetype/volery_freetype.c']
+	includes: ['include', '@internal/freetype']
+	defines:  ['FT2_BUILD_LIBRARY', 'FT_CONFIG_MODULES_H=<volery_ftmodule.h>']
+}
+
+// HarfBuzz 15.2.0: its one-file build, without FreeType or platform
+// integrations (fonts are handed over as blobs).
+const harfbuzz_lib = CLib{
+	name:     'harfbuzz'
+	archive:  'harfbuzz'
+	commit:   'ed51d202cfd0c29372d3ee056eb0dc715688a410'
+	cxx:      true
+	sources:  ['src/harfbuzz.cc']
+	includes: ['src']
+}
+
+// SheenBidi 3.0.0: its one-file (unity) build.
+const sheenbidi_lib = CLib{
+	name:     'SheenBidi'
+	archive:  'sheenbidi'
+	commit:   'cfe430e7375a7845b679adae9d51dac6deaa8858'
+	sources:  ['Source/SheenBidi.c']
+	includes: ['Headers', 'Source']
+	defines:  ['SB_CONFIG_UNITY', 'NDEBUG']
+}
+
+// libunibreak 8.0.1: every source but the tests.
+const unibreak_lib = CLib{
+	name:     'libunibreak'
+	archive:  'unibreak'
+	commit:   'ff24f284a567a006c183b3507b6c650d6ec68b94'
+	sources:  ['src/eastasianwidthdata.c', 'src/eastasianwidthdef.c', 'src/emojidata.c',
+		'src/emojidef.c', 'src/graphemebreak.c', 'src/graphemebreakdata.c',
+		'src/indicconjunctbreakdata.c', 'src/linebreak.c', 'src/linebreakauxdata.c',
+		'src/linebreakdata.c', 'src/linebreakdef.c', 'src/unibreakbase.c', 'src/unibreakdef.c',
+		'src/wordbreak.c', 'src/wordbreakdata.c']
+	includes: ['src']
+}
+
+const text_libs = [freetype_lib, harfbuzz_lib, sheenbidi_lib, unibreak_lib]
+
+// repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
+// the submodule directory `src`.
+fn repo_or_vendor(src string, f string) string {
+	return if f.starts_with('@') { os.join_path(root, f[1..]) } else { os.join_path(src, f) }
+}
+
+// build_clib compiles `l` into vendor/bin/<name>/<commit>/lib<archive>.a
+// unless the archive there was built from the same commit, commands and glue
+// (`.stamp`).
+fn build_clib(l CLib) !string {
+	src := os.join_path(root, 'vendor', l.name)
+	if !os.exists(os.join_path(src, l.sources.filter(!it.starts_with('@'))[0])) {
+		return error('vendor/${l.name} is not checked out; run `git submodule update --init --depth 1 vendor/${l.name}`')
+	}
+	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+	if head != l.commit {
+		return error('vendor/${l.name} is at ${head}, want ${l.commit}; run `git submodule update vendor/${l.name}`')
+	}
+	dest := os.join_path(vendor_bin, l.name, l.commit[..8])
+	archive := os.join_path(dest, 'lib${l.archive}.a')
+	default_cc := $if windows { 'gcc' } $else { 'cc' }
+	default_cxx := $if windows { 'g++' } $else { 'c++' }
+	cc := if l.cxx {
+		os.getenv_opt('CXX') or { default_cxx }
+	} else {
+		os.getenv_opt('CC') or {
+			default_cc
+		}
+	}
+	mut flags := ['-O2']
+	$if !windows {
+		flags << '-fPIC'
+	}
+	if l.cxx {
+		flags << ['-std=c++17', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
+	}
+	for inc in l.includes {
+		flags << ['-I', repo_or_vendor(src, inc)]
+	}
+	for d in l.defines {
+		flags << '-D${d}'
+	}
+	inputs := [l.commit, cc, flags.join(' ').replace(root, ''), l.sources.join(' '), glue_inputs(l)!]
+	stamp := sha256.hexhash(inputs.join('\n'))
+	stamp_file := os.join_path(dest, '.stamp')
+	if os.exists(archive) && (os.read_file(stamp_file) or { '' }) == stamp {
+		return archive
+	}
+	work := dest + '.build'
+	os.rmdir_all(work) or {}
+	os.mkdir_all(work)!
+	mut objs := []string{}
+	for i, f in l.sources {
+		obj := os.join_path(work, '${i}_${os.file_name(f).all_before_last('.')}.o')
+		mut args := [cc]
+		args << flags
+		args << ['-c', repo_or_vendor(src, f), '-o', obj]
+		run(args)!
+		objs << obj
+	}
+	os.mkdir_all(dest)!
+	os.rm(stamp_file) or {}
+	os.rm(archive) or {}
+	mut ar_args := [os.getenv_opt('AR') or { 'ar' }, 'rcs', archive]
+	ar_args << objs
+	run(ar_args)!
+	os.rmdir_all(work) or {}
+	os.write_file(stamp_file, stamp)!
+	return archive
+}
+
+// glue_inputs is the content of the repo files a library's build reads (`@`
+// sources, and the headers in `@` include directories), so editing them
+// rebuilds it.
+fn glue_inputs(l CLib) !string {
+	mut out := []string{}
+	for f in l.sources.filter(it.starts_with('@')) {
+		out << os.read_file(os.join_path(root, f[1..]))!
+	}
+	for inc in l.includes.filter(it.starts_with('@')) {
+		inc_dir := os.join_path(root, inc[1..])
+		mut files := os.ls(inc_dir)!.filter(it.ends_with('.h'))
+		files.sort()
+		for f in files {
+			out << os.read_file(os.join_path(inc_dir, f))!
+		}
+	}
+	return out.join('\n')
+}
+
+// build_text builds the text libraries and returns their archives.
+fn build_text() ![]string {
+	mut out := []string{}
+	for l in text_libs {
+		out << build_clib(l)!
+	}
+	return out
+}
 
 fn host_platform() string {
 	$if macos {
@@ -443,7 +615,16 @@ fn build_stb_vorbis() !string {
 }
 
 fn main() {
-	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--spirv' in os.args {
+	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--spirv' in os.args
+		|| '--text' in os.args {
+		if '--text' in os.args {
+			for a in build_text() or {
+				eprintln('deps: ${err}')
+				exit(1)
+			} {
+				println(a)
+			}
+		}
 		if '--spirv' in os.args {
 			println(build_spirv() or {
 				eprintln('deps: ${err}')
@@ -529,4 +710,10 @@ fn main() {
 		exit(1)
 	}
 	println('ok   SPIR-V compiler: ${spirv_dir.replace(root + '/', '')}')
+	for a in build_text() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	} {
+		println('ok   text: ${a.replace(root + '/', '')}')
+	}
 }

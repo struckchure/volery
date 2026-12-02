@@ -1,0 +1,80 @@
+# Example test status
+
+How each example is tested, and why when it isn't. What the examples do is in
+[README.md](README.md).
+
+**Build memory figures are out of date.** They were measured 2026-12-02 on macOS
+(Metal, 16 GB Mac) with the pinned patched compiler and its 10 GB limit, *before*
+the compiler memory cuts (commit `097d412`: marker interfaces, unchained generic
+calls) were merged. Those cuts lower every render build: the commit reports
+`2d/sprites` 7.3 → 3.2 GB, `window/clear_color` 4.0 → 2.2 GB and `2d/text2d` from
+over the limit to 4.7 GB, and `2d/2d_shapes` now measures 3.1 GB. Read the figures
+below as upper bounds until they are measured again; nothing else here changed.
+
+| Status | Meaning |
+|---|---|
+| **screenshot** | `v run tools/screenshots.vsh` runs it with `ci/<name>.ron` and compares the frame with `ci/reference/<name>.png` (Metal). |
+| **ran** | Ran by hand and exited 0 (headless, or a scripted session in a window). Until 2026-12-02 `tools/check.vsh` ran these on every check; it no longer runs examples. |
+| **self-check** | Builds, runs and exits 0 on its own, checking its own output (pixels read back, values printed). Not in an automated list: run by hand. |
+| **build** | Built by `tools/check.vsh` when related to the changes; nothing checks what it does. |
+| **not tested** | See the reason. |
+
+Examples are not test cases. `tools/check.vsh` only *builds* the examples related to the changes: those whose own file, CI config or reference changed, and those of a changed engine package's feature (`examples/<package>/`, or its `feature_examples` entry). `VOLERY_CHECK_EXAMPLES=all` builds every one; `build_skipped` (the not-tested ones below) are never built. Package behaviour is tested by `v test`, rendered output by `tools/screenshots.vsh`.
+
+## Not tested
+
+| Example | Why | What it needs |
+|---|---|---|
+| `2d/text2d.v` | Before the memory cuts its build hit the 10 GB limit (it reached 10.7 GB). Commit `097d412` reports 4.7 GB since, but that has not been checked on this tree, and the example has never run, so it has no reference. `pkg/sprite_render/text2d_test.v` covers the systems. `tools/check.vsh` still skips its build (`build_skipped`). | One build and run to confirm, then drop it from `build_skipped` and add a Metal reference (Phase 8 T8e-shot). Deferred: no compute on examples for now. |
+
+## Screenshot
+
+| Example | Build memory | Notes |
+|---|---|---|
+| `2d/2d_shapes.v` | 3.1 (after the cuts) | |
+| `2d/mesh2d.v` | under 10 GB | Also checks pixels itself. |
+| `shader/animate_shader.v`, `fallback_image.v`, `shader_defs.v`, `shader_material.v` | under 10 GB | |
+| `shader_advanced/custom_phase_item.v`, `custom_shader_instancing.v`, `custom_vertex_attribute.v`, `specialized_mesh_pipeline.v` | under 10 GB | |
+| `window/clear_color.v`, `window/window_settings.v` | under 10 GB | Also **ran** with scripted input. |
+| `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/ui` tests cover the hit test). `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
+| `ui/scroll.v` | 8.1 GB | The page is 20,000 px wide, as Chrome lays out the same CSS (`pkg/ui/layout/scroll_blowout_test.v`), so three of the four columns are off-screen. Scrolling needs a real mouse wheel. |
+| `ui/generic_font_families.v` | 6.4 GB | Uses installed fonts (system font discovery, macOS only); the reference depends on the fonts of the macOS version that made it. |
+
+## Ran (until 2026-12-02, by `check.vsh`)
+
+Headless (print and exit): `hello_world.v`, `app/headless.v`, `app/plugin.v`, `app/plugin_group.v`, `app/settings.v`, `asset/custom_asset.v`, `audio/audio.v` (offline render; `VOLERY_AUDIO_DEVICE=1` for a real device), `async_tasks/async_compute.v`, `diagnostics/log_diagnostics.v`, every `ecs/` example, every `reflection/` example, every `state/` example, every `timing/` example.
+
+Scripted window input: `app/drag_and_drop.v`, every `input/` example, `window/clear_color.v`, `window/window_settings.v`.
+
+## Self-check (run by hand)
+
+All of these built under the limit and exited 0 on 2026-12-02 (before the memory cuts). Peak compiler memory in GB, from that run:
+
+| Example | Build memory | Notes |
+|---|---|---|
+| `2d/color_material.v` | 8.6 | Checks captured colours and alpha. |
+| `2d/sprites.v` | 8.8 | Writes `build/phase6-sprites.png` for inspection. |
+| `3d/environment_layers.v` | 5.4 | |
+| `3d/material_features.v` | 5.5 | One case per run (`VOLERY_MATERIAL_FEATURE`); the default case was run. |
+| `3d/material_reload.v` | 5.5 | |
+| `3d/physical_material.v` | 5.4 | One case per run (`VOLERY_PHYSICAL_CASE`); the default case was run. |
+| `3d/render_to_texture.v` | 4.5 | |
+| `3d/render_window_reopen.v` | 4.7 | |
+| `3d/shadow_biases.v` | 5.4 | Default light and case only; the `VOLERY_SHADOW_*` variants were not run. |
+| `3d/skybox.v` | 5.3 | Default options only. |
+| `3d/standard_material.v` | 5.4 | |
+| `3d/tonemapping.v` | 5.4 | Without `VOLERY_BLOOM` / `VOLERY_FXAA`. |
+| `3d/wireframe.v` | 5.6 | Nothing is compared: it ran, but its images are for inspection. |
+| `gizmos/instanced_gizmos.v` | 4.7 | 2D camera (default). |
+| `gizmos/light_gizmos.v` | 4.3 | |
+| `gltf/load_gltf.v` | 7.5 | `Triangle` fixture (default). |
+| `testbed/3d.v` | 5.4 | |
+| `app/skeleton.v` | 2.3 | Layout check; prints. |
+| `asset/hot_asset_reloading.v` | 1.4 | Edits a file and prints the reload. |
+| `camera/free_camera_controller.v` | 4.6 | Exits on its own; driving the camera with a real mouse and keyboard still needs a person (non-macOS todo, "Still owed on macOS"). |
+| `camera/pan_orbit_camera_cad.v` | 4.6 | Same as above. |
+
+## Not on macOS
+
+Nothing here has been run on Linux or Windows, nor with the GL or D3D11
+backends: see [the non-macOS todo](../tasks/30-11-26-non-macos-verification-todo.md).

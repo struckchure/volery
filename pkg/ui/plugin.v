@@ -1,0 +1,51 @@
+module ui
+
+import volery.pkg.app
+import volery.pkg.text
+import volery.pkg.ecs
+import volery.pkg.input
+import volery.pkg.transform
+
+// The UI plugin, ported from Bevy 0.20 `bevy_ui/src/lib.rs` (layout side; rendering
+// is `volery.pkg.ui_render`).
+
+// UiSystems are the UI system sets in `PostUpdate`, in order (Bevy's `UiSystems`).
+pub enum UiSystems {
+	prepare
+	propagate
+	content
+	layout
+	post_layout
+	stack
+}
+
+// UiPlugin adds UI layout: target camera propagation, text measure and layout,
+// layout, stacking, clipping and the `Hovered` / `Pressed` hit test.
+pub struct UiPlugin {}
+
+// build initialises the UI resources and schedules the UI systems.
+pub fn (p UiPlugin) build(mut a app.App) {
+	a.init_resource[UiScale]()
+	a.init_resource[UiSurface]()
+	a.init_resource[UiStack]()
+	a.init_resource[text.RemSize]()
+	add_ui_systems(mut a)
+}
+
+fn uset(s UiSystems) ecs.SystemSet {
+	return ecs.set(s)
+}
+
+fn add_ui_systems(mut a app.App) {
+	a.configure_sets(app.post_update, ecs.chain_sets([uset(.prepare), uset(.propagate), uset(.content),
+		uset(.layout), uset(.post_layout), uset(.stack)]))
+	a.configure_sets(app.post_update, uset(.layout).before(ecs.set(transform.TransformSystems.propagate)))
+	a.add_systems(app.post_update, ecs.system(PropagateUiTargetCameras{}).in_set(uset(.propagate)))
+	a.add_systems(app.post_update, ecs.system(UiLayoutSystem{}).in_set(uset(.layout)))
+	a.add_systems(app.post_update, ecs.system(MeasureTextSystem{}).in_set(uset(.content))
+		.after(ecs.system_set[text.DetectTextNeedsRerender]()))
+	a.add_systems(app.post_update, ecs.system(TextSystem{}).in_set(uset(.post_layout)))
+	a.add_systems(app.post_update, ecs.system(UpdateClippingSystem{}).in_set(uset(.post_layout)))
+	a.add_systems(app.pre_update, ecs.system(UiHitTestSystem{}).after(ecs.set(input.InputSystems{})))
+	a.add_systems(app.post_update, ecs.system(UiStackSystem{}).in_set(uset(.stack)))
+}

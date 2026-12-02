@@ -1,6 +1,6 @@
 # Examples
 
-Volery's examples, grouped like Bevy's `examples/` directory. Most are ports of a Bevy example of the same name; the first line of each file says which, and what it does.
+Volery's examples, grouped like Bevy's `examples/` directory. [EXAMPLES.md](EXAMPLES.md) says how each one is tested, and why not when it isn't. Most are ports of a Bevy example of the same name; the first line of each file says which, and what it does.
 
 ## Running an example
 
@@ -24,7 +24,7 @@ VOLERY_INTERACTIVE=1 v run examples/window/clear_color.v
 VOLERY_INTERACTIVE=1 v run examples/input/keyboard_input.v
 ```
 
-`tools/check.vsh` builds every example and runs the "prints, exits" and "window, scripted" ones (the `run_examples` list there); each must exit with status 0.
+`tools/check.vsh` builds only the examples related to the changes and runs none of them; examples are not test cases ([EXAMPLES.md](EXAMPLES.md)). `VOLERY_CHECK_EXAMPLES=all` builds every example.
 
 ### The 2D, 3D, camera, gizmo, glTF and testbed examples
 
@@ -36,6 +36,8 @@ VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 ```
 
 Their shaders are compiled the first time they are used and cached in `shaders/gen/cache/` ([the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md)), so the first run of a render example takes a little longer.
+
+They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md](EXAMPLES.md) has each example's build memory and how it is tested.
 
 ### Options
 

@@ -22,25 +22,25 @@ Text (`Text`, `Text2d`, spans, fonts, wrapping, alignment, bidi) and Bevy's `Nod
 
 ## 3. Design
 
-- **Text stack: pure V (§8 Q1, decided).** D6 chose HarfBuzz + FreeType + SheenBidi + libunibreak (C), before the pure-V rule. Under the pure-V rule the spec proposes: a pure-V TrueType/OpenType reader and rasteriser (glyf + CFF outlines, variable-font `gvar`), a pure-V shaper covering GSUB/GPOS for Latin, Cyrillic, Greek, Arabic joining, Devanagari conjuncts and CJK, Unicode bidi (UAX #9) and line breaking (UAX #14) from the Unicode data files. That is a large amount of work; HarfBuzz parity on complex scripts is the risk.
+- **Text stack: C libraries (§8 Q1, decided 2026-12-01).** FreeType, HarfBuzz, SheenBidi and libunibreak (D6), bound in `internal/`; the Parley layer (itemizing, fallback, line breaking, alignment, inline boxes) is V. The earlier pure-V proposal, kept for reference: a pure-V TrueType/OpenType reader and rasteriser (glyf + CFF outlines, variable-font `gvar`), a pure-V shaper covering GSUB/GPOS for Latin, Cyrillic, Greek, Arabic joining, Devanagari conjuncts and CJK, Unicode bidi (UAX #9) and line breaking (UAX #14) from the Unicode data files. That is a large amount of work; HarfBuzz parity on complex scripts is the risk.
 - **Taffy port**: the algorithms are ported file by file (flexbox.rs, grid/*, block.rs, compute/leaf.rs, cache, rounding), verified against Taffy's generated fixture tests (converted once to V test tables).
 - **UI rendering** follows `bevy_ui_render`: extracted nodes sorted by stack index into one transparent phase, quads with per-corner radius and border widths in instance data.
 
 ## 4. Dependencies
 
-Phases 5, 6 (instanced sprite pipeline for `Text2d`), 4 (assets, atlases). C libraries only if §8 Q1 chooses them.
+Phases 5, 6 (instanced sprite pipeline for `Text2d`), 4 (assets, atlases). C libraries: FreeType, HarfBuzz, SheenBidi, libunibreak (§8 Q1).
 
 ## 5. Tasks
 
-- [ ] **T1 — font reader and rasteriser** (or C bindings, per Q1); glyph atlas.
-- [ ] **T2 — shaping, bidi, line breaking**; script samples (Latin, Arabic, Devanagari, CJK).
-- [ ] **T3 — text layout and `Text2d`**; `2d/text2d`.
-- [ ] **T4 — Taffy port: flexbox, block, leaf, cache, rounding**; fixtures.
-- [ ] **T5 — Taffy port: grid**; fixtures.
-- [ ] **T6 — `Node` mapping, UI systems** (layout, clipping, scroll, z-order, scaling, transforms).
-- [ ] **T7 — UI rendering** (backgrounds, borders, radius, shadows, gradients, outlines, images).
-- [ ] **T8 — `Text` in UI**, `Hovered` / `Pressed`.
-- [ ] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`).
+- [x] **T1 — font reader and rasteriser** (or C bindings, per Q1); glyph atlas.
+- [x] **T2 — shaping, bidi, line breaking**; script samples (Latin, Arabic, Devanagari, CJK).
+- [x] **T3 — text layout and `Text2d`**; `2d/text2d`.
+- [x] **T4 — Taffy port: flexbox, block, leaf, cache, rounding**; fixtures.
+- [x] **T5 — Taffy port: grid**; fixtures.
+- [x] **T6 — `Node` mapping, UI systems** (layout, clipping, scroll, z-order, scaling, transforms).
+- [x] **T7 — UI rendering** (backgrounds, borders, radius, shadows, gradients, outlines, images).
+- [x] **T8 — `Text` in UI**, `Hovered` / `Pressed`.
+- [x] **T9 — examples and report**; examples moved from Phase 5 (`window/window_resizing`, `window/custom_cursor_image`). Closed 2026-12-02 ([report](../../tasks/02-12-26-phase-08-text-and-ui-report.md)): those two and `testbed/ui` moved to Phase 9; the `2d/text2d` reference waits on compile memory.
 
 ## 6. Acceptance
 
@@ -63,5 +63,5 @@ Examples: `ui/text/text`, `ui/layout/flex_layout`, `ui/layout/grid`, `ui/widgets
 
 ## 8. Open questions and risks
 
-1. ~~Text stack~~ **Decided 2026-11-13:** pure V for the whole stack: font reading, rasterising, shaping, bidi and line breaking. D6's C libraries are dropped. Assembly is allowed in hot paths, such as rasterising and atlas blits, but only where it measures faster than V. Latin, Cyrillic, Greek and CJK come first; Arabic and Devanagari shaping follow in their own task.
+1. ~~Text stack~~ **Decided 2026-12-01: C libraries (D6), option A of the Phase 8 plan**, reversing the 2026-11-13 choice after the 2026-11-15 rule allowing C libraries for the MVP. The 2026-11-13 decision was: pure V for the whole stack: font reading, rasterising, shaping, bidi and line breaking. D6's C libraries are dropped. Assembly is allowed in hot paths, such as rasterising and atlas blits, but only where it measures faster than V. Latin, Cyrillic, Greek and CJK come first; Arabic and Devanagari shaping follow in their own task.
 2. Risk (high): Taffy port size (~11k lines in Rust); fixtures keep it honest.
