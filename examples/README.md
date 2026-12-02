@@ -281,7 +281,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
-| [`ui.v`](testbed/ui.v) | Bevy's testbed/ui, a subset: Grid, Borders, BoxShadow, TextWrap and Overflow scenes, switched with Space (`VOLERY_UI_SCENE` picks the first). | window, interactive |
+| [`ui.v`](testbed/ui.v) | Bevy's testbed/ui, a subset: Grid, Borders, BoxShadow, TextWrap, Overflow and EditableText scenes, switched with Space (`VOLERY_UI_SCENE` picks the first). | window, interactive |
 | [`3d.v`](testbed/3d.v) | 3d testbed: two white-furnace tests in HDR, a solid cube and a four-mip cube-array environment; a lit object should vanish into the background. | window |
 
 ### `timing/`

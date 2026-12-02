@@ -96,7 +96,7 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   constant in a generic); the agent's one Metal run showed grid and gizmo.
   Found: `-check` crashes in the compiler's transform pass for examples that
   import `ui_widgets`, but the builds succeed (`ui/button` 2.9 GB).
-- [ ] **T9l — moved examples**: `testbed/ui` subset (Text, Grid, Borders, BoxShadow,
+- [x] **T9l — moved examples**: `testbed/ui` subset (Text, Grid, Borders, BoxShadow,
   Overflow, EditableText), `window/window_resizing`, `window/custom_cursor_image`. (spec T8)
   2026-12-02: `window/window_resizing` and `window/custom_cursor_image` written
   (`v -check`); custom cursor images now work as in Bevy:
@@ -104,7 +104,7 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   hotspot, `image.TextureAtlas` exists (Bevy's place), and `pkg/sdl` cuts,
   flips and caches the cursor (`custom_cursor.v`, 4 tests). `testbed/ui`
   written with Grid, Borders, BoxShadow, TextWrap (for Bevy's asset-heavy Text)
-  and Overflow (`v -check`); its EditableText scene waits for T9g.
+  and Overflow (`v -check`); EditableText scene added after T9g (built, 4.6 GB).
 - [ ] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
   `examples/EXAMPLES.md`, roadmap Phase 9 "done", non-macOS todo appended.
 
