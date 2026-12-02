@@ -225,6 +225,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `2d/sprite`, `2d/sprite_sheet`, `2d/texture_atlas`, `2d/2d_shapes`, `2d/mesh2d`, `2d/sprite_slice`, `2d/sprite_tile`, `gizmos/2d_gizmos`, `gizmos/3d_gizmos`, `math/` render examples.
 
+**Status: built and verified on Metal; close-out in progress (2026-12-01).** Landed with Phase 7 as an integration checkpoint ([tasks/14-11-26-phase-06-07-main-integration-todo.md](tasks/14-11-26-phase-06-07-main-integration-todo.md)): sprites, atlases, 9-slice, tiling, Mesh2d/ColorMaterial, instanced sprites, tilemaps, gizmos and 2D wireframe pass their native checks; `2d_shapes` and `mesh2d` have approved references. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): reference approval for `sprites` and `instanced_gizmos`, the `move_sprite`, `sprite_sheet`, `2d_gizmos`/`3d_gizmos` and `math/` examples, and 2D extended materials. GL and D3D11 runs are owed with the non-macOS todo.
+
 ## Phase 7 — 3D PBR core and glTF · M4
 
 **Goal:** lit 3D scenes loaded from glTF that pass the white furnace test.
@@ -239,9 +241,11 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - `gltf` via cgltf: meshes, materials (as a renderer-neutral `GltfMaterial` converted by PBR through the extension-handler API), textures, cameras, lights, scenes as `WorldAsset` (skins and animations wired up in Phase 10).
 - `camera_controller`: free, pan and pan-orbit cameras (makes every later 3D test easier).
 
-**Exit criteria:** Bevy's `testbed/3d` harness, including its two white-furnace scenes, matches Bevy screenshots; glTF sample models match within tolerance.
+**Exit criteria:** the acceptance examples match Volery's reviewed Metal references (and later GL and D3D11 within tolerance), the two white-furnace scenes of `testbed/3d` pass their exact radiance check, and glTF sample models load and render. (Changed 2026-12-01: matching Bevy's own `testbed/3d` screenshots, with its Light, Bloom, Gltf, Gizmos and RenderLayers scenes, moved to Phase 11.)
 
 **Acceptance examples (indicative):** `testbed/3d`, `3d/3d_scene`, `3d/3d_shapes`, `3d/pbr`, `3d/lighting`, `3d/shadow_biases`, `3d/render_to_texture`, `3d/split_screen`, `gltf/load_gltf`, `scene/world_serialization`, `3d/tonemapping`, `3d/bloom_3d`, `3d/skybox`, `3d/anti_aliasing` (MSAA and FXAA modes only), `camera/free_camera_controller`, `camera/pan_orbit_camera_cad`, `3d/wireframe`.
+
+**Status: built and verified on Metal; close-out in progress (2026-12-01).** StandardMaterial (textures, all alpha modes), CPU-clustered lights, shadows (cascades, cube layers, spot maps, filters), environment map, skybox, fog, prepasses, tonemapping with LUTs, bloom, MSAA, FXAA, MikkTSpace, glTF (Khronos Triangle and SimpleTexture) and the camera controllers pass their native checks; both white furnaces pass. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): the `3d_scene`, `3d_shapes`, `lighting`, `split_screen`, `world_serialization` and `screenshot` examples, reference approval for the new examples and GL image-target orientation (C7). `ExtendedMaterial` moved to Phase 11 (2026-12-01); the camera controllers were checked by hand (2026-12-01). GL and D3D11 runs are owed with the non-macOS todo.
 
 ## Phase 8 — Text and UI · M5 (with Phase 6)
 
@@ -285,6 +289,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `animation/animated_mesh`, `animation/animation_graph`, `animation/morph_targets`, `animation/animated_transform`, `animation/animation_events`.
 
+**Status: audio first slice done (2026-11-16).** Ogg Vorbis play-once on SDL3 ([tasks/16-11-26-phase-10-audio-first-slice-todo.md](tasks/16-11-26-phase-10-audio-first-slice-todo.md)); live controls, looping, spatial audio, streaming and other formats are next. Animation has not started.
+
 ## Phase 11 — Advanced rendering
 
 **Goal:** the rest of Bevy's 3D feature table that sokol can support.
@@ -298,6 +304,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - Volumetric fog (raster per fog volume, 3D textures), procedural atmosphere (planet entity + scattering medium; compute, 3D storage textures; sky blended with ordinary alpha and grey transmittance, Bevy's own fallback for missing dual-source blending, D14).
 - Transparency: OIT with per-pixel linked lists (D17), off on GLES3 / WebGL2 (D15). First task: confirm fragment-shader atomics come through sokol-shdc on every backend.
 - Remaining `StandardMaterial` features: anisotropy, clearcoat, specular, transmission (blit-based), parallax.
+- `ExtendedMaterial` (3D and 2D), moved from Phase 7 on 2026-12-01: split the standard shader into callable functions, pack extension data into the free uniform space, and let the shadow and prepass extractors accept extended materials.
 - GLES3 / WebGL2 tier per D15: compute-based effects (SSAO, atmosphere, generated environment maps, auto exposure, OIT linked lists) and the effects Bevy disables on WebGL2 (SSR, contact shadows, volumetric fog, decals, multi-probe blending, depth of field) are switched off there, matching Bevy's WebGL2 behaviour.
 - Remaining post-processing: depth of field, motion blur, auto exposure, chromatic aberration, vignette, lens distortion, colour grading LUTs.
 - Remaining AA: SMAA, TAA, CAS.
@@ -325,7 +332,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Scope**
 - Asset processor: `.meta` files, loader and saver settings, processed output, BCn/ASTC compression with mipmaps written as KTX2 + zstd (Bevy's compressor is a Rust crate, so we need C encoders), KTX2 / Basis / DDS loading, HTTP asset sources with cache.
-- Runtime shader compilation: embedded glslang + SPIRV-Cross (the stack sokol-shdc uses) for hot reload and user materials. Tint only if the WebGPU backend needs WGSL output at runtime.
+- Runtime shader compilation: embedded glslang + SPIRV-Cross (the stack sokol-shdc uses) for hot reload and user materials. Tint only if the WebGPU backend needs WGSL output at runtime. **Done early (2026-12-01):** variants compile on first use, equal to sokol-shdc's output, and sokol-shdc is out of the build ([tasks/15-11-26-runtime-shader-compilation-todo.md](tasks/15-11-26-runtime-shader-compilation-todo.md)); hot reload of `.glsl` files is left.
 - `remote` (BRP): JSON-RPC over HTTP, wire-compatible with Bevy 0.20: 23 namespaced `world.*` methods plus `rpc.discover`, `registry.schema` and `schedule.*`; vectors serialise as arrays, floats widen to f64; a separate render-world port (15703). Can be pulled forward to right after Phase 4.
 - `dev_tools`: FPS overlay, diagnostics overlay with presets, `RenderDebugOverlay` (F1/F2), `schedule_data`, render diagnostics.
 - `log`: Chrome trace and Tracy output.

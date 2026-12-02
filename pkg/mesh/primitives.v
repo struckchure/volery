@@ -205,14 +205,15 @@ pub fn rectangle(r shape.Rectangle) Mesh {
 	return triangle_mesh(p, n, uv, [u32(0), 1, 2, 0, 2, 3])
 }
 
-// triangle3d meshes a triangle with its face normal (Bevy's
-// `Triangle3dMeshBuilder`, without its UV projection).
+// triangle3d meshes a triangle with its face normal and Bevy's UV
+// projection (`Triangle3dMeshBuilder`).
 pub fn triangle3d(t shape.Triangle3d) Mesh {
 	a := arr3(t.vertices[0])
 	b := arr3(t.vertices[1])
 	c := arr3(t.vertices[2])
 	nrm := triangle_normal(a, b, c)
-	return triangle_mesh([a, b, c], [nrm, nrm, nrm], [[f32(0), 0]!, [f32(1), 0]!, [f32(0.5), 1]!], [
+	uv := triangle_uv_coords(t)
+	return triangle_mesh([a, b, c], [nrm, nrm, nrm], [uv[0], uv[1], uv[2]], [
 		u32(0),
 		1,
 		2,

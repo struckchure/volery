@@ -53,3 +53,6 @@ assets/shaders/gen/
 !/tools/*.md
 !/tools/*/
 /tools/.*.v3cc.*/
+
+# Written by examples/scene/world_serialization.v
+/assets/serialized_worlds/

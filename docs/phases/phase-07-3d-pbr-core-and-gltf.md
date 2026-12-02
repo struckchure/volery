@@ -1,6 +1,6 @@
 # Phase 7 — 3D PBR core and glTF · M4
 
-> **Status:** draft · 2026-11-13 · Mohammed. Builds on Phase 5; §4 re-checked when Phase 5 ends.
+> **Status:** draft · 2026-11-13 · Mohammed. Built and verified on Metal; close-out in [tasks/01-12-26-phase-06-07-close-out-todo.md](../../tasks/01-12-26-phase-06-07-close-out-todo.md) (2026-12-01). Builds on Phase 5; §4 re-checked when Phase 5 ends.
 > **Roadmap:** [Phase 7](../../roadmap.md#phase-7--3d-pbr-core-and-gltf--m4) · **Milestone:** M4 3D scene · **Decisions exercised:** D5, D14 (cube-map arrays, depth clamp), D16 (binding arrays), D18 (reverse-Z on GL)
 > **Bevy reference:** `docs/bevy/06-pbr-lighting-effects.md`, `05-render-core.md`, `08-math-media-platform.md` §7 (glTF)
 > **Upstream sources:** `.ref/bevy/crates/bevy_pbr`, `bevy_light`, `bevy_gltf`, `bevy_post_process` (bloom), `bevy_anti_alias` (MSAA, FXAA), `bevy_camera_controller`, `examples/3d`, `examples/testbed/3d.rs`
@@ -37,13 +37,13 @@ Phase 5 (render core, materials, camera, mesh, screenshots), Phase 4 (image, ass
 
 ## 5. Tasks
 
-- [ ] **T1 — view bind group packing** and the PBR shader ports (unlit first, then lit).
-- [ ] **T2 — StandardMaterial** and its pipeline key bits; `3d/3d_shapes`, `3d/3d_scene`.
-- [ ] **T3 — lights and CPU clustering**; `3d/lighting`.
-- [ ] **T4 — shadows** (cascades, cube layers, spot maps, PCF, depth clamp emulation); `3d/shadow_biases`.
-- [ ] **T5 — environment map, skybox, fog, prepasses**; `3d/skybox`.
-- [ ] **T6 — tonemapping defaults, bloom, MSAA, FXAA**; `3d/tonemapping`, `3d/bloom_3d`, `3d/anti_aliasing` (MSAA/FXAA modes).
-- [ ] **T7 — MikkTSpace in pure V.**
+- [x] **T1 — view bind group packing** and the PBR shader ports (unlit first, then lit).
+- [x] **T2 — StandardMaterial** and its pipeline key bits; `3d/3d_shapes`, `3d/3d_scene`.
+- [x] **T3 — lights and CPU clustering**; `3d/lighting`.
+- [x] **T4 — shadows** (cascades, cube layers, spot maps, PCF, depth clamp emulation); `3d/shadow_biases`.
+- [x] **T5 — environment map, skybox, fog, prepasses**; `3d/skybox`.
+- [x] **T6 — tonemapping defaults, bloom, MSAA, FXAA**; `3d/tonemapping`, `3d/bloom_3d`, `3d/anti_aliasing` (MSAA/FXAA modes).
+- [x] **T7 — MikkTSpace in pure V.**
 - [ ] **T8 — glTF loader** (JSON, GLB, accessors, meshes, materials, textures, cameras, lights, scenes); `gltf/load_gltf`, `scene/world_serialization`.
 - [ ] **T9 — camera controllers**; `camera/free_camera_controller`, `camera/pan_orbit_camera_cad`.
 - [ ] **T10 — testbed/3d and white furnace**, examples moved from Phase 5 (`window/screenshot`, `3d/render_to_texture`, `3d/split_screen`), report.
@@ -53,7 +53,7 @@ Phase 5 (render core, materials, camera, mesh, screenshots), Phase 4 (image, ass
 | Gate | Passes when |
 |---|---|
 | G1 — features | §2 implemented with core tests |
-| G2 — testbed (exit) | `testbed/3d` scenes, including the two white-furnace scenes, match their references within tolerance on Metal, D3D11 and GL |
+| G2 — testbed (exit) | The acceptance examples match Volery's reviewed references (Metal; GL and D3D11 within tolerance) and the two white-furnace scenes of `testbed/3d` pass their exact radiance check. Changed 2026-12-01: Bevy's remaining `testbed/3d` scenes and matching Bevy's own screenshots moved to Phase 11. |
 | G3 — glTF | glTF sample models (Khronos sample set subset) load and render within tolerance |
 | G4 — checks | `tools/check.vsh` green |
 
@@ -65,7 +65,7 @@ Examples: `testbed/3d`, `3d/3d_scene`, `3d/3d_shapes`, `3d/pbr`, `3d/lighting`, 
 |---|---|
 | `#[derive(AsBindGroup)]` on `StandardMaterial` | Attribute schemas + generated packer |
 | `gltf` crate (serde) | Typed pure-V reader over `x.json2` |
-| `ExtendedMaterial<B, E>` generic | Two registrations combined by a generic plugin edge |
+| `ExtendedMaterial<B, E>` generic | Two registrations combined by a generic plugin edge (moved to Phase 11, 2026-12-01) |
 | Binding arrays for lights / textures | Uniform arrays and 2D-array textures (D16) |
 
 ## 8. Open questions and risks

@@ -87,3 +87,10 @@ inspection are not test evidence. After source integration and a slot grant,
 run focused environment/environment_render tests, shader composition/build,
 then `v run tools/check.vsh`. Native skybox orientation, HDR readback, fog
 rendering, multi-camera removal and device reopen still need real GPU evidence.
+
+**Native evidence (2026-12-01, Metal):** skybox, skybox with fog
+(`VOLERY_SKYBOX_FOG=1`), environment layers, render-window reopen and the
+furnaces pass their self-checks on the integrated source
+(tasks/01-12-26-phase-06-07-close-out-todo.md, C2); the integration's
+slice results (2026-11-16) cover skybox orientation, HDR faces and both
+plugin orders.

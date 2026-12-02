@@ -29,7 +29,13 @@ layout(binding = 0) uniform sampler hdr_sampler;
 layout(location = 0) out vec4 frag_color;
 
 void main() {
-    vec4 hdr_color = texture(sampler2D(hdr_texture, hdr_sampler), fullscreen.uv);
+    vec2 uv = fullscreen.uv;
+#if SOKOL_GLSL
+    // D18: GL stores render targets bottom row first (as in blit, bloom
+    // and FXAA).
+    uv.y = 1.0 - uv.y;
+#endif
+    vec4 hdr_color = texture(sampler2D(hdr_texture, hdr_sampler), uv);
 
     vec3 output_rgb = tone_mapping(hdr_color, view_color_grading()).rgb;
 

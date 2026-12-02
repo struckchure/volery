@@ -301,6 +301,7 @@ const run_examples = [
 	'examples/reflection/reflection_types.v',
 	'examples/reflection/serialization.v',
 	'examples/reflection/type_data.v',
+	'examples/scene/world_serialization.v',
 	'examples/state/computed_states.v',
 	'examples/state/custom_transitions.v',
 	'examples/state/states.v',

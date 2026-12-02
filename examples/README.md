@@ -35,7 +35,7 @@ VP=$(v run tools/bootstrap_v.vsh)
 VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 ```
 
-**They don't build at the moment.** Every render build embeds all 23,840 compiled shader variants, which takes the compiler past its 10 GiB memory limit. Step S1 of [the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md) fixes that.
+Their shaders are compiled the first time they are used and cached in `shaders/gen/cache/` ([the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md)), so the first run of a render example takes a little longer.
 
 ### Options
 
@@ -74,20 +74,26 @@ VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 |---|---|---|
 | [`2d_shapes.v`](2d/2d_shapes.v) | Bevy's 2D primitive shapes gallery, drawn in the three 2D alpha phases, with each shape's pixels checked. | window |
 | [`color_material.v`](2d/color_material.v) | 2D meshes with plain-colour `ColorMaterial`s (no texture); the captured colours and alpha are checked against computed values. | window |
+| [`move_sprite.v`](2d/move_sprite.v) | Bevy's 2d/move_sprite: a sprite moving left and right, turning at x = ±200; checks the turns and where two captures show it. | window |
 | [`mesh2d.v`](2d/mesh2d.v) | 2D meshes drawn with two variants of one `Material2d`; every checker cell's colour is checked from its UVs. | window |
+| [`sprite_sheet.v`](2d/sprite_sheet.v) | Bevy's 2d/sprite_sheet: an animated sprite stepping through atlas frames 1–6 every 0.1 s; checks the frame order and the captured frames. | window |
 | [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
 
 ### `3d/`
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`3d_scene.v`](3d/3d_scene.v) | Bevy's 3d/3d_scene: a cube on a circular base lit by a shadow-casting point light; checks the cube, the lit base and the shadow. | window |
+| [`3d_shapes.v`](3d/3d_shapes.v) | Bevy's 3d/3d_shapes: the 3D primitive meshes with a UV-debug texture and shadows; checks every shape drew textured. | window |
 | [`environment_layers.v`](3d/environment_layers.v) | A skybox and metallic receivers lit by an environment map at low and high roughness; checks the skybox face centres. An optional argument copies the capture there. | window |
+| [`lighting.v`](3d/lighting.v) | After Bevy's 3d/lighting: a red point light, a green spot light and a white directional light with shadows on one floor; checks where each lands. | window |
 | [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
 | [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |
 | [`physical_material.v`](3d/physical_material.v) | One cuboid face shaded by `StandardMaterial`, compared pixel by pixel with a CPU BRDF. VOLERY_PHYSICAL_CASE picks the case; run one per process. | window |
 | [`render_to_texture.v`](3d/render_to_texture.v) | Renders a scene into a texture and checks the render target's lifetime. | window |
 | [`render_window_reopen.v`](3d/render_window_reopen.v) | Closes and reopens the window while keeping the same App, and checks that rendering carries on. | window |
 | [`shadow_biases.v`](3d/shadow_biases.v) | An occluder shadowing a receiver, read back and checked. VOLERY_SHADOW_KIND, _FILTER, _CASCADES and _CONTROL pick the light and case (examples/README.md). | window |
+| [`split_screen.v`](3d/split_screen.v) | Bevy's 3d/split_screen: four cameras, each in a quarter of the window following its size; checks each quarter's clear colour and scene. | window |
 | [`skybox.v`](3d/skybox.v) | A skybox with environment lighting, plus optional fog, prepass and blending checks (VOLERY_SKYBOX_FOG, VOLERY_PREPASS, VOLERY_PREPASS_DEBUG, VOLERY_ENV_LATE, VOLERY_SKYBOX_BLEND; examples/README.md). | window |
 | [`standard_material.v`](3d/standard_material.v) | One mesh switches material phase (opaque, mask, blend) without being respawned; centre pixels are checked against computed colours. | window |
 | [`tonemapping.v`](3d/tonemapping.v) | HDR colours through all ten tonemapping methods, with MSAA off and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons. | window |
@@ -169,6 +175,8 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`2d_gizmos.v`](gizmos/2d_gizmos.v) | After Bevy's gizmos/2d_gizmos: line, ray, rectangles, circle, ellipse, arc, arrow, AABB, grid and linestrip; checks each shape drew in its box. | window |
+| [`3d_gizmos.v`](gizmos/3d_gizmos.v) | After Bevy's gizmos/3d_gizmos and gizmos/axes: cuboid, sphere, AABB, circle, arrow, grid and axes through a perspective camera; checks every colour appears. | window |
 | [`instanced_gizmos.v`](gizmos/instanced_gizmos.v) | Lines and shapes drawn as gizmos, with no material plugin. VOLERY_GIZMOS_3D=1 uses a 3D camera; VOLERY_PROBE_HDR=1 and VOLERY_PROBE_MSAA=4 change the target. | window |
 | [`light_gizmos.v`](gizmos/light_gizmos.v) | Gizmos outlining lights' shapes and ranges, on an HDR 4x MSAA target with high render-layer bits; no PBR plugin. | window |
 
@@ -176,6 +184,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`gltf_materials.v`](gltf/gltf_materials.v) | Loads the original `assets/fixtures/materials` glTF: a normal map without authored tangents, base-colour and metallic-roughness textures, an emissive blend and a punctual light; checks the materials, the generated tangents and the pixels. | window |
 | [`load_gltf.v`](gltf/load_gltf.v) | Loads a Khronos sample glTF as a world asset and spawns it. VOLERY_GLTF_FIXTURE=Triangle (default) or SimpleTexture. | window |
 
 ### `input/`
@@ -192,6 +201,12 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`touch_input.v`](input/touch_input.v) | Prints touches that start, end or are canceled, and the active ones. | window, scripted |
 | [`touch_input_events.v`](input/touch_input_events.v) | Prints every touch message. | window, scripted |
 
+### `math/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`render_primitives.v`](math/render_primitives.v) | After Bevy's math/render_primitives (2D): ten 2D primitives as meshes with `ColorMaterial`; checks each one's colour. The 3D ones are in `3d/3d_shapes.v`. | window |
+
 ### `reflection/`
 
 | Example | What it does | Runs as |
@@ -203,6 +218,12 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`reflection_types.v`](reflection/reflection_types.v) | Each reflection kind and its RON form. | prints, exits |
 | [`serialization.v`](reflection/serialization.v) | A value is serialised to RON keyed by its type path and deserialised through the registry, as Bevy's `ReflectSerializer` does. | prints, exits |
 | [`type_data.v`](reflection/type_data.v) | Custom type data (a table of functions) attached to a registration and used without knowing the type. | prints, exits |
+
+### `scene/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`world_serialization.v`](scene/world_serialization.v) | Bevy's scene/world_serialization, headless: builds a world, serializes it to RON (a field left out with `ReflectIgnore`), loads the file back as a `DynamicWorldRoot` and prints what spawned. Writes `assets/serialized_worlds/`. | prints, exits |
 
 ### `shader/`
 
@@ -250,4 +271,5 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`clear_color.v`](window/clear_color.v) | The window is cleared to a custom colour, and pressing Space changes it. | window, scripted |
+| [`screenshot.v`](window/screenshot.v) | Bevy's window/screenshot: Space saves the window to `build/screenshot-<n>.png`; a bounded run presses Space twice and checks both captures. | window |
 | [`window_settings.v`](window/window_settings.v) | A hidden window with custom settings, changed by keys (V vsync, T window level, Space cursor grab, F theme, 1-3 window buttons). | window, scripted |

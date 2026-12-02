@@ -1,6 +1,6 @@
 # Phase 6 — 2D and gizmos
 
-> **Status:** draft · 2026-11-13 · Mohammed. Builds on Phase 5's render core; written before Phase 5 is finished, so §4 is re-checked when it ends.
+> **Status:** draft · 2026-11-13 · Mohammed. Built and verified on Metal; close-out in [tasks/01-12-26-phase-06-07-close-out-todo.md](../../tasks/01-12-26-phase-06-07-close-out-todo.md) (2026-12-01). Builds on Phase 5's render core; written before Phase 5 is finished, so §4 is re-checked when it ends.
 > **Roadmap:** [Phase 6](../../roadmap.md#phase-6--2d-and-gizmos) · **Decisions exercised:** D5 (shaders), D7, D11 (sprite material cache lifetime), D14 (wireframe without line polygon mode)
 > **Bevy reference:** `docs/bevy/07-2d-ui-text.md` (sprite, sprite_render, gizmos), `05-render-core.md`
 > **Upstream sources:** `.ref/bevy/crates/bevy_sprite`, `bevy_sprite_render`, `bevy_gizmos`, `bevy_gizmos_render`, `examples/2d`, `examples/gizmos`
@@ -42,7 +42,7 @@ Phase 5 (render core, mesh, camera, material, shader build, screenshots), Phase 
 
 ## 5. Tasks
 
-- [ ] **T0 — D11 asset lifetime**: hybrid reference counting in `volery.asset`:
+- [x] **T0 — D11 asset lifetime**: hybrid reference counting in `volery.asset`:
   - component-hook counting through compile-time handle fields;
   - asset dependency counting with cascade;
   - `StrongHandle[T]`, `pin` / `unpin`;
@@ -50,12 +50,12 @@ Phase 5 (render core, mesh, camera, material, shader build, screenshots), Phase 
   - a queue applied in `PreUpdate`;
   - a debug audit;
   - Bevy's handle-lifetime tests listed in D11.
-- [ ] **T1 — sprite data**: `Sprite`, `Anchor`, image modes, `TextureSlicer`, bounds; tests.
-- [ ] **T2 — Mesh2d and ColorMaterial**: 2D mesh pipeline, `Material2d` / plugin, 2D phases; `2d/2d_shapes`, `2d/mesh2d`.
-- [ ] **T3 — sprite rendering**: sprite → mesh2d + cached material, 9-slice and tiling shader; `2d/sprite`, `sprite_sheet`, `texture_atlas`, `sprite_slice`, `sprite_tile`, `sprite_flipping`.
-- [ ] **T4 — instanced sprite pipeline** (for `Text2d` in Phase 8), tilemap chunks.
-- [ ] **T5 — gizmos core**: `Gizmos` param, shapes, config groups, retained gizmos.
-- [ ] **T6 — gizmo rendering**: line pipelines 2D / 3D; `gizmos/2d_gizmos`, `gizmos/3d_gizmos`, `gizmos/axes`.
+- [x] **T1 — sprite data**: `Sprite`, `Anchor`, image modes, `TextureSlicer`, bounds; tests.
+- [x] **T2 — Mesh2d and ColorMaterial**: 2D mesh pipeline, `Material2d` / plugin, 2D phases; `2d/2d_shapes`, `2d/mesh2d`.
+- [x] **T3 — sprite rendering**: sprite → mesh2d + cached material, 9-slice and tiling shader; `2d/sprite`, `sprite_sheet`, `texture_atlas`, `sprite_slice`, `sprite_tile`, `sprite_flipping`.
+- [x] **T4 — instanced sprite pipeline** (for `Text2d` in Phase 8), tilemap chunks.
+- [x] **T5 — gizmos core**: `Gizmos` param, shapes, config groups, retained gizmos.
+- [x] **T6 — gizmo rendering**: line pipelines 2D / 3D; `gizmos/2d_gizmos`, `gizmos/3d_gizmos`, `gizmos/axes`.
 - [ ] **T7 — wireframe**: barycentric `Wireframe2d` / `Wireframe`; `2d/wireframe_2d`.
 - [ ] **T8 — examples and report**: screenshot references, `.out`-less render examples run in the CI harness, deferred list.
 
