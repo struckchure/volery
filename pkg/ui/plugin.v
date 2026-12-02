@@ -3,7 +3,6 @@ module ui
 import volery.pkg.app
 import volery.pkg.text
 import volery.pkg.ecs
-import volery.pkg.transform
 
 // The UI plugin, ported from Bevy 0.20 `bevy_ui/src/lib.rs` (layout side; rendering
 // is `volery.pkg.ui_render`).
@@ -40,7 +39,9 @@ fn uset(s UiSystems) ecs.SystemSet {
 fn add_ui_systems(mut a app.App) {
 	a.configure_sets(app.post_update, ecs.chain_sets([uset(.prepare), uset(.propagate), uset(.content),
 		uset(.layout), uset(.post_layout), uset(.stack)]))
-	a.configure_sets(app.post_update, uset(.layout).before(ecs.set(transform.TransformSystems.propagate)))
+	// Bevy does not order UI layout against transform propagation (UI uses
+	// `UiGlobalTransform`); an extra edge here made a cycle with menu focus,
+	// which runs after visibility propagation (found by `feathers_gallery`).
 	a.add_systems(app.post_update, ecs.system(PropagateUiTargetCameras{}).in_set(uset(.propagate)))
 	a.add_systems(app.post_update, ecs.system(UiLayoutSystem{}).in_set(uset(.layout)))
 	a.add_systems(app.post_update, ecs.system(MeasureTextSystem{}).in_set(uset(.content))

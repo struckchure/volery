@@ -17,6 +17,7 @@ import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.color.palettes.tailwind
+import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.feathers
 import volery.pkg.feathers.palette as fpalette
@@ -88,6 +89,7 @@ fn main() {
 		.add_plugins(ui_widgets.UiWidgetsPlugins{})
 	a.add_plugins(input_focus.InputFocusPlugin{})
 		.add_plugins(input_focus.InputDispatchPlugin{})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.add_plugins(feathers.FeathersPlugins{})
 	a.insert_resource(feathers.UiTheme{feathers.create_dark_theme()})

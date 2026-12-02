@@ -15,6 +15,7 @@ import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.color.palettes.basic
+import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.image
 import volery.pkg.input
@@ -58,6 +59,7 @@ fn main() {
 	a.add_plugins(input_focus.InputFocusPlugin{})
 		.add_plugins(input_focus.InputDispatchPlugin{})
 		.add_plugins(input_focus.TabNavigationPlugin{})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.insert_resource(DemoWidgetStates{
 		slider_value: 50

@@ -10,6 +10,7 @@ import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.color.palettes.tailwind
+import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.environment_render
 import volery.pkg.gizmos
@@ -52,6 +53,7 @@ fn main() {
 		.add_plugins(ui_render.UiRenderPlugin{})
 	a.add_plugins(picking.DefaultPickingPlugins{})
 		.add_plugins(picking.MeshPickingPlugin{})
+		.add_plugins(ci_testing.CiTestingPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.add_systems(app.startup, ecs.system(Setup{}))
 		.add_systems(app.update, ecs.group([ecs.system(DrawMeshIntersections{}), ecs.system(Rotate{})]))
