@@ -16,7 +16,7 @@ The user's rule: follow how Bevy does it, except where Bevy's choice comes from 
 | 3 | Pointer events | Flat structs per event (`PointerOver`, `PointerClick`, `PointerDragStart` …), each with the shared pointer fields, not a generic `Pointer[E]` (Rust generic; generics drive compiler memory). Matches the roadmap. |
 | 4 | Example gates I2, J2 | Behaviour is gated by `v test` (event order, bubbling, focus, widget state, graph evaluation, mixer statistics offline). Screenshots only where the picture is the point: `ui/widgets/standard_widgets`, `ui/widgets/feathers_gallery`, `picking/mesh_picking`, `animation/morph_targets` (fixed time). Other examples are built only when related to a change, never run as gates. |
 | 5 | Deferrals | Keep what Bevy ships by default: transform gizmo and infinite grid (T9k, last), texture-based morph targets (Bevy's only path). Defer FLAC and MP3 (off by default in Bevy too) and streaming music. WAV via dr_wav behind `-d volery_wav`, as Bevy's `wav` feature. |
-| 6 | Where to work | This Delta worktree. Initialise the submodules here (`--reference` the main checkout's clones; no symlinks), copy nothing ignored by hand, rebuild `vendor/bin` with `tools/deps.vsh`. |
+| 6 | Where to work | This Delta worktree. Submodules cloned from the main checkout's local clones where present (sokol, wuffs, stb, SPIR-V), the text libraries shallow from upstream, taffy skipped (fixture source only); `vendor/bin/sdl3` and `spirv` copied (not linked) from the main checkout, the rest built with `tools/deps.vsh`. |
 | — | Accessibility | Already decided (spec §8 Q1): tree data and `AccessibleLabel` only; no AccessKit bridge. |
 | — | Widgets | BSN is out of scope: each widget is a V constructor taking a `@[params]` struct (spec §7). |
 

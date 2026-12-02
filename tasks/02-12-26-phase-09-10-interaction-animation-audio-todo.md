@@ -6,8 +6,9 @@ Tick each task here, in the plan and in the phase spec in the same commit.
 
 ## Setup
 
-- [ ] **T9-setup — worktree builds.** Submodules initialised from the main checkout's
-  clones, `tools/deps.vsh` run, `$VP -nocache test pkg/ui` green.
+- [x] **T9-setup — worktree builds.** Done 2026-12-02: submodules checked out
+  (plan decision 6), `deps.vsh --text --wuffs --stb-vorbis --spirv` built,
+  `$VP -nocache test pkg/ui` 31 of 31 passed (peak 1.0 GB).
 
 ## Phase 9 — interaction and widgets (spec T1–T8)
 
