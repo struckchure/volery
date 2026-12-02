@@ -140,9 +140,15 @@ fn (mut s MeasureTextSystem) run() ! {
 		} else {
 			false
 		}
+		// Bevy's `detect_text_needs_rerender::<Text>` marks a changed root
+		root_changed := if t := w.ticks_by_id(e, text_id) {
+			t.is_changed(last, this)
+		} else {
+			false
+		}
 		scale_off := stdmath.abs(target.scale_factor - 1 / node.inverse_scale_factor) > 1e-5
 		if !(scale_off || computed_now.needs_rerender_for(target_changed, rem_changed)
-			|| flags.needs_measure_fn || content_added || hint_changed) {
+			|| flags.needs_measure_fn || content_added || hint_changed || root_changed) {
 			continue
 		}
 		block := *(w.get[text.TextLayout](e) or { continue })

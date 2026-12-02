@@ -80,3 +80,17 @@ fn test_hit_test_picks_the_topmost_node_and_sets_hovered() ! {
 	assert ui_hit_test(w, stack, math.vec2(100, 100))? == root
 	assert ui_hit_test(w, stack, math.vec2(300, 10)) == none
 }
+
+fn test_changing_text_remeasures() ! {
+	mut a := setup_text_test_app()
+	mut w := a.world_mut()
+	e := w.spawn(Text{'hi'})
+	a.update()
+	a.update()
+	before := (w.get[ComputedNode](e) or { return error('no node') }).size.x
+	mut m := w.get_mut[Text](e) or { return error('no text') }
+	m.get_mut().text = 'a much longer label'
+	a.update()
+	after := (w.get[ComputedNode](e) or { return error('no node') }).size.x
+	assert after > before * 3
+}
