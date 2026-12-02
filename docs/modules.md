@@ -118,6 +118,7 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 
 | Module | Holds |
 |---|---|
+| `volery.pkg.ui` | Bevy `bevy_ui` layout side: `Node`, `Val`, `ComputedNode`, `UiSurface` (implicit viewport grid per root), `UiLayoutSystem`, target camera propagation, `UiStack` / `ZIndex` / `GlobalZIndex`, clipping (`CalculatedClip`, rotated clip rects), `UiTransform`, ghost nodes, `FixedNode`, `ContentSize` / `NodeMeasure`. The UI systems are exclusive systems working through component ids. `RemSize` / `EmSize` live here until `volery.pkg.text` provides them |
 | `volery.pkg.ui.layout` | Pure-V port of the Taffy 0.14 subset Bevy uses (flexbox, grid with numeric line placement, block with margin collapse, leaf measure, cache, rounding). A concrete node arena (`LayoutTree`, `TaffyTree[C]` for measure contexts) replaces Taffy's tree traits. Verified against Taffy's XML fixtures (`vendor/taffy`, test data only) converted by `tools/taffy_fixtures.vsh`; see [pkg/ui/layout/FIXTURES.md](../pkg/ui/layout/FIXTURES.md) |
 
 ## Phase 10 notes
