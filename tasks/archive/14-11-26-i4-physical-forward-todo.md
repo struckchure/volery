@@ -16,13 +16,13 @@
 - [x] Compiler grant: focused own fmt/vet, CPU/reference/reflection tests and
       own device cleanup/reopen test passed. Consolidated lifecycle file has a
       separately owned source fix awaiting the lead's next compiler cycle.
-- [x] Parent reviews/merges isolated source checkpoint after 2D compiler cycle. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): obsolete, landed in I7.
+- [x] Parent reviews/merges isolated source checkpoint after 2D compiler cycle. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): obsolete, landed in I7.
 - [x] Native constant front-face (cuboid) physical readback agrees with CPU
       reference: nine cases × three configurations × Metal/GL-immediate=54 passes.
 - [x] Unlit/dynamic-alpha regression: Metal3 + GL-immediate3 passes.
 - [x] Required Phase5 Metal golden gate8/8 pixel-identical; no reference changes.
 - [x] Sphere/high-curvature and translucent physical emission coverage remain
-      later probe work; the first fixture is explicitly flat front-face only. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): translucent emission in material_features.v; spheres via the 55-sphere furnace sweep (testbed/3d).
-- [x] Later slices: textures, extensions, shadows, environment, fog and prepasses. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): all built; native fog run tracked in the close-out todo.
+      later probe work; the first fixture is explicitly flat front-face only. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): translucent emission in material_features.v; spheres via the 55-sphere furnace sweep (testbed/3d).
+- [x] Later slices: textures, extensions, shadows, environment, fog and prepasses. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): all built; native fog run tracked in the close-out todo.
 
 No compile or runtime acceptance is claimed by source-only checklist entries.

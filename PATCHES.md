@@ -27,7 +27,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 - A call whose explicit arguments still mention the enclosing function's generic parameter waits for that function to be specialized. Neither the explicit nor the inferred path tries it early with a same-named concrete type.
 - "Does this type mention the enclosing generic parameter `T`?" uses the checker's token-level view, so a qualified name such as `shadow.T` does not count as `T`.
 
-**Hit by.** Volery's ECS and asset generics across modules, during the Phase 6–7 integration (`tasks/14-11-26-phase-06-07-main-integration-todo.md`).
+**Hit by.** Volery's ECS and asset generics across modules, during the Phase 6–7 integration (`tasks/archive/14-11-26-phase-06-07-main-integration-todo.md`).
 
 ## B. One generic type with two names (dropped 2026-12-03)
 

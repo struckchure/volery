@@ -1,6 +1,6 @@
 # Phase 6 — 2D and gizmos
 
-> **Status:** draft · 2026-11-13 · Mohammed. Built and verified on Metal; close-out in [tasks/01-12-26-phase-06-07-close-out-todo.md](../../tasks/01-12-26-phase-06-07-close-out-todo.md) (2026-12-01). Builds on Phase 5's render core; written before Phase 5 is finished, so §4 is re-checked when it ends.
+> **Status:** draft · 2026-11-13 · Mohammed. **Done** on macOS (2026-12-03); close-out in [tasks/archive/01-12-26-phase-06-07-close-out-todo.md](../../tasks/archive/01-12-26-phase-06-07-close-out-todo.md). Linux GL and D3D11 runs are owed with the non-macOS todo. Builds on Phase 5's render core; written before Phase 5 is finished, so §4 is re-checked when it ends.
 > **Roadmap:** [Phase 6](../../roadmap.md#phase-6--2d-and-gizmos) · **Decisions exercised:** D5 (shaders), D7, D11 (sprite material cache lifetime), D14 (wireframe without line polygon mode)
 > **Bevy reference:** `docs/bevy/07-2d-ui-text.md` (sprite, sprite_render, gizmos), `05-render-core.md`
 > **Upstream sources:** `.ref/bevy/crates/bevy_sprite`, `bevy_sprite_render`, `bevy_gizmos`, `bevy_gizmos_render`, `examples/2d`, `examples/gizmos`

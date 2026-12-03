@@ -1,6 +1,6 @@
 # I3 StandardMaterial renderer adapter — first thin slice
 
-Integration: [main plan](../14-11-26-phase-06-07-main-integration-plan.md).
+Integration: [main plan](14-11-26-phase-06-07-main-integration-plan.md).
 
 ## First-slice implementation and focused acceptance
 
@@ -20,11 +20,11 @@ Integration: [main plan](../14-11-26-phase-06-07-main-integration-plan.md).
 ## Explicitly pending (not implemented by this slice)
 
 - [x] Physical lighting, shadows, environment, prepass and old physical shader
-  adaptation (I4); StandardMaterial.unlit remains false by default. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): done in I4; native evidence in the integration todo slice results (2026-11-16).
+  adaptation (I4); StandardMaterial.unlit remains false by default. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): done in I4; native evidence in the integration todo slice results (2026-11-16).
 - [x] Material textures and the larger physical material ABI, constrained by
-  canonical material views20..31 and samplers6..11. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): done (i4-material-textures todo; SimpleTexture glTF).
-- [x] View-dependent alpha-to-coverage cutoff and single-sample fallback. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): `standard_material.v` single-sample fallback; `a2c` case in examples/3d/material_features.v.
-- [x] Material culling and depth-bias pipeline overrides. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): `pkg/pbr/material_raster.v`.
+  canonical material views20..31 and samplers6..11. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): done (i4-material-textures todo; SimpleTexture glTF).
+- [x] View-dependent alpha-to-coverage cutoff and single-sample fallback. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): `standard_material.v` single-sample fallback; `a2c` case in examples/3d/material_features.v.
+- [x] Material culling and depth-bias pipeline overrides. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): `pkg/pbr/material_raster.v`.
 - [x] Resolve macOS GL default-vsync swap wait (also blocks the unchanged
   Phase 5 clear-color baseline); immediate-presentation probe passes. Resolved 2026-12-01 (C6 in tasks/01-12-26-phase-06-07-close-out-todo.md): no longer reproduces; default-vsync GL 4.1 runs finish normally.
 

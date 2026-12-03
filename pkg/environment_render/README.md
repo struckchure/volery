@@ -91,6 +91,6 @@ rendering, multi-camera removal and device reopen still need real GPU evidence.
 **Native evidence (2026-12-01, Metal):** skybox, skybox with fog
 (`VOLERY_SKYBOX_FOG=1`), environment layers, render-window reopen and the
 furnaces pass their self-checks on the integrated source
-(tasks/01-12-26-phase-06-07-close-out-todo.md, C2); the integration's
+(tasks/archive/01-12-26-phase-06-07-close-out-todo.md, C2); the integration's
 slice results (2026-11-16) cover skybox orientation, HDR faces and both
 plugin orders.

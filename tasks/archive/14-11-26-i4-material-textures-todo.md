@@ -19,7 +19,7 @@
 - [x] Metal two-furnace probe:110 patches passed existing ≤1% criterion.
 - [x] Current656 I3 dynamic-alpha/phase replay:Metal/GL-immediate MSAA1/4 passed.
 - [x] Restore generic eight-example Metal golden gate after imported-component
-      build-edge repairs; initial current-source attempt failed8/8 at compilation. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): slice 7, 12/12 zero-pixel; again 2026-12-01 after S5.
-- [x] Complete remaining full-manifest/layout and integration-coordinator gates. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): slice 8 exact check.
+      build-edge repairs; initial current-source attempt failed8/8 at compilation. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): slice 7, 12/12 zero-pixel; again 2026-12-01 after S5.
+- [x] Complete remaining full-manifest/layout and integration-coordinator gates. Audited 2026-12-01 (tasks/archive/01-12-26-phase-06-07-close-out-todo.md): slice 8 exact check.
 
 No source-only step above is runtime acceptance.

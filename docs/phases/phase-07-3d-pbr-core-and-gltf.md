@@ -1,6 +1,6 @@
 # Phase 7 — 3D PBR core and glTF · M4
 
-> **Status:** draft · 2026-11-13 · Mohammed. Built and verified on Metal; close-out in [tasks/01-12-26-phase-06-07-close-out-todo.md](../../tasks/01-12-26-phase-06-07-close-out-todo.md) (2026-12-01). Builds on Phase 5; §4 re-checked when Phase 5 ends.
+> **Status:** draft · 2026-11-13 · Mohammed. **Done** on macOS (2026-12-03); close-out in [tasks/archive/01-12-26-phase-06-07-close-out-todo.md](../../tasks/archive/01-12-26-phase-06-07-close-out-todo.md). Linux GL and D3D11 runs are owed with the non-macOS todo. Builds on Phase 5; §4 re-checked when Phase 5 ends.
 > **Roadmap:** [Phase 7](../../roadmap.md#phase-7--3d-pbr-core-and-gltf--m4) · **Milestone:** M4 3D scene · **Decisions exercised:** D5, D14 (cube-map arrays, depth clamp), D16 (binding arrays), D18 (reverse-Z on GL)
 > **Bevy reference:** `docs/bevy/06-pbr-lighting-effects.md`, `05-render-core.md`, `08-math-media-platform.md` §7 (glTF)
 > **Upstream sources:** `.ref/bevy/crates/bevy_pbr`, `bevy_light`, `bevy_gltf`, `bevy_post_process` (bloom), `bevy_anti_alias` (MSAA, FXAA), `bevy_camera_controller`, `examples/3d`, `examples/testbed/3d.rs`

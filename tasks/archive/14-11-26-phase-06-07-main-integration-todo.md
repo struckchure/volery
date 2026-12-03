@@ -216,8 +216,10 @@ explicit isolated executables and retain the unchanged installed compiler.
 
 - [x] Run exact `v run tools/check.vsh` on final source.
 - [x] Run Phase 5 shader/material regression captures.
-- [ ] Run final Phase 6–7 Metal/GL suite on this integration base. (Metal
-  done 2026-11-16; GL-immediate still owed, CI/external.)
+- [x] Run final Phase 6–7 Metal/GL suite on this integration base. (Metal
+  done 2026-11-16; macOS GL 4.1 done 2026-12-01/03 in close-out C6 and C7,
+  see 01-12-26-phase-06-07-close-out-todo.md; Linux GL and
+  D3D11 are in tasks/30-11-26-non-macos-verification-todo.md.)
 - [x] Record actual results and retain external D3D11/reference limits.
 
 ### Ordered final verification slices
@@ -292,4 +294,5 @@ complete; their unchecked entries remain follow-up work, not implied passes.
 - [x] Push normally to authorized main and verify its remote commit.
 
 Requires I6's exact checker and an honest acceptance record. No Phase 8
-implementation before the remaining Phase 6–7 work is finished.
+implementation before the remaining Phase 6–7 work is finished. (Gate lifted
+2026-12-03: Phases 6 and 7 are done on macOS.)

@@ -97,7 +97,7 @@ VOLERY_GIZMOS_3D=1 VOLERY_PROBE_HDR=1 VOLERY_PROBE_MSAA=4 build/instanced_gizmos
 
 Recorded 2026-12-01 (Metal, run-time compiled shaders): all eight 2D/3D × LDR/HDR × MSAA 1/4
 runs pass; the gate rejects a failing example before comparing or updating
-(tasks/01-12-26-phase-06-07-close-out-todo.md, C2).
+(tasks/archive/01-12-26-phase-06-07-close-out-todo.md, C2).
 
 Extend those explicit native invocations to 2D/3D × LDR/HDR × MSAA1/4 as required,
 and exercise the equivalent D3D11 binary on Windows. These are **remaining run
