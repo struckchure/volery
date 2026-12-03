@@ -82,9 +82,18 @@ The order of T11k–T11aj follows the plan's decision 2.
   `deferred_output`. Tests: `extended_material_test.v` (4), `shadow_test.v`,
   `prepass_test.v`. Metal: `3d_scene` and `lighting` 0 pixels differ;
   `3d_scene` (shadow check), `shadow_biases`, `extended_material` pass.
-- [ ] **T11g — `ExtendedMaterial2d[B, E]`.** `MaterialExtension2d` over
+- [x] **T11g — `ExtendedMaterial2d[B, E]`.** `MaterialExtension2d` over
   `ColorMaterial`, `color_material.glsl` split into callable functions. Tests:
   packing; a small Volery example (Bevy has no 2D extended-material example).
+  Done 2026-12-03: `pkg/sprite_render/extended_material2d.v`
+  (`ExtendedMaterial2d[B, E]`, `MaterialExtension2d`, `ExtendedMaterial2dPlugin[E]`),
+  `pbr.ExtensionSlots` (2D: uniform block 4, views 21-23, sampler 7; sampler 5
+  is the in-shader LUT's in 2D), `shaders/sprite_render/color_material_functions.glsl`.
+  `examples/2d/extended_material_2d.v` passes on Metal and GL 4.1 (build 1.4 GB).
+  Tests: `extended_material2d_test.v`, `pbr/extended_material_test.v`,
+  `material_test.v`. `2d_shapes`, `mesh2d` 0 pixels differ from their
+  references; `color_material` passes. Recipe
+  `examples/ci/pending/extended_material_2d.ron` awaits review.
 
 ## T3 — skinning and morphs in every pass
 

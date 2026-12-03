@@ -53,6 +53,24 @@ pub const extension_view_last = 19
 pub const extension_sampler_slot = 5
 pub const extension_binding_first = 100
 
+// ExtensionSlots is where a base material's extension binds: one uniform
+// block, three consecutive views and one sampler, left free by the base's
+// shader. Extension bindings 100, 101, 102 map to the views in order.
+pub struct ExtensionSlots {
+pub:
+	uniform    int
+	view_first int
+	sampler    int
+}
+
+// standard_extension_slots are StandardMaterial's (3D forward): block 5,
+// views 17-19, sampler 5.
+pub const standard_extension_slots = ExtensionSlots{
+	uniform:    extension_uniform_slot
+	view_first: extension_view_first
+	sampler:    extension_sampler_slot
+}
+
 // ExtendedMaterialPlugin adds `ExtendedMaterial[StandardMaterial, E]` (Bevy's
 // `MaterialPlugin::<ExtendedMaterial<StandardMaterial, E>>`): the standard
 // preparation and bindings, then the extension's uniforms and images, and
@@ -127,7 +145,7 @@ fn extension_fragment[E]() string {
 // extension's uniform block, images and pipeline key.
 fn prepare_extended_standard[E](m &ExtendedMaterial[StandardMaterial, E], mut ctx render.RenderContext) !PreparedMaterial {
 	base := prepare_standard_material(&m.base, mut ctx)!
-	ext := prepare_material_extension(&m.extension, mut ctx)!
+	ext := prepare_material_extension(&m.extension, standard_extension_slots, mut ctx)!
 	mut uniforms := base.uniforms.clone()
 	uniforms << ext.uniforms
 	mut images := base.image_bindings.clone()
@@ -145,8 +163,8 @@ fn prepare_extended_standard[E](m &ExtendedMaterial[StandardMaterial, E], mut ct
 }
 
 // prepare_material_extension maps an extension's attribute bindings (100 and
-// up) to its slots: one uniform block, up to three images, one sampler.
-pub fn prepare_material_extension[E](e &E, mut ctx render.RenderContext) !PreparedMaterial {
+// up) to `slots`: one uniform block, up to three images, one sampler.
+pub fn prepare_material_extension[E](e &E, slots ExtensionSlots, mut ctx render.RenderContext) !PreparedMaterial {
 	_, textures := material.layout_of[E]()
 	spec := material_specialization(e)
 	keys := texture_keys(e)
@@ -154,14 +172,14 @@ pub fn prepare_material_extension[E](e &E, mut ctx render.RenderContext) !Prepar
 	mut bindings := []MaterialImageBinding{}
 	mut sampler_used := false
 	for i, t in textures {
-		view := extension_view_slot(E.name, t.binding)!
+		view := extension_view_slot(E.name, t.binding, slots.view_first)!
 		mut sampler := -1
 		if t.sampler_binding >= 0 {
 			if sampler_used {
-				return error('pbr: extension ${E.name}: only one extension sampler fits (sampler slot 5); share it')
+				return error('pbr: extension ${E.name}: only one extension sampler fits (sampler slot ${slots.sampler}); share it')
 			}
 			sampler_used = true
-			sampler = extension_sampler_slot
+			sampler = slots.sampler
 		}
 		key := if i < keys.len { keys[i] } else { '' }
 		if key != '' {
@@ -176,7 +194,7 @@ pub fn prepare_material_extension[E](e &E, mut ctx render.RenderContext) !Prepar
 	}
 	blocks := material.pack_uniforms(e)
 	if blocks.len > 1 {
-		return error('pbr: extension ${E.name}: all uniform fields must share one binding (one block fits, uniform block 5)')
+		return error('pbr: extension ${E.name}: all uniform fields must share one binding (one block fits, uniform block ${slots.uniform})')
 	}
 	mut uniforms := []material.UniformBlock{}
 	for b in blocks {
@@ -184,7 +202,7 @@ pub fn prepare_material_extension[E](e &E, mut ctx render.RenderContext) !Prepar
 			return error('pbr: extension ${E.name}: uniform binding ${b.binding} is below ${extension_binding_first}')
 		}
 		uniforms << material.UniformBlock{
-			binding: extension_uniform_slot
+			binding: slots.uniform
 			bytes:   b.bytes
 		}
 	}
@@ -196,10 +214,10 @@ pub fn prepare_material_extension[E](e &E, mut ctx render.RenderContext) !Prepar
 	}
 }
 
-fn extension_view_slot(name string, binding int) !int {
-	s := extension_view_first + binding - extension_binding_first
-	if binding < extension_binding_first || s > extension_view_last {
-		return error('pbr: extension ${name}: texture binding ${binding} must be 100, 101 or 102 (views 17-19)')
+fn extension_view_slot(name string, binding int, view_first int) !int {
+	s := view_first + binding - extension_binding_first
+	if binding < extension_binding_first || binding > extension_binding_first + 2 {
+		return error('pbr: extension ${name}: texture binding ${binding} must be 100, 101 or 102 (views ${view_first}-${view_first + 2})')
 	}
 	return s
 }

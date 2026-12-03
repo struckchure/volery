@@ -59,3 +59,11 @@ axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A+MATERIAL_EXTENSION
 axis - | VERTEX_TANGENTS
 axis - | MAY_DISCARD
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
+
+# 2d/extended_material_2d: ColorMaterial's defs for a rectangle (positions,
+# normals, uvs) in a view without tonemapping, plus MATERIAL_EXTENSION.
+root extended_material_2d.glsl
+axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A+MATERIAL_EXTENSION
+axis - | COLOR_TEXTURE
+axis - | MAY_DISCARD
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u

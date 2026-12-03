@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (8, NamedScreenshot("extended_material_2d")),
+        (12, AppExit),
+    ],
+)

@@ -104,7 +104,7 @@ w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtensio
 - **Plugin.** `ExtendedMaterialPlugin[E]` registers `MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]` with the standard preparation and bindings plus the extension's; the base is StandardMaterial only. A type alias of the generic instance makes the pinned V emit two C names for one type, so examples write the full type.
 - **Pipeline key**: base key and defs, plus the extension's `@[material.Key]` fields and its `specialize` defs.
 - **Shadows and prepass for any material (T11e, as built).** StandardMaterial and each `ExtendedMaterialPlugin[E]` register a `PrepassMaterialSource` for the main world: the material's component and asset ids, a reader that returns the StandardMaterial the auxiliary passes draw (an extension's base, as Bevy's default prepass and shadow shaders do), and the `prepass` / `shadows` flags (`@[volery.pbr.DisablePrepass]`, `@[volery.pbr.DisableShadows]`, Bevy's `enable_prepass` / `enable_shadows`). The snapshot shared by shadows and prepasses iterates the sources instead of reading `MeshMaterial3d[StandardMaterial]`. A custom prepass fragment shader for an extension comes with deferred (T11j).
-- **2D (T11g).** `ExtendedMaterial2d[B, E]` with `MaterialExtension2d`, over `ColorMaterial`; `color_material.glsl` split into callable functions so an extension can reuse it. Uniform block and view ranges from `slots.v`'s 2D material group.
+- **2D (T11g, as built).** `ExtendedMaterial2d[B, E]` with `MaterialExtension2d`, over `ColorMaterial`, added by `ExtendedMaterial2dPlugin[E]`; as in Bevy the extension's fragment shader replaces ColorMaterial's, and `sprite_render::color_material_functions` (`color_material_color`, `color_material_alpha`, `color_material_output`) lets it reuse ColorMaterial's steps. Slots (`pbr.ExtensionSlots`): uniform block 4, views 21–23, sampler 7. Bevy has no 2D extended-material example; `examples/2d/extended_material_2d.v` is Volery's.
 
 ### 3.6 Skinning and morphs everywhere (T11f, T11h, T11i)
 
@@ -135,7 +135,7 @@ Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs
 Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-rendering-plan.md) and [todo](../../tasks/03-12-26-phase-11-advanced-rendering-todo.md) (todo ids in brackets).
 
 - [x] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
-- [ ] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
+- [x] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
 - [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
 - [ ] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
 - [ ] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.

@@ -83,20 +83,20 @@ fn test_extended_material_prepares_base_then_extension() ! {
 
 fn test_extension_binding_limits() {
 	mut ctx := render.RenderContext{}
-	if _ := prepare_material_extension(&TwoSamplerExtension{}, mut ctx) {
+	if _ := prepare_material_extension(&TwoSamplerExtension{}, standard_extension_slots, mut ctx) {
 		assert false, 'two extension samplers do not fit'
 	} else {
 		assert err.msg().contains('only one extension sampler')
 	}
-	if _ := prepare_material_extension(&LowBindingExtension{}, mut ctx) {
+	if _ := prepare_material_extension(&LowBindingExtension{}, standard_extension_slots, mut ctx) {
 		assert false, 'extension uniforms start at binding 100'
 	} else {
 		assert err.msg().contains('below 100')
 	}
-	if _ := extension_view_slot('x', 103) {
+	if _ := extension_view_slot('x', 103, extension_view_first) {
 		assert false
 	}
-	assert extension_view_slot('x', 102)! == 19
+	assert extension_view_slot('x', 102, extension_view_first)! == 19
 }
 
 @[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
