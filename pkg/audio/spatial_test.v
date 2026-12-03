@@ -138,8 +138,10 @@ fn test_listener_and_emitter_moves_update_the_ears() {
 	mut w := a.world_mut()
 	w.insert(lst, transform.from_xyz(8, 0, 0))!
 	moved := spatial_frame(mut a)
-	// Ramped over 240 frames, then the mirror image.
-	assert near(moved[2 * 300], 0.125) && near(moved[2 * 300 + 1], 1.0 / 36)
+	// The old gains last until the next 10 ms poll (source frame 1440, 416
+	// frames in), then the mirror image.
+	assert near(moved[2 * 415], 1.0 / 36) && near(moved[2 * 415 + 1], 0.125)
+	assert near(moved[2 * 416], 0.125) && near(moved[2 * 416 + 1], 1.0 / 36)
 	s := a.world().get[SpatialAudioSink](e)?
 	le, re := s.ears_position()
 	assert le == v3(6, 0, 0) && re == v3(10, 0, 0)
@@ -147,7 +149,8 @@ fn test_listener_and_emitter_moves_update_the_ears() {
 	w = a.world_mut()
 	w.insert(e, transform.from_xyz(10.5, 0, 0))!
 	near_right := spatial_frame(mut a)
-	assert near(near_right[2 * 300], 1 / 20.25) && near(near_right[2 * 300 + 1], 0.5)
+	// Polled at source frame 2400, 352 frames in.
+	assert near(near_right[2 * 352], 1 / 20.25) && near(near_right[2 * 352 + 1], 0.5)
 	assert a.world().get[SpatialAudioSink](e)?.emitter_position() == v3(10.5, 0, 0)
 	a.shutdown()
 }

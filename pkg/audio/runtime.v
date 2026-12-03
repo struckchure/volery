@@ -91,8 +91,10 @@ mut:
 @[params]
 pub struct PlayOptions {
 pub:
-	// gain_l and gain_r are the linear gains of the left and right output
-	// channels (both the sound's volume, unless spatial).
+	// volume is the sound's linear volume; gain_l and gain_r are the ear
+	// gains of the left and right output channels (1 unless spatial). The
+	// output gain is their product.
+	volume f32 = 1
 	gain_l f32 = 1
 	gain_r f32 = 1
 	// speed scales pitch and tempo (1 = original).
@@ -174,7 +176,7 @@ pub fn (m &Mixer) is_shut_down() bool {
 // (the ECS layer passes the entity). It never blocks: when every slot is
 // taken or the ring is full, the play is rejected.
 pub fn (mut m Mixer) play(src &AudioSource, gain f32, speed f32, owner u64) !VoiceId {
-	return m.play_with(src, owner, gain_l: gain, gain_r: gain, speed: speed)
+	return m.play_with(src, owner, volume: gain, speed: speed)
 }
 
 // play_with starts `src` with the given starting state (see `play`).
@@ -246,6 +248,7 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 		rate:       src.sample_rate
 		gain:       clean_gain(o.gain_l)
 		gain_r:     clean_gain(o.gain_r)
+		value:      f64(clean_gain(o.volume))
 		speed:      o.speed
 		start:      start
 		end:        end
@@ -302,11 +305,23 @@ fn (mut m Mixer) send(id VoiceId, c Command) bool {
 	})
 }
 
-// set_gain changes a voice's left and right gains, ramped over `ramp_ms`
-// on the audio side. False when the command queue is full.
-pub fn (mut m Mixer) set_gain(id VoiceId, gain_l f32, gain_r f32) bool {
+// set_volume changes a voice's volume. The audio side applies it as a step
+// at the voice's next 5 ms poll (`volume_poll_ms`), as rodio's `Player`.
+// False when the command queue is full.
+pub fn (mut m Mixer) set_volume(id VoiceId, volume f32) bool {
 	return m.send(id, Command{
-		kind:   .set_gain
+		kind: .set_volume
+		gain: clean_gain(volume)
+	})
+}
+
+// set_ear_gains changes a voice's left and right ear gains. The audio side
+// applies them as a step at the voice's next 10 ms poll
+// (`spatial_poll_ms`), as rodio's `SpatialPlayer`. False when the command
+// queue is full.
+pub fn (mut m Mixer) set_ear_gains(id VoiceId, gain_l f32, gain_r f32) bool {
+	return m.send(id, Command{
+		kind:   .set_ears
 		gain:   clean_gain(gain_l)
 		gain_r: clean_gain(gain_r)
 	})

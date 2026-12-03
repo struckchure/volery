@@ -22,7 +22,7 @@ Animated characters (skinning, morph targets, animation graphs with blending and
 
 ## 3. Design
 
-- **Mixer (D21)**: audio thread pulls from the SDL3 stream callback, mixes active voices into f32 frames, applies per-voice gain ramps (5 ms) and spatial gains, writes interleaved output; the main thread sends commands through a lock-free SPSC ring; decoded PCM lives in `malloc_noscan` buffers (D7).
+- **Mixer (D21)**: audio thread pulls from the SDL3 stream callback, mixes active voices into f32 frames, applies each voice's volume and spatial ear gains as steps at rodio's 5 ms and 10 ms control polls, writes interleaved output; the main thread sends commands through a lock-free SPSC ring; decoded PCM lives in `malloc_noscan` buffers (D7).
 - **Animation evaluation (D19)**: clips store curves per target id; per frame, each player walks its graph's cached post-order list, evaluating curves into per-value-type evaluators keyed by integer ids, blending on a stack, then writing results into components through reflection paths resolved once (Phase 4 `ParsedPath`).
 - **Skinning shaders**: port `skinning.wesl`, `morph.wesl`; joint matrix uniform arrays on GL 4.1 / GLES (Bevy's WebGL2 fallback), storage buffers elsewhere.
 
@@ -32,7 +32,7 @@ Audio: Phase 4 (assets), Phase 5 (`volery.sdl` / SDL3 audio). Animation: Phases 
 
 ## 5. Tasks
 
-- [x] **T1 — audio output and mixer** (SDL3 stream, voice pool, SPSC ring, ramps).
+- [x] **T1 — audio output and mixer** (SDL3 stream, voice pool, SPSC ring, control polls).
 - [x] **T2 — decoders** (WAV, Vorbis; FLAC / MP3 flags) per §8 Q1.
 - [x] **T3 — audio ECS** (players, settings, sinks, global volume, spatial); `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `audio/pitch`.
 - [x] **T4 — curves and clips** (D19), `AnimationTargetId`, animated fields; `animation/animated_transform`, `animation/eased_motion`.

@@ -449,7 +449,7 @@ Each decision gets a short ADR in `docs/decisions/` before the phase that needs 
 | D18 | Reverse-Z and clip space on GL | **Decided: shader remap, plus clip control where available** | See [D18 notes](#d18-reverse-z-and-clip-space-on-gl) |
 | D19 | Animation curve and evaluator representation | **Decided: closed curve set + interface** | See [D19 notes](#d19-animation-curves-and-evaluation) |
 | D20 | Maths types and SIMD | **Decided: mirror glam** | See [D20 notes](#d20-maths-types-and-simd) |
-| D21 | Audio mixer design and output backend | **Decided: SDL3 output, our own mixer** | See [D21 notes](#d21-audio-mixer-and-output). One parity detail awaits confirmation: gain ramps (the stereo downmix follows rodio, decided 2026-12-02) |
+| D21 | Audio mixer design and output backend | **Decided: SDL3 output, our own mixer** | See [D21 notes](#d21-audio-mixer-and-output). Both parity details follow rodio, decided by the user: the stereo downmix (2026-12-02) and gain steps at rodio's polls (2026-12-03) |
 
 ### D1: field sections instead of `@[mut]`
 
@@ -783,7 +783,7 @@ Bevy's audio is a thin layer over rodio, which does decoding, resampling, mixing
 - **Spatial:** ear gains computed on the main thread with rodio's exact formula (inverse-square falloff clamped at 1, up to ±25 % level difference between ears; no HRTF or Doppler). Only the first `SpatialListener` is used. `GlobalVolume` applies only when a sound starts, as in Bevy.
 - **Decoding:** short clips decoded fully on the IO pool (D12); music streamed by a decoder thread into per-voice buffers.
 - **Decoders:** stb_vorbis by default; dr_wav, dr_flac, dr_mp3 behind `-d` flags, mirroring Bevy's format features.
-- **Awaiting confirmation:** (1) ramp gain changes across each callback instead of rodio's 5 ms steps, which click; (2) decided 2026-12-02 by the user: spatial playback sums stereo channels as rodio does (Bevy's behaviour), not averaging them.
+- **Decided by the user:** (1) 2026-12-03: gain changes step as rodio's do (Bevy's behaviour): a new volume at the voice's next 5 ms poll and new spatial ear gains at its next 10 ms poll, counted in source samples, instead of 5 ms ramps; (2) 2026-12-02: spatial playback sums stereo channels as rodio does, not averaging them.
 
 ## Phase spec template
 

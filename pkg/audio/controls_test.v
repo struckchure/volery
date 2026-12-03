@@ -6,7 +6,7 @@ import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.ecs
 
-// Live controls (T10h): gain ramps, speed, pause, seek and position in the
+// Live controls (T10h): volume and ear-gain polls, speed, pause, seek and position in the
 // kernel, then through `AudioSink` in an app.
 
 fn close(a f32, b f32) bool {
@@ -68,34 +68,52 @@ fn near(d time.Duration, secs f64) bool {
 	return math.abs(d.seconds() - secs) < 2e-9
 }
 
-fn test_gain_change_ramps_over_5_ms() {
+fn test_volume_change_steps_at_the_next_5_ms_poll() {
 	mut m := new_mixer()
 	src := mono([]f32{len: 4800, init: 1}, 48000)
 	id := m.play(&src, 1, 1, 0)!
 	render(mut m, 16)
-	assert m.set_gain(id, 0.5, 0.5)
+	assert m.set_volume(id, 0.5)
 	out := render(mut m, 300)
-	// 5 ms at 48 kHz is 240 frames: linear from 1 to 0.5, exact at the end.
-	assert m.core.ramp_frames == 240
-	assert close(out[0], 1 - 0.5 / 240)
-	assert close(out[1], out[0])
-	assert close(out[2 * 119], 1 - 0.5 * 120 / 240)
-	assert out[2 * 239] == 0.5
-	assert out[2 * 299] == 0.5
-	for f in 1 .. 240 {
-		assert out[2 * f] < out[2 * (f - 1)]
+	// rodio polls every 5 ms of the source (240 frames at 48 kHz), the first
+	// before frame 0: the volume steps at frame 240, 224 frames into `out`.
+	for f in 0 .. 224 {
+		assert out[2 * f] == 1 && out[2 * f + 1] == 1
+	}
+	for f in 224 .. 300 {
+		assert out[2 * f] == 0.5 && out[2 * f + 1] == 0.5
 	}
 	m.shutdown()
 }
 
-fn test_gain_ramps_per_ear() {
+fn test_ear_gains_step_at_the_next_10_ms_poll() {
 	mut m := new_mixer()
 	src := mono([]f32{len: 4800, init: 1}, 48000)
 	id := m.play_with(&src, 0, gain_l: 0, gain_r: 1)!
-	assert m.set_gain(id, 1, 0)
-	out := render(mut m, 241)
-	assert close(out[0], 1.0 / 240) && close(out[1], 1 - 1.0 / 240)
-	assert out[2 * 239] == 1 && out[2 * 239 + 1] == 0
+	render(mut m, 16)
+	assert m.set_ear_gains(id, 1, 0)
+	out := render(mut m, 500)
+	// Ear gains are polled every 10 ms (480 frames): they step at frame 480.
+	assert out[0] == 0 && out[1] == 1
+	assert out[2 * 463] == 0 && out[2 * 463 + 1] == 1
+	assert out[2 * 464] == 1 && out[2 * 464 + 1] == 0
+	m.shutdown()
+}
+
+fn test_polls_follow_the_source_rate_and_speed() {
+	assert poll_period(48000, 1, volume_poll_ms) == 240
+	// 441 samples of a 44.1 kHz stereo source are 220.5 frames.
+	assert poll_period(44100, 2, volume_poll_ms) == 220.5
+	assert poll_period(44100, 2, spatial_poll_ms) == 441
+	mut m := new_mixer()
+	src := mono([]f32{len: 4800, init: 1}, 48000)
+	id := m.play_with(&src, 0, speed: 2)!
+	render(mut m, 1)
+	assert m.set_volume(id, 0.25)
+	out := render(mut m, 200)
+	// At speed 2 the source's 5 ms pass in 120 output frames: the poll at
+	// source frame 240 comes 119 frames into `out`.
+	assert out[2 * 118] == 1 && out[2 * 119] == 0.25
 	m.shutdown()
 }
 
@@ -167,7 +185,7 @@ fn test_stop_resets_position() {
 	r := m.poll()
 	assert r.len == 1 && r[0].stopped && r[0].position == 0
 	// Controls on a stale voice do nothing and are not retried.
-	assert m.set_gain(id, 0, 0) && m.set_speed(id, 2) && m.seek(id, 0)
+	assert m.set_volume(id, 0) && m.set_ear_gains(id, 0, 0) && m.set_speed(id, 2) && m.seek(id, 0)
 	assert m.position(id) == 0
 	m.shutdown()
 }
@@ -176,7 +194,7 @@ fn test_controls_report_a_full_queue() {
 	mut m := new_mixer(command_capacity: 2)
 	src := mono([]f32{len: 4800, init: 0.5}, 48000)
 	id := m.play(&src, 1, 1, 0)!
-	assert m.set_gain(id, 0.5, 0.5)
+	assert m.set_volume(id, 0.5)
 	assert !m.set_speed(id, 2)
 	render(mut m, 1)
 	assert m.set_speed(id, 2)
@@ -197,7 +215,7 @@ fn test_kernel_with_controls_does_not_allocate() {
 		id := ids[i % ids.len]
 		match i % 4 {
 			0 {
-				m.core.commands.push(Command{ kind: .set_gain, slot: id.slot, generation: id.generation, gain: 0.1, gain_r: 0.9 })
+				m.core.commands.push(Command{ kind: .set_ears, slot: id.slot, generation: id.generation, gain: 0.1, gain_r: 0.9 })
 			}
 			1 {
 				m.core.commands.push(Command{ kind: .set_speed, slot: id.slot, generation: id.generation, speed: 0.7 })

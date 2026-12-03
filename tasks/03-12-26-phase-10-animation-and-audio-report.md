@@ -15,7 +15,10 @@ and the rest, shared with Phase 9 ([plan](02-12-26-phase-09-10-interaction-anima
   `GlobalVolume`, `AudioSink` and `SpatialAudioSink` with Bevy's
   `AudioSinkPlayback` controls, `Pitch`. Spatial audio uses rodio 0.22.2's
   two-ear inverse-square formula; a stereo clip is summed to mono first, as
-  rodio does (user decision). Decoders: Ogg Vorbis (stb_vorbis, default) and
+  rodio does, and gain changes step at rodio's control polls: a new volume
+  at the voice's next 5 ms poll, new ear gains at its next 10 ms poll,
+  counted in source samples (both user decisions: Bevy's behaviour, though
+  the steps can click). Decoders: Ogg Vorbis (stb_vorbis, default) and
   WAV (dr_wav v0.14.6 behind `-d volery_wav`).
 - **Animation (`volery.pkg.animation`, D19)**: one `AnimValue` kind, the D19
   curve set plus `CustomCurve` for any `curve.Curve[V]`, `animated_field[C, V]`
@@ -39,7 +42,7 @@ and the rest, shared with Phase 9 ([plan](02-12-26-phase-09-10-interaction-anima
 
 | Gate | Result |
 |---|---|
-| Tests | Passed with the patched compiler: audio (9 files; controls 14, modes 15, spatial 7), `internal/dr_wav`, animation (4 files, 39 tests, Bevy's ported where they exist), gltf (6), gltf_scene (6), mesh (5), pbr (20), render (16). |
+| Tests | Passed with the patched compiler: audio (9 files; controls 15, modes 15, spatial 7), `internal/dr_wav`, animation (4 files, 39 tests, Bevy's ported where they exist), gltf (6), gltf_scene (6), mesh (5), pbr (20), render (16). |
 | Screenshots | Metal reference committed for `animation/morph_targets`. GL and D3D11 are owed off-Mac. |
 | `tools/check.vsh` | CHECK_RESULT |
 
@@ -56,9 +59,6 @@ and the rest, shared with Phase 9 ([plan](02-12-26-phase-09-10-interaction-anima
 Differences from Bevy kept on purpose (details in `pkg/audio/README.md` and
 `pkg/animation/README.md`):
 
-- Gain changes ramp linearly over 5 ms; rodio steps them every 5 ms (volume)
-  or 10 ms (spatial gains), which clicks. The user has not yet chosen between
-  them; ramps stay until then.
 - Clips are decoded at load, not lazily at play time. Sink controls apply at the
   end of the frame.
 - Morph deltas use storage buffers, as Bevy 0.20 does on desktop (the plan said

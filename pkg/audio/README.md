@@ -69,16 +69,17 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
   at most `chunk_frames` (1024) frames in a preallocated buffer. The callback
   allocates, locks, frees and logs nothing, and touches no GC-scanned memory:
   the core is C `calloc`ed plain values.
-- **Gain cadence and ramps (settled in T10h, following D21 and spec §3):**
-  control changes reach the audio thread at the next callback (the command
-  ring is drained at the start of every callback; at most `chunk_frames`
-  later, 21 ms at 1024 frames and 48 kHz). Every gain change (volume, mute,
-  spatial ear gains) then ramps linearly from the current gain to the new
-  one over 5 ms (`ramp_ms`, 240 frames at 48 kHz), so nothing steps. rodio
-  instead applies a new volume as a step at its next 5 ms control poll, and
-  new spatial gains as a step every 10 ms; those steps click (D21's open
-  question 1). Speed, pause, seek and stop apply at the callback boundary
-  without a ramp, as rodio's do.
+- **Gain cadence (rodio's, chosen by the user 2026-12-03, D21):** control
+  changes reach the audio thread at the next callback (the command ring is
+  drained at the start of every callback; at most `chunk_frames` later,
+  21 ms at 1024 frames and 48 kHz). A voice then picks up a new volume (or
+  mute) as a step at its next 5 ms poll (`volume_poll_ms`) and new spatial
+  ear gains at its next 10 ms poll (`spatial_poll_ms`), as rodio's
+  `Player` and `SpatialPlayer` `periodic_access` do. The polls are counted
+  in source samples (`ms × rate × channels / 1000`, truncated), the first
+  before the first sample, so speed shortens them and seeks do not reset
+  them. The steps can click, as Bevy's do. Speed, pause, seek and stop
+  apply at the callback boundary.
 - **Transport** (`transport.v`): a single-producer, single-consumer ring of
   plain-value commands (`Play`, `Stop`, `SetGain`, `SetSpeed`, `Pause`,
   `Seek`) from the main thread; per-slot atomics read back the retired
@@ -101,8 +102,8 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
   (`~/.cargo/registry/src/*/rodio-0.22.2/src/source/spatial.rs`, the rodio
   Bevy 0.20 builds with), on the main thread: per ear, `min(1, 1 / d²)` times
   `min(1, ((d_this − d_other) / gap + 1) / 4 + 0.5)`. No HRTF, no Doppler.
-  The ear gains multiply the sink's volume into the two gains sent to the
-  mixer.
+  The mixer multiplies the sink's volume by the ear gains; the two are
+  sent separately, each picked up at its own poll.
 - **Policies** (T10a): a `Play` that finds no free voice or a full ring is
   rejected with a warning (once per episode) and the player stays pending,
   retried on later frames. A `Stop` is never dropped: with the ring full it
@@ -127,7 +128,6 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
   takes `wav` (dr_wav instead of Bevy's hound).
 - Removing only `AudioSink` stops the sound and, as in Bevy, the player plays
   again because its `AudioPlayer` remains; remove both or despawn.
-- Gain changes ramp over 5 ms instead of stepping (see "Gain cadence").
 - Sink controls take `mut` receivers and apply at the end of the frame
   (Bevy's take `&self` and reach rodio within 5 ms). `try_seek` always
   succeeds for a non-negative position (clips are decoded, so always
@@ -153,7 +153,7 @@ against offline renders for variable demands, SDL's dummy driver end to end,
 no-device policy, the fixture through `AssetServer` and the mixer against its
 reference statistics (`assets/fixtures/audio/README.md`), the ECS path
 (queued load, sink, completion, despawn/removal, saturation, forced asset
-removal, world clear, app shutdown); `controls_test.v` (5 ms ramps per ear,
+removal, world clear, app shutdown); `controls_test.v` (volume and ear-gain polls,
 speed changes, pause, seek, position, stop, full queue, every sink control
 through an app); `modes_test.v` (loops and their seam, ranges, loop seek,
 Loop/Despawn/Remove, paused and muted settings, `GlobalVolume` at start

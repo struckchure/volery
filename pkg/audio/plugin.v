@@ -239,13 +239,15 @@ fn (mut s PlayQueuedAudio) start(mut w ecs.World, mut m Mixer, e ecs.Entity, src
 		spatial.right_ear = right * scale
 		ctl.ear_l, ctl.ear_r = ear_gains(spatial.emitter, spatial.left_ear, spatial.right_ear)
 	}
-	ctl.sent_l, ctl.sent_r = ctl.gains()
+	ctl.sent_vol = ctl.mixer_volume()
+	ctl.sent_l, ctl.sent_r = ctl.ear_l, ctl.ear_r
 	if first >= src.frames || (last > 0 && last == first) {
 		// Nothing to play: an empty range ends at once, as rodio's.
 		first = src.frames
 		last = src.frames
 	}
 	ctl.voice = m.play_with(src, e.to_bits(),
+		volume:  ctl.sent_vol
 		gain_l:  ctl.sent_l
 		gain_r:  ctl.sent_r
 		speed:   settings.speed

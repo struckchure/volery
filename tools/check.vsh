@@ -356,6 +356,27 @@ fn check_examples(files []string) bool {
 	return ok
 }
 
+// gb_per_test_job is the memory budgeted per parallel test build. Engine test
+// builds peak at 1–4 GB, and the machine must stay usable while the check
+// runs, so each job gets 8 GB of installed memory (half for the build, half
+// left to the rest of the machine).
+const gb_per_test_job = 8
+
+// test_jobs is how many test programs build in parallel: one per
+// `gb_per_test_job` of installed memory, at least 1, at most one per core.
+// One per core swapped a 16 GB Mac for hours (ten builds of 1–2 GB each:
+// `pkg/ecs` took 32 minutes instead of a few); it gets 2. The math tests
+// (each built with cc, see math/README.md) take 143 s on 2 jobs and 81 s on
+// 8 (Apple M4, 10 cores).
+fn test_jobs() int {
+	total := runtime.total_memory() or { return 1 }
+	jobs := int(u64(total) / (u64(gb_per_test_job) << 30))
+	if jobs < 1 {
+		return 1
+	}
+	return if jobs > runtime.nr_cpus() { runtime.nr_cpus() } else { jobs }
+}
+
 // Tests build with -nocache: V's module cache, shared by the test programs
 // `v test` builds in parallel, can keep an object of a module (`app`) that
 // lacks a generic instance another program needs, and every later build then
@@ -488,11 +509,10 @@ fn main() {
 	// On macOS, V's driver retries a failed build with an older bundled
 	// compiler. That hides regressions, so checks always run without it.
 	os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
-	// `v test` defaults to 2 parallel jobs here; the math tests (each built
-	// with cc, see math/README.md) take 143 s that way and 81 s on 8 jobs
-	// (Apple M4, 10 cores). An explicit VJOBS wins.
+	// Parallel test builds, as many as memory affords (`test_jobs`). An
+	// explicit VJOBS wins.
 	if os.getenv('VJOBS') == '' {
-		os.setenv('VJOBS', '${runtime.nr_cpus()}', true)
+		os.setenv('VJOBS', '${test_jobs()}', true)
 	}
 	os.chdir(root)!
 	// Fetches or builds SDL3 before any example that imports volery.sdl

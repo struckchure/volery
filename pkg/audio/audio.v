@@ -265,7 +265,8 @@ pub struct PlaybackRemoveMarker {}
 // Bevy's sink talks to rodio's audio thread through `Arc<Mutex<..>>`;
 // here the methods only record the wanted state in the component, and
 // `PlayQueuedAudio` (PostUpdate, the mixer's only producer) sends what
-// changed to the mixer, where gain changes ramp over 5 ms. So they take
+// changed to the mixer, where a new volume applies at the voice's next 5 ms
+// poll and new ear gains at its next 10 ms poll, as rodio's. So they take
 // effect at the end of the frame, from any system, even a parallel one.
 // `empty()` and `position()` return what `PlayQueuedAudio` last read back
 // from the audio thread's atomics (rodio's `get_pos` is also refreshed
@@ -288,8 +289,9 @@ mut:
 	ear_l f32 = 1
 	ear_r f32 = 1
 	// What the mixer has been sent.
-	sent_l      f32
-	sent_r      f32
+	sent_vol    f32
+	sent_l      f32 = 1
+	sent_r      f32 = 1
 	sent_speed  f32 = 1
 	sent_paused bool
 }
@@ -392,9 +394,9 @@ pub fn (c &SinkControls) voice() VoiceId {
 	return c.voice
 }
 
-fn (c &SinkControls) gains() (f32, f32) {
-	v := if c.want_muted { f32(0) } else { c.vol.to_linear() }
-	return v * c.ear_l, v * c.ear_r
+// mixer_volume is the volume the mixer plays at: 0 while muted.
+fn (c &SinkControls) mixer_volume() f32 {
+	return if c.want_muted { f32(0) } else { c.vol.to_linear() }
 }
 
 // sync sends the mixer what changed since the last frame. A command that
@@ -413,10 +415,13 @@ fn (mut c SinkControls) sync(mut m Mixer) {
 	if c.spd != c.sent_speed && m.set_speed(c.voice, c.spd) {
 		c.sent_speed = c.spd
 	}
-	l, r := c.gains()
-	if (l != c.sent_l || r != c.sent_r) && m.set_gain(c.voice, l, r) {
-		c.sent_l = l
-		c.sent_r = r
+	v := c.mixer_volume()
+	if v != c.sent_vol && m.set_volume(c.voice, v) {
+		c.sent_vol = v
+	}
+	if (c.ear_l != c.sent_l || c.ear_r != c.sent_r) && m.set_ear_gains(c.voice, c.ear_l, c.ear_r) {
+		c.sent_l = c.ear_l
+		c.sent_r = c.ear_r
 	}
 	if c.want_paused != c.sent_paused && m.set_paused(c.voice, c.want_paused) {
 		c.sent_paused = c.want_paused

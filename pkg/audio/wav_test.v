@@ -71,3 +71,12 @@ fn test_wav_fixture_loads_and_plays() {
 		a.shutdown()
 	}
 }
+
+// wav_test_imports uses the imports the `-d volery_wav` tests need, so the
+// file builds with `-W` without the flag (V reports unused imports as errors).
+fn wav_test_imports() {
+	_ = math.pi
+	_ = time.second
+	_ = sizeof(app.App)
+	_ = sizeof(asset.AssetPlugin)
+}

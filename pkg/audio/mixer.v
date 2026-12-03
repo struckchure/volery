@@ -6,7 +6,7 @@ import sync.stdatomic
 // The mixing kernel (D21): a fixed voice pool; per voice, linear-
 // interpolation resampling at a step of `source rate / output rate ×
 // speed` (so speed changes pitch, as rodio's), a played range that may
-// loop, per-ear gains ramped linearly over 5 ms whenever they change,
+// loop, a volume and per-ear gains applied as steps at rodio's control polls,
 // accumulation into stereo f32 and a final clamp. The same
 // `MixerCore.mix` runs offline in tests (`Mixer.render`) and inside the
 // SDL3 audio callback (output.v).
@@ -20,8 +20,15 @@ import sync.stdatomic
 // out_channels is the mixer's output layout: interleaved stereo.
 pub const out_channels = 2
 
-// ramp_ms is how long a gain change takes (D21, spec §3).
-pub const ramp_ms = 5
+// volume_poll_ms is how often a voice picks up a new volume: rodio 0.22.2's
+// `Player` reads its controls every 5 ms of the source (`periodic_access`),
+// so a volume change is a step at the next poll (Bevy's behaviour, chosen by
+// the user 2026-12-03, D21).
+pub const volume_poll_ms = 5
+
+// spatial_poll_ms is how often a voice picks up new ear gains: rodio's
+// `SpatialPlayer` sets its positions every 10 ms of the source.
+pub const spatial_poll_ms = 10
 
 // Voice is one clip playing on the audio thread. Plain values only.
 struct Voice {
@@ -35,13 +42,20 @@ mut:
 	base_step  f64 // source rate / output rate
 	step       f64 // base_step × speed
 	played     f64 // source frames advanced since the range start (position)
-	gain_l     f32 // current ear gains
-	gain_r     f32
-	target_l   f32
-	target_r   f32
-	delta_l    f32 // per-frame ramp steps
-	delta_r    f32
-	ramp       int // frames left in the ramp
+	volume     f32 // current volume and ear gains; the output gain is their product
+	ear_l      f32
+	ear_r      f32
+	want_vol   f32 // values the next polls apply
+	want_l     f32
+	want_r     f32
+	// clock counts source frames advanced since the voice started (seeks do
+	// not reset it, as rodio's `PeriodicAccess` counter); the polls fall due
+	// when it reaches next_vol and next_ear.
+	clock      f64
+	next_vol   f64
+	next_ear   f64
+	vol_period f64 // source frames between polls
+	ear_period f64
 	looping    bool
 	spatial    bool
 	paused     bool
@@ -63,8 +77,7 @@ mut:
 	done &u64 = unsafe { nil }
 	// positions[i] is slot i's `Voice.played` as f64 bits (audio → main,
 	// atomic), stored after each callback.
-	positions   &u64 = unsafe { nil }
-	ramp_frames int
+	positions &u64 = unsafe { nil }
 	// scratch holds one callback chunk: scratch_frames stereo frames.
 	scratch        &f32 = unsafe { nil }
 	scratch_frames int
@@ -85,7 +98,6 @@ fn new_core(nvoices int, capacity int, out_rate int, scratch_frames int) &MixerC
 		c.voices = &Voice(C.calloc(uint(nvoices), sizeof(Voice)))
 		c.done = &u64(C.calloc(uint(nvoices), sizeof(u64)))
 		c.positions = &u64(C.calloc(uint(nvoices), sizeof(u64)))
-		c.ramp_frames = out_rate * ramp_ms / 1000
 		c.scratch = &f32(C.calloc(uint(scratch_frames * out_channels), sizeof(f32)))
 		c.commands.buf = &Command(C.calloc(uint(capacity), sizeof(Command)))
 		c.commands.cap = u64(capacity)
@@ -132,11 +144,17 @@ fn (mut c MixerCore) apply_commands() {
 			v.played = 0
 			v.base_step = f64(cmd.rate) / f64(c.out_rate)
 			v.step = v.base_step * f64(cmd.speed)
-			v.gain_l = cmd.gain
-			v.gain_r = cmd.gain_r
-			v.target_l = cmd.gain
-			v.target_r = cmd.gain_r
-			v.ramp = 0
+			v.volume = f32(cmd.value)
+			v.ear_l = cmd.gain
+			v.ear_r = cmd.gain_r
+			v.want_vol = v.volume
+			v.want_l = v.ear_l
+			v.want_r = v.ear_r
+			v.clock = 0
+			v.next_vol = 0
+			v.next_ear = 0
+			v.vol_period = poll_period(cmd.rate, cmd.channels, volume_poll_ms)
+			v.ear_period = poll_period(cmd.rate, cmd.channels, spatial_poll_ms)
 			v.looping = cmd.looping
 			v.spatial = cmd.spatial
 			v.paused = cmd.flag
@@ -156,13 +174,12 @@ fn (mut c MixerCore) apply_commands() {
 				stdatomic.store_u64(unsafe { &c.positions[cmd.slot] }, 0)
 				stdatomic.store_u64(unsafe { &c.done[cmd.slot] }, cmd.generation)
 			}
-			.set_gain {
-				v.target_l = cmd.gain
-				v.target_r = cmd.gain_r
-				n := if c.ramp_frames > 0 { c.ramp_frames } else { 1 }
-				v.delta_l = (v.target_l - v.gain_l) / f32(n)
-				v.delta_r = (v.target_r - v.gain_r) / f32(n)
-				v.ramp = n
+			.set_volume {
+				v.want_vol = cmd.gain
+			}
+			.set_ears {
+				v.want_l = cmd.gain
+				v.want_r = cmd.gain_r
 			}
 			.set_speed {
 				v.step = v.base_step * f64(cmd.speed)
@@ -206,9 +223,9 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 		fend := f64(end)
 		len := f64(end - start)
 		mut pos := v.pos
-		mut gl := v.gain_l
-		mut gr := v.gain_r
-		mut ramp := v.ramp
+		mut clock := v.clock
+		mut gl := v.volume * v.ear_l
+		mut gr := v.volume * v.ear_r
 		mut done := false
 		mut f := 0
 		for f < frames {
@@ -225,15 +242,20 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 				j = if v.looping { start } else { i }
 			}
 			t := f32(pos - f64(i))
-			if ramp > 0 {
-				ramp--
-				if ramp == 0 {
-					gl = v.target_l
-					gr = v.target_r
-				} else {
-					gl += v.delta_l
-					gr += v.delta_r
+			// rodio runs a poll before the sample that falls due, the first
+			// one before the first sample.
+			if clock >= v.next_vol || clock >= v.next_ear {
+				for clock >= v.next_vol {
+					v.volume = v.want_vol
+					v.next_vol += v.vol_period
 				}
+				for clock >= v.next_ear {
+					v.ear_l = v.want_l
+					v.ear_r = v.want_r
+					v.next_ear += v.ear_period
+				}
+				gl = v.volume * v.ear_l
+				gr = v.volume * v.ear_r
 			}
 			unsafe {
 				if v.channels == 1 {
@@ -259,6 +281,7 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 				}
 			}
 			pos += v.step
+			clock += v.step
 			f++
 		}
 		if !done && !v.looping && pos >= fend {
@@ -266,9 +289,7 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 		}
 		v.played += f64(f) * v.step
 		v.pos = pos
-		v.gain_l = gl
-		v.gain_r = gr
-		v.ramp = ramp
+		v.clock = clock
 		stdatomic.store_u64(unsafe { &c.positions[slot] }, math.f64_bits(v.played))
 		if done {
 			v.active = false
@@ -285,4 +306,16 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 			}
 		}
 	}
+}
+
+// poll_period is rodio's `periodic_access` period in source frames: its
+// sample count `ms × rate × channels / 1000` (truncated, at least 1) over
+// the channel count.
+fn poll_period(rate int, channels int, ms int) f64 {
+	ch := if channels > 0 { channels } else { 1 }
+	mut samples := i64(f64(ms) / 1000.0 * f64(rate) * f64(ch))
+	if samples < 1 {
+		samples = 1
+	}
+	return f64(samples) / f64(ch)
 }
