@@ -1,6 +1,6 @@
 # Phase 11 — Advanced rendering
 
-> **Status:** draft · 2026-12-03 · Mohammed. Builds on Phase 7 (done on Metal; its close-out, including C7 GL image-target orientation, runs separately) and Phase 10 (skinning, morph targets).
+> **Status:** draft · 2026-12-03 · Mohammed. Builds on Phase 7 (done on macOS 2026-12-03, including C7: GL renders top row first) and Phase 10 (skinning, morph targets).
 > **Roadmap:** [Phase 11](../../roadmap.md#phase-11--advanced-rendering) · **Decisions exercised:** D14 (sokol gaps), D15 (GLES3 / reduced tier), D16 (binding arrays), D17 (OIT), D18 (GL clip space)
 > **Bevy reference:** `docs/bevy/06-pbr-lighting-effects.md` (§3.2, §4, §8–§16, §18–§21), `05-render-core.md`
 > **Upstream sources:** `.ref/bevy/crates/bevy_pbr` (`render/pbr_*.wesl`, `extended_material.rs`, `deferred`, `ssao`, `ssr`, `contact_shadows.rs`, `ltc`, `bluenoise`, `light_probe`, `decal`, `volumetric_fog`, `atmosphere`, `transmission`), `bevy_core_pipeline` (`oit`, `prepass`), `bevy_post_process` (`dof`, `motion_blur`, `auto_exposure`, `effect_stack`), `bevy_anti_alias` (`smaa`, `taa`, `contrast_adaptive_sharpening`), `bevy_sprite_render/src/mesh2d/extended_material.rs`, `examples/3d`, `examples/shader`, `examples/testbed/3d.rs`
@@ -103,7 +103,7 @@ w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtensio
 - **Shader.** The extension program uses `pbr::render::standard_vertex` (the standard vertex stage, which passes the mesh flags) and the T11a functions; the sample-type hints for StandardMaterial's unfilterable bindings live in `pbr_fragment`, so extension shaders inherit them. `MATERIAL_EXTENSION` is defined for extension programs.
 - **Plugin.** `ExtendedMaterialPlugin[E]` registers `MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]` with the standard preparation and bindings plus the extension's; the base is StandardMaterial only. A type alias of the generic instance makes the pinned V emit two C names for one type, so examples write the full type.
 - **Pipeline key**: base key and defs, plus the extension's `@[material.Key]` fields and its `specialize` defs.
-- **Shadows and prepass for any material (T11e).** `MaterialPlugin[M]` registers a `PrepassMaterialSource` in the render world: the material's component id, a reader that returns `PrepassMaterialInfo` (alpha mode, cutoff, base-colour image, double-sided, prepass shader module, extension uniform bytes), and the `enable_prepass` / `enable_shadows` flags. The shadow and prepass extractors iterate the registered sources instead of reading `MeshMaterial3d[StandardMaterial]`. `StandardMaterial` becomes one source among others (no behaviour change, checked by the existing shadow and prepass tests).
+- **Shadows and prepass for any material (T11e, as built).** StandardMaterial and each `ExtendedMaterialPlugin[E]` register a `PrepassMaterialSource` for the main world: the material's component and asset ids, a reader that returns the StandardMaterial the auxiliary passes draw (an extension's base, as Bevy's default prepass and shadow shaders do), and the `prepass` / `shadows` flags (`@[volery.pbr.DisablePrepass]`, `@[volery.pbr.DisableShadows]`, Bevy's `enable_prepass` / `enable_shadows`). The snapshot shared by shadows and prepasses iterates the sources instead of reading `MeshMaterial3d[StandardMaterial]`. A custom prepass fragment shader for an extension comes with deferred (T11j).
 - **2D (T11g).** `ExtendedMaterial2d[B, E]` with `MaterialExtension2d`, over `ColorMaterial`; `color_material.glsl` split into callable functions so an extension can reuse it. Uniform block and view ranges from `slots.v`'s 2D material group.
 
 ### 3.6 Skinning and morphs everywhere (T11f, T11h, T11i)
@@ -126,7 +126,7 @@ The camera driver gains Bevy's 0.20 ordering: prepass → deferred → main opaq
 
 ## 4. Dependencies
 
-Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs), Phase 5 (blit, hooks, pipeline cache), Phase 6 (`Material2d` for `ExtendedMaterial2d`). **Phase 7 close-out C7** (GL image-target orientation, pending its decision elsewhere): GL screenshots of features that sample a camera's own render targets (transmission, SSR, deferred, TAA history) wait for it; Metal work does not.
+Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs), Phase 5 (blit, hooks, pipeline cache), Phase 6 (`Material2d` for `ExtendedMaterial2d`). **Phase 7 close-out C7** (GL image-target orientation) landed 2026-12-03 (`605afc3`, naga's y flip), so GL screenshots of features that sample a camera's own render targets (transmission, SSR, deferred, TAA history) no longer wait on it.
 
 **C dependencies:** none new. Assets Bevy ships as embedded data (LTC LUTs, STBN blue noise, SMAA area and search textures) are copied from `.ref/bevy` into `assets/` under their licences (Bevy's MIT/Apache; SMAA MIT; STBN from NVIDIA under its licence, checked in T11k), decoded once like the tonemapping LUTs (`tools/luts.vsh`).
 

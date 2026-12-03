@@ -1,6 +1,7 @@
 module pbr
 
 import volery.pkg.app
+import volery.pkg.asset
 import volery.pkg.material
 import volery.pkg.render
 import volery.pkg.shader
@@ -11,11 +12,22 @@ import volery.pkg.shader
 // the extension struct; `fragment` is a shader asset whose program uses
 // `pbr::render::standard_vertex` and the `pbr_fragment` / `pbr_functions`
 // functions, as Bevy's extension shaders do.
+// Shadows and prepasses draw the base StandardMaterial, as Bevy's default
+// prepass and shadow shaders do for an extension; `DisablePrepass` and
+// `DisableShadows` opt out.
 @[attribute]
 pub struct MaterialExtension {
 pub:
 	fragment string
 }
+
+// DisablePrepass on an extension struct is Bevy's `enable_prepass() -> false`.
+@[attribute]
+pub struct DisablePrepass {}
+
+// DisableShadows on an extension struct is Bevy's `enable_shadows() -> false`.
+@[attribute]
+pub struct DisableShadows {}
 
 // ExtendedMaterial is a base material with an extension (Bevy's
 // `ExtendedMaterial<B, E>`). Volery extends `StandardMaterial`: add
@@ -59,12 +71,43 @@ pub fn (p ExtendedMaterialPlugin[E]) build(mut a app.App) {
 	module := shader.Shader.from_glsl('', fragment).module_key() or {
 		panic('pbr: extension ${E.name}: malformed shader path `${fragment}`')
 	}
+	prepass, shadows := extension_passes[E]()
+	mut w := a.world_mut()
+	register_prepass_material_source(w, PrepassMaterialSource{
+		// Built by hand: `ExtendedMaterial[StandardMaterial, E].name` emits bad C on the pinned V.
+		name:      'ExtendedMaterial[StandardMaterial, ${E.name}]'
+		component: w.register_component[pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, E]]]()
+		assets:    w.register_component[asset.Assets[pbr.ExtendedMaterial[pbr.StandardMaterial, E]]]()
+		read:      read_extended_base[E]
+		prepass:   prepass
+		shadows:   shadows
+	})
 	a.add_plugins(MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]{
 		shader_module: module
 		prepare:       prepare_extended_standard[E]
 		bind_view:     bind_standard_view
 		bind_mesh:     bind_standard_mesh
 	})
+}
+
+fn read_extended_base[E](assets voidptr, component voidptr) ?StandardMaterial {
+	materials := unsafe { &asset.Assets[pbr.ExtendedMaterial[pbr.StandardMaterial, E]](assets) }
+	m := materials.get(unsafe { &pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, E]](component) }.handle.id)?
+	return m.base
+}
+
+// extension_passes returns the extension's `prepass` and `shadows` options.
+fn extension_passes[E]() (bool, bool) {
+	mut prepass := true
+	mut shadows := true
+	$for at in E.attributes {
+		if at.name in ['DisablePrepass', 'volery.pbr.DisablePrepass'] {
+			prepass = false
+		} else if at.name in ['DisableShadows', 'volery.pbr.DisableShadows'] {
+			shadows = false
+		}
+	}
+	return prepass, shadows
 }
 
 fn extension_fragment[E]() string {

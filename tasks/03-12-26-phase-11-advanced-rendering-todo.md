@@ -67,11 +67,21 @@ The order of T11k–T11aj follows the plan's decision 2.
   `skybox` (also with fog), `environment_layers`, `material_features`,
   `testbed/3d` pass. Recipe `examples/ci/pending/extended_material.ron` awaits
   review.
-- [ ] **T11e — prepass and shadows for any material.** `PrepassMaterialSource`
+- [x] **T11e — prepass and shadows for any material.** `PrepassMaterialSource`
   registered by `MaterialPlugin[M]`; the shadow and prepass extractors iterate the
   sources; `enable_prepass` / `enable_shadows`; extension prepass fragment shader.
   Tests: existing shadow and prepass tests unchanged; an extended material casts
   and receives shadows.
+  Done 2026-12-03: `PrepassMaterialSource` (`shadow_extract.v`), registered per
+  main world by StandardMaterial and by `ExtendedMaterialPlugin[E]` (its reader
+  returns the base, as Bevy's default prepass and shadow shaders for an
+  extension do); `@[volery.pbr.DisablePrepass]` / `@[volery.pbr.DisableShadows]`
+  are Bevy's `enable_prepass` / `enable_shadows`. A custom prepass fragment
+  shader for an extension is not done yet: it needs a prepass program that
+  binds the extension's slots, left for when deferred (T11j) adds
+  `deferred_output`. Tests: `extended_material_test.v` (4), `shadow_test.v`,
+  `prepass_test.v`. Metal: `3d_scene` and `lighting` 0 pixels differ;
+  `3d_scene` (shadow check), `shadow_biases`, `extended_material` pass.
 - [ ] **T11g — `ExtendedMaterial2d[B, E]`.** `MaterialExtension2d` over
   `ColorMaterial`, `color_material.glsl` split into callable functions. Tests:
   packing; a small Volery example (Bevy has no 2D extended-material example).

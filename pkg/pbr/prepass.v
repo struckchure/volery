@@ -253,7 +253,7 @@ fn (mut s PreparePrepasses) run() ! {
 	shared := shadow_state() or { return error('prepass: shared auxiliary mesh snapshot unavailable') }
 	meshes := render.render_assets[render.GpuMesh]()
 	for mesh in shared.auxiliary_meshes() {
-		if mesh.material.alpha_mode.is_transparent() { continue }
+		if !mesh.prepass || mesh.material.alpha_mode.is_transparent() { continue }
 		gpu := meshes.get_by_key(mesh.mesh_key) or { continue }
 		for normal in [false, true] {
 			if !prepass_mesh_requested(mesh.layers, normal, st.requests) { continue }

@@ -20,12 +20,59 @@ pub:
 	layers           camera.RenderLayers
 	material         StandardMaterial
 	casts_shadows    bool = true
+	// prepass is false for a material whose extension opts out of the
+	// prepass (Bevy's `MaterialExtension::enable_prepass`).
+	prepass bool = true
+}
+
+// PrepassMaterialSource is one material type that shadows and prepasses draw
+// (Bevy's shadow and prepass systems, generic over every `Material`). Its
+// reader returns the StandardMaterial the auxiliary passes draw with: the
+// material itself, or an `ExtendedMaterial`'s base, as Bevy's default prepass
+// and shadow shaders for an extension do.
+pub struct PrepassMaterialSource {
+pub:
+	name      string
+	component ecs.ComponentId
+	assets    ecs.ComponentId
+	read      fn (assets voidptr, component voidptr) ?StandardMaterial @[required]
+	prepass   bool = true
+	shadows   bool = true
+}
+
+// register_prepass_material_source adds a material type to the shadow and
+// prepass snapshot of `world`; a second registration of the same name is
+// ignored. Sources belong to one main world (their component ids are that
+// world's), so registering for another world starts a new list.
+pub fn register_prepass_material_source(world &ecs.World, source PrepassMaterialSource) {
+	if prepass_material_sources_world != voidptr(world) {
+		prepass_material_sources.clear()
+		prepass_material_sources_world = voidptr(world)
+	}
+	if prepass_material_sources.any(it.name == source.name) {
+		return
+	}
+	prepass_material_sources << source
+}
+
+fn read_standard_material(assets voidptr, component voidptr) ?StandardMaterial {
+	// Qualified inside module pbr: the pinned V's C names need it (as below).
+	materials := unsafe { &asset.Assets[pbr.StandardMaterial](assets) }
+	m := materials.get(unsafe { &pbr.MeshMaterial3d[pbr.StandardMaterial](component) }.handle.id)?
+	return *m
+}
+
+fn register_standard_prepass_source(mut world ecs.World) {
+	register_prepass_material_source(world, PrepassMaterialSource{
+		name:      'StandardMaterial'
+		component: world.register_component[pbr.MeshMaterial3d[pbr.StandardMaterial]]()
+		assets:    world.register_component[asset.Assets[pbr.StandardMaterial]]()
+		read:      read_standard_material
+	})
 }
 
 pub struct AuxiliaryMeshIds {
 	mesh       ecs.ComponentId
-	material   ecs.ComponentId
-	assets     ecs.ComponentId
 	transform  ecs.ComponentId
 	layers     ecs.ComponentId
 	inherited  ecs.ComponentId
@@ -36,10 +83,9 @@ pub struct AuxiliaryMeshIds {
 // register_auxiliary_mesh_ids registers the main-world component/resource IDs
 // during plugin build, keeping frame extraction a strictly read-only operation.
 pub fn register_auxiliary_mesh_ids(mut world ecs.World) AuxiliaryMeshIds {
+	register_standard_prepass_source(mut world)
 	return AuxiliaryMeshIds{
 		mesh:       world.register_component[mesh.Mesh3d]()
-		material:   world.register_component[pbr.MeshMaterial3d[pbr.StandardMaterial]]()
-		assets:     world.register_component[asset.Assets[pbr.StandardMaterial]]()
 		transform:  world.register_component[transform.GlobalTransform]()
 		layers:     world.register_component[camera.RenderLayers]()
 		inherited:  world.register_component[camera.InheritedVisibility]()
@@ -52,8 +98,9 @@ pub fn register_auxiliary_mesh_ids(mut world ecs.World) AuxiliaryMeshIds {
 // Mesh and image uploads are always obtained from canonical RenderAssets later.
 pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []AuxiliaryMesh {
 	mut out := []AuxiliaryMesh{}
-	assets_ptr := world.resource_ptr_by_id(ids.assets) or { return out }
-	materials := unsafe { &asset.Assets[pbr.StandardMaterial](assets_ptr) }
+	if prepass_material_sources_world != voidptr(world) {
+		return out
+	}
 	for entity in world.entities_with_id(ids.mesh) {
 		if p := world.get_by_id(entity, ids.inherited) {
 			if !unsafe { &camera.InheritedVisibility(p) }.get() {
@@ -65,8 +112,20 @@ pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []Auxil
 				continue
 			}
 		}
-		mp := world.get_by_id(entity, ids.material) or { continue }
-		material := materials.get(unsafe { &pbr.MeshMaterial3d[pbr.StandardMaterial](mp) }.handle.id) or { continue }
+		mut found := false
+		mut material := StandardMaterial{}
+		mut source := PrepassMaterialSource{
+			read: read_standard_material
+		}
+		for s in prepass_material_sources {
+			mp := world.get_by_id(entity, s.component) or { continue }
+			assets_ptr := world.resource_ptr_by_id(s.assets) or { continue }
+			material = s.read(assets_ptr, mp) or { continue }
+			source = s
+			found = true
+			break
+		}
+		if !found { continue }
 		mesh_ptr := world.get_by_id(entity, ids.mesh) or { continue }
 		mut gt := transform.GlobalTransform{}
 		if p := world.get_by_id(entity, ids.transform) {
@@ -76,14 +135,19 @@ pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []Auxil
 		if p := world.get_by_id(entity, ids.layers) {
 			layers = unsafe { *&camera.RenderLayers(p) }
 		}
-		casts := if _ := world.get_by_id(entity, ids.not_caster) { false } else { true }
+		casts := source.shadows && if _ := world.get_by_id(entity, ids.not_caster) {
+			false
+		} else {
+			true
+		}
 		out << AuxiliaryMesh{
 			entity:           entity
 			mesh_key:         render.asset_key(unsafe { &mesh.Mesh3d(mesh_ptr) }.handle.id)
 			world_from_local: gt.affine
 			layers:           layers
-			material:         *material
+			material:         material
 			casts_shadows:    casts
+			prepass:          source.prepass
 		}
 	}
 	return out

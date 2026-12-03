@@ -98,3 +98,68 @@ fn test_extension_binding_limits() {
 	}
 	assert extension_view_slot('x', 102)! == 19
 }
+
+@[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
+@[DisableShadows]
+struct NoShadowExtension {
+	value f32 @[material.Uniform: 100]
+}
+
+@[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
+@[DisablePrepass]
+struct NoPrepassExtension {
+	value f32 @[material.Uniform: 100]
+}
+
+fn test_extension_pass_options() {
+	p, s := extension_passes[TestExtension]()
+	assert p && s
+	p2, s2 := extension_passes[NoShadowExtension]()
+	assert p2 && !s2
+	p3, s3 := extension_passes[NoPrepassExtension]()
+	assert !p3 && s3
+}
+
+// Shadows and prepasses see an extended material through its base, and
+// follow the extension's options (T11e).
+fn test_auxiliary_snapshot_includes_extended_materials() ! {
+	mut a := extended_test_app()
+	a.add_plugins(ExtendedMaterialPlugin[NoShadowExtension]{})
+	mut world := a.world_mut()
+	ids := register_auxiliary_mesh_ids(mut world)
+	mut standards := asset.Assets.new[StandardMaterial]()
+	standard := standards.add(StandardMaterial{
+		alpha_mode: .mask
+	})
+	world.insert_resource(standards)
+	mut extendeds := asset.Assets.new[ExtendedMaterial[StandardMaterial, TestExtension]]()
+	extended := extendeds.add(ExtendedMaterial[StandardMaterial, TestExtension]{
+		base: StandardMaterial{
+			alpha_mode:   .mask
+			alpha_cutoff: 0.25
+		}
+	})
+	world.insert_resource(extendeds)
+	mut no_shadows := asset.Assets.new[ExtendedMaterial[StandardMaterial, NoShadowExtension]]()
+	no_shadow := no_shadows.add(ExtendedMaterial[StandardMaterial, NoShadowExtension]{})
+	world.insert_resource(no_shadows)
+	e_standard := world.spawn(mesh.Mesh3d{})
+	world.insert(e_standard, MeshMaterial3d[StandardMaterial]{standard})!
+	e_extended := world.spawn(mesh.Mesh3d{})
+	world.insert(e_extended, MeshMaterial3d[ExtendedMaterial[StandardMaterial, TestExtension]]{extended})!
+	e_no_shadow := world.spawn(mesh.Mesh3d{})
+	world.insert(e_no_shadow, MeshMaterial3d[ExtendedMaterial[StandardMaterial, NoShadowExtension]]{no_shadow})!
+	result := snapshot_auxiliary_meshes(world, ids)
+	assert result.len == 3
+	for item in result {
+		if item.entity == e_extended {
+			assert item.material.alpha_cutoff == 0.25
+			assert item.casts_shadows && item.prepass
+		} else if item.entity == e_no_shadow {
+			assert !item.casts_shadows && item.prepass
+		} else {
+			assert item.entity == e_standard
+			assert item.casts_shadows
+		}
+	}
+}

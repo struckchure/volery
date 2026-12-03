@@ -156,6 +156,9 @@ pub mut:
 // or skip installing its asset stores and preparation systems.
 __global material_types = []&MaterialProperties{}
 __global material_types_context = unsafe { nil }
+// prepass_material_sources (shadow_extract.v) belong to one main world.
+__global prepass_material_sources = []PrepassMaterialSource{}
+__global prepass_material_sources_world = unsafe { nil }
 
 fn bind_material_registry() {
 	current := voidptr(render.context())
