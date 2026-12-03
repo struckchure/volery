@@ -16,23 +16,25 @@
 
 ## Phase overview
 
-| # | Phase | Bevy crates covered | Depends on | Risk | Milestone |
-|---|---|---|---|---|---|
-| 0 | Spikes and project skeleton | — (feasibility) | — | High | — |
-| 1 | Foundation libraries | math, shape, curve, color, utils, platform, log, time | 0 (layout only) | Low | — |
-| 2 | ECS core and headless App | ecs (core), app | 0, 1 | High | **M1 Headless ECS** |
-| 3 | ECS parity and scheduling | ecs (full), tasks, state, transform, diagnostic (core) | 2 | High | — |
-| 4 | Reflection, assets, scenes, settings | reflect, asset, image (decode), world_serialization, settings | 3 | High | **M2 Headless engine** |
-| 5 | Window, input, render core | window, input, extract, render, shader (build-time), mesh, camera, material (base), core_pipeline (base) | 4 | High | **M3 First pixels** |
-| 6 | 2D and gizmos | sprite, sprite_render, gizmos | 5 | Low | — |
-| 7 | 3D PBR core and glTF | pbr, light, mikktspace, gltf, post_process (base), anti_alias (MSAA/FXAA), camera_controller | 5 | High | **M4 3D scene** |
-| 8 | Text and UI | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
-| 9 | Interaction and widgets | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
-| 10 | Animation and audio | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
-| 11 | Advanced rendering | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
-| 13 | Tooling and content pipeline | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
-| 14 | Experimental and gap register | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+Status labels: **Pending** (not started), **In progress** (being built or closing out), **Done** (finished and verified on macOS; Linux and Windows checks are tracked in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md)). Each phase section opens its status line with the same label.
+
+| # | Phase | Status | Bevy crates covered | Depends on | Risk | Milestone |
+|---|---|---|---|---|---|---|
+| 0 | Spikes and project skeleton | **Done** | — (feasibility) | — | High | — |
+| 1 | Foundation libraries | **Done** | math, shape, curve, color, utils, platform, log, time | 0 (layout only) | Low | — |
+| 2 | ECS core and headless App | **Done** | ecs (core), app | 0, 1 | High | **M1 Headless ECS** |
+| 3 | ECS parity and scheduling | **Done** | ecs (full), tasks, state, transform, diagnostic (core) | 2 | High | — |
+| 4 | Reflection, assets, scenes, settings | **Done** | reflect, asset, image (decode), world_serialization, settings | 3 | High | **M2 Headless engine** |
+| 5 | Window, input, render core | **Done** | window, input, extract, render, shader (build-time), mesh, camera, material (base), core_pipeline (base) | 4 | High | **M3 First pixels** |
+| 6 | 2D and gizmos | **In progress** | sprite, sprite_render, gizmos | 5 | Low | — |
+| 7 | 3D PBR core and glTF | **In progress** | pbr, light, mikktspace, gltf, post_process (base), anti_alias (MSAA/FXAA), camera_controller | 5 | High | **M4 3D scene** |
+| 8 | Text and UI | **Done** | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
+| 9 | Interaction and widgets | **Done** | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
+| 10 | Animation and audio | **Done** | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
+| 11 | Advanced rendering | **In progress** | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
+| 12 | Platform breadth | **Pending** | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 13 | Tooling and content pipeline | **Pending** | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
+| 14 | Experimental and gap register | **Pending** | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
 ### Dependency graph
 
@@ -91,6 +93,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples:** none from Bevy; spike benchmarks only.
 
+**Status: Done** (2026-11-11). Spikes, decisions D1, D2, D9, D10 and D13, and the skeleton; plan and todo in [tasks/archive/](tasks/archive/09-11-26-phase-00-spikes-and-skeleton-plan.md).
+
 ## Phase 1 — Foundation libraries
 
 **Goal:** the pure-V libraries everything else uses. Low risk, so it can start during Phase 0 once the module layout is fixed.
@@ -110,7 +114,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples:** `math/` examples that do not render (render-dependent ones are re-run in Phase 6).
 
-**Status: complete (2026-11-12).** All five gates pass, CI included. Spec, plan and results: [docs/phases/phase-01-foundation-libraries.md](docs/phases/phase-01-foundation-libraries.md) (gates in §6). In short:
+**Status: Done** (2026-11-12). All five gates pass, CI included. Spec, plan and results: [docs/phases/phase-01-foundation-libraries.md](docs/phases/phase-01-foundation-libraries.md) (gates in §6). In short:
 - `math`: glam 0.33's f32, f64, i32, u32 and bool types as V generics with glam's names as aliases; the eight SIMD-layout types as 16-byte-aligned structs forwarding to them; a pure-V port of musl's libm (bit-identical on arm64 and amd64 except NaN signs); hardware sqrt and arm64 fma in inline assembly, each faster than its pure-V fallback; glam's tests and all 82 of `bevy_math`'s pass with and without assembly.
 - `shape` (152 Bevy tests), `curve` (50), `color` (54 and the fixture): every in-scope Bevy test passes.
 - `log`, `time`, `platform`, `utils`: what Phase 2 needs; 27 of `bevy_time`'s 28 tests (the 28th checks a panic) and one test per `Time` behaviour row.
@@ -135,7 +139,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** ECS test suite modelled on `bevy_ecs` unit tests; benchmark baseline recorded.
 
-**Status: done on macOS, CI and review pending (2026-11-12).** Gates B1–B4 pass; B5 is green locally and waits for CI on the next push. Spec, plan and results: [docs/phases/phase-02-ecs-core-and-headless-app.md](docs/phases/phase-02-ecs-core-and-headless-app.md) (gates in §6). In short:
+**Status: Done** on macOS (2026-11-12); CI and review pending. Gates B1–B4 pass; B5 is green locally and waits for CI on the next push. Spec, plan and results: [docs/phases/phase-02-ecs-core-and-headless-app.md](docs/phases/phase-02-ecs-core-and-headless-app.md) (gates in §6). In short:
 - `ecs`: all 267 Phase 2 tests of `bevy_ecs`; cursor 2.75× a hand loop, chunks 1.14×, compile cost 8.38 s for 100 systems; 15 Bevy benchmarks recorded as the baseline.
 - `app`, `time` (`TimePlugin`), `log.plugin` (`LogPlugin`), `internal` (`DefaultPlugins`, `MinimalPlugins`): all 27 Phase 2 tests of `bevy_app` and the 3 `bevy_time` App tests; the nine acceptance examples run and are checked against `.out` files.
 - GC default stays `boehm_full_opt`, measured against `boehm_incr_opt`.
@@ -167,7 +171,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** executor runs non-conflicting systems in parallel with no data races (stress test under `-prod` and a sanitizer build).
 
-**Status: done on macOS, stress test and deferred tests pending CI (2026-11-13).** Spec and results: [docs/phases/phase-03-ecs-parity-and-scheduling.md](docs/phases/phase-03-ecs-parity-and-scheduling.md). All modules of the capability map are implemented with core tests; the 24 acceptance examples run against `.out` files; the data-race stress test, benchmarks and the remaining Bevy tests are listed in [benchmark.md](benchmark.md) for CI. The sanitizer build is replaced by a `-d volery_access_check` ownership checker (Boehm GC and ThreadSanitizer do not mix).
+**Status: Done** on macOS (2026-11-13); stress test and deferred tests pending CI. Spec and results: [docs/phases/phase-03-ecs-parity-and-scheduling.md](docs/phases/phase-03-ecs-parity-and-scheduling.md). All modules of the capability map are implemented with core tests; the 24 acceptance examples run against `.out` files; the data-race stress test, benchmarks and the remaining Bevy tests are listed in [benchmark.md](benchmark.md) for CI. The sanitizer build is replaced by a `-d volery_access_check` ownership checker (Boehm GC and ThreadSanitizer do not mix).
 
 **Acceptance examples (indicative):** `ecs/observers`, `ecs/component_hooks`, `ecs/relationships`, `ecs/hierarchy`, `ecs/one_shot_systems`, `ecs/run_conditions`, `ecs/fixed_timestep`, `ecs/parallel_query`, `ecs/error_handling`, `ecs/fallible_params`, `ecs/removal_detection`, `ecs/entity_disabling`, `ecs/immutable_components`, `ecs/delayed_commands`, `ecs/system_stepping`, `state/states`, `state/sub_states`, `state/computed_states`, `state/custom_transitions`, `time/time`, `time/timers`, `time/virtual_time`, `async_tasks/async_compute`, `diagnostics/log_diagnostics`.
 
@@ -184,7 +188,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** round-trip test (world → scene file → world) for every registered type in the engine.
 
-**Status: done on macOS, deferred items pending CI (2026-11-13).** Spec and results: [docs/phases/phase-04-reflection-assets-scenes-settings.md](docs/phases/phase-04-reflection-assets-scenes-settings.md). Reflection, assets, images, scenes and settings work with their core tests; the round trip passes for every registered engine type; ten examples run. Deferred (in [benchmark.md](benchmark.md)): D11 asset lifetime (now hybrid reference counting, built at the start of Phase 6), dependency load states, `AssetSaver`, EXR, most remaining Bevy tests and all benchmarks.
+**Status: Done** on macOS (2026-11-13); deferred items pending CI. Spec and results: [docs/phases/phase-04-reflection-assets-scenes-settings.md](docs/phases/phase-04-reflection-assets-scenes-settings.md). Reflection, assets, images, scenes and settings work with their core tests; the round trip passes for every registered engine type; ten examples run. Deferred (in [benchmark.md](benchmark.md)): D11 asset lifetime (now hybrid reference counting, built at the start of Phase 6), dependency load states, `AssetSaver`, EXR, most remaining Bevy tests and all benchmarks.
 
 **Acceptance examples (indicative):** `reflection/reflection`, `reflection/dynamic_types`, `reflection/type_data`, `reflection/custom_attributes`, `reflection/serialization`, `reflection/reflection_types`, `reflection/generic_reflection`, `asset/custom_asset`, `asset/hot_asset_reloading` (headless variant). `scene/world_serialization` renders, so it moves to Phase 7.
 
@@ -209,7 +213,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Exit criteria:** screenshot tests pass on Metal, D3D11 and GL; render module is the only importer of sokol_gfx (checked in CI).
 
-**Status: done on macOS, D3D11 and GL screenshots pending CI (2026-11-13).** Spec and results: [docs/phases/phase-05-window-input-render-core.md](docs/phases/phase-05-window-input-render-core.md). Window and input on SDL3, sub-apps and extract, mesh, camera, the shader preprocessor and build, the render core (pipelines, retained phases, batching, views, MSAA, HDR, tonemapping, output modes, image targets, screenshots), `material` and the `pbr` mesh pipeline work with their core tests. 20 examples run: the ten input and drag-and-drop examples against `.out` files, the window and shader examples through the screenshot gate (`tools/screenshots.vsh`) against reviewed Metal references. The gate is wired into the Linux GL and Windows D3D11 / GL jobs; their first run, the benchmarks, the remaining Bevy tests and the open items (worker panic hang, GL image-target orientation) are in [benchmark.md](benchmark.md).
+**Status: Done** on macOS (2026-11-13); D3D11 and GL screenshots pending CI. Spec and results: [docs/phases/phase-05-window-input-render-core.md](docs/phases/phase-05-window-input-render-core.md). Window and input on SDL3, sub-apps and extract, mesh, camera, the shader preprocessor and build, the render core (pipelines, retained phases, batching, views, MSAA, HDR, tonemapping, output modes, image targets, screenshots), `material` and the `pbr` mesh pipeline work with their core tests. 20 examples run: the ten input and drag-and-drop examples against `.out` files, the window and shader examples through the screenshot gate (`tools/screenshots.vsh`) against reviewed Metal references. The gate is wired into the Linux GL and Windows D3D11 / GL jobs; their first run, the benchmarks, the remaining Bevy tests and the open items (worker panic hang, GL image-target orientation) are in [benchmark.md](benchmark.md).
 
 **Acceptance examples (indicative):** `window/window_settings`, `window/clear_color`, `window/window_resizing`, `window/screenshot`, `window/custom_cursor_image`, `input/keyboard_input`, `input/mouse_input`, `shader/shader_material`, `shader/shader_defs`, `shader/animate_shader`. (`3d/3d_shapes`, `3d/render_to_texture` and `3d/split_screen` need `StandardMaterial` and lights, so they move to Phase 7.)
 
@@ -225,7 +229,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `2d/sprite`, `2d/sprite_sheet`, `2d/texture_atlas`, `2d/2d_shapes`, `2d/mesh2d`, `2d/sprite_slice`, `2d/sprite_tile`, `gizmos/2d_gizmos`, `gizmos/3d_gizmos`, `math/` render examples.
 
-**Status: built and verified on Metal; close-out in progress (2026-12-01).** Landed with Phase 7 as an integration checkpoint ([tasks/14-11-26-phase-06-07-main-integration-todo.md](tasks/14-11-26-phase-06-07-main-integration-todo.md)): sprites, atlases, 9-slice, tiling, Mesh2d/ColorMaterial, instanced sprites, tilemaps, gizmos and 2D wireframe pass their native checks; `2d_shapes` and `mesh2d` have approved references. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): reference approval for `sprites` and `instanced_gizmos`, the `move_sprite`, `sprite_sheet`, `2d_gizmos`/`3d_gizmos` and `math/` examples, and 2D extended materials. GL and D3D11 runs are owed with the non-macOS todo.
+**Status: In progress** (close-out, 2026-12-03): built and verified on Metal. Landed with Phase 7 as an integration checkpoint ([tasks/14-11-26-phase-06-07-main-integration-todo.md](tasks/14-11-26-phase-06-07-main-integration-todo.md)): sprites, atlases, 9-slice, tiling, Mesh2d/ColorMaterial, instanced sprites, tilemaps, gizmos and 2D wireframe pass their native checks; `2d_shapes` and `mesh2d` have approved references. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): reference approval for the new examples (`move_sprite`, `sprite_sheet`, `2d_gizmos`, `3d_gizmos`, `render_primitives`; in progress in its own thread). The examples are built and pass on Metal; `sprites` and `instanced_gizmos` references were approved 2026-12-01; 2D extended materials moved to Phase 11. GL and D3D11 runs are owed with the non-macOS todo.
 
 ## Phase 7 — 3D PBR core and glTF · M4
 
@@ -245,7 +249,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `testbed/3d`, `3d/3d_scene`, `3d/3d_shapes`, `3d/pbr`, `3d/lighting`, `3d/shadow_biases`, `3d/render_to_texture`, `3d/split_screen`, `gltf/load_gltf`, `scene/world_serialization`, `3d/tonemapping`, `3d/bloom_3d`, `3d/skybox`, `3d/anti_aliasing` (MSAA and FXAA modes only), `camera/free_camera_controller`, `camera/pan_orbit_camera_cad`, `3d/wireframe`.
 
-**Status: built and verified on Metal; close-out in progress (2026-12-01).** StandardMaterial (textures, all alpha modes), CPU-clustered lights, shadows (cascades, cube layers, spot maps, filters), environment map, skybox, fog, prepasses, tonemapping with LUTs, bloom, MSAA, FXAA, MikkTSpace, glTF (Khronos Triangle and SimpleTexture) and the camera controllers pass their native checks; both white furnaces pass. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): the `3d_scene`, `3d_shapes`, `lighting`, `split_screen`, `world_serialization` and `screenshot` examples, reference approval for the new examples and GL image-target orientation (C7). `ExtendedMaterial` moved to Phase 11 (2026-12-01); the camera controllers were checked by hand (2026-12-01). GL and D3D11 runs are owed with the non-macOS todo.
+**Status: In progress** (close-out, 2026-12-03): built and verified on Metal. StandardMaterial (textures, all alpha modes), CPU-clustered lights, shadows (cascades, cube layers, spot maps, filters), environment map, skybox, fog, prepasses, tonemapping with LUTs, bloom, MSAA, FXAA, MikkTSpace, glTF (Khronos Triangle and SimpleTexture) and the camera controllers pass their native checks; both white furnaces pass. Left ([tasks/01-12-26-phase-06-07-close-out-todo.md](tasks/01-12-26-phase-06-07-close-out-todo.md)): reference approval for `3d_scene`, `3d_shapes`, `lighting` and `split_screen` (in progress in its own thread), and GL image-target orientation (C7; a decision is pending on moving it to the non-macOS todo). The new examples, including `world_serialization`, `screenshot` and `gltf_materials`, are built and pass on Metal. `ExtendedMaterial` moved to Phase 11 (2026-12-01); the camera controllers were checked by hand (2026-12-01). GL and D3D11 runs are owed with the non-macOS todo.
 
 ## Phase 8 — Text and UI · M5 (with Phase 6)
 
@@ -261,7 +265,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `ui/text/text`, `ui/layout/flex_layout`, `ui/layout/grid`, `ui/widgets/button`, `ui/styling/borders`, `ui/styling/box_shadow`, `ui/styling/gradients`, `ui/scroll_and_overflow/overflow`, `ui/scroll_and_overflow/scroll`, `2d/text2d`.
 
-**Status: done on macOS (2026-12-02).** Spec, todo and report: [docs/phases/phase-08-text-and-ui.md](docs/phases/phase-08-text-and-ui.md), [tasks/01-12-26-phase-08-text-and-ui-todo.md](tasks/01-12-26-phase-08-text-and-ui-todo.md), [tasks/02-12-26-phase-08-text-and-ui-report.md](tasks/02-12-26-phase-08-text-and-ui-report.md). Text on FreeType, HarfBuzz, SheenBidi and libunibreak; opt-in system fonts through CoreText; the Taffy 0.14 port passes all 5,764 converted fixtures; UI layout, `Text`, `Hovered` / `Pressed` and rendering (backgrounds, borders, radius, outlines, box shadows, gradients, images) work, with Metal references for ten UI examples. Not done: the `2d/text2d` reference (its build hit the 10 GB limit before the compiler memory cuts; unverified since), and `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image`, which moved to Phase 9. GL and D3D11 screenshots and Linux/Windows system fonts are owed with the non-macOS todo. Examples are not test cases: `tools/check.vsh` now builds only those related to a change and runs none ([examples/EXAMPLES.md](examples/EXAMPLES.md)).
+**Status: Done** on macOS (2026-12-02). Spec, todo and report: [docs/phases/phase-08-text-and-ui.md](docs/phases/phase-08-text-and-ui.md), [tasks/01-12-26-phase-08-text-and-ui-todo.md](tasks/01-12-26-phase-08-text-and-ui-todo.md), [tasks/02-12-26-phase-08-text-and-ui-report.md](tasks/02-12-26-phase-08-text-and-ui-report.md). Text on FreeType, HarfBuzz, SheenBidi and libunibreak; opt-in system fonts through CoreText; the Taffy 0.14 port passes all 5,764 converted fixtures; UI layout, `Text`, `Hovered` / `Pressed` and rendering (backgrounds, borders, radius, outlines, box shadows, gradients, images) work, with Metal references for ten UI examples. Not done: the `2d/text2d` reference (its build hit the 10 GB limit before the compiler memory cuts; unverified since), and `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image`, which moved to Phase 9. GL and D3D11 screenshots and Linux/Windows system fonts are owed with the non-macOS todo. Examples are not test cases: `tools/check.vsh` now builds only those related to a change and runs none ([examples/EXAMPLES.md](examples/EXAMPLES.md)).
 
 ## Phase 9 — Interaction and widgets
 
@@ -279,7 +283,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `picking/mesh_picking`, `picking/sprite_picking`, `picking/simple_picking`, `ui/navigation/directional_navigation`, `ui/widgets/tab_navigation`, `ui/widgets/standard_widgets`, `ui/widgets/feathers_gallery`, `ui/widgets/feathers_counter`, `ui/widgets/feathers_number_input`.
 
-**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-09-interaction-and-widgets.md](docs/phases/phase-09-interaction-and-widgets.md), [tasks/03-12-26-phase-09-interaction-and-widgets-report.md](tasks/03-12-26-phase-09-interaction-and-widgets-report.md); todo: [tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Picking (UI, sprite and mesh backends, 17 observer events), input focus with tab and directional navigation, every headless widget, `EditableText`, Feathers, clipboard, accessibility tree data, the infinite grid and the transform gizmo work; `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image` moved here from Phase 8. Metal references for `mesh_picking`, `standard_widgets` and `feathers_gallery`. Not done: the AccessKit platform adapter, Feathers `virtual_keyboard`, HSL hue gradients. GL and D3D11 screenshots are owed with the non-macOS todo.
+**Status: Done** on macOS (2026-12-03). Spec and report: [docs/phases/phase-09-interaction-and-widgets.md](docs/phases/phase-09-interaction-and-widgets.md), [tasks/03-12-26-phase-09-interaction-and-widgets-report.md](tasks/03-12-26-phase-09-interaction-and-widgets-report.md); todo: [tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Picking (UI, sprite and mesh backends, 17 observer events), input focus with tab and directional navigation, every headless widget, `EditableText`, Feathers, clipboard, accessibility tree data, the infinite grid and the transform gizmo work; `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image` moved here from Phase 8. Metal references for `mesh_picking`, `standard_widgets` and `feathers_gallery`. Not done: the AccessKit platform adapter, Feathers `virtual_keyboard`, HSL hue gradients. GL and D3D11 screenshots are owed with the non-macOS todo.
 
 ## Phase 10 — Animation and audio
 
@@ -293,7 +297,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `animation/animated_mesh`, `animation/animation_graph`, `animation/morph_targets`, `animation/animated_transform`, `animation/animation_events`.
 
-**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-10-animation-and-audio.md](docs/phases/phase-10-animation-and-audio.md), [tasks/03-12-26-phase-10-animation-and-audio-report.md](tasks/03-12-26-phase-10-animation-and-audio-report.md); todos: [audio first slice](tasks/16-11-26-phase-10-audio-first-slice-todo.md), [Phases 9–10](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Audio follows rodio (live sink controls, the playback modes, `GlobalVolume`, two-ear spatial audio, gain steps at its 5 and 10 ms polls), with Ogg Vorbis and WAV behind `-d volery_wav`; animation has clips, curves, the player, graphs with blends and masks, transitions, events, skinning, morph targets and glTF animations. Not done: skinning and morphs in prepass and shadows (Phase 11) and on GL 4.1, `AnimationPlugin` in `DefaultPlugins`, streaming, FLAC and MP3. GL and D3D11 screenshots and audio off macOS are owed with the non-macOS todo.
+**Status: Done** on macOS (2026-12-03). Spec and report: [docs/phases/phase-10-animation-and-audio.md](docs/phases/phase-10-animation-and-audio.md), [tasks/03-12-26-phase-10-animation-and-audio-report.md](tasks/03-12-26-phase-10-animation-and-audio-report.md); todos: [audio first slice](tasks/16-11-26-phase-10-audio-first-slice-todo.md), [Phases 9–10](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Audio follows rodio (live sink controls, the playback modes, `GlobalVolume`, two-ear spatial audio, gain steps at its 5 and 10 ms polls), with Ogg Vorbis and WAV behind `-d volery_wav`; animation has clips, curves, the player, graphs with blends and masks, transitions, events, skinning, morph targets and glTF animations. Not done: skinning and morphs in prepass and shadows (Phase 11) and on GL 4.1, `AnimationPlugin` in `DefaultPlugins`, streaming, FLAC and MP3. GL and D3D11 screenshots and audio off macOS are owed with the non-macOS todo.
 
 ## Phase 11 — Advanced rendering
 
@@ -317,6 +321,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `3d/deferred_rendering`, `3d/ssao`, `3d/ssr`, `3d/fog`, `3d/volumetric_fog`, `3d/atmosphere`, `3d/order_independent_transparency`, `3d/transmission`, `3d/depth_of_field`, `3d/motion_blur`, `3d/irradiance_volumes`, `3d/decal`, `3d/contact_shadows`, `3d/rect_light`, `3d/pcss`. Several need Bevy feature flags (`bluenoise_texture` for SSR and contact shadows, `area_light_luts`, `experimental_pbr_pcss`); clustered decals and light textures need binding arrays.
 
+**Status: In progress** (started 2026-12-03). Spec, plan and slice order are being written in their own thread; scope now also covers `ExtendedMaterial` (from Phase 7) and skinning and morph targets in prepass and shadows (from Phase 10).
+
 ## Phase 12 — Platform breadth
 
 **Goal:** every Bevy 0.20 platform, plus the windowing and input features beyond a single window, keyboard, mouse and touch.
@@ -329,6 +335,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - D15 revisit: measure the Android (GLES3) feature gap against Bevy on Android (Vulkan) and port the cheap, valuable compute effects to fragment shaders.
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
+
+**Status: Pending.**
 
 ## Phase 13 — Tooling and content pipeline · M6
 
@@ -345,6 +353,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `asset/processing/asset_processing`, `shader/` examples with hot reload, `remote/server`, `remote/client`, `dev_tools/fps_overlay`, `ecs/system_stepping`.
 
+**Status: Pending.** Run-time shader compilation landed early (2026-12-01; [plan](tasks/archive/15-11-26-runtime-shader-compilation-plan.md)).
+
 ## Phase 14 — Experimental and gap register
 
 **Goal:** the features Bevy itself marks experimental, plus the hard gaps. Each item is its own small spec; any can be dropped.
@@ -355,6 +365,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - Native-API escape hatch (Vulkan, Metal) for ray tracing → Solari, DLSS / DLSS-RR, mesh shaders.
 - `no_std`-style builds of `ecs`, `math`, `app` with V `-freestanding`.
 - AAC/MP4 decoder plugin.
+
+**Status: Pending.**
 
 ---
 
