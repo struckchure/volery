@@ -241,7 +241,7 @@ jobs:
       MESA_VERSION: 26.2.6
       MESA_SHA256: da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388
       # makev.bat clones the latest vlang/vc, which can need files newer than
-      # the V pin (thirdparty/stdatomic/win/atomic.h at f4a0789). Bootstrap
+      # the V pin (thirdparty/stdatomic/win/atomic.h at f4a0789, the pin then). Bootstrap
       # from the newest vc generated from an ancestor of the pin instead
       # (V 520c064, three commits before f4a0789).
       WIN_VC_COMMIT: 99533a7cecef5d59f7bf01ee5034f24b759ce294

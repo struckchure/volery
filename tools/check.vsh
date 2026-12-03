@@ -514,21 +514,29 @@ fn main() {
 	if os.getenv('VJOBS') == '' {
 		os.setenv('VJOBS', '${test_jobs()}', true)
 	}
+	// Since the 8f7ab54 pin, `v test` builds up to 32 test files of a folder
+	// as one program. Its compile time grows faster than the files' size:
+	// four pkg/ui/layout fixture files take 52 s batched against about 4 s
+	// each alone, and the folder's 28 did not finish in 44 minutes. Build
+	// each test file on its own, as on the earlier pin. An explicit value wins.
+	if os.getenv('VTEST_NO_BATCH') == '' {
+		os.setenv('VTEST_NO_BATCH', '1', true)
+	}
 	os.chdir(root)!
 	// Fetches or builds SDL3 before any example that imports volery.sdl
 	// builds.
 	sdl3_watch := progress('deps SDL3')
 	have_sdl3 := sdl3_installed()
 	elapsed('deps SDL3', sdl3_watch)
-	// volery.internal.wuffs, volery.internal.stb_vorbis, volery.internal.glslang
-	// and volery.internal.spirv_cross link objects and libraries built by
+	// volery.internal.wuffs, volery.internal.stb_vorbis, volery.internal.dr_wav,
+	// volery.internal.glslang and volery.internal.spirv_cross link objects and libraries built by
 	// tools/deps.vsh (the SPIR-V libraries take a few minutes the first time).
-	wuffs_watch := progress('deps Wuffs, stb_vorbis, SPIR-V, text')
+	wuffs_watch := progress('deps Wuffs, stb_vorbis, dr_wav, SPIR-V, text')
 	wuffs_res := os.exec([@VEXE, 'run', os.join_path(root, 'tools', 'deps.vsh'), '--wuffs',
-		'--stb-vorbis', '--spirv', '--text'])
-	elapsed('deps Wuffs, stb_vorbis, SPIR-V, text', wuffs_watch)
+		'--stb-vorbis', '--dr-wav', '--spirv', '--text'])
+	elapsed('deps Wuffs, stb_vorbis, dr_wav, SPIR-V, text', wuffs_watch)
 	if wuffs_res.exit_code != 0 {
-		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis --spirv --text:\n${wuffs_res.output}')
+		eprintln('FAIL deps: tools/deps.vsh --wuffs --stb-vorbis --dr-wav --spirv --text:\n${wuffs_res.output}')
 		exit(1)
 	}
 	files := v_files()
