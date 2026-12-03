@@ -8,6 +8,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 | `SDL/` | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) at tag `release-3.4.20` (`f00dc919ca35b9756316e86c4777392de442f9b2`). Only Linux builds from it. | git submodule with `update = none`: `tools/deps.vsh` checks it out on Linux |
 | `wuffs/` | [google/wuffs-mirror-release-c](https://github.com/google/wuffs-mirror-release-c) at tag `v0.4.0-alpha.11` (`60ff5c2f589c52540fe18587e4381a3b0f667a39`): Wuffs' single-file C release. `internal/wuffs` decodes PNG, JPEG, BMP, TGA and QOI with it. v0.4 is still tagged alpha, but it is the first release with JPEG, TGA and QOI. | git submodule |
 | `stb/` | [nothings/stb](https://github.com/nothings/stb) at `6b5799bae8a1fe3792691ef4b72ae26434c3e799` (master, 2026-11-19). `internal/stb_vorbis` decodes Ogg Vorbis with its `stb_vorbis.c` (v1.25), memory API only. Public domain or MIT (the file's end; `LICENSE`). Only `stb_vorbis.c` is compiled. | git submodule |
+| `dr_libs/` | [mackron/dr_libs](https://github.com/mackron/dr_libs) at tag `wav-0.14.6` (`35b5c392cc15456736c440a68dbe073178bbffe0`, 2026-10-31). `internal/dr_wav` decodes WAV with its `dr_wav.h` (v0.14.6), memory API only, linked only by `-d volery_wav` builds (Bevy's `wav` feature). Public domain or MIT No Attribution (`LICENSE`). Only `dr_wav.h` is compiled. | git submodule |
 | `freetype/` | [freetype/freetype](https://github.com/freetype/freetype) (GitHub mirror of FreeType) at `37515cf56ba3349656049edbed89ffc6f6466f2d` (tag `VER-2-15-0`, 2026-10-11). `internal/freetype` loads fonts and rasterises glyphs (Phase 8 text; Bevy uses Swash). FreeType License (FTL), chosen over GPLv2 (`LICENSE.TXT`). | git submodule; built by `tools/deps.vsh` |
 | `harfbuzz/` | [harfbuzz/harfbuzz](https://github.com/harfbuzz/harfbuzz) at `ed51d202cfd0c29372d3ee056eb0dc715688a410` (tag `15.2.0`, 2026-11-19). `internal/harfbuzz` shapes text; Bevy's HarfRust is a port of it (D6). Old MIT licence (`COPYING`). | git submodule; built by `tools/deps.vsh` |
 | `SheenBidi/` | [mta452/SheenBidi](https://github.com/mta452/SheenBidi) at `cfe430e7375a7845b679adae9d51dac6deaa8858` (tag `v3.0.0`, 2026-01-24). `internal/sheenbidi`: Unicode bidi (UAX #9) and script runs. Apache 2.0. | git submodule; built by `tools/deps.vsh` |
@@ -28,6 +29,7 @@ Third-party code Volery builds against. The V bindings live in `internal/<name>`
 | `bin/sdl3/3.4.20/windows/` | `SDL3-devel-3.4.20-mingw.tar.gz` from the release: its `x86_64-w64-mingw32` tree (`include/`, `lib/`, `bin/SDL3.dll`) | sha256 `d2d3bf3f…` |
 | `bin/sdl3/3.4.20/linux/` | `vendor/SDL` built with CMake (Release, no tests or examples; extra options from `SDL3_CMAKE_ARGS`) | the submodule commit, kept in `.commit` |
 | `bin/spirv/<id>/` (`include/`, `lib/`) | the four SPIR-V submodules above, built with CMake (Release, static, no tests or executables; glslang without HLSL input or its optimizer hook, SPIRV-Cross with the C API and the GLSL, HLSL and MSL backends). `<id>` is the first 8 hex digits of the sha256 of the four commits; no release binaries exist for these commits. Beside them, `volery_glslang.o` and `volery_spirv_cross.o`: the C++ glue of `internal/glslang` and `internal/spirv_cross`, compiled with `-O2 -std=c++17` (`$CXX`, else `c++`; `g++` on Windows) | the commits, kept in `.commit`; each glue object rebuilt when its source or command changes (`volery_<name>.stamp`) |
+| `bin/dr_libs/35b5c392/volery_dr_wav.o` | `internal/dr_wav/volery_dr_wav.c` compiled with dr_wav at `-O2`, like Wuffs | rebuilt when the glue, the dr_libs commit or the command changes (`.stamp`) |
 | `bin/stb/6b5799ba/volery_stb_vorbis.o` | `internal/stb_vorbis/volery_stb_vorbis.c` compiled with stb_vorbis at `-O2`, like Wuffs | rebuilt when the glue, the stb commit or the command changes (`.stamp`) |
 | `bin/<freetype, harfbuzz, SheenBidi, libunibreak>/<first 8 of commit>/lib<name>.a` | the text libraries compiled from their own sources (fixed lists in `tools/deps.vsh`, `CLib`) with `-O2` by `$CC`/`$CXX` and archived with `$AR`; FreeType with only the modules in `internal/freetype/volery_ftmodule.h` plus the glue `volery_freetype.c`; HarfBuzz from `src/harfbuzz.cc` (C++17, no exceptions or RTTI); SheenBidi as its unity build | rebuilt when the commit, the commands or our glue change (`.stamp`) |
 | `bin/wuffs/60ff5c2f/volery_wuffs.o` | `internal/wuffs/volery_wuffs.c` compiled with Wuffs at `-O2` (`$CC`, else `cc`; `gcc` on Windows) | rebuilt when the glue, the Wuffs commit or the command changes (`.stamp`) |
@@ -47,11 +49,19 @@ stb's files at the pinned commit (checked when the submodule was added, 2026-11-
 eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7  LICENSE
 ```
 
+dr_libs' files at the pinned commit (checked when the submodule was added, 2026-12-02):
+
+```
+fad60f1e360d6de726efc1b9a7985610c89c551719e3f110e8b992f0e1f308cd  dr_wav.h
+dd1c647e6f767f8ff4b2dfae0fed314726600a01e0cf1ef556afddd5fa96ff15  LICENSE
+```
+
 ## Bumping a dependency
 
 - **sokol:** `git -C vendor/sokol fetch --depth 1 origin <commit> && git -C vendor/sokol checkout <commit>`, then pick the matching `sokol-tools-bin` commit and its hashes in `tools/deps.vsh`. Update this file.
 - **Wuffs:** check out the new tag in `vendor/wuffs`, then update `wuffs_commit` in `tools/deps.vsh` and the object path in `internal/wuffs/wuffs.c.v`.
 - **stb:** check out the new commit in `vendor/stb`, then update `stb_commit` in `tools/deps.vsh`, the object path in `internal/stb_vorbis/stb_vorbis.c.v`, and this file.
+- **dr_libs:** check out the new `wav-*` tag in `vendor/dr_libs`, then update `dr_libs_commit` in `tools/deps.vsh`, the object path in `internal/dr_wav/dr_wav.c.v`, and this file.
 - **FreeType, HarfBuzz, SheenBidi, libunibreak:** check out the new commit in `vendor/<name>`, update its `CLib` commit (and source list, if upstream moved files) in `tools/deps.vsh`, the archive path in `internal/<binding>/<binding>.c.v`, and this file.
 - **glslang, SPIRV-Tools, SPIRV-Headers, SPIRV-Cross:** move all four together to the commits a newer floooh/sokol-tools pins in `ext/` (and the matching `sokol-tools-bin`), then update `spirv_libs` in `tools/deps.vsh` and this file.
 - **Taffy:** check out the new tag in `vendor/taffy`, run `v run tools/taffy_fixtures.vsh`, port the algorithm changes in `pkg/ui/layout` until the fixtures pass, and update this file and `pkg/ui/layout/FIXTURES.md`.

@@ -78,9 +78,10 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | Import path | Allowed importers |
 |---|---|
 | `volery.internal.sokol_gfx` | `render` |
-| `volery.internal.sdl3` | `sdl`, `audio` |
+| `volery.internal.sdl3` | `sdl`, `audio`, `clipboard` |
 | `volery.internal.wuffs` | `image` |
 | `volery.internal.stb_vorbis` | `audio` |
+| `volery.internal.dr_wav` | `audio` |
 | `volery.internal.freetype` | `text` |
 | `volery.internal.harfbuzz` | `text` |
 | `volery.internal.sheenbidi` | `text` |

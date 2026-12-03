@@ -4,6 +4,7 @@ import volery.pkg.app
 import volery.pkg.ecs
 import volery.pkg.mesh
 import volery.pkg.render
+import volery.pkg.shader
 import volery.pkg.ui_render.quads
 import log
 
@@ -11,10 +12,27 @@ import log
 // `render_pass.rs`). It follows `gizmos_render`: extraction and meshing in
 // PostUpdate, buffer upload in the render app's Queue, and drawing from an
 // overlay view hook after the camera's scene, one draw per batch.
+//
+// UI materials (Bevy's `UiMaterialPlugin<M>` / `MaterialNode<M>`, see
+// `quads/material.v`) are drawn in the same pass from the same vertex buffer:
+// each registered material gets a pipeline with the UI vertex layout and its
+// own program, and the draw loop switches pipelines at material batches.
 
 // ui_pipeline describes the UI pipeline for a view's target formats: alpha
 // blending, no depth test or write (UI draws over the scene in stack order).
 pub fn ui_pipeline(format render.ViewTargetFormat) render.RenderPipelineDescriptor {
+	return ui_pipeline_with('ui', 'ui_render::ui', []shader.ShaderDefVal{}, format)
+}
+
+// ui_material_pipeline describes the pipeline of UI material `m` (Bevy's
+// `UiMaterialPipeline` specialized for `m`): the UI pipeline's vertex layout,
+// blending and depth state, with the material's program and shader defs.
+pub fn ui_material_pipeline(m quads.UiMaterial, format render.ViewTargetFormat) render.RenderPipelineDescriptor {
+	return ui_pipeline_with('ui_material ${m.key}', m.shader_module, m.defs.map(shader.def(it)),
+		format)
+}
+
+fn ui_pipeline_with(label string, module_name string, defs []shader.ShaderDefVal, format render.ViewTargetFormat) render.RenderPipelineDescriptor {
 	mut attributes := []mesh.VertexAttribute{}
 	for k in 0 .. 9 {
 		attributes << mesh.VertexAttribute{
@@ -24,8 +42,9 @@ pub fn ui_pipeline(format render.ViewTargetFormat) render.RenderPipelineDescript
 		}
 	}
 	return render.RenderPipelineDescriptor{
-		label:         'ui'
-		shader_module: 'ui_render::ui'
+		label:         label
+		shader_module: module_name
+		shader_defs:   defs
 		vertex:        render.VertexState{
 			buffers: [
 				mesh.VertexBufferLayout{
@@ -58,17 +77,21 @@ pub fn ui_pipeline(format render.ViewTargetFormat) render.RenderPipelineDescript
 struct PreparedUiView {
 	format   render.ViewTargetFormat
 	pipeline render.CachedRenderPipelineId
-	vertices render.GpuBuffer
-	indices  render.GpuBuffer
-	batches  []quads.UiBatch
-	viewport [4]f32
+	// material_pipelines are the pipelines of the registered materials this
+	// view draws, by material key.
+	material_pipelines map[string]render.CachedRenderPipelineId
+	vertices           render.GpuBuffer
+	indices            render.GpuBuffer
+	batches            []quads.UiBatch
+	viewport           [4]f32
 }
 
 @[heap]
 struct UiRenderState {
 mut:
-	mesh  quads.UiMesh
-	views map[u64]PreparedUiView
+	mesh      quads.UiMesh
+	materials map[string]quads.UiMaterial
+	views     map[u64]PreparedUiView
 }
 
 // UiRenderPlugin draws UI nodes (extraction and meshing are in the `quads`
@@ -80,6 +103,7 @@ pub struct UiRenderPlugin {}
 // the render app, and the overlay draw.
 pub fn (p UiRenderPlugin) build(mut a app.App) {
 	a.add_plugins(quads.UiExtractPlugin{})
+	a.init_resource[quads.UiMaterials]()
 	state := &UiRenderState{}
 	ptr := voidptr(state)
 	a.add_systems(app.post_update, ecs.system(BuildUiMesh{ state: ptr }).in_set(ecs.set(quads.RenderUiSystems.mesh)))
@@ -107,12 +131,14 @@ pub fn (p UiRenderPlugin) build(mut a app.App) {
 struct BuildUiMesh {
 	state voidptr
 mut:
-	nodes ecs.Res[quads.ExtractedUiNodes]
+	nodes     ecs.Res[quads.ExtractedUiNodes]
+	materials ecs.Res[quads.UiMaterials]
 }
 
 fn (mut s BuildUiMesh) run() ! {
 	mut st := unsafe { &UiRenderState(s.state) }
 	st.mesh = quads.build_ui_mesh(s.nodes.get().nodes)
+	st.materials = s.materials.get().materials.clone()
 }
 
 struct PrepareUi {
@@ -134,9 +160,17 @@ fn (mut s PrepareUi) run() ! {
 	mut cache := render.pipeline_cache()
 	for view in ctx.views {
 		mut batches := []quads.UiBatch{}
+		mut material_pipelines := map[string]render.CachedRenderPipelineId{}
 		for b in st.mesh.batches {
-			if b.camera == view.entity {
-				batches << b
+			if b.camera != view.entity {
+				continue
+			}
+			batches << b
+			if b.material != '' && b.material !in material_pipelines {
+				if m := st.materials[b.material] {
+					material_pipelines[b.material] = cache.queue_render_pipeline(ui_material_pipeline(m,
+						view.format))
+				}
 			}
 		}
 		if batches.len == 0 {
@@ -150,12 +184,13 @@ fn (mut s PrepareUi) run() ! {
 			return err
 		}
 		st.views[view.entity.to_bits()] = PreparedUiView{
-			format:   view.format
-			pipeline: cache.queue_render_pipeline(ui_pipeline(view.format))
-			vertices: vertices
-			indices:  indices
-			batches:  batches
-			viewport: [f32(view.viewport[2]), f32(view.viewport[3]), 0, 0]!
+			format:             view.format
+			pipeline:           cache.queue_render_pipeline(ui_pipeline(view.format))
+			material_pipelines: material_pipelines
+			vertices:           vertices
+			indices:            indices
+			batches:            batches
+			viewport:           [f32(view.viewport[2]), f32(view.viewport[3]), 0, 0]!
 		}
 	}
 }
@@ -180,14 +215,37 @@ fn draw_ui(st &UiRenderState, view &render.ExtractedView, mut ctx render.RenderC
 	images := render.render_assets_opt[render.GpuImage]()
 	cache := render.pipeline_cache()
 	mut pass := render.TrackedRenderPass{}
-	if !pass.set_cached_pipeline(cache, prepared.pipeline) {
-		return
-	}
-	pass.set_vertex_buffer(0, prepared.vertices.handle, 0)
-	pass.set_index_buffer(prepared.indices.handle, 0)
 	viewport := prepared.viewport
-	pass.set_uniforms(0, unsafe { (&u8(&viewport[0])).vbytes(16) })
+	// The applied pipeline (when `applied`): '' the UI pipeline, else a
+	// material key.
+	mut applied := false
+	mut current := ''
 	for b in prepared.batches {
+		if !applied || current != b.material {
+			applied = false
+			pid := if b.material == '' {
+				prepared.pipeline
+			} else {
+				// An unregistered material is not drawn (Bevy skips nodes whose
+				// material is not loaded).
+				prepared.material_pipelines[b.material] or { continue }
+			}
+			if !pass.set_cached_pipeline(cache, pid) {
+				continue
+			}
+			// sokol needs the buffers and uniforms again after a pipeline change.
+			pass.set_vertex_buffer(0, prepared.vertices.handle, 0)
+			pass.set_index_buffer(prepared.indices.handle, 0)
+			pass.set_uniforms(0, unsafe { (&u8(&viewport[0])).vbytes(16) })
+			current = b.material
+			applied = true
+		}
+		if b.material != '' {
+			// Material programs bind no texture.
+			pass.clear_bindings()
+			pass.draw(b.index_start, b.index_count, 1)
+			continue
+		}
 		mut tex_view := white.view
 		mut smp := sampler.handle
 		if b.image_key != '' {

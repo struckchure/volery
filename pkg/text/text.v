@@ -201,6 +201,21 @@ pub mut:
 	run_geometry []RunGeometry
 	size         math.Vec2
 	inline_boxes []PlacedInlineBox
+	// cursor is an `EditableText`'s caret: whether it shows this blink phase,
+	// and its rectangle.
+	cursor ?TextLayoutCursor
+	// selection_rects are an `EditableText`'s selection rectangles.
+	selection_rects []math.Rect
+	// preedit_underline_rects underline the IME preedit text.
+	preedit_underline_rects []math.Rect
+}
+
+// TextLayoutCursor is a caret rectangle and whether it is drawn now (Bevy's
+// `(bool, Rect)` in `TextLayoutInfo::cursor`).
+pub struct TextLayoutCursor {
+pub:
+	visible bool
+	rect    math.Rect
 }
 
 // clear empties the info.
@@ -210,6 +225,9 @@ pub fn (mut i TextLayoutInfo) clear() {
 	i.run_geometry.clear()
 	i.inline_boxes.clear()
 	i.size = math.Vec2{}
+	i.cursor = none
+	i.selection_rects.clear()
+	i.preedit_underline_rects.clear()
 }
 
 // DetectTextNeedsRerender sets `ComputedTextBlock.needs_rerender` on roots

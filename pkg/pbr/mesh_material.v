@@ -43,6 +43,10 @@ pub:
 	material_key     string
 	receives_shadows bool = true
 	lightmap         ?Lightmap
+	// skin_index and morph_index locate the instance's joint matrices and
+	// morph weights this frame (`no_index` without).
+	skin_index  u32 = no_index
+	morph_index u32 = no_index
 pub mut:
 	material_slot u16
 }
@@ -118,6 +122,7 @@ pub mut:
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
 	layout_refs       map[string]mesh.MeshVertexBufferLayoutRef
 	instance_buffer   &render.GpuArrayBuffer = unsafe { nil }
+	skin_morph        &SkinMorphData         = &SkinMorphData{}
 	opaque_id         render.PhaseId
 	mask_id           render.PhaseId
 	transparent_id    render.PhaseId
@@ -262,6 +267,9 @@ fn (mut s ExtractMeshMaterials) run() ! {
 	ctx := render.context()
 	st.instances.clear()
 	st.instances_2d.clear()
+	mut sm := st.skin_morph
+	sm.clear()
+	sm.init(main)
 	mut live := map[u64]bool{}
 	for v in ctx.views {
 		vk := v.entity.to_bits()
@@ -316,6 +324,13 @@ fn (mut s ExtractMeshMaterials) run() ! {
 				transform:        gt.affine
 				material_type:    no_material_type
 				receives_shadows: main.get_by_id(e, st.not_shadow_receiver) == none
+			}
+			if v.core != .core_2d {
+				inst = RenderMeshInstance{
+					...inst
+					skin_index:  sm.extract_skin(main, e)
+					morph_index: sm.extract_morph(main, e, mesh_key)
+				}
 			}
 			if lp := main.get_by_id(e, st.lightmap) {
 				inst = RenderMeshInstance{
@@ -492,8 +507,11 @@ fn (mut st MeshMaterialState) material_slot(material_type u16, key string, mesh_
 // `MaterialPipeline::specialize`), queueing it the first time.
 fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core render.CorePipeline, view_key MeshPipelineKey, inst &RenderMeshInstance, gm &render.GpuMesh, pm &PreparedMaterial) ?render.CachedRenderPipelineId {
 	index := if _ := gm.index_buffer { ?mesh.IndexFormat(gm.index_format) } else { none }
-	key := MeshPipelineKey(u64(view_key) | u64(key_from_primitive_topology_and_index(gm.topology,
+	mut key := MeshPipelineKey(u64(view_key) | u64(key_from_primitive_topology_and_index(gm.topology,
 		index)) | u64(key_from_alpha_mode(pm.alpha_mode)))
+	if _ := gm.morph_targets {
+		key = MeshPipelineKey(u64(key) | u64(mesh_key_morph_targets))
+	}
 	// Asset identity is not layout identity: a mesh hot-reload can replace its
 	// attributes while retaining the same asset key.
 	layout_ref := st.layouts.insert(gm.layout)
@@ -657,6 +675,8 @@ fn (mut s PrepareMeshUniforms) run() ! {
 		}
 	}
 	render.write_batched_instance_buffer(mut buf)!
+	mut sm := st.skin_morph
+	sm.upload()!
 }
 
 // new_mesh_uniform_buffer makes the mesh uniform buffer on the backend's
@@ -679,6 +699,8 @@ fn (st &MeshMaterialState) write_uniform_for(core render.CorePipeline, main_enti
 	if !inst.receives_shadows {
 		u.flags &= ~mesh_flags_shadow_receiver_bit
 	}
+	u.current_skin_index = inst.skin_index
+	u.morph_descriptor_index = inst.morph_index
 	unsafe { vmemcpy(out.data, &u, mesh_uniform_size) }
 	return true
 }
@@ -825,6 +847,7 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 	// (with the batch on the uniform path) and the draw starts at instance
 	// 0: sokol rejects a base instance for pipelines without per-instance
 	// vertex buffers.
+	st.skin_morph.bind(mut pass, &gm)
 	mut buf := st.instance_buffer
 	buf.bind(mut pass, item.batch_start, item.extra_index)
 	pass.draw(0, gm.element_count(), n)

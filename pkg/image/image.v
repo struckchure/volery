@@ -284,3 +284,42 @@ pub fn (mut l TextureAtlasLayout) add_texture(rect [4]u32) int {
 pub fn (l &TextureAtlasLayout) len() int {
 	return l.textures.len
 }
+
+// pixel_alpha returns the alpha at (x, y), 1 for formats without alpha (the
+// alpha of Bevy's `get_color_at`). It fails outside the image.
+pub fn (img &Image) pixel_alpha(x u32, y u32) !f32 {
+	if x >= img.width || y >= img.height {
+		return error('OutOfBounds')
+	}
+	i := int(y * img.width + x)
+	return match img.format {
+		.rgba8_unorm_srgb, .rgba8_unorm {
+			f32(img.data[i * 4 + 3]) / 255
+		}
+		.rgba32_float {
+			unsafe { *(&f32(&img.data[i * 16 + 12])) }
+		}
+		.r8_unorm {
+			f32(1)
+		}
+	}
+}
+
+// TextureAtlas selects one cell of an atlas layout (Bevy's `TextureAtlas`,
+// which lives in `bevy_image`; `volery.pkg.sprite` still has its own).
+pub struct TextureAtlas {
+pub mut:
+	layout asset.Handle[TextureAtlasLayout]
+	index  int
+}
+
+// texture_rect returns the cell's rectangle in pixels, or none for a missing
+// layout or index (Bevy's `TextureAtlas::texture_rect`).
+pub fn (t TextureAtlas) texture_rect(layouts &asset.Assets[TextureAtlasLayout]) ?math.URect {
+	l := layouts.get_handle(t.layout)?
+	if t.index < 0 || t.index >= l.textures.len {
+		return none
+	}
+	r := l.textures[t.index]
+	return math.URect{math.UVec2{r[0], r[1]}, math.UVec2{r[2], r[3]}}
+}

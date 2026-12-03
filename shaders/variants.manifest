@@ -15,6 +15,17 @@ axis - | VERTEX_COLORS
 
 root environment/skybox.glsl
 
+# UI materials (quads.UiMaterialPlugin, ui_render.ui_material_pipeline): the
+# UI vertex layout with a material program. Feathers' colour plane is
+# registered once per plane (Bevy's `ColorPlaneMaterial::specialize`).
+root feathers/alpha_pattern.glsl
+root feathers/color_wheel.glsl
+root feathers/color_plane.glsl
+axis PLANE_RG | PLANE_RB | PLANE_GB | PLANE_HS | PLANE_HL | PLANE_OKHS | PLANE_OKHL
+
+# dev_tools infinite grid: a fullscreen pass, target formats/MSAA are pipeline state.
+root dev_tools/infinite_grid.glsl
+
 root pbr/render/prepass.glsl
 axis - | NORMAL_PREPASS
 axis - | VERTEX_UVS_A

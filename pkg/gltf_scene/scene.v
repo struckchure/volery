@@ -1,6 +1,7 @@
 module gltf_scene
 
 import math as stdmath
+import volery.pkg.animation
 import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
@@ -104,10 +105,20 @@ mut:
 // Runtime animation/skinning is not implemented; selected skins and nonzero
 // morph weights fail rather than spawning a misleading deformed scene.
 pub fn spawn_scene(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAssets, mut world ecs.World, options SpawnOptions) !SceneInstance {
-	return spawn_scene_assets(g, scene_index, converted, mut world, options, {}, none)
+	return spawn_scene_assets(g, scene_index, converted, mut world, options, {}, none, SceneRig{
+		roots: animation_roots(g)
+	})
 }
 
-fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAssets, mut world ecs.World, options SpawnOptions, supplied_meshes map[string]asset.Handle[mesh.Mesh], supplied_default ?asset.Handle[pbr.StandardMaterial]) !SceneInstance {
+// SceneRig is what spawning needs for animation and skinning: the
+// animation roots (players) and, from the asset loader, the skins'
+// inverse bind poses (empty: they are added to the World's assets).
+struct SceneRig {
+	roots map[int]bool
+	skins []asset.Handle[mesh.SkinnedMeshInverseBindposes]
+}
+
+fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAssets, mut world ecs.World, options SpawnOptions, supplied_meshes map[string]asset.Handle[mesh.Mesh], supplied_default ?asset.Handle[pbr.StandardMaterial], rig SceneRig) !SceneInstance {
 	if scene_index < 0 || scene_index >= g.scenes.len {
 		return error('gltf_scene: scene index out of range')
 	}
@@ -208,6 +219,7 @@ fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAsset
 			node.extras = gltf.GltfExtras.new(extras).value
 		}
 		entity := world.spawn(NodeBundle{ local: entry.local, source: NodeSource{entry.index, node} })
+		world.insert(entity, ecs.Name.new(node_name(g, entry.index)))!
 		if extras := node.extras {
 			world.insert(entity, gltf.GltfExtras.new(extras))!
 		}
@@ -254,6 +266,7 @@ fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAsset
 			primitives << PrimitiveEntity{entry.index, node.mesh, index, primitive_entity}
 		}
 	}
+	add_rig(g, prepared, nodes, primitives, rig, mut world)!
 	return SceneInstance{
 		root:             root
 		nodes:            nodes
@@ -281,22 +294,15 @@ fn prepare_nodes(g &gltf.Gltf, scene_index int, options SpawnOptions) ![]Prepare
 		}
 		seen[entry.index] = true
 		node := g.nodes[entry.index]
-		if node.skin != -1 {
-			return error('gltf_scene: skinning is not implemented')
+		if node.skin < -1 || node.skin >= g.skins.len {
+			return error('gltf_scene: node skin index out of range')
 		}
 		if node.mesh != -1 && (node.mesh < 0 || node.mesh >= g.meshes.len) {
 			return error('gltf_scene: node mesh index out of range')
 		}
-		weights := if node.weights.len != 0 {
-			node.weights
-		} else if node.mesh != -1 {
-			g.meshes[node.mesh].weights
-		} else {
-			[]f32{}
-		}
-		for weight in weights {
-			if !finite(weight) || weight != 0 {
-				return error('gltf_scene: morph evaluation is not implemented')
+		for weight in node.weights {
+			if !finite(weight) {
+				return error('gltf_scene: morph weights must be finite')
 			}
 		}
 		mut output := PreparedNode{ ...entry, local: node_transform(node)! }
@@ -402,5 +408,79 @@ fn prepare_light(source gltf.GltfLight, options SpawnOptions, mut node PreparedN
 			node.spot = spot
 		}
 		else { return error('gltf_scene: unsupported light type') }
+	}
+}
+
+// add_rig adds what Bevy's glTF loader adds for animation and skinning:
+// an `AnimationPlayer` on each animation root, `AnimationTargetId` and
+// `AnimatedBy` on the nodes below it, `SkinnedMesh` on skinned meshes'
+// entities, `MorphWeights` on morphed nodes (node weights, else the mesh's,
+// padded with zeros) and `MeshMorphWeights` referring to them on their
+// primitives.
+fn add_rig(g &gltf.Gltf, prepared []PreparedNode, nodes map[int]ecs.Entity, primitives []PrimitiveEntity, rig SceneRig, mut world ecs.World) ! {
+	paths := animation_paths(g)
+	for entry in prepared {
+		root := (paths[entry.index] or { continue }).root
+		if root !in rig.roots {
+			continue
+		}
+		entity := nodes[entry.index]
+		player := nodes[root] or { continue }
+		if entry.index == root {
+			world.insert(entity, animation.AnimationPlayer{})!
+		}
+		world.insert(entity, animation.target_id_from_names(paths[entry.index].names))!
+		world.insert(entity, animation.AnimatedBy{player})!
+	}
+	mut skins := rig.skins.clone()
+	if skins.len == 0 && g.skins.len > 0 {
+		r := world.get_resource[asset.Assets[mesh.SkinnedMeshInverseBindposes]]() or {
+			return error('gltf_scene: register Assets[mesh.SkinnedMeshInverseBindposes] first (mesh.MeshPlugin)')
+		}
+		mut store := unsafe { &asset.Assets[mesh.SkinnedMeshInverseBindposes](r) }
+		for skin in g.skins {
+			skins << store.add(mesh.SkinnedMeshInverseBindposes{inverse_bindposes(skin)})
+		}
+	}
+	for p in primitives {
+		node := g.nodes[p.node_index]
+		if node.skin != -1 && node.skin < skins.len {
+			mut joints := []ecs.Entity{}
+			for j in g.skins[node.skin].joints {
+				joints << nodes[j] or {
+					return error('gltf_scene: skin joint ${j} is not in the spawned scene')
+				}
+			}
+			world.insert(p.entity, mesh.SkinnedMesh{skins[node.skin], joints})!
+		}
+	}
+	for entry in prepared {
+		node := g.nodes[entry.index]
+		if node.mesh == -1 {
+			continue
+		}
+		m := g.meshes[node.mesh]
+		mut count := 0
+		for prim in m.primitives {
+			if prim.targets.len > count {
+				count = prim.targets.len
+			}
+		}
+		if count == 0 && m.weights.len == 0 {
+			continue
+		}
+		mut weights := if node.weights.len > 0 { node.weights.clone() } else { m.weights.clone() }
+		for weights.len < count {
+			weights << f32(0)
+		}
+		entity := nodes[entry.index]
+		world.insert(entity, mesh.MorphWeights.new(weights, none)!)!
+		for p in primitives {
+			if p.node_index == entry.index && m.primitives[p.primitive_index].targets.len > 0 {
+				world.insert(p.entity, mesh.MeshMorphWeights{
+					reference: entity
+				})!
+			}
+		}
 	}
 }

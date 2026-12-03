@@ -40,5 +40,6 @@ pub struct MeshPlugin {}
 // build registers the asset and resource.
 pub fn (p MeshPlugin) build(mut a app.App) {
 	asset.init_asset[Mesh](mut a)
+	asset.init_asset[SkinnedMeshInverseBindposes](mut a)
 	a.init_resource[MeshVertexBufferLayouts]()
 }

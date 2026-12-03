@@ -41,6 +41,17 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   links with `-lstdc++`. Every render test and example now compiles its
   shaders at run time (S5), so the check and screenshot gates exercise the
   compiler on Linux too.
+- [ ] **Phases 9–10 screenshots on GL:** `picking/mesh_picking`,
+  `ui/standard_widgets`, `ui/feathers_gallery`, `animation/morph_targets`
+  against their Metal references.
+- [ ] **Skinning and morph targets on GL 4.1 (Phase 10 T10n):** joints and morph
+  deltas live in storage buffers, which GL 4.1 lacks; Bevy uses textures there.
+  Until that path exists, skinned and morphed meshes do not animate on GL.
+- [ ] **Clipboard and cursors on Linux (Phase 9):** `v -W test pkg/clipboard`
+  under X11 and Wayland (the tests use SDL's dummy video driver; a real
+  session checks the system clipboard), and `window/custom_cursor_image`.
+- [ ] **WAV on Linux:** `v -d volery_wav test pkg/audio/wav_test.v` and
+  `v -W test internal/dr_wav`.
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -63,6 +74,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   the same compiler V uses (mingw gcc): MSVC-built static libraries won't link.
 - [ ] **Shader parity (S4):** `v run tools/shader_parity.vsh` on Windows
   (opt-in; renders compile shaders at run time since S5).
+- [ ] **Phases 9–10 on Windows:** the D3D11 references for `picking/mesh_picking`,
+  `ui/standard_widgets`, `ui/feathers_gallery` and `animation/morph_targets`
+  (skinning and morphs need storage buffers, which D3D11 has);
+  `v -W test pkg/clipboard`; `internal/dr_wav` and `pkg/audio/wav_test.v`
+  with `-d volery_wav`; IME preedit in `EditableText` with a Windows IME.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 

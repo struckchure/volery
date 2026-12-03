@@ -57,3 +57,22 @@ v -W test gizmos
 v fmt -verify gizmos
 v vet -W gizmos
 ```
+
+## Transform gizmo
+
+`transform_gizmo/` (`volery.pkg.gizmos.transform_gizmo`) ports Bevy 0.20's
+`bevy_gizmos::transform_gizmo`: `TransformGizmoPlugin`, `TransformGizmoFocus`,
+`TransformGizmoCamera`, `TransformGizmoSettings` (mode, space, snapping,
+screen-scale, scale sensitivity) and `TransformGizmoState`. As in Bevy, hover
+and drag are screen-space hit tests of the primary window's cursor against the
+projected handles with the left mouse button (not picking); the drag system runs
+before transform propagation, hover after it, in `TransformGizmoSystems`.
+Hover and drag math are plain functions (`hovered_axis`, `drag_start_point`,
+`drag_transform`) so they are tested without a window. Bevy's camera macro is
+`resolve_gizmo_camera`; `warn_once!` is per-system `CameraWarnings` state.
+Reflection registration is not done. Rendering is
+`gizmos_render.transform_gizmo_render`.
+
+```sh
+v -W test pkg/gizmos/transform_gizmo
+```

@@ -5,7 +5,7 @@ import volery.pkg.ecs
 
 // Tests ported from Bevy 0.20 `bevy_ui/src/stack.rs`.
 
-struct Label {
+struct StackLabel {
 	name string
 }
 
@@ -20,7 +20,7 @@ fn stack_app() &app.App {
 
 fn spawn_label(mut w ecs.World, name string, global_z ?int, z ?int, parent ?ecs.Entity) ecs.Entity {
 	e := w.spawn(Node{})
-	w.insert(e, Label{name}) or { panic(err) }
+	w.insert(e, StackLabel{name}) or { panic(err) }
 	if g := global_z {
 		w.insert(e, GlobalZIndex{g}) or { panic(err) }
 	}
@@ -34,7 +34,7 @@ fn spawn_label(mut w ecs.World, name string, global_z ?int, z ?int, parent ?ecs.
 }
 
 fn labels(mut w ecs.World, entities []ecs.Entity) []string {
-	return entities.map((w.get[Label](it) or { panic('no label') }).name)
+	return entities.map((w.get[StackLabel](it) or { panic('no label') }).name)
 }
 
 fn test_ui_stack_system() {
@@ -142,4 +142,23 @@ fn test_order_of_parented_stack_roots_should_be_preserved_between_frames() {
 	}
 	a.update()
 	assert uinodes == w.resource_ptr[UiStack]().uinodes
+}
+
+// A child with a `ComputedStackIndex` but no `Node` (a scrollbar thumb) is
+// stacked above its parent, as Bevy's `ui_stack_system` does; a child with
+// neither is not.
+fn test_stack_includes_children_without_node() {
+	mut a := stack_app()
+	mut w := a.world_mut()
+	root := spawn_label(mut w, 'root', none, none, none)
+	thumb := w.spawn(ComputedStackIndex{})
+	w.insert(thumb, StackLabel{'thumb'}) or { panic(err) }
+	w.insert(thumb, ecs.ChildOf{root}) or { panic(err) }
+	other := w.spawn(StackLabel{'other'})
+	w.insert(other, ecs.ChildOf{root}) or { panic(err) }
+	spawn_label(mut w, 'sibling', none, none, root)
+	a.update()
+	stack := w.get_resource[UiStack]() or { panic('no stack') }
+	assert labels(mut w, stack.uinodes) == ['root', 'thumb', 'sibling']
+	assert (w.get[ComputedStackIndex](thumb) or { panic('none') }).index == 1
 }

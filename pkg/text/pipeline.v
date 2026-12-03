@@ -183,7 +183,18 @@ pub fn (mut tp TextPipeline) update_text_layout_info(mut info TextLayoutInfo, mu
 	computed.needs_rerender = false
 	info.clear()
 	layout_with_bounds(mut computed.paragraph, bounds, justify)
-	para := &computed.paragraph
+	tp.write_layout_info(mut info, mut atlases, mut textures, &computed.paragraph, cx,
+		hinting)!
+}
+
+// write_layout_info rasterises missing glyphs of an already broken paragraph
+// into the atlases and fills `info`'s glyphs, run geometry, inline boxes and
+// size (the loop of Bevy's `update_text_layout_info`, which
+// `update_editable_text_layout` repeats for an `EditableText`'s layout).
+pub fn (mut tp TextPipeline) write_layout_info(mut info TextLayoutInfo, mut atlases FontAtlasSet, mut textures asset.Assets[image.Image], para &ShapedParagraph, cx &FontCx, hinting FontHinting) ! {
+	info.glyphs.clear()
+	info.run_geometry.clear()
+	info.inline_boxes.clear()
 	info.scale_factor = para.scale
 	pos := para.positioned()
 	for gr in pos.runs {

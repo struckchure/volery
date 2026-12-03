@@ -111,8 +111,10 @@ fn test_scene_validation_does_not_insert_partial_entities_or_assets() ! {
 	for failure in ['skin', 'morph', 'shear', 'missing_material', 'unbounded_light'] {
 		mut g := scene_fixture()!
 		match failure {
+			// Skins and morph weights spawn since Phase 10; a missing skin
+			// and a non-finite weight still fail before any insertion.
 			'skin' { g.nodes[5].skin = 0 }
-			'morph' { g.nodes[5].weights = [f32(1)] }
+			'morph' { g.nodes[5].weights = [f32(stdmath.nan())] }
 			'shear' { g.nodes[5].matrix = [f32(1), 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
 			'missing_material' {}
 			'unbounded_light' { g.lights[1].range = none }

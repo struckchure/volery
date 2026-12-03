@@ -25,6 +25,7 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 	}
 	if !a.is_plugin_added[ShadowPlugin]() { a.add_plugins(ShadowPlugin{}) }
 	if !a.is_plugin_added[PrepassPlugin]() { a.add_plugins(PrepassPlugin{}) }
+	if !a.is_plugin_added[SkinningPlugin]() { a.add_plugins(SkinningPlugin{}) }
 	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
 	if !a.is_plugin_added[anti_alias.FxaaPlugin]() { a.add_plugins(anti_alias.FxaaPlugin{}) }
 	a.add_plugins(MaterialPlugin[StandardMaterial]{

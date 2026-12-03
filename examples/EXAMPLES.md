@@ -27,6 +27,21 @@ Examples are not test cases. `tools/check.vsh` only *builds* the examples relate
 |---|---|---|
 | `2d/text2d.v` | Before the memory cuts its build hit the 10 GB limit (it reached 10.7 GB). Commit `097d412` reports 4.7 GB since, but that has not been checked on this tree, and the example has never run, so it has no reference. `pkg/sprite_render/text2d_test.v` covers the systems. `tools/check.vsh` still skips its build (`build_skipped`). | One build and run to confirm, then drop it from `build_skipped` and add a Metal reference (Phase 8 T8e-shot). Deferred: no compute on examples for now. |
 
+## Type-checked only (Phase 9 and 10)
+
+Phase 9 and 10 examples are written to follow Bevy and checked with `v -check`
+(parser and checker, about 1.5 GB), not built or run, unless the plan lists them
+for a screenshot. Behaviour is tested in the packages.
+
+| Example | Notes |
+|---|---|
+| `picking/sprite_picking.v` | Needs a real pointer. `pkg/sprite/picking_backend_test.v` covers the backend. |
+| `picking/simple_picking.v` | Needs a real pointer. `pkg/picking` and `pkg/ui` tests cover the backends. |
+| `ui/tab_navigation.v`, `ui/directional_navigation.v` | Need a keyboard and pointer. `pkg/input_focus` and `pkg/ui` tests cover navigation. |
+| `window/window_resizing.v`, `window/custom_cursor_image.v` | Need a keyboard. `pkg/sdl/custom_cursor_test.v` covers the cursor image processing. |
+| `testbed/ui.v` | Scenes for inspection; a screenshot per scene is possible with `VOLERY_UI_SCENE`, not taken. |
+| `picking/mesh_picking.v` | Screenshot planned at the end of Phase 9 (T9m). `pkg/picking/mesh_picking_test.v` covers the ray cast. |
+
 ## Screenshot
 
 | Example | Build memory | Notes |
@@ -36,7 +51,8 @@ Examples are not test cases. `tools/check.vsh` only *builds* the examples relate
 | `shader/animate_shader.v`, `fallback_image.v`, `shader_defs.v`, `shader_material.v` | under 10 GB | |
 | `shader_advanced/custom_phase_item.v`, `custom_shader_instancing.v`, `custom_vertex_attribute.v`, `specialized_mesh_pipeline.v` | under 10 GB | |
 | `window/clear_color.v`, `window/window_settings.v` | under 10 GB | Also **ran** with scripted input. |
-| `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/ui` tests cover the hit test). `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
+| `ui/text.v`, `button.v`, `flex_layout.v`, `grid.v`, `borders.v`, `gradients.v`, `overflow.v`, `box_shadow.v` | 6–8 GB | Hover and press need a real pointer; only the startup frame is compared (`pkg/picking`, `pkg/ui` and `pkg/ui_widgets` tests cover picking, the UI backend and the button). Since Phase 9 T9b `button`, `gradients`, `overflow` and `scroll` use picking and the headless `Button` as Bevy 0.20 does. `box_shadow` replaces Bevy's Feathers settings panel with text and keys. |
+| `picking/mesh_picking.v`, `ui/standard_widgets.v`, `ui/feathers_gallery.v`, `animation/morph_targets.v` | 3–7 GB | Phase 9 and 10 references (Metal), reviewed 2026-12-02; startup frames only (hover, press and drags need a real pointer). |
 | `ui/scroll.v` | 8.1 GB | The page is 20,000 px wide, as Chrome lays out the same CSS (`pkg/ui/layout/scroll_blowout_test.v`), so three of the four columns are off-screen. Scrolling needs a real mouse wheel. |
 | `ui/generic_font_families.v` | 6.4 GB | Uses installed fonts (system font discovery, macOS only); the reference depends on the fonts of the macOS version that made it. |
 

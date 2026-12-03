@@ -179,8 +179,15 @@ insertion. A late unsupported node does not leave a partial scene. This is
 preflight validation, not a transaction against arbitrary reentrant user ECS
 observers that mutate/despawn entities during insertion.
 
-This is static instantiation only. Selected skins and nonzero effective morph weights
-are rejected; zero-weight morph targets leave the base mesh unchanged.
+Animation and skinning (Phase 10) follow Bevy's glTF loader: each node gets a
+`Name` (`GltfNode<i>` without one); top-level nodes whose hierarchy an animation
+targets get an `AnimationPlayer`, and they and their descendants
+`AnimationTargetId` (from the name path) and `AnimatedBy`; skinned meshes'
+entities get `SkinnedMesh` (`#InverseBindMatricesN`); morphed nodes get
+`MorphWeights` (node weights, else the mesh's, zero-padded) and their primitives
+`MeshMorphWeights` referring to them. The loader publishes `#AnimationN`
+`AnimationClip`s (`animation_clips`), also by name. Morph targets need authored
+normals (generated normals would split vertices).
 Node weights override mesh defaults, including explicit zero overrides.
 Animation clips remain decoded metadata and are not played. Static mesh
 preparation is CPU-only and belongs to the AssetServer scene loader; explicit

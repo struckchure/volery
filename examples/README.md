@@ -101,6 +101,18 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`tonemapping.v`](3d/tonemapping.v) | HDR colours through all ten tonemapping methods, with MSAA off and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons. | window |
 | [`wireframe.v`](3d/wireframe.v) | 3D meshes drawn as wireframes. The captured images are for inspection; nothing is compared. | window |
 
+### `animation/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`animated_mesh.v`](animation/animated_mesh.v) | Bevy's animation/animated_mesh on a generated skinned glTF strip (Fox.glb is not in the repo). | window |
+| [`animated_transform.v`](animation/animated_transform.v) | Bevy's animation/animated_transform: a clip built in code animates translation, rotation and scale. | window |
+| [`animation_events.v`](animation/animation_events.v) | Bevy's animation/animation_events: events in a clip trigger observers (no bloom). | window |
+| [`animation_graph.v`](animation/animation_graph.v) | Bevy's animation/animation_graph: blend weights set with keys 1–3 and the arrows. | window, interactive |
+| [`custom_skinned_mesh.v`](animation/custom_skinned_mesh.v) | Bevy's animation/custom_skinned_mesh: a mesh skinned in code (no checker texture or gizmos). | window |
+| [`eased_motion.v`](animation/eased_motion.v) | Bevy's animation/eased_motion: an easing curve drives a clip. | window |
+| [`morph_targets.v`](animation/morph_targets.v) | Bevy's animation/morph_targets on a generated two-target grid; logs the target names. | window, screenshot (pending review) |
+
 ### `app/`
 
 | Example | What it does | Runs as |
@@ -123,6 +135,9 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`audio_control.v`](audio/audio_control.v) | Bevy's audio/audio_control: volume, speed, pause and mute on a playing sink, with scripted keys; offline render by default (`VOLERY_AUDIO_DEVICE=1` plays). | prints, exits |
+| [`pitch.v`](audio/pitch.v) | Bevy's audio/pitch: sine tones from `Pitch`, offline render by default. | prints, exits |
+| [`spatial_audio_3d.v`](audio/spatial_audio_3d.v) | Bevy's audio/spatial_audio_3d without its 3D scene: an emitter circling a two-ear listener; prints positions and per-ear RMS. | prints, exits |
 | [`audio.v`](audio/audio.v) | Bevy's `examples/audio/audio.rs`, adapted: plays the generated tone `assets/fixtures/audio/sine440.ogg` once through `AudioPlayer`. By default it renders offline through the production mixer (no device) and prints the clip's frames, peak and RMS; `VOLERY_AUDIO_DEVICE=1` plays it on the default playback device and exits when it has finished (exit 1 without a device). | prints, exits |
 
 ```sh
@@ -209,6 +224,14 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 |---|---|---|
 | [`render_primitives.v`](math/render_primitives.v) | After Bevy's math/render_primitives (2D): ten 2D primitives as meshes with `ColorMaterial`; checks each one's colour. The 3D ones are in `3d/3d_shapes.v`. | window |
 
+### `picking/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`mesh_picking.v`](picking/mesh_picking.v) | Bevy's picking/mesh_picking: 3D shapes recoloured by pointer events and turned by dragging, with the nearest hit and its normal drawn as gizmos; the ground ignores picking. No extrusion row (no extrusion meshes yet). | window, interactive |
+| [`simple_picking.v`](picking/simple_picking.v) | Bevy's picking/simple_picking: clicking the text stacks a cube; hovering recolours the text; dragging turns cubes. | window, interactive |
+| [`sprite_picking.v`](picking/sprite_picking.v) | Bevy's picking/sprite_picking: sprites with every anchor and an animated atlas sprite, recoloured by pointer over, out, press and release; hits only opaque texels. Generated images replace Bevy's bird and character. | window, interactive |
+
 ### `reflection/`
 
 | Example | What it does | Runs as |
@@ -258,6 +281,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`ui.v`](testbed/ui.v) | Bevy's testbed/ui, a subset: Grid, Borders, BoxShadow, TextWrap, Overflow and EditableText scenes, switched with Space (`VOLERY_UI_SCENE` picks the first). | window, interactive |
 | [`3d.v`](testbed/3d.v) | 3d testbed: two white-furnace tests in HDR, a solid cube and a four-mip cube-array environment; a lit object should vanish into the background. | window |
 
 ### `timing/`
@@ -268,10 +292,32 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`timers.v`](timing/timers.v) | A repeating timer resource and a one-shot timer component, on fixed 0.25 s frames. | prints, exits |
 | [`virtual_time.v`](timing/virtual_time.v) | Virtual time is paused, resumed and sped up while real time runs on. | prints, exits |
 
+### `ui/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`borders.v`](ui/borders.v) | Bevy's ui/styling/borders: bordered nodes with per-side widths and rounded corners. | window, screenshot |
+| [`box_shadow.v`](ui/box_shadow.v) | Bevy's ui/styling/box_shadow, with a text readout and keys in place of its Feathers panel. | window, screenshot |
+| [`button.v`](ui/button.v) | Bevy's ui/widgets/button: a headless `Button` restyled from `Hovered` and `Pressed`. | window, screenshot |
+| [`directional_navigation.v`](ui/directional_navigation.v) | Bevy's ui/navigation/directional_navigation: scattered buttons navigated with the arrow keys by automatic directional navigation; Enter clicks. No gamepad. | window, interactive |
+| [`feathers_counter.v`](ui/feathers_counter.v) | Bevy's ui/widgets/feathers_counter: Feathers buttons changing a counter. | window, interactive |
+| [`feathers_gallery.v`](ui/feathers_gallery.v) | Bevy's ui/widgets/feathers_gallery: every Feathers control. | window, screenshot planned |
+| [`feathers_number_input.v`](ui/feathers_number_input.v) | Bevy's ui/widgets/feathers_number_input: scrubbable number inputs. | window, interactive |
+| [`flex_layout.v`](ui/flex_layout.v) | Bevy's ui/layout/flex_layout: `AlignItems` and `JustifyContent` combinations. | window, screenshot |
+| [`generic_font_families.v`](ui/generic_font_families.v) | Bevy's ui/text/generic_font_families with system fonts (macOS). | window, screenshot |
+| [`gradients.v`](ui/gradients.v) | Bevy's ui/styling/gradients: linear, radial and conic gradients; buttons switch the colour space. | window, screenshot |
+| [`grid.v`](ui/grid.v) | Bevy's ui/layout/grid: an app frame laid out with CSS grid. | window, screenshot |
+| [`overflow.v`](ui/overflow.v) | Bevy's ui/scroll_and_overflow/overflow: clipping of an oversized image; hovered nodes are outlined. | window, screenshot |
+| [`scroll.v`](ui/scroll.v) | Bevy's ui/scroll_and_overflow/scroll: scroll lists driven by the wheel over picking's hover map; pressing an item removes it. | window, screenshot |
+| [`tab_navigation.v`](ui/tab_navigation.v) | Bevy's ui/widgets/tab_navigation: buttons in four tab groups (one modal) visited with Tab and Shift+Tab; the focus is outlined. | window, interactive |
+| [`text.v`](ui/text.v) | Bevy's ui/text/text: UI text with a colour animation and an FPS readout. | window, screenshot |
+
 ### `window/`
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`custom_cursor_image.v`](window/custom_cursor_image.v) | Bevy's window/custom_cursor_image: an animated cursor from an atlas of generated crosshairs; T, X, Y and C toggle the atlas, flips and image sections. | window, interactive |
+| [`window_resizing.v`](window/window_resizing.v) | Bevy's window/window_resizing: keys 1–3 set the window size; the text shows each `WindowResized`. | window, interactive |
 | [`clear_color.v`](window/clear_color.v) | The window is cleared to a custom colour, and pressing Space changes it. | window, scripted |
 | [`screenshot.v`](window/screenshot.v) | Bevy's window/screenshot: Space saves the window to `build/screenshot-<n>.png`; a bounded run presses Space twice and checks both captures. | window |
 | [`window_settings.v`](window/window_settings.v) | A hidden window with custom settings, changed by keys (V vsync, T window level, Space cursor grab, F theme, 1-3 window buttons). | window, scripted |

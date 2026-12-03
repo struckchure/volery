@@ -1,6 +1,7 @@
 module gltf
 
 import volery.pkg.mesh
+import volery.pkg.math as vmath
 import volery.pkg.image
 import x.json2
 
@@ -122,6 +123,21 @@ fn (r &Reader) read_meshes(root map[string]json2.Any, material_count int) ![]Glt
 				}
 				targets << target_columns
 			}
+			if targets.len > 0 {
+				// Bevy's loader: the displacements become the mesh's morph
+				// targets, target by target, vertex by vertex.
+				decoded.set_morph_targets(morph_attributes_of(targets, position.count))!
+				// The names conventionally in the mesh's extras.targetNames.
+				if extras := m['extras'] {
+					if extras is map[string]json2.Any {
+						if names := extras['targetNames'] {
+							if names is []json2.Any {
+								decoded.set_morph_target_names(names.map(it.str()))
+							}
+						}
+					}
+				}
+			}
 			primitives << GltfPrimitive{
 				mesh:       decoded
 				material:   material
@@ -147,6 +163,32 @@ fn (r &Reader) read_meshes(root map[string]json2.Any, material_count int) ![]Glt
 		out << decoded_mesh
 	}
 	return out
+}
+
+// morph_attributes_of converts decoded target columns to `MorphAttributes`
+// (absent semantics are zero displacements).
+fn morph_attributes_of(targets []map[string]AccessorData, vertex_count int) []mesh.MorphAttributes {
+	mut out := []mesh.MorphAttributes{cap: targets.len * vertex_count}
+	for target in targets {
+		for v in 0 .. vertex_count {
+			mut a := mesh.MorphAttributes{}
+			if c := target['POSITION'] {
+				a.position = morph_vec3(c, v)
+			}
+			if c := target['NORMAL'] {
+				a.normal = morph_vec3(c, v)
+			}
+			if c := target['TANGENT'] {
+				a.tangent = morph_vec3(c, v)
+			}
+			out << a
+		}
+	}
+	return out
+}
+
+fn morph_vec3(c AccessorData, v int) vmath.Vec3 {
+	return vmath.Vec3{f32(c.values[v * 3]), f32(c.values[v * 3 + 1]), f32(c.values[v * 3 + 2])}
 }
 
 // mesh_morph_count treats primitives without targets as zero deltas for every

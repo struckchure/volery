@@ -279,6 +279,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `picking/mesh_picking`, `picking/sprite_picking`, `picking/simple_picking`, `ui/navigation/directional_navigation`, `ui/widgets/tab_navigation`, `ui/widgets/standard_widgets`, `ui/widgets/feathers_gallery`, `ui/widgets/feathers_counter`, `ui/widgets/feathers_number_input`.
 
+**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-09-interaction-and-widgets.md](docs/phases/phase-09-interaction-and-widgets.md), [tasks/03-12-26-phase-09-interaction-and-widgets-report.md](tasks/03-12-26-phase-09-interaction-and-widgets-report.md); todo: [tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Picking (UI, sprite and mesh backends, 17 observer events), input focus with tab and directional navigation, every headless widget, `EditableText`, Feathers, clipboard, accessibility tree data, the infinite grid and the transform gizmo work; `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image` moved here from Phase 8. Metal references for `mesh_picking`, `standard_widgets` and `feathers_gallery`. Not done: the AccessKit platform adapter, Feathers `virtual_keyboard`, HSL hue gradients. GL and D3D11 screenshots are owed with the non-macOS todo.
+
 ## Phase 10 — Animation and audio
 
 **Goal:** animated characters and sound. Audio needs only Phase 4, so it can start early on a separate track.
@@ -291,7 +293,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `animation/animated_mesh`, `animation/animation_graph`, `animation/morph_targets`, `animation/animated_transform`, `animation/animation_events`.
 
-**Status: audio first slice done (2026-11-16).** Ogg Vorbis play-once on SDL3 ([tasks/16-11-26-phase-10-audio-first-slice-todo.md](tasks/16-11-26-phase-10-audio-first-slice-todo.md)); live controls, looping, spatial audio, streaming and other formats are next. Animation has not started.
+**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-10-animation-and-audio.md](docs/phases/phase-10-animation-and-audio.md), [tasks/03-12-26-phase-10-animation-and-audio-report.md](tasks/03-12-26-phase-10-animation-and-audio-report.md); todos: [audio first slice](tasks/16-11-26-phase-10-audio-first-slice-todo.md), [Phases 9–10](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Audio follows rodio (live sink controls, the playback modes, `GlobalVolume`, two-ear spatial audio, gain steps at its 5 and 10 ms polls), with Ogg Vorbis and WAV behind `-d volery_wav`; animation has clips, curves, the player, graphs with blends and masks, transitions, events, skinning, morph targets and glTF animations. Not done: skinning and morphs in prepass and shadows (Phase 11) and on GL 4.1, `AnimationPlugin` in `DefaultPlugins`, streaming, FLAC and MP3. GL and D3D11 screenshots and audio off macOS are owed with the non-macOS todo.
 
 ## Phase 11 — Advanced rendering
 
@@ -449,7 +451,7 @@ Each decision gets a short ADR in `docs/decisions/` before the phase that needs 
 | D18 | Reverse-Z and clip space on GL | **Decided: shader remap, plus clip control where available** | See [D18 notes](#d18-reverse-z-and-clip-space-on-gl) |
 | D19 | Animation curve and evaluator representation | **Decided: closed curve set + interface** | See [D19 notes](#d19-animation-curves-and-evaluation) |
 | D20 | Maths types and SIMD | **Decided: mirror glam** | See [D20 notes](#d20-maths-types-and-simd) |
-| D21 | Audio mixer design and output backend | **Decided: SDL3 output, our own mixer** | See [D21 notes](#d21-audio-mixer-and-output). Two parity details await confirmation: gain ramps and the stereo downmix |
+| D21 | Audio mixer design and output backend | **Decided: SDL3 output, our own mixer** | See [D21 notes](#d21-audio-mixer-and-output). Both parity details follow rodio, decided by the user: the stereo downmix (2026-12-02) and gain steps at rodio's polls (2026-12-03) |
 
 ### D1: field sections instead of `@[mut]`
 
@@ -783,7 +785,7 @@ Bevy's audio is a thin layer over rodio, which does decoding, resampling, mixing
 - **Spatial:** ear gains computed on the main thread with rodio's exact formula (inverse-square falloff clamped at 1, up to ±25 % level difference between ears; no HRTF or Doppler). Only the first `SpatialListener` is used. `GlobalVolume` applies only when a sound starts, as in Bevy.
 - **Decoding:** short clips decoded fully on the IO pool (D12); music streamed by a decoder thread into per-voice buffers.
 - **Decoders:** stb_vorbis by default; dr_wav, dr_flac, dr_mp3 behind `-d` flags, mirroring Bevy's format features.
-- **Awaiting confirmation:** (1) ramp gain changes across each callback instead of rodio's 5 ms steps, which click; (2) average stereo channels when downmixing for spatial playback instead of copying rodio's summing bug, which doubles the volume. Both are recommended and would be documented divergences.
+- **Decided by the user:** (1) 2026-12-03: gain changes step as rodio's do (Bevy's behaviour): a new volume at the voice's next 5 ms poll and new spatial ear gains at its next 10 ms poll, counted in source samples, instead of 5 ms ramps; (2) 2026-12-02: spatial playback sums stereo channels as rodio does, not averaging them.
 
 ## Phase spec template
 

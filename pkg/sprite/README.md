@@ -46,3 +46,15 @@ v -W test sprite
 v fmt -verify sprite
 v vet -W sprite
 ```
+
+## Picking (Phase 9 T9c)
+
+`picking_backend.v` is Bevy 0.20's sprite picking backend
+(`SpritePickingPlugin`): rays from orthographic cameras meet each sprite's
+plane, front to back by z; the texel's alpha must pass `alpha_cutoff` (0.1)
+unless `picking_mode` is `.bounding_box`. Only sprites with `picking.Pickable`
+are picked. Bevy's `SpritePickingMode::AlphaThreshold(f32)` is the mode
+`.alpha_threshold` plus the `alpha_cutoff` field. `compute_pixel_space_point`
+returns the point and whether it is inside (Bevy's `Ok`/`Err`); Bevy's tests
+for it are ported in `picking_backend_test.v`. `image.Image.pixel_alpha` stands
+in for Bevy's `get_color_at(..).alpha()` on our four texture formats.

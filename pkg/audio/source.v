@@ -1,5 +1,7 @@
 module audio
 
+import math
+import time
 import volery.pkg.asset
 import volery.internal.stb_vorbis
 
@@ -81,15 +83,71 @@ pub fn decode_vorbis(bytes []u8) !AudioSource {
 pub struct AudioLoaderSettings {}
 
 // AudioLoader loads Ogg Vorbis clips (Bevy's `AudioLoader` with its default
-// `vorbis` feature). WAV, FLAC and MP3 come later behind flags (D21).
+// `vorbis` feature) and, built with `-d volery_wav`, WAV clips (Bevy's
+// `wav` feature). FLAC and MP3 are deferred (D21).
 pub struct AudioLoader {}
 
 // extensions lists the supported extensions.
 pub fn (l &AudioLoader) extensions() []string {
-	return ['ogg', 'oga']
+	mut exts := ['ogg', 'oga']
+	exts << wav_extensions()
+	return exts
 }
 
-// load decodes a clip fully; it runs on the asset IO pool.
+// load decodes a clip fully, choosing the decoder from the file's first
+// bytes (as rodio's decoder probes); it runs on the asset IO pool.
 pub fn (l &AudioLoader) load(bytes []u8, s &AudioLoaderSettings, mut ctx asset.LoadContext) !AudioSource {
+	if looks_like_wav(bytes) {
+		return decode_wav(bytes)!
+	}
 	return decode_vorbis(bytes)!
+}
+
+// looks_like_wav reports whether `b` starts like a WAV stream: RIFF, RIFX
+// or RF64 with a WAVE form, or Wave64.
+fn looks_like_wav(b []u8) bool {
+	if b.len < 12 {
+		return false
+	}
+	id := b[..4].bytestr()
+	if id in ['RIFF', 'RIFX', 'RF64'] {
+		return b[8..12].bytestr() == 'WAVE'
+	}
+	return id == 'riff'
+}
+
+// Pitch is a sine tone of `frequency` Hz lasting `duration` (Bevy's
+// `Pitch`, rodio's `SineWave` at 48 kHz, amplitude 1, starting at phase
+// 0). Bevy plays it as its own `Decodable` asset; here `source()` renders
+// it to an `AudioSource`, which `AudioPlayer` plays like any clip.
+pub struct Pitch {
+pub:
+	frequency f32
+	duration  time.Duration
+}
+
+// Pitch.new returns a tone.
+pub fn Pitch.new(frequency f32, duration time.Duration) Pitch {
+	return Pitch{frequency, duration}
+}
+
+// pitch_rate is the rate `Pitch` is rendered at (rodio's `SineWave`).
+pub const pitch_rate = 48000
+
+// source renders the tone: mono, `pitch_rate` Hz, `duration` long (at
+// least one frame).
+pub fn (p Pitch) source() !AudioSource {
+	if !(p.frequency > 0) {
+		return error('audio: pitch frequency must be positive, not ${p.frequency}')
+	}
+	n := int(math.max(1, math.round(p.duration.seconds() * pitch_rate)))
+	step := f64(p.frequency) / pitch_rate
+	mut samples := []f32{len: n}
+	mut phase := f64(0)
+	for i in 0 .. n {
+		samples[i] = f32(math.sin(2 * math.pi * phase))
+		phase += step
+		phase -= math.floor(phase)
+	}
+	return AudioSource.from_pcm(samples, 1, pitch_rate)!
 }

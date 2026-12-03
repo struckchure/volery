@@ -26,6 +26,7 @@ mut:
 	cache      window.Window
 	cursor_opt window.CursorOptions
 	icon       ?window.SystemCursorIcon
+	custom_key string // the custom cursor in use, if any
 	closing    bool
 }
 
@@ -433,8 +434,7 @@ fn sdl_system_cursor(i window.SystemCursorIcon) int {
 	}
 }
 
-// sync_icon applies a system `CursorIcon`; custom images arrive with the
-// render side (they need an image upload path).
+// sync_icon applies a system `CursorIcon` (custom images: `custom_cursor.v`).
 fn (mut nw NativeWindow) sync_icon(icon window.SystemCursorIcon) {
 	if cur := nw.icon {
 		if cur == icon {
@@ -442,6 +442,7 @@ fn (mut nw NativeWindow) sync_icon(icon window.SystemCursorIcon) {
 		}
 	}
 	nw.icon = icon
+	nw.custom_key = ''
 	c := sdl3.create_system_cursor(sdl_system_cursor(icon))
 	if c == unsafe { nil } {
 		return

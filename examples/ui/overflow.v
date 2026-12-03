@@ -11,6 +11,7 @@ import volery.pkg.dev_tools.ci_testing
 import volery.pkg.ecs
 import volery.pkg.image
 import volery.pkg.input
+import volery.pkg.picking
 import volery.pkg.render
 import volery.pkg.sdl
 import volery.pkg.text
@@ -29,6 +30,7 @@ fn main() {
 		.add_plugins(render.RenderPlugin{})
 	a.add_plugins(text.TextPlugin{})
 		.add_plugins(ui.UiPlugin{})
+		.add_plugins(picking.DefaultPickingPlugins{})
 		.add_plugins(ui_render.UiRenderPlugin{})
 	a.add_plugins(sdl.SdlPlugin{})
 		.add_plugins(ci_testing.CiTestingPlugin{})
@@ -100,7 +102,7 @@ fn (mut s Setup) run() ! {
 				min_width:  ui.px(100)
 				min_height: ui.px(100)
 			})
-			.insert(ui.Hovered{})
+			.insert(picking.Hovered{})
 			.insert(ui.Outline{
 				width:  ui.px(2)
 				offset: ui.px(2)
@@ -112,7 +114,7 @@ fn (mut s Setup) run() ! {
 
 struct OutlineItem {
 	outline ecs.Mut[ui.Outline]
-	hovered ecs.Ref[ui.Hovered]
+	hovered ecs.Ref[picking.Hovered]
 }
 
 struct UpdateOutlines {

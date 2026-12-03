@@ -12,6 +12,8 @@
 //   compiled with -O2 by the C compiler ($CC, else cc; gcc on Windows);
 // - volery_stb_vorbis.o, internal/stb_vorbis's C glue with stb_vorbis
 //   (vendor/stb), compiled the same way;
+// - volery_dr_wav.o, internal/dr_wav's C glue with dr_wav (vendor/dr_libs),
+//   compiled the same way (linked only by `-d volery_wav` builds);
 // - glslang, SPIRV-Tools and SPIRV-Cross static libraries, built with CMake
 //   from their vendor/ submodules into vendor/bin/spirv/<id>/, with the C++
 //   glue of internal/glslang and internal/spirv_cross (needs CMake, a C++
@@ -25,6 +27,7 @@
 //   v run tools/deps.vsh --sokol-shdc # also sokol-shdc for this machine
 //   v run tools/deps.vsh --wuffs     # volery_wuffs.o only
 //   v run tools/deps.vsh --stb-vorbis # volery_stb_vorbis.o only (combines with --wuffs)
+//   v run tools/deps.vsh --dr-wav    # volery_dr_wav.o only (combines with --wuffs)
 //   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
 //   v run tools/deps.vsh --text      # the text libraries only (combines with --wuffs)
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
@@ -75,6 +78,11 @@ const wuffs_commit = '60ff5c2f589c52540fe18587e4381a3b0f667a39'
 // stb_vorbis v1.25). internal/stb_vorbis/stb_vorbis.c.v links
 // vendor/bin/stb/<first 8>/volery_stb_vorbis.o.
 const stb_commit = '6b5799bae8a1fe3792691ef4b72ae26434c3e799'
+
+// dr_libs: the vendor/dr_libs submodule commit (mackron/dr_libs tag
+// wav-0.14.6, 2026-10-31; dr_wav v0.14.6). internal/dr_wav/dr_wav.c.v links
+// vendor/bin/dr_libs/<first 8>/volery_dr_wav.o.
+const dr_libs_commit = '35b5c392cc15456736c440a68dbe073178bbffe0'
 
 // The text libraries (Phase 8, tasks/01-12-26-phase-08-text-and-ui-plan.md
 // Q1): each is compiled from a fixed list of its own sources, unmodified
@@ -602,6 +610,7 @@ struct Glue {
 
 const wuffs_glue = Glue{'wuffs', 'wuffs', wuffs_commit, 'release/c/wuffs-v0.4.c'}
 const stb_vorbis_glue = Glue{'stb_vorbis', 'stb', stb_commit, 'stb_vorbis.c'}
+const dr_wav_glue = Glue{'dr_wav', 'dr_libs', dr_libs_commit, 'dr_wav.h'}
 
 // build_wuffs compiles internal/wuffs/volery_wuffs.c (see build_glue).
 fn build_wuffs() !string {
@@ -614,9 +623,14 @@ fn build_stb_vorbis() !string {
 	return build_glue(stb_vorbis_glue)
 }
 
+// build_dr_wav compiles internal/dr_wav/volery_dr_wav.c (see build_glue).
+fn build_dr_wav() !string {
+	return build_glue(dr_wav_glue)
+}
+
 fn main() {
-	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--spirv' in os.args
-		|| '--text' in os.args {
+	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
+		|| '--spirv' in os.args || '--text' in os.args {
 		if '--text' in os.args {
 			for a in build_text() or {
 				eprintln('deps: ${err}')
@@ -639,6 +653,12 @@ fn main() {
 		}
 		if '--stb-vorbis' in os.args {
 			println(build_stb_vorbis() or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
+		if '--dr-wav' in os.args {
+			println(build_dr_wav() or {
 				eprintln('deps: ${err}')
 				exit(1)
 			})
@@ -705,6 +725,11 @@ fn main() {
 		exit(1)
 	}
 	println('ok   stb_vorbis: ${stb_obj.replace(root + '/', '')}')
+	wav_obj := build_dr_wav() or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   dr_wav: ${wav_obj.replace(root + '/', '')}')
 	spirv_dir := build_spirv() or {
 		eprintln('deps: ${err}')
 		exit(1)

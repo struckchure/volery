@@ -6,6 +6,7 @@ fn (mut state MeshMaterialState) release_device() {
 	if state.instance_buffer != unsafe { nil } {
 		state.instance_buffer.destroy()
 	}
+	state.skin_morph.release()
 	state.slots.clear()
 	state.slot_lookup.clear()
 	state.views.clear()

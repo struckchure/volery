@@ -18,6 +18,8 @@ pub:
 	index_count   int
 	topology      mesh.PrimitiveTopology
 	layout        mesh.MeshVertexBufferLayout
+	// morph_targets holds the mesh's morph target displacements, if any.
+	morph_targets ?GpuMorphTargets
 }
 
 // element_count returns how many elements a draw covers: indices when
@@ -41,7 +43,18 @@ pub fn prepare_mesh(m &mesh.Mesh, mut _ RenderContext) !GpuMesh {
 			return err
 		}
 	}
+	mut morph := ?GpuMorphTargets(none)
+	if has_gpu_morph_targets(m) {
+		morph = prepare_morph_targets(m) or {
+			vb.destroy()
+			if b := ib {
+				b.destroy()
+			}
+			return err
+		}
+	}
 	return GpuMesh{
+		morph_targets: morph
 		vertex_buffer: vb
 		index_buffer:  ib
 		index_format:  fmt
@@ -122,6 +135,10 @@ fn destroy_mesh(g &GpuMesh) {
 	g.vertex_buffer.destroy()
 	if buffer := g.index_buffer {
 		buffer.destroy()
+	}
+	if m := g.morph_targets {
+		destroy_storage_view(m.view)
+		m.buffer.destroy()
 	}
 }
 

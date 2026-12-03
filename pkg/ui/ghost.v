@@ -63,6 +63,31 @@ fn collect_ui_children(w &ecs.World, ids UiIds, e ecs.Entity, mut out []ecs.Enti
 	}
 }
 
+// ui_stack_children returns the children of `e` that take part in the UI
+// stack: its child nodes and its children with a `ComputedStackIndex` but no
+// `Node` (such as a scrollbar thumb), with ghost children replaced by their
+// own (depth first, in order). Bevy's `UiChildren::iter_ui_children` returns
+// every child of a node, and `ui_stack_system` keeps those with a
+// `ComputedStackIndex`.
+fn ui_stack_children(w &ecs.World, ids UiIds, si_id ecs.ComponentId, e ecs.Entity) []ecs.Entity {
+	mut out := []ecs.Entity{}
+	if !has(w, e, ids.node) && !has(w, e, ids.ghost) {
+		return out
+	}
+	collect_ui_stack_children(w, ids, si_id, e, mut out)
+	return out
+}
+
+fn collect_ui_stack_children(w &ecs.World, ids UiIds, si_id ecs.ComponentId, e ecs.Entity, mut out []ecs.Entity) {
+	for c in w.children(e) {
+		if has(w, c, ids.ghost) {
+			collect_ui_stack_children(w, ids, si_id, c, mut out)
+		} else if has(w, c, ids.node) || has(w, c, si_id) {
+			out << c
+		}
+	}
+}
+
 // ui_parent returns the nearest non-ghost ancestor of `e`.
 fn ui_parent(w &ecs.World, ids UiIds, e ecs.Entity) ?ecs.Entity {
 	for a in w.ancestors(e) {
