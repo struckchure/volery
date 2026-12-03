@@ -67,6 +67,9 @@ The order of T11k–T11aj follows the plan's decision 2.
   `skybox` (also with fog), `environment_layers`, `material_features`,
   `testbed/3d` pass. Recipe `examples/ci/pending/extended_material.ron` awaits
   review.
+  Fixed 2026-12-03: extension images in views 17–19 clashed with the joint
+  and morph buffers (Phase 10, views 17–19) on skinned or morphed meshes; a 3D
+  extension now has one image in view 15 with sampler 5 (`ExtensionSlots.view_count`).
 - [x] **T11e — prepass and shadows for any material.** `PrepassMaterialSource`
   registered by `MaterialPlugin[M]`; the shadow and prepass extractors iterate the
   sources; `enable_prepass` / `enable_shadows`; extension prepass fragment shader.

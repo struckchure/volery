@@ -14,7 +14,6 @@ struct TestExtension {
 	quantize_steps u32                        @[material.Uniform: 100]
 	tint           color.LinearRgba           @[material.Uniform: 100]
 	mask           ?asset.Handle[image.Image] @[material.Texture: 100; material.Sampler: 100]
-	detail         ?asset.Handle[image.Image] @[material.Texture: 101]
 	mode           int                        @[material.Key]
 }
 
@@ -66,8 +65,9 @@ fn test_extended_material_prepares_base_then_extension() ! {
 	assert unsafe { *(&u32(&ext.bytes[0])) } == 3
 	assert unsafe { *(&f32(&ext.bytes[20])) } == 0.25
 	ext_images := prepared.image_bindings.filter(it.view_slot < shader.view_material_first)
-	assert ext_images.map(it.view_slot) == [17, 18]
-	assert ext_images.map(it.sampler_slot) == [extension_sampler_slot, -1]
+	// View 15, not 16-19: those hold the mesh, joint and morph buffers.
+	assert ext_images.map(it.view_slot) == [15]
+	assert ext_images.map(it.sampler_slot) == [extension_sampler_slot]
 	assert prepared.shader_defs.any(it.name == 'MATERIAL_EXTENSION')
 	// The extension's key fields change the pipeline key.
 	other := ExtendedMaterial[StandardMaterial, TestExtension]{
@@ -83,7 +83,20 @@ fn test_extended_material_prepares_base_then_extension() ! {
 
 fn test_extension_binding_limits() {
 	mut ctx := render.RenderContext{}
+	// In 3D the second image already does not fit; with 2D's three views the
+	// second sampler is what fails.
 	if _ := prepare_material_extension(&TwoSamplerExtension{}, standard_extension_slots, mut ctx) {
+		assert false, 'two 3D extension images do not fit'
+	} else {
+		assert err.msg().contains('1 extension image(s) fit')
+	}
+	if _ := prepare_material_extension(&TwoSamplerExtension{}, ExtensionSlots{
+		uniform:    4
+		view_first: 21
+		view_count: 3
+		sampler:    7
+	}, mut ctx)
+	{
 		assert false, 'two extension samplers do not fit'
 	} else {
 		assert err.msg().contains('only one extension sampler')
@@ -93,10 +106,20 @@ fn test_extension_binding_limits() {
 	} else {
 		assert err.msg().contains('below 100')
 	}
-	if _ := extension_view_slot('x', 103, extension_view_first) {
+	if _ := extension_view_slot('x', 101, standard_extension_slots) {
+		assert false, 'one 3D extension image fits'
+	}
+	assert extension_view_slot('x', 100, standard_extension_slots)! == 15
+	two_d := ExtensionSlots{
+		uniform:    4
+		view_first: 21
+		view_count: 3
+		sampler:    7
+	}
+	assert extension_view_slot('x', 102, two_d)! == 23
+	if _ := extension_view_slot('x', 103, two_d) {
 		assert false
 	}
-	assert extension_view_slot('x', 102, extension_view_first)! == 19
 }
 
 @[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]

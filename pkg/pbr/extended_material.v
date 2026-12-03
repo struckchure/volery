@@ -37,9 +37,11 @@ pub struct DisableShadows {}
 // The extension's fields bind like any material's, in its own ranges, which
 // follow the base's (Bevy starts extension bindings at 100):
 // - `@[material.Uniform: 100]` fields form one std140 block in uniform block 5;
-// - `@[material.Texture: 100]`, `101`, `102` go to views 17, 18, 19;
-// - one `@[material.Sampler: 100]` goes to sampler 5 (the forward shader's only
-//   free sampler slot).
+// - one `@[material.Texture: 100]` goes to view 15 and one
+//   `@[material.Sampler: 100]` to sampler 5: the tonemapping LUT's slots,
+//   unused in scene-linear 3D views and the forward shader's only free ones
+//   (views 16-19 hold the mesh, joint and morph buffers, 3-13 the Phase 11
+//   view inputs). Use an array texture for more images.
 pub struct ExtendedMaterial[B, E] {
 pub mut:
 	base      B
@@ -48,26 +50,27 @@ pub mut:
 
 // extension_uniform_slot, extension views and sampler: see ExtendedMaterial.
 pub const extension_uniform_slot = 5
-pub const extension_view_first = 17
-pub const extension_view_last = 19
+pub const extension_view_first = 15
 pub const extension_sampler_slot = 5
 pub const extension_binding_first = 100
 
 // ExtensionSlots is where a base material's extension binds: one uniform
-// block, three consecutive views and one sampler, left free by the base's
-// shader. Extension bindings 100, 101, 102 map to the views in order.
+// block, `view_count` consecutive views and one sampler, left free by the
+// base's shader. Extension bindings 100, 101, ... map to the views in order.
 pub struct ExtensionSlots {
 pub:
 	uniform    int
 	view_first int
+	view_count int
 	sampler    int
 }
 
 // standard_extension_slots are StandardMaterial's (3D forward): block 5,
-// views 17-19, sampler 5.
+// view 15, sampler 5.
 pub const standard_extension_slots = ExtensionSlots{
 	uniform:    extension_uniform_slot
 	view_first: extension_view_first
+	view_count: 1
 	sampler:    extension_sampler_slot
 }
 
@@ -172,7 +175,7 @@ pub fn prepare_material_extension[E](e &E, slots ExtensionSlots, mut ctx render.
 	mut bindings := []MaterialImageBinding{}
 	mut sampler_used := false
 	for i, t in textures {
-		view := extension_view_slot(E.name, t.binding, slots.view_first)!
+		view := extension_view_slot(E.name, t.binding, slots)!
 		mut sampler := -1
 		if t.sampler_binding >= 0 {
 			if sampler_used {
@@ -214,10 +217,10 @@ pub fn prepare_material_extension[E](e &E, slots ExtensionSlots, mut ctx render.
 	}
 }
 
-fn extension_view_slot(name string, binding int, view_first int) !int {
-	s := view_first + binding - extension_binding_first
-	if binding < extension_binding_first || binding > extension_binding_first + 2 {
-		return error('pbr: extension ${name}: texture binding ${binding} must be 100, 101 or 102 (views ${view_first}-${view_first + 2})')
+fn extension_view_slot(name string, binding int, slots ExtensionSlots) !int {
+	last := extension_binding_first + slots.view_count - 1
+	if binding < extension_binding_first || binding > last {
+		return error('pbr: extension ${name}: texture binding ${binding} must be within ${extension_binding_first}-${last} (${slots.view_count} extension image(s) fit, from view ${slots.view_first})')
 	}
-	return s
+	return slots.view_first + binding - extension_binding_first
 }

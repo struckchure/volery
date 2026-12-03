@@ -33,6 +33,7 @@ pub mut:
 pub const color_extension_slots = pbr.ExtensionSlots{
 	uniform:    4
 	view_first: 21
+	view_count: 3
 	sampler:    7
 }
 

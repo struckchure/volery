@@ -68,8 +68,8 @@ Every new input the forward shader reads takes one of the free views (3–13, 17
 | Irradiance volume atlas (3D) | 11 | 2 | T11t |
 | Decal arrays (base, normal, MR, emissive as layers of one array per size) | 12 | 2 | T11v |
 | Volumetric fog / atmosphere transmittance | 13 | 2 | T11w–T11y |
-| Extension images (`ExtendedMaterial`) | 17–19 | material samplers | T11d |
-| OIT heads and nodes (storage, fragment write) | 17, 18 when OIT is on (extensions then limited to one image) | — | T11z |
+| Extension image (`ExtendedMaterial`, one) | 15 (the tonemapping LUT's, unused in scene-linear 3D) | 5 | T11d |
+| OIT heads and nodes (storage, fragment write) | to be assigned in T11z (views are full: 16–19 mesh, joints, morphs) | — | T11z |
 
 **GL 4.1 image budget.** The program's sampled images are counted per variant; a variant over 16 on `glsl410` fails at compile time with the list of inputs. To make room, the five extension-material images (anisotropy, three clearcoat maps, specular colour) move behind shader defs set only when the material has those textures, as Bevy gates them with cargo features (`pbr_anisotropy_texture`, `pbr_multi_layer_material_textures`, `pbr_specular_textures`). A material without them frees five units for the new inputs (T11c).
 
@@ -99,7 +99,7 @@ a.add_plugins(pbr.ExtendedMaterialPlugin[MyExtension]{}) // Bevy: MaterialPlugin
 w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtension]]{handle})
 ```
 
-- **Bindings (T11d, as built).** Bevy starts extension bindings at 100; here they follow the base's in fixed slots. The extension's uniform fields (`material.Uniform: 100`) form one std140 block in **uniform block 5**, freed by moving the environment's 64 bytes into the per-view fragment block 6 (now 128 bytes: physical lighting, then environment). Extension images (`material.Texture: 100–102`) go to views 17–19; one extension sampler (`material.Sampler: 100`) goes to sampler 5, the forward shader's only free sampler (the tonemapping LUT's, unused in scene-linear 3D views). More is a preparation error naming the field. The extension shader declares `layout(binding = 5) uniform ...` as Bevy's declares `@binding(100)`; sokol uniform blocks hold float and int members only, so a `u32` field is an `int` in GLSL.
+- **Bindings (T11d, as built).** Bevy starts extension bindings at 100; here they follow the base's in fixed slots. The extension's uniform fields (`material.Uniform: 100`) form one std140 block in **uniform block 5**, freed by moving the environment's 64 bytes into the per-view fragment block 6 (now 128 bytes: physical lighting, then environment). One extension image (`material.Texture: 100`) goes to view 15 and one extension sampler (`material.Sampler: 100`) to sampler 5: the tonemapping LUT's slots, unused in scene-linear 3D views, and the forward shader's only free ones. Views 16–19 hold the mesh, joint and morph buffers (Phase 10), so the first draft's views 17–19 clashed with skinned and morphed meshes (fixed 2026-12-03). More is a preparation error naming the field; use an array texture for more images. The extension shader declares `layout(binding = 5) uniform ...` as Bevy's declares `@binding(100)`; sokol uniform blocks hold float and int members only, so a `u32` field is an `int` in GLSL.
 - **Shader.** The extension program uses `pbr::render::standard_vertex` (the standard vertex stage, which passes the mesh flags) and the T11a functions; the sample-type hints for StandardMaterial's unfilterable bindings live in `pbr_fragment`, so extension shaders inherit them. `MATERIAL_EXTENSION` is defined for extension programs.
 - **Plugin.** `ExtendedMaterialPlugin[E]` registers `MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]` with the standard preparation and bindings plus the extension's; the base is StandardMaterial only. A type alias of the generic instance makes the pinned V emit two C names for one type, so examples write the full type.
 - **Pipeline key**: base key and defs, plus the extension's `@[material.Key]` fields and its `specialize` defs.
@@ -170,7 +170,7 @@ Bevy tests to port where they exist: `bevy_pbr` deferred packing (`pbr_deferred_
 | Bevy | V |
 |---|---|
 | `ExtendedMaterial<B, E: MaterialExtension>`, trait default methods for shaders and flags | Generic struct `ExtendedMaterial[B, E]` registered by `ExtendedMaterialPlugin[E]`; the extension's shader from a `@[volery.pbr.MaterialExtension(...)]` attribute read at compile time |
-| `#[uniform(100)]` binding offsets to avoid colliding bind-group entries | Extension bindings 100+ mapped to fixed free slots: uniform block 5, views 17–19, sampler 5 |
+| `#[uniform(100)]` binding offsets to avoid colliding bind-group entries | Extension bindings 100+ mapped to fixed free slots (`pbr.ExtensionSlots`): 3D uniform block 5, view 15, sampler 5; 2D block 4, views 21–23, sampler 7 |
 | `AsBindGroup` combined bind groups (`combined_bind_group`) | Concatenated slot tables generated at compile time |
 | Shadow / prepass systems generic over `M: Material` (one monomorphised system per material) | One extractor over a runtime list of `PrepassMaterialSource` records, registered by each `MaterialPlugin[M]` |
 | `#[cfg(feature = "...")]` texture bindings in `StandardMaterial` | Shader defs set from the material's own textures (no build flags) |
