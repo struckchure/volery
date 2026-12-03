@@ -116,6 +116,11 @@ pub struct DepthPrepass {}
 
 pub struct NormalPrepass {}
 
+// MotionVectorPrepass makes a camera's prepass write screen-space motion
+// vectors (Bevy's `MotionVectorPrepass`): the change of each fragment's
+// clip position since the previous frame, in UV units, Rg16Float.
+pub struct MotionVectorPrepass {}
+
 // cube_address uses deterministic major-axis ties. XY is top-left UV, Z face.
 pub fn cube_address(direction math.Vec3) !math.Vec3 {
 	if !direction.is_finite() || direction.length_squared() == 0 {

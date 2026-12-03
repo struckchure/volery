@@ -78,7 +78,8 @@ The order of T11k–T11aj follows the plan's decision 2.
   Done 2026-12-03: `PrepassMaterialSource` (`shadow_extract.v`), registered per
   main world by StandardMaterial and by `ExtendedMaterialPlugin[E]` (its reader
   returns the base, as Bevy's default prepass and shadow shaders for an
-  extension do); `@[volery.pbr.DisablePrepass]` / `@[volery.pbr.DisableShadows]`
+  extension do); `enable_prepass()` / `enable_shadows()` methods (changed from marker
+  attributes in T11h: V allows one `volery.pbr.*` attribute per struct)
   are Bevy's `enable_prepass` / `enable_shadows`. A custom prepass fragment
   shader for an extension is not done yet: it needs a prepass program that
   binds the extension's slots, left for when deferred (T11j) adds
@@ -119,11 +120,27 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T4 — motion vectors and deferred
 
-- [ ] **T11h — motion-vector prepass.** `MotionVectorPrepass`, previous view and
+- [x] **T11h — motion-vector prepass.** `MotionVectorPrepass`, previous view and
   previous world transforms, previous joints and morph weights; prepass textures
   bound in views 3–5 when the key asks. Port `shader/shader_prepass`. Tests:
   previous-transform bookkeeping; motion vectors of a moving cube.
-- [ ] **T11i — skinning and morphs on GL 4.1.** Uniform joints (256) and the morph
+  Done 2026-12-04: `environment.MotionVectorPrepass`; the prepass writes
+  Rg16Float motion vectors (Bevy's `calculate_motion_vector`) after the normals
+  (`render.begin_prepass_pass_with`), with last frame's view, mesh transforms
+  and, for skinned and morphed meshes, joints and weights (`SkinMorphData`
+  `track_previous`, views 15-16 in the prepass program); `PrepassData.motion_vectors`.
+  `pbr::prepass::utils` (`prepass_depth`, `prepass_normal`,
+  `prepass_motion_vector`, views 3-5, sampler 0) is bound for materials whose
+  shader reads it. Attribute-driven custom materials now draw in shadows and
+  the prepass (Bevy's default), with Bevy's `enable_prepass()` /
+  `enable_shadows()` methods to opt out. `examples/shader/shader_prepass.v`
+  (simplified port; checks depth, normals and motion vectors) passes on Metal
+  and GL 4.1, build 1.2 GB. Tests: `prepass_test.v` (motion variants, previous
+  transforms, every def compiling on Metal, GL 4.3, HLSL), `extended_material_test.v`.
+  `3d_scene`, `animated_mesh` 0 pixels differ; skybox depth and normal
+  prepasses pass. StandardMaterial does not read the prepass yet (T11k).
+
+- [ ] **T11i — skinning and morphs on GL 4.1.** *Deferred (user, 2026-12-04) to the end of Phase 11: the forward shader on GL 4.1 has no free uniform block or vertex-stage sampler for Bevy's WebGL2 path; GL 4.1 keeps drawing them undeformed.* Uniform joints (256) and the morph
   texture where storage buffers are missing. Check: `animation/morph_targets` and
   `animation/animated_mesh` animate on macOS GL; non-macOS todo item ticked.
 - [ ] **T11j — deferred.** `DeferredPrepass`, `Rgba32Uint` G-buffer with Bevy's

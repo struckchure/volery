@@ -116,8 +116,11 @@ pub mut:
 	// tonemapping LUT, by pipeline id.
 	luts            map[u32]render.Tonemapping
 	tonemapping_lut ?render.TonemappingLuts
-	failed          map[u64]bool
-	layouts         mesh.MeshVertexBufferLayouts
+	// reads_prepass marks pipelines whose shader reads the prepass
+	// (`pbr::prepass::utils`, views 3-5), by pipeline id.
+	reads_prepass map[u32]bool
+	failed        map[u64]bool
+	layouts       mesh.MeshVertexBufferLayouts
 	// Last observed refs remain available to existing diagnostic/custom code.
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
 	layout_refs       map[string]mesh.MeshVertexBufferLayoutRef
@@ -552,6 +555,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	id := phases.pipeline_cache.queue_render_pipeline(desc.desc)
 	st.pipelines[h] = id
 	st.uniform_blocks[u32(id)] = desc.uniform_blocks
+	if desc.reads_prepass {
+		st.reads_prepass[u32(id)] = true
+	}
 	if m := key.tonemapping() {
 		if desc.samples_lut {
 			st.luts[u32(id)] = m
@@ -572,6 +578,7 @@ struct MaterialPipeline {
 	desc           render.RenderPipelineDescriptor
 	uniform_blocks u8
 	samples_lut    bool
+	reads_prepass  bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool) !MaterialPipeline {
@@ -626,9 +633,11 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		ubs |= u8(1) << ub.slot
 	}
 	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
+	reads_prepass := variant.views.any(it.slot in prepass_view_slots)
 	return MaterialPipeline{
 		uniform_blocks: ubs
 		samples_lut:    samples_lut
+		reads_prepass:  reads_prepass
 		desc:           render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -815,6 +824,11 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 			pass.set_sampler(render.tonemapping_lut_sampler_slot, luts.sampler.handle)
 		}
 	}
+	if st.reads_prepass[u32(item.pipeline)] {
+		if !bind_prepass_textures(view, mut pass) {
+			return .skip
+		}
+	}
 	for u in pm.uniforms {
 		if ubs & (u8(1) << u.binding) != 0 {
 			pass.set_uniforms(u.binding, u.bytes)
@@ -852,4 +866,41 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 	buf.bind(mut pass, item.batch_start, item.extra_index)
 	pass.draw(0, gm.element_count(), n)
 	return .success
+}
+
+// prepass_view_slots are the views `pbr::prepass::utils` reads: depth,
+// normals, motion vectors (Bevy's prepass textures in the mesh view group).
+const prepass_view_slots = [3, 4, 5]
+
+// bind_prepass_textures binds the camera's prepass outputs for a material
+// that reads them, the fallback image for an output the camera did not
+// request, and a nearest sampler at slot 0; false when no such sampler
+// exists yet (the draw is skipped, as Bevy skips items whose bindings are
+// not ready).
+fn bind_prepass_textures(view render.ViewKey, mut pass render.TrackedRenderPass) bool {
+	ctx := render.context()
+	fallback := ctx.fallback or { return false }
+	mut depth := fallback.texture(.d2).view
+	mut normal := depth
+	mut motion := depth
+	mut sampler := ?render.Sampler(none)
+	if st := prepass_state() {
+		sampler = st.sampler
+	}
+	if data := prepass_data(view) {
+		if t := data.depth { depth = t.view }
+		if t := data.normal { normal = t.view }
+		if t := data.motion_vectors { motion = t.view }
+	}
+	if sampler == none {
+		if lighting := physical_lighting_state() {
+			sampler = lighting.sampler
+		}
+	}
+	s := sampler or { return false }
+	pass.set_view(prepass_view_slots[0], depth)
+	pass.set_view(prepass_view_slots[1], normal)
+	pass.set_view(prepass_view_slots[2], motion)
+	pass.set_sampler(0, s.handle)
+	return true
 }

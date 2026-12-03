@@ -291,6 +291,22 @@ pub fn (p MaterialPlugin[M]) build(mut a app.App) {
 		return
 	}
 	asset.init_asset[M](mut a)
+	if p.register_mesh3d && p.prepare == none {
+		// Attribute-driven materials draw in shadows and the prepass as an
+		// untextured StandardMaterial of their alpha mode (Bevy's default
+		// prepass and shadow shaders); `enable_prepass` / `enable_shadows` methods
+		// returning false opt out, as in Bevy.
+		prepass, shadows := extension_passes[M]()
+		mut sw := a.world_mut()
+		register_prepass_material_source(sw, PrepassMaterialSource{
+			name:      M.name
+			component: comp
+			assets:    sw.register_component[asset.Assets[M]]()
+			read:      read_custom_material_default[M]
+			prepass:   prepass
+			shadows:   shadows
+		})
+	}
 	id := u16(material_types.len)
 	mut custom_prepare := unsafe { nil }
 	if custom := p.prepare {
@@ -520,4 +536,32 @@ fn material_sampler_slot(binding int) !int {
 		return error('pbr: material sampler binding ${binding} is outside the material sampler slots')
 	}
 	return s
+}
+
+// read_custom_material_default is the StandardMaterial an attribute-driven
+// material casts shadows and draws its prepass with: untextured, with the
+// material's alpha mode (blend modes stay out of both passes).
+fn read_custom_material_default[M](assets voidptr, component voidptr) ?StandardMaterial {
+	materials := unsafe { &asset.Assets[M](assets) }
+	_ := materials.get(unsafe { &MeshMaterial3d[M](component) }.handle.id)?
+	mut alpha := material.AlphaMode.opaque
+	$for at in M.attributes {
+		$if at is Material {
+			alpha = at.alpha
+		}
+		if at.name == 'Material_alpha' {
+			alpha = alpha_mode_from(at.arg)
+		}
+	}
+	return StandardMaterial{
+		alpha_mode: match alpha {
+			.opaque { AlphaMode.opaque }
+			.mask { .mask }
+			.blend { .blend }
+			.premultiplied { .premultiplied }
+			.add { .add }
+			.multiply { .multiply }
+			.alpha_to_coverage { .alpha_to_coverage }
+		}
+	}
 }

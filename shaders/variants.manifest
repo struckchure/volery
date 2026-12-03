@@ -12,6 +12,9 @@ root pbr/render/shadow.glsl
 axis - | VERTEX_UVS_A
 axis - | VERTEX_UVS_B
 axis - | VERTEX_COLORS
+# Skinned and morphed casters (Phase 11 T11f; storage backends only).
+axis - | SKINNED
+axis - | MORPH_TARGETS
 
 root environment/skybox.glsl
 
@@ -32,6 +35,10 @@ axis - | VERTEX_UVS_A
 axis - | VERTEX_UVS_B
 axis - | VERTEX_COLORS
 axis - | VERTEX_TANGENTS
+axis - | SKINNED
+axis - | MORPH_TARGETS
+# MotionVectorPrepass (Phase 11 T11h).
+axis - | MOTION_VECTOR_PREPASS
 
 root pbr/render/prepass_copy.glsl
 root pbr/render/prepass_debug.glsl

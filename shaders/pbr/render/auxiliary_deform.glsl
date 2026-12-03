@@ -6,7 +6,7 @@
 // Storage-buffer path only (GL 4.1 draws them undeformed, as forward does).
 
 @if(MORPH_TARGETS)
-import pbr::render::morph::{layer_count, weight_at, morph_position, morph_normal};
+import pbr::render::morph::{MorphWeight, layer_count, weight_at, morph_position, morph_normal};
 
 @if(SKINNED)
 struct AuxiliaryJointMatrix {
@@ -70,4 +70,41 @@ vec3 auxiliary_morph_normal(vec3 normal, uint vertex_index, uint descriptor) {
         }
     }
     return n;
+}
+
+// Last frame's joints (view 16) and morph weights (view 15), for motion
+// vectors (Bevy's previous skin and morph buffers), at the same offsets as
+// this frame's.
+@if(SKINNED && MOTION_VECTOR_PREPASS)
+layout(binding = 16) readonly buffer AuxiliaryPreviousJointMatrices {
+    AuxiliaryJointMatrix auxiliary_previous_joint_matrices[];
+};
+
+@if(SKINNED && MOTION_VECTOR_PREPASS)
+mat4 auxiliary_previous_skin(uvec4 indexes, vec4 weights, uint offset) {
+    return weights.x * auxiliary_previous_joint_matrices[offset + indexes.x].m
+        + weights.y * auxiliary_previous_joint_matrices[offset + indexes.y].m
+        + weights.z * auxiliary_previous_joint_matrices[offset + indexes.z].m
+        + weights.w * auxiliary_previous_joint_matrices[offset + indexes.w].m;
+}
+
+@if(MORPH_TARGETS && MOTION_VECTOR_PREPASS)
+layout(binding = 15) readonly buffer AuxiliaryPreviousMorphWeights {
+    MorphWeight auxiliary_previous_morph_weights[];
+};
+
+@if(MORPH_TARGETS && MOTION_VECTOR_PREPASS)
+vec3 auxiliary_previous_morph_position(vec3 position, uint vertex_index, uint descriptor) {
+    if (descriptor == 0xffffffffu) {
+        return position;
+    }
+    vec3 p = position;
+    uint count = floatBitsToUint(auxiliary_previous_morph_weights[descriptor].value);
+    for (uint i = 0u; i < count; i++) {
+        float weight = auxiliary_previous_morph_weights[descriptor + 4u + i].value;
+        if (weight != 0.0) {
+            p += weight * morph_position(vertex_index, i, descriptor);
+        }
+    }
+    return p;
 }

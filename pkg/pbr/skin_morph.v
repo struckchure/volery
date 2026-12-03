@@ -38,6 +38,18 @@ mut:
 	weights       []f32
 	joint_buffer  &render.StorageData = render.StorageData.new('skin_joint_matrices')
 	weight_buffer &render.StorageData = render.StorageData.new('morph_weights')
+	// track_previous keeps last frame's joints and weights (Bevy's previous
+	// skin and morph buffers, for motion vectors) in parallel buffers at the
+	// same offsets: an entity seen for the first time uses this frame's.
+	track_previous     bool
+	prev_joints        []math.Mat4
+	prev_weights       []f32
+	last_joints        map[u64][]math.Mat4
+	last_weights       map[u64][]f32
+	frame_joints       map[u64][]math.Mat4
+	frame_weights      map[u64][]f32
+	prev_joint_buffer  &render.StorageData = render.StorageData.new('skin_previous_joint_matrices')
+	prev_weight_buffer &render.StorageData = render.StorageData.new('morph_previous_weights')
 }
 
 fn (mut d SkinMorphData) init(main &ecs.World) {
@@ -54,6 +66,12 @@ fn (mut d SkinMorphData) init(main &ecs.World) {
 fn (mut d SkinMorphData) clear() {
 	d.joints.clear()
 	d.weights.clear()
+	if d.track_previous {
+		d.last_joints = d.frame_joints.move()
+		d.last_weights = d.frame_weights.move()
+		d.prev_joints.clear()
+		d.prev_weights.clear()
+	}
 	// The morph component ids may be registered after the first frame.
 	d.ready = false
 }
@@ -77,7 +95,14 @@ fn (mut d SkinMorphData) extract_skin(main &ecs.World, e ecs.Entity) u32 {
 		world << math.mat4_from_affine3a(unsafe { &transform.GlobalTransform(gp) }.affine)
 	}
 	offset := u32(d.joints.len)
-	d.joints << mesh.joint_matrices(world, bindposes.bindposes)
+	current := mesh.joint_matrices(world, bindposes.bindposes)
+	d.joints << current
+	if d.track_previous {
+		key := e.to_bits()
+		last := d.last_joints[key] or { current }
+		d.prev_joints << if last.len == current.len { last } else { current }
+		d.frame_joints[key] = current
+	}
 	return offset
 }
 
@@ -120,10 +145,17 @@ fn (mut d SkinMorphData) extract_morph(main &ecs.World, e ecs.Entity, mesh_key s
 	}
 	n := if weights.len < targets.target_count { weights.len } else { targets.target_count }
 	index := u32(d.weights.len)
-	d.weights << f32_bits(u32(n))
-	d.weights << f32_bits(u32(gm.vertex_count))
-	d.weights << [f32(0), 0]
+	header := [f32_bits(u32(n)), f32_bits(u32(gm.vertex_count)), f32(0), 0]
+	d.weights << header
 	d.weights << weights[..n]
+	if d.track_previous {
+		key := e.to_bits()
+		current := weights[..n].clone()
+		last := d.last_weights[key] or { current }
+		d.prev_weights << header
+		d.prev_weights << if last.len == current.len { last } else { current }
+		d.frame_weights[key] = current
+	}
 	return index
 }
 
@@ -144,6 +176,16 @@ fn (mut d SkinMorphData) upload() ! {
 	}
 	d.joint_buffer.write(unsafe { (&u8(d.joints.data)).vbytes(d.joints.len * int(sizeof(math.Mat4))) })!
 	d.weight_buffer.write(unsafe { (&u8(d.weights.data)).vbytes(d.weights.len * 4) })!
+	if d.track_previous {
+		if d.prev_joints.len == 0 {
+			d.prev_joints << math.mat4_identity
+		}
+		if d.prev_weights.len == 0 {
+			d.prev_weights << [f32(0), 0, 0, 0]
+		}
+		d.prev_joint_buffer.write(unsafe { (&u8(d.prev_joints.data)).vbytes(d.prev_joints.len * int(sizeof(math.Mat4))) })!
+		d.prev_weight_buffer.write(unsafe { (&u8(d.prev_weights.data)).vbytes(d.prev_weights.len * 4) })!
+	}
 }
 
 // bind sets views 17-19 for an instance: the joint buffer for a skinned
@@ -168,9 +210,28 @@ fn (d &SkinMorphData) bind(mut pass render.TrackedRenderPass, gm &render.GpuMesh
 	pass.set_view(19, targets)
 }
 
+// bind_previous sets last frame's joints (view 16) and morph weights (view
+// 15) for a motion-vector prepass draw; empty views without them.
+fn (d &SkinMorphData) bind_previous(mut pass render.TrackedRenderPass, gm &render.GpuMesh) {
+	mut joints := render.StorageData{}.view()
+	mut weights := joints
+	if d.track_previous && storage_dialect() {
+		if skinned_layout(&gm.layout) {
+			joints = d.prev_joint_buffer.view()
+		}
+		if _ := gm.morph_targets {
+			weights = d.prev_weight_buffer.view()
+		}
+	}
+	pass.set_view(16, joints)
+	pass.set_view(15, weights)
+}
+
 fn (mut d SkinMorphData) release() {
 	d.joint_buffer.destroy()
 	d.weight_buffer.destroy()
+	d.prev_joint_buffer.destroy()
+	d.prev_weight_buffer.destroy()
 }
 
 // skinned_layout reports whether a vertex layout has joint indices and

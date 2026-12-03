@@ -13,21 +13,15 @@ import volery.pkg.shader
 // `pbr::render::standard_vertex` and the `pbr_fragment` / `pbr_functions`
 // functions, as Bevy's extension shaders do.
 // Shadows and prepasses draw the base StandardMaterial, as Bevy's default
-// prepass and shadow shaders do for an extension; `DisablePrepass` and
-// `DisableShadows` opt out.
+// prepass and shadow shaders do for an extension. An extension (or any
+// material) opts out with Bevy's methods, found at compile time:
+// `fn (e MyExtension) enable_prepass() bool { return false }` and
+// `enable_shadows`.
 @[attribute]
 pub struct MaterialExtension {
 pub:
 	fragment string
 }
-
-// DisablePrepass on an extension struct is Bevy's `enable_prepass() -> false`.
-@[attribute]
-pub struct DisablePrepass {}
-
-// DisableShadows on an extension struct is Bevy's `enable_shadows() -> false`.
-@[attribute]
-pub struct DisableShadows {}
 
 // ExtendedMaterial is a base material with an extension (Bevy's
 // `ExtendedMaterial<B, E>`). Volery extends `StandardMaterial`: add
@@ -117,15 +111,18 @@ fn read_extended_base[E](assets voidptr, component voidptr) ?StandardMaterial {
 	return m.base
 }
 
-// extension_passes returns the extension's `prepass` and `shadows` options.
+// extension_passes returns a material's or extension's `enable_prepass()` and
+// `enable_shadows()` (Bevy's `Material` / `MaterialExtension` methods, true
+// when the type does not have them), called on its zero value.
 fn extension_passes[E]() (bool, bool) {
 	mut prepass := true
 	mut shadows := true
-	$for at in E.attributes {
-		if at.name in ['DisablePrepass', 'volery.pbr.DisablePrepass'] {
-			prepass = false
-		} else if at.name in ['DisableShadows', 'volery.pbr.DisableShadows'] {
-			shadows = false
+	e := E{}
+	$for meth in E.methods {
+		$if meth.name == 'enable_prepass' {
+			prepass = e.$method()
+		} $else $if meth.name == 'enable_shadows' {
+			shadows = e.$method()
 		}
 	}
 	return prepass, shadows

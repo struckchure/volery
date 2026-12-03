@@ -139,6 +139,7 @@ pub enum TextureFormat {
 	r8_unorm
 	rg8_unorm
 	rgba16_float
+	rg16_float // motion vectors (Bevy's MOTION_VECTOR_PREPASS_FORMAT)
 	rgba32_float
 	r32_float
 	rg11b10_float
@@ -156,6 +157,7 @@ pub fn (f TextureFormat) pixel_format() sg.PixelFormat {
 		.r8_unorm { .r8 }
 		.rg8_unorm { .rg8 }
 		.rgba16_float { .rgba16f }
+		.rg16_float { .rg16f }
 		.rgba32_float { .rgba32f }
 		.r32_float { .r32f }
 		.rg11b10_float { .rg11b10f }
@@ -170,6 +172,7 @@ pub fn (f TextureFormat) bytes_per_pixel() int {
 	return match f {
 		.r8_unorm { 1 }
 		.rg8_unorm { 2 }
+		.rg16_float { 4 }
 		.rgba8_unorm, .rgba8_unorm_srgb, .bgra8_unorm, .r32_float, .rg11b10_float,
 		.depth32_float, .depth24_plus_stencil8, .rgb9e5_ufloat {
 			4

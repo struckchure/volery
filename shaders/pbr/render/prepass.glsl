@@ -8,6 +8,8 @@ layout(binding = 0) uniform PrepassVertex {
     vec4 options; // x determinant sign
     mat4 clip_from_world; // skinned meshes: the joints carry world_from_local
     vec4 deform; // x skin offset, y morph descriptor (uint bits; u32::MAX none)
+    mat4 previous_clip_from_local; // motion vectors: last frame's
+    mat4 previous_clip_from_world;
 } vertex;
 in vec3 position;
 @if(NORMAL_PREPASS)
@@ -26,6 +28,10 @@ in uvec4 joint_indices;
 in vec4 joint_weights;
 out vec3 world_normal;
 out vec4 world_tangent;
+@if(MOTION_VECTOR_PREPASS)
+out vec4 motion_clip;
+@if(MOTION_VECTOR_PREPASS)
+out vec4 motion_previous_clip;
 out vec2 uv0;
 out vec2 uv1;
 out float vertex_alpha;
@@ -43,6 +49,21 @@ void main() {
         world_from_local = auxiliary_skin(joint_indices, joint_weights, skin);
         gl_Position = vertex.clip_from_world * (world_from_local * vec4(local, 1.0));
     }
+}
+@if(MOTION_VECTOR_PREPASS) {
+    // Bevy's prepass: this frame's and last frame's clip positions (no TAA
+    // jitter yet), divided per fragment in calculate_motion_vector.
+    motion_clip = gl_Position;
+    vec3 previous_local = position;
+@if(MORPH_TARGETS)
+    previous_local = auxiliary_previous_morph_position(previous_local, uint(gl_VertexIndex), floatBitsToUint(vertex.deform.y));
+    motion_previous_clip = vertex.previous_clip_from_local * vec4(previous_local, 1.0);
+@if(SKINNED) {
+    if (skinned) {
+        motion_previous_clip = vertex.previous_clip_from_world *
+            (auxiliary_previous_skin(joint_indices, joint_weights, floatBitsToUint(vertex.deform.x)) * vec4(previous_local, 1.0));
+    }
+}
 }
     world_normal = vec3(0.0, 0.0, 1.0);
     world_tangent = vec4(0.0);
@@ -84,11 +105,20 @@ layout(binding = 21) uniform texture2D normal_texture;
 layout(binding = 7) uniform sampler normal_sampler;
 in vec3 world_normal;
 in vec4 world_tangent;
+@if(MOTION_VECTOR_PREPASS)
+in vec4 motion_clip;
+@if(MOTION_VECTOR_PREPASS)
+in vec4 motion_previous_clip;
 in vec2 uv0;
 in vec2 uv1;
 in float vertex_alpha;
 @if(NORMAL_PREPASS)
 layout(location = 0) out vec4 frag_normal;
+// Motion vectors follow the normals, or take location 0 without them.
+@if(MOTION_VECTOR_PREPASS && NORMAL_PREPASS)
+layout(location = 1) out vec2 frag_motion_vector;
+@if(MOTION_VECTOR_PREPASS && !NORMAL_PREPASS)
+layout(location = 0) out vec2 frag_motion_vector;
 
 vec2 prepass_uv(int i) {
     vec3 uv = vec3(material.uv_rows[i * 2].w > 0.5 ? uv1 : uv0, 1.0);
@@ -112,6 +142,12 @@ void main() {
     }
     // Signed world normal in HDR; alpha zero identifies the cleared background.
     frag_normal = vec4(n, 1.0);
+}
+@if(MOTION_VECTOR_PREPASS) {
+    // Bevy's calculate_motion_vector: NDC difference to UV units, y down.
+    vec2 clip_position = motion_clip.xy / motion_clip.w;
+    vec2 previous_clip_position = motion_previous_clip.xy / motion_previous_clip.w;
+    frag_motion_vector = (clip_position - previous_clip_position) * vec2(0.5, -0.5);
 }
 }
 @end

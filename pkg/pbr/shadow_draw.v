@@ -66,7 +66,9 @@ mut:
 	// skin_morph holds the joint matrices and morph weights of every
 	// auxiliary mesh this frame, for shadows and prepasses alike (they may
 	// be off-screen, so the forward pass's buffers do not cover them).
-	skin_morph &SkinMorphData = &SkinMorphData{}
+	skin_morph &SkinMorphData = &SkinMorphData{
+		track_previous: true
+	}
 }
 
 __global shadow_state_ptr = unsafe { nil }
@@ -391,6 +393,8 @@ pub fn (mut st ShadowState) destroy() {
 	st.meshes.clear()
 	st.draws.clear()
 	st.sampler = none
+	mut sm := st.skin_morph
+	sm.release()
 }
 
 // append_deform_attributes adds the joint attributes and the SKINNED /

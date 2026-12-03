@@ -12,6 +12,10 @@ struct PrepassVertexUniform {
 	options           [4]f32
 	clip_from_world   [16]f32
 	deform            [4]f32
+	// Motion vectors: last frame's clip_from_local (unskinned) and
+	// clip_from_world (skinned, with last frame's joints).
+	previous_clip_from_local [16]f32
+	previous_clip_from_world [16]f32
 }
 
 struct PrepassMaterialUniform {
@@ -48,7 +52,7 @@ fn prepass_material_uniform(m &StandardMaterial, normal bool) PrepassMaterialUni
 	}
 }
 
-fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView) !PrepassVertexUniform {
+fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView, previous_clip math.Mat4, previous_world math.Affine3A) !PrepassVertexUniform {
 	transform := draw.world_from_local
 	if !transform.is_finite() || transform.matrix3.determinant() == 0 {
 		return error('prepass: finite invertible mesh transform required')
@@ -57,21 +61,23 @@ fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView) !Prep
 	clip := view.clip_from_view * view.world_from_view.inverse()
 	if !clip.is_finite() { return error('prepass: finite view projection required') }
 	return PrepassVertexUniform{
-		clip_from_local:   (clip * world).to_cols_array()
-		world_from_local:  world.to_cols_array()
-		normal_from_local: world.inverse().transpose().to_cols_array()
-		options:           [
+		clip_from_local:          (clip * world).to_cols_array()
+		world_from_local:         world.to_cols_array()
+		normal_from_local:        world.inverse().transpose().to_cols_array()
+		options:                  [
 			if transform.matrix3.determinant() < 0 { f32(-1) } else { f32(1) },
 			0,
 			0,
 			0,
 		]!
-		clip_from_world:   clip.to_cols_array()
-		deform:            deform_row(draw)
+		clip_from_world:          clip.to_cols_array()
+		deform:                   deform_row(draw)
+		previous_clip_from_local: (previous_clip * math.mat4_from_affine3a(previous_world)).to_cols_array()
+		previous_clip_from_world: previous_clip.to_cols_array()
 	}
 }
 
-fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal bool) !render.RenderPipelineDescriptor {
+fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal bool, motion bool) !render.RenderPipelineDescriptor {
 	mut attributes := [mesh.attribute_position.at_shader_location(0)]
 	mut defs := []shader.ShaderDefVal{}
 	if normal {
@@ -102,6 +108,9 @@ fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal 
 		}
 	}
 	append_deform_attributes(gpu, mut attributes, mut defs)
+	if motion {
+		defs << shader.def_bool('MOTION_VECTOR_PREPASS', true)
+	}
 	for i, slot in [draw.material.base_color_texture, draw.material.normal_map_texture] {
 		if i == 0 && !draw.material.alpha_mode.may_discard(1) { continue }
 		if i == 1 && !normal { continue }
@@ -146,10 +155,29 @@ fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal 
 			depth_compare:       .greater_equal
 			bias:                render.DepthBiasState{ constant_f32: bias }
 		}
-		fragment:      if normal {
-			?render.FragmentState(render.FragmentState{ targets: [render.ColorTargetState{ format: .rgba16_float }] })
-		} else {
-			none
+		fragment:      prepass_fragment_state(normal, motion)
+	}
+}
+
+// prepass_fragment_state is the prepass colour targets: normals (rgba16_float)
+// at 0, motion vectors (rg16_float) after them, as Bevy's prepass writes them;
+// none for a depth-only prepass.
+fn prepass_fragment_state(normal bool, motion bool) ?render.FragmentState {
+	mut targets := []render.ColorTargetState{}
+	if normal {
+		targets << render.ColorTargetState{
+			format: .rgba16_float
 		}
+	}
+	if motion {
+		targets << render.ColorTargetState{
+			format: .rg16_float
+		}
+	}
+	if targets.len == 0 {
+		return none
+	}
+	return render.FragmentState{
+		targets: targets
 	}
 }

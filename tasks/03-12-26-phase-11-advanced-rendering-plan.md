@@ -14,6 +14,7 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 | 2 | Order of the feature groups after T11j | Dependency order (user, 2026-12-03): screen space → lights → materials → light probes → decals → fog and atmosphere → OIT → post-processing → anti-aliasing → GPU-driven → debug views. |
 | 3 | GL 4.1 | Bevy's WebGL2 rule (user, 2026-12-03): compute/storage and image-hungry effects off; raster effects on within 16 images; Bevy's no-storage skinning and morph path. |
 | 4 | testbed/3d references | Volery-reviewed Metal references only (user, 2026-12-03); no Bevy build. |
+| 5 | GL 4.1 skinning and morphs (T11i) | Deferred to the end of the phase (user, 2026-12-04): no free uniform block or vertex sampler on GL 4.1's forward shader; GL 4.1 draws them undeformed meanwhile. |
 | — | Bindless, occlusion culling, meshlets | Out (D14, D16, Phase 14). |
 
 ## Approach

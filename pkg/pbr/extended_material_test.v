@@ -123,15 +123,21 @@ fn test_extension_binding_limits() {
 }
 
 @[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
-@[DisableShadows]
 struct NoShadowExtension {
 	value f32 @[material.Uniform: 100]
 }
 
+fn (e NoShadowExtension) enable_shadows() bool {
+	return false
+}
+
 @[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
-@[DisablePrepass]
 struct NoPrepassExtension {
 	value f32 @[material.Uniform: 100]
+}
+
+fn (e NoPrepassExtension) enable_prepass() bool {
+	return false
 }
 
 fn test_extension_pass_options() {

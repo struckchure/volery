@@ -6,12 +6,20 @@ import volery.pkg.camera
 import volery.pkg.ecs
 import volery.pkg.environment
 import volery.pkg.extract
+import volery.pkg.math
 import volery.pkg.render
 
 struct PrepassRequest {
 	depth  bool
 	normal bool
 	layers camera.RenderLayers
+	// motion asks for motion vectors (MotionVectorPrepass).
+	motion bool
+}
+
+// variant indexes the draw lists by the outputs a request writes.
+fn (r PrepassRequest) variant() int {
+	return (if r.normal { 1 } else { 0 }) | (if r.motion { 2 } else { 0 })
 }
 
 // PrepassData borrows the ready camera's textures. depth is a real raster copy,
@@ -23,18 +31,23 @@ pub:
 	normal ?render.Texture
 	width  int
 	height int
+	// motion_vectors are rg16_float, current minus previous clip position in
+	// UV units (Bevy's), zero in the background.
+	motion_vectors ?render.Texture
 }
 
 struct PrepassTarget {
 	depth  render.Texture
 	copy   ?render.Texture
 	normal ?render.Texture
+	motion ?render.Texture
 }
 
 fn (t &PrepassTarget) destroy() {
 	t.depth.destroy()
 	if depth_copy := t.copy { depth_copy.destroy() }
 	if normal := t.normal { normal.destroy() }
+	if motion := t.motion { motion.destroy() }
 }
 
 fn create_prepass_target(width int, height int, request PrepassRequest) !PrepassTarget {
@@ -72,7 +85,22 @@ fn create_prepass_target(width int, height int, request PrepassRequest) !Prepass
 			return err
 		}
 	}
-	return PrepassTarget{depth, depth_copy, normal}
+	mut motion := ?render.Texture(none)
+	if request.motion {
+		motion = render.create_texture(render.TextureDescriptor{
+			label:  'prepass_motion_vectors'
+			width:  width
+			height: height
+			format: .rg16_float
+			usage:  render.TextureUsages{ render_attachment: true }
+		}, []) or {
+			depth.destroy()
+			if c := depth_copy { c.destroy() }
+			if n := normal { n.destroy() }
+			return err
+		}
+	}
+	return PrepassTarget{depth, depth_copy, normal, motion}
 }
 
 struct PrepassView {
@@ -96,12 +124,19 @@ pub struct PrepassState {
 	context   voidptr
 	depth_id  ecs.ComponentId
 	normal_id ecs.ComponentId
+	motion_id ecs.ComponentId
 	layers_id ecs.ComponentId
 mut:
-	requests       map[u64]PrepassRequest
-	views          map[u64]&PrepassView
-	draws_depth    []PrepassDraw
-	draws_normal   []PrepassDraw
+	requests map[u64]PrepassRequest
+	views    map[u64]&PrepassView
+	// draws by request variant (normal, motion): PrepassRequest.variant.
+	draws map[int][]PrepassDraw
+	// previous_world and previous_clip are last frame's mesh transforms (by
+	// entity) and views' clip_from_world (by view), for motion vectors
+	// (Bevy's PreviousGlobalTransform and PreviousViewData).
+	previous_world map[u64]math.Affine3A
+	current_world  map[u64]math.Affine3A
+	previous_clip  map[u64]math.Mat4
 	sampler        ?render.Sampler
 	copy_pipeline  render.CachedRenderPipelineId
 	debug_pipeline render.CachedRenderPipelineId
@@ -130,10 +165,11 @@ pub fn prepass_data(key render.ViewKey) ?PrepassData {
 	if !view.ready { return none }
 	target := view.target or { return none }
 	return PrepassData{
-		depth:  target.copy
-		normal: target.normal
-		width:  target.depth.descriptor.width
-		height: target.depth.descriptor.height
+		depth:          target.copy
+		normal:         target.normal
+		width:          target.depth.descriptor.width
+		height:         target.depth.descriptor.height
+		motion_vectors: target.motion
 	}
 }
 
@@ -150,6 +186,7 @@ pub fn (p PrepassPlugin) build(mut a app.App) {
 		context:   voidptr(render.context())
 		depth_id:  world.register_component[environment.DepthPrepass]()
 		normal_id: world.register_component[environment.NormalPrepass]()
+		motion_id: world.register_component[environment.MotionVectorPrepass]()
 		layers_id: world.register_component[camera.RenderLayers]()
 	}
 	ptr := voidptr(state)
@@ -185,12 +222,18 @@ fn (mut s ExtractPrepassRequests) run() ! {
 		if view.core != .core_3d { continue }
 		depth := main.get_by_id(view.entity, st.depth_id) != none
 		normal := main.get_by_id(view.entity, st.normal_id) != none
-		if !depth && !normal { continue }
+		motion := main.get_by_id(view.entity, st.motion_id) != none
+		if !depth && !normal && !motion { continue }
 		mut layers := camera.RenderLayers{}
 		if p := main.get_by_id(view.entity, st.layers_id) {
 			layers = unsafe { *&camera.RenderLayers(p) }
 		}
-		st.requests[view.entity.to_bits()] = PrepassRequest{depth, normal, layers}
+		st.requests[view.entity.to_bits()] = PrepassRequest{
+			depth:  depth
+			normal: normal
+			layers: layers
+			motion: motion
+		}
 	}
 }
 
@@ -214,8 +257,7 @@ fn (mut s PreparePrepasses) run() ! {
 		st.views.delete(key)
 		st.debug_requests.delete(key)
 	}
-	st.draws_depth.clear()
-	st.draws_normal.clear()
+	st.draws.clear()
 	for key, normal in st.debug_requests {
 		request := st.requests[key] or { return error('prepass debug: camera has no requested prepass') }
 		if (normal && !request.normal) || (!normal && !request.depth) {
@@ -252,26 +294,35 @@ fn (mut s PreparePrepasses) run() ! {
 	}
 	shared := shadow_state() or { return error('prepass: shared auxiliary mesh snapshot unavailable') }
 	meshes := render.render_assets[render.GpuMesh]()
+	// Last frame's transforms become the previous ones (motion vectors).
+	st.previous_world = st.current_world.move()
+	for mesh in shared.auxiliary_meshes() {
+		st.current_world[mesh.entity.to_bits()] = mesh.world_from_local
+	}
 	for mesh in shared.auxiliary_meshes() {
 		if !mesh.prepass || mesh.material.alpha_mode.is_transparent() { continue }
 		gpu := meshes.get_by_key(mesh.mesh_key) or { continue }
-		for normal in [false, true] {
-			if !prepass_mesh_requested(mesh.layers, normal, st.requests) { continue }
-			desc := prepass_pipeline_descriptor(&gpu, &mesh, normal)!
-			draw := PrepassDraw{
+		for variant in 0 .. 4 {
+			normal := variant & 1 != 0
+			motion := variant & 2 != 0
+			if !prepass_mesh_requested(mesh.layers, normal, motion, st.requests) { continue }
+			desc := prepass_pipeline_descriptor(&gpu, &mesh, normal, motion)!
+			st.draws[variant] << PrepassDraw{
 				mesh:     mesh
 				pipeline: cache.queue_render_pipeline(desc)
 				uniform:  prepass_material_uniform(&mesh.material, normal)
 			}
-			if normal { st.draws_normal << draw } else { st.draws_depth << draw }
 		}
 	}
 	st.prepared = true
 }
 
-fn prepass_mesh_requested(layers camera.RenderLayers, normal bool, requests map[u64]PrepassRequest) bool {
+fn prepass_mesh_requested(layers camera.RenderLayers, normal bool, motion bool, requests map[u64]PrepassRequest) bool {
 	for _, request in requests {
-		if normal == request.normal && layers.intersects(&request.layers) { return true }
+		if normal == request.normal && motion == request.motion
+			&& layers.intersects(&request.layers) {
+			return true
+		}
 	}
 	return false
 }
@@ -290,7 +341,8 @@ fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.Vi
 	state.ready = false
 	if old := state.target {
 		if old.depth.descriptor.width != info.width || old.depth.descriptor.height != info.height
-			|| state.request.depth != request.depth || state.request.normal != request.normal {
+			|| state.request.depth != request.depth || state.request.normal != request.normal
+			|| state.request.motion != request.motion {
 			next := create_prepass_target(info.width, info.height, request)!
 			old.destroy()
 			state.target = next
@@ -305,6 +357,8 @@ fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.Vi
 	state.request = request
 	target := state.target or { return error('prepass: missing target') }
 	st.draw_geometry(view, request, target, mut ctx)!
+	// This frame's view becomes the previous one for the next motion vectors.
+	st.previous_clip[key] = view.clip_from_view * view.world_from_view.inverse()
 	if depth_copy := target.copy {
 		mut pass := render.begin_prepass_pass(depth_copy, none)!
 		if !pass.set_cached_pipeline(render.pipeline_cache(), st.copy_pipeline) {
@@ -328,12 +382,15 @@ fn (mut st PrepassState) render_view(view &render.ExtractedView, info &render.Vi
 }
 
 fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassRequest, target PrepassTarget, mut ctx render.RenderContext) ! {
-	mut pass := render.begin_prepass_pass(target.depth, target.normal)!
+	mut pass := render.begin_prepass_pass_with(target.depth, target.normal, target.motion)!
 	defer { pass.end() }
 	vp := view.viewport
 	pass.set_viewport(vp[0], vp[1], vp[2], vp[3])
 	pass.set_scissor_rect(vp[0], vp[1], vp[2], vp[3])
-	draws := if request.normal { st.draws_normal } else { st.draws_depth }
+	draws := st.draws[request.variant()] or { []PrepassDraw{} }
+	key := view.entity.to_bits()
+	clip := view.clip_from_view * view.world_from_view.inverse()
+	previous_clip := st.previous_clip[key] or { clip }
 	meshes := render.render_assets[render.GpuMesh]()
 	images := render.render_assets[render.GpuImage]()
 	fallback := ctx.fallback or { return error('prepass: canonical fallback image unavailable') }
@@ -367,8 +424,12 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 		}
 		if shared := shadow_state() {
 			shared.skin_morph.bind(mut pass, &gpu)
+			shared.skin_morph.bind_previous(mut pass, &gpu)
 		}
-		vertex := prepass_vertex_uniform(&draw.mesh, view)!
+		previous_world := st.previous_world[draw.mesh.entity.to_bits()] or {
+			draw.mesh.world_from_local
+		}
+		vertex := prepass_vertex_uniform(&draw.mesh, view, previous_clip, previous_world)!
 		pass.set_uniforms(0, unsafe { (&u8(&vertex)).vbytes(int(sizeof(PrepassVertexUniform))) })
 		pass.set_uniforms(3, unsafe { (&u8(&draw.uniform)).vbytes(int(sizeof(PrepassMaterialUniform))) })
 		pass.set_vertex_buffer(0, gpu.vertex_buffer.handle, 0)
@@ -387,8 +448,10 @@ pub fn (mut st PrepassState) destroy() {
 	if sampler := st.sampler { sampler.destroy() }
 	st.views.clear()
 	st.requests.clear()
-	st.draws_depth.clear()
-	st.draws_normal.clear()
+	st.draws.clear()
+	st.previous_world.clear()
+	st.current_world.clear()
+	st.previous_clip.clear()
 	st.debug_requests.clear()
 	st.sampler = none
 }
