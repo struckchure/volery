@@ -321,7 +321,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `3d/deferred_rendering`, `3d/ssao`, `3d/ssr`, `3d/fog`, `3d/volumetric_fog`, `3d/atmosphere`, `3d/order_independent_transparency`, `3d/transmission`, `3d/depth_of_field`, `3d/motion_blur`, `3d/irradiance_volumes`, `3d/decal`, `3d/contact_shadows`, `3d/rect_light`, `3d/pcss`. Several need Bevy feature flags (`bluenoise_texture` for SSR and contact shadows, `area_light_luts`, `experimental_pbr_pcss`); clustered decals and light textures need binding arrays.
 
-**Status: In progress** (started 2026-12-03). Spec, plan and slice order are being written in their own thread; scope now also covers `ExtendedMaterial` (from Phase 7) and skinning and morph targets in prepass and shadows (from Phase 10).
+**Status: In progress** (started 2026-12-03). Spec, plan and todo: [docs/phases/phase-11-advanced-rendering.md](docs/phases/phase-11-advanced-rendering.md), [tasks/03-12-26-phase-11-advanced-rendering-plan.md](tasks/03-12-26-phase-11-advanced-rendering-plan.md), [tasks/03-12-26-phase-11-advanced-rendering-todo.md](tasks/03-12-26-phase-11-advanced-rendering-todo.md). Scope now also covers `ExtendedMaterial` (from Phase 7) and skinning and morph targets in prepass and shadows (from Phase 10). Decided with the user: dependency order after those carry-overs; on macOS GL 4.1 Bevy's WebGL2 rule (compute, storage and image-hungry effects off); `testbed/3d` checked against Volery-reviewed references, not Bevy's screenshots.
 
 ## Phase 12 — Platform breadth
 

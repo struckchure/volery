@@ -1,0 +1,153 @@
+# Todo: Phase 11 — Advanced rendering
+
+Written 2026-12-03. [Plan and decisions](03-12-26-phase-11-advanced-rendering-plan.md).
+Spec: [phase-11-advanced-rendering.md](../docs/phases/phase-11-advanced-rendering.md).
+Tick each item here and in the spec's task list (§5) in the same commit.
+The order of T11k–T11aj follows the plan's decision 2.
+
+## T1 — foundations
+
+- [ ] **T11a — split the standard shader.** `pbr::render::pbr_types` (`PbrInput`,
+  flag bits), `pbr_fragment` (`pbr_input_from_standard_material`), `pbr_functions`
+  (`alpha_discard`, `apply_pbr_lighting`, `main_pass_post_lighting_processing`);
+  `standard_material.glsl` main calls them as Bevy's `pbr.wesl`. Check: Phase 7 3D
+  references and both white furnaces unchanged on Metal; `glsl410` build of the
+  program still 16 images.
+- [ ] **T11b — backend capabilities.** `render.RenderCapabilities` from
+  `sg_query_features` / `sg_query_limits` (compute, storage buffers, fragment
+  storage write, max fragment images); a helper effect plugins call to switch off
+  with one D8 log. Tests on the dummy backend; Metal and GL 4.1 values logged.
+- [ ] **T11c — GL 4.1 image budget.** Per-variant count of sampled images in
+  `pkg/shader`; a `glsl410` variant over 16 fails with the inputs listed. The five
+  extension-material images move behind defs set from the material's textures.
+  Tests: counts for plain, full-extension and lightmapped variants.
+
+## T2 — ExtendedMaterial
+
+- [ ] **T11d — `ExtendedMaterial[B, E]`, 3D forward.** `MaterialExtension`
+  attribute, extension uniforms appended to block 3, extension images in views
+  17–19, key and `specialize` chaining. Port `shader/extended_material` (with
+  `assets/shaders/extended_material.glsl`). Tests: packing and slot tables; build
+  memory measured against `3d_scene`. Metal recipe.
+- [ ] **T11e — prepass and shadows for any material.** `PrepassMaterialSource`
+  registered by `MaterialPlugin[M]`; the shadow and prepass extractors iterate the
+  sources; `enable_prepass` / `enable_shadows`; extension prepass fragment shader.
+  Tests: existing shadow and prepass tests unchanged; an extended material casts
+  and receives shadows.
+- [ ] **T11g — `ExtendedMaterial2d[B, E]`.** `MaterialExtension2d` over
+  `ColorMaterial`, `color_material.glsl` split into callable functions. Tests:
+  packing; a small Volery example (Bevy has no 2D extended-material example).
+
+## T3 — skinning and morphs in every pass
+
+- [ ] **T11f — prepass and shadows.** `SKINNED` / `MORPH_TARGETS` in the shadow
+  and prepass keys and vertex stages; skinned bounds for casters. Tests: key bits;
+  a skinned caster's shadow moves with its pose (`animation/animated_mesh` with
+  shadows, Metal).
+
+## T4 — motion vectors and deferred
+
+- [ ] **T11h — motion-vector prepass.** `MotionVectorPrepass`, previous view and
+  previous world transforms, previous joints and morph weights; prepass textures
+  bound in views 3–5 when the key asks. Port `shader/shader_prepass`. Tests:
+  previous-transform bookkeeping; motion vectors of a moving cube.
+- [ ] **T11i — skinning and morphs on GL 4.1.** Uniform joints (256) and the morph
+  texture where storage buffers are missing. Check: `animation/morph_targets` and
+  `animation/animated_mesh` animate on macOS GL; non-macOS todo item ticked.
+- [ ] **T11j — deferred.** `DeferredPrepass`, `Rgba32Uint` G-buffer with Bevy's
+  packing, lighting-pass id target, deferred lighting pass calling
+  `apply_pbr_lighting`, `OpaqueRendererMethod`, `DefaultOpaqueRendererMethod`.
+  Port Bevy's packing tests; `3d/deferred_rendering`.
+
+## T5 — screen space
+
+- [ ] **T11k — blue noise and contact shadows.** STBN array asset (licence
+  checked), `ContactShadows` raymarch in `apply_pbr_lighting`; `3d/contact_shadows`.
+- [ ] **T11l — SSAO.** VBAO compute passes (preprocess depth, SSAO, spatial
+  denoise), quality levels, view 6; off without compute. `3d/ssao`.
+- [ ] **T11m — SSR.** Deferred-only raymarch pass; `3d/ssr`.
+
+## T6 — lights
+
+- [ ] **T11n — rect lights.** `RectLight`, LTC LUTs as a 2-layer array (view 8),
+  clustered as lights; `3d/rect_light`.
+- [ ] **T11o — PCSS.** `soft_shadow_size`, blocker search for directional, point
+  and spot; `3d/pcss`.
+- [ ] **T11p — light textures.** Point, spot and directional light textures in one
+  array (view 9, D16); `3d/light_textures`.
+
+## T7 — materials
+
+- [ ] **T11q — transmission.** Transmissive phase, view colour copy by blit
+  (view 10), specular and diffuse transmission, thickness, IOR, steps and quality;
+  `3d/transmission`.
+- [ ] **T11r — material examples.** `3d/anisotropy`, `3d/clearcoat`,
+  `3d/specular_tint`, `3d/parallax_mapping` on the existing shader paths; fix what
+  they show.
+
+## T8 — light probes
+
+- [ ] **T11s — reflection probes.** `LightProbe` + `EnvironmentMapLight` probes in
+  a cube-layer array (D14/D16), parallax correction, clustering as objects;
+  `3d/reflection_probes`, `3d/pccm`, `3d/rotate_environment_map`.
+- [ ] **T11t — irradiance volumes and blending.** 3D atlas (view 11), up to 8
+  probes per fragment; `3d/irradiance_volumes`, `3d/light_probe_blending`,
+  `3d/mixed_lighting`.
+- [ ] **T11u — generated environment maps.** Compute filtering
+  (`GeneratedEnvironmentMapLight`); off without compute.
+
+## T9 — decals
+
+- [ ] **T11v — decals.** `ForwardDecal`; `ClusteredDecal` with map arrays (view
+  12, D16); `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
+
+## T10 — fog and atmosphere
+
+- [ ] **T11w — volumetric fog.** `VolumetricFog`, `VolumetricLight`, `FogVolume`
+  (raster per volume, 3D density textures); `3d/volumetric_fog`,
+  `3d/fog_volumes`, `3d/scrolling_fog`.
+- [ ] **T11x — atmosphere.** `Atmosphere` planet entity, `ScatteringMedium`,
+  `AtmosphereSettings`, compute LUTs, sky with grey transmittance (D14);
+  `3d/atmosphere`. Off without compute.
+- [ ] **T11y — atmosphere environment light.** `AtmosphereEnvironmentMapLight`.
+
+## T11 — OIT
+
+- [ ] **T11z — order-independent transparency.** First: fragment atomics through
+  glslang/SPIRV-Cross on Metal. Then linked lists, resolve, MSAA error (D8);
+  `3d/order_independent_transparency`. Off on GL 4.1.
+
+## T12 — post-processing
+
+- [ ] **T11aa — effect stack.** Chromatic aberration, vignette, lens distortion;
+  `3d/post_processing`, `3d/color_grading`.
+- [ ] **T11ab — depth of field.** Gaussian and bokeh; `3d/depth_of_field`.
+- [ ] **T11ac — motion blur.** `3d/motion_blur`.
+- [ ] **T11ad — auto exposure.** Compute histogram, compensation curve;
+  `3d/auto_exposure`. Off without compute.
+
+## T13 — anti-aliasing
+
+- [ ] **T11ae — SMAA.** Presets, area and search LUT assets.
+- [ ] **T11af — TAA.** Jitter, history, reprojection with motion vectors.
+- [ ] **T11ag — CAS**; `3d/anti_aliasing` with every mode but DLSS.
+
+## T14 — GPU-driven within D14
+
+- [ ] **T11ah — visibility ranges.** `VisibilityRange` with dithered cross-fade;
+  `3d/visibility_range`.
+- [ ] **T11ai — GPU mesh preprocessing.** Per-instance data built by compute on
+  compute backends (`PreprocessingOnly`); `shader/automatic_instancing`. CPU path
+  unchanged elsewhere.
+
+## T15 — debug views
+
+- [ ] **T11aj — debug views.** Normals, cascades, clusters.
+
+## T16 — close
+
+- [ ] **T11ak — testbed/3d.** Light, Bloom, Gltf, Animation, Gizmos,
+  GltfCoordinateConversion and RenderLayers scenes; references per plan
+  decision 4.
+- [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
+  ticked, non-macOS todo updated, plan and todo archived.
