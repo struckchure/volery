@@ -89,9 +89,11 @@ pub fn (mut s RunFixedMainSchedule) run() ! {
 		if !ft.expend() {
 			break
 		}
-		// Typed pointer, not `*w.resource[…]()`: the pinned compiler loses the
-		// type of that copy in some programs and emits `unknown__as_generic`.
-		fixed_now := &Time[Fixed](w.resource[Time[Fixed]]())
+		// The resource pointer itself, not a `*w.resource[…]()` copy (the
+		// pinned compiler loses that copy's type in some programs and emits
+		// `unknown__as_generic`) nor a `&Time[Fixed](…)` cast (rejected when
+		// this module is compiled on its own).
+		fixed_now := w.resource[Time[Fixed]]()
 		generic := fixed_now.as_generic()
 		mut cur := w.resource_mut[Time[Empty]]()
 		mut c := cur.get_mut()
@@ -102,7 +104,7 @@ pub fn (mut s RunFixedMainSchedule) run() ! {
 		}
 		w.run_schedule(app.fixed_main)
 	}
-	virt_now := &Time[Virtual](w.resource[Time[Virtual]]())
+	virt_now := w.resource[Time[Virtual]]()
 	generic := virt_now.as_generic()
 	mut cur := w.resource_mut[Time[Empty]]()
 	mut c := cur.get_mut()
