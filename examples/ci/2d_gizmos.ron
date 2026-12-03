@@ -3,6 +3,7 @@
         fixed_frame_time: Some(0.016666668),
     ),
     events: [
-        (8, NamedScreenshot("render_primitives")),
+        (8, NamedScreenshot("2d_gizmos")),
+        (12, AppExit),
     ],
 )

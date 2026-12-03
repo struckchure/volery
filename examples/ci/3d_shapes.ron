@@ -3,6 +3,7 @@
         fixed_frame_time: Some(0.016666668),
     ),
     events: [
-        (30, NamedScreenshot("sprite_sheet")),
+        (12, NamedScreenshot("3d_shapes")),
+        (16, AppExit),
     ],
 )
