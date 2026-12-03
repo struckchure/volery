@@ -55,8 +55,9 @@ Phase 5 material slots:
 | Globals / mesh instances | 1 / 2 | Mesh storage 16 when supported |
 | Standard material | Fragment 3 | Material images 20–31 |
 | Combined directional/local shadow array | Fragment 4 | 1 / 1 |
-| Twelve-layer diffuse/specular environment | Fragment 5 | 2 / 2 |
-| Physical lights and CPU cluster masks | Fragment 6 | 0 / 0 |
+| Twelve-layer diffuse/specular environment | Fragment 6, bytes 64–127 | 2 / 2 |
+| Physical lights and CPU cluster masks | Fragment 6, bytes 0–63 | 0 / 0 |
+| Material extension uniforms (`ExtendedMaterial`) | Fragment 5 | 17–19 / material samplers |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 
 Uniform block 7 is a stage mirror of the **same view field source and packed

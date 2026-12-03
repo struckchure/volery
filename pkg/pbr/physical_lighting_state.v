@@ -226,6 +226,5 @@ fn bind_physical_lighting(key render.ViewKey, _ &PreparedMaterial, mut pass rend
 	sampler := st.sampler or { return .skip }
 	pass.set_view(physical_light_view_slot, texture.view)
 	pass.set_sampler(physical_light_sampler_slot, sampler.handle)
-	pass.set_uniforms(physical_light_uniform_slot, view.uniform)
 	return .success
 }

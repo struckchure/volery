@@ -11,7 +11,9 @@ import volery.pkg.render
 
 pub const environment_view_slot = 2
 pub const environment_sampler_slot = 2
-pub const environment_uniform_slot = 5
+// environment_uniform_offset is where the environment's 64 bytes sit in the
+// forward shader's per-view fragment block 6 (pbr binds the block).
+pub const environment_uniform_offset = 64
 
 struct PreparedEnvironmentView {
 	light          GpuEnvironmentMap
@@ -172,12 +174,19 @@ pub fn (mut st EnvironmentState) destroy() {
 }
 
 // bind_environment is allocation-free and performs only lookup/tracked binding.
+// The view's uniform bytes go into pbr's per-view block (`environment_uniform`).
 pub fn bind_environment(key render.ViewKey, mut pass render.TrackedRenderPass) render.DrawResult {
 	st := environment_state() or { return .skip }
 	view := st.views[u64(key)] or { return .skip }
 	sampler := st.sampler or { return .skip }
 	pass.set_view(environment_view_slot, view.light.texture.view)
 	pass.set_sampler(environment_sampler_slot, sampler.handle)
-	pass.set_uniforms(environment_uniform_slot, view.uniform)
 	return .success
+}
+
+// environment_uniform returns a view's 64 environment bytes (EnvironmentParams).
+pub fn environment_uniform(key render.ViewKey) ?[]u8 {
+	st := environment_state() or { return none }
+	view := st.views[u64(key)] or { return none }
+	return view.uniform
 }

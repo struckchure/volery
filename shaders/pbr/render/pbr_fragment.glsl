@@ -12,6 +12,19 @@ import pbr::render::forward_io::VertexOutput;
 import render::view::View;
 import pbr::render::standard_material_functions;
 
+// Sample types of the unfilterable bindings, here so that every program
+// using `pbr_input_from_standard_material` (StandardMaterial and its
+// extensions) gets them.
+@image_sample_type physical_light_texture unfilterable_float
+@sampler_type physical_light_sampler nonfiltering
+@image_sample_type lightmap_tex unfilterable_float
+@sampler_type lightmap_smp nonfiltering
+@image_sample_type anisotropy_tex unfilterable_float
+@image_sample_type clearcoat_tex unfilterable_float
+@image_sample_type clearcoat_roughness_tex unfilterable_float
+@image_sample_type clearcoat_normal_tex unfilterable_float
+@image_sample_type specular_color_tex unfilterable_float
+
 layout(location = 8) flat in uint standard_mesh_flags;
 
 // pbr_input_from_standard_material samples every StandardMaterial texture

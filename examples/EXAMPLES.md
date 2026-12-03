@@ -89,6 +89,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 | `asset/hot_asset_reloading.v` | 1.4 | Edits a file and prints the reload. |
 | `camera/free_camera_controller.v` | 4.6 | Exits on its own; driving the camera with a real mouse and keyboard still needs a person (non-macOS todo, "Still owed on macOS"). |
 | `camera/pan_orbit_camera_cad.v` | 4.6 | Same as above. |
+| `shader/extended_material.v` | 1.0 (2026-12-03) | Checks that the sphere is black or magenta (red copied to blue, one quantization step). Passes on Metal and GL 4.1. |
 
 ## Not on macOS
 

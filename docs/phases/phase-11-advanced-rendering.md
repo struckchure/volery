@@ -89,27 +89,22 @@ Proof: every Metal reference that uses `StandardMaterial` (the screenshot gate's
 ### 3.5 ExtendedMaterial (T11d, T11e, T11g)
 
 ```v
-pub struct ExtendedMaterial[B, E] {
-pub mut:
-	base      B
-	extension E
-}
-
 // Per extension type, read at compile time (Bevy's `MaterialExtension` trait):
-@[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl', prepass_fragment: '', alpha: .opaque, prepass: true, shadows: true)]
+@[volery.pbr.MaterialExtension(fragment: 'shaders/extended_material.glsl')]
 struct MyExtension {
-	@[material.Uniform(100)]
-	quantize_steps u32
+	quantize_steps u32 @[material.Uniform: 100]
 }
 
-a.add_plugins(pbr.MaterialPlugin[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtension]]{})
+a.add_plugins(pbr.ExtendedMaterialPlugin[MyExtension]{}) // Bevy: MaterialPlugin::<ExtendedMaterial<StandardMaterial, MyExtension>>
+w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtension]]{handle})
 ```
 
-- **Bindings.** Bevy starts extension bindings at 100. Here extension uniforms (`material.Uniform(100+)`) are packed with std140 **after the base block in uniform block 3**; the shader sees them as a `MaterialExtension extension;` member appended to `StandardMaterialParams` under `@if(MATERIAL_EXTENSION)`, declared by the extension shader before it imports the bindings. Extension textures map in order to views 17–19 and use the material's samplers (the extension declares which base sampler each one shares); more than three extension images, or a fourth sampler, is a build error naming the field. No fixed offset: slots follow the base's, as the D-series notes in `06-pbr-lighting-effects.md` §1 propose.
-- **Pipeline key**: base key bits plus the extension's `@[material.Key]` fields; `specialize` runs base then extension, as Bevy's `ExtendedMaterial::specialize`.
-- **Shadows and prepass for any material.** `MaterialPlugin[M]` registers a `PrepassMaterialSource` in the render world: the material's component id, a reader that returns `PrepassMaterialInfo` (alpha mode, cutoff, base-colour image, double-sided, prepass shader module, extension uniform bytes), and the `enable_prepass` / `enable_shadows` flags. The shadow and prepass extractors iterate the registered sources instead of reading `MeshMaterial3d[StandardMaterial]`. `StandardMaterial` becomes one source among others (no behaviour change, checked by the existing shadow and prepass tests).
-- **2D.** `ExtendedMaterial2d[B, E]` with `MaterialExtension2d`, over `ColorMaterial`; `color_material.glsl` split into `color_material_fragment_input` and `color_material_output` so an extension can reuse it. Uniform block and view ranges from `slots.v`'s 2D material group.
-- **Compiler memory.** `MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]` nests generics; the slice measures the example's build memory against `3d_scene` and keeps the plugin edge thin (no generic call chains, per `compiler-memory-hotspots`).
+- **Bindings (T11d, as built).** Bevy starts extension bindings at 100; here they follow the base's in fixed slots. The extension's uniform fields (`material.Uniform: 100`) form one std140 block in **uniform block 5**, freed by moving the environment's 64 bytes into the per-view fragment block 6 (now 128 bytes: physical lighting, then environment). Extension images (`material.Texture: 100–102`) go to views 17–19; one extension sampler (`material.Sampler: 100`) goes to sampler 5, the forward shader's only free sampler (the tonemapping LUT's, unused in scene-linear 3D views). More is a preparation error naming the field. The extension shader declares `layout(binding = 5) uniform ...` as Bevy's declares `@binding(100)`; sokol uniform blocks hold float and int members only, so a `u32` field is an `int` in GLSL.
+- **Shader.** The extension program uses `pbr::render::standard_vertex` (the standard vertex stage, which passes the mesh flags) and the T11a functions; the sample-type hints for StandardMaterial's unfilterable bindings live in `pbr_fragment`, so extension shaders inherit them. `MATERIAL_EXTENSION` is defined for extension programs.
+- **Plugin.** `ExtendedMaterialPlugin[E]` registers `MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]` with the standard preparation and bindings plus the extension's; the base is StandardMaterial only. A type alias of the generic instance makes the pinned V emit two C names for one type, so examples write the full type.
+- **Pipeline key**: base key and defs, plus the extension's `@[material.Key]` fields and its `specialize` defs.
+- **Shadows and prepass for any material (T11e).** `MaterialPlugin[M]` registers a `PrepassMaterialSource` in the render world: the material's component id, a reader that returns `PrepassMaterialInfo` (alpha mode, cutoff, base-colour image, double-sided, prepass shader module, extension uniform bytes), and the `enable_prepass` / `enable_shadows` flags. The shadow and prepass extractors iterate the registered sources instead of reading `MeshMaterial3d[StandardMaterial]`. `StandardMaterial` becomes one source among others (no behaviour change, checked by the existing shadow and prepass tests).
+- **2D (T11g).** `ExtendedMaterial2d[B, E]` with `MaterialExtension2d`, over `ColorMaterial`; `color_material.glsl` split into callable functions so an extension can reuse it. Uniform block and view ranges from `slots.v`'s 2D material group.
 
 ### 3.6 Skinning and morphs everywhere (T11f, T11h, T11i)
 
@@ -174,8 +169,8 @@ Bevy tests to port where they exist: `bevy_pbr` deferred packing (`pbr_deferred_
 
 | Bevy | V |
 |---|---|
-| `ExtendedMaterial<B, E: MaterialExtension>`, trait default methods for shaders and flags | Generic struct `ExtendedMaterial[B, E]`; the extension's shaders and flags from a `@[volery.pbr.MaterialExtension(...)]` attribute read at compile time |
-| `#[uniform(100)]` binding offsets to avoid colliding bind-group entries | Extension uniforms appended to the base material block; extension images in fixed free views |
+| `ExtendedMaterial<B, E: MaterialExtension>`, trait default methods for shaders and flags | Generic struct `ExtendedMaterial[B, E]` registered by `ExtendedMaterialPlugin[E]`; the extension's shader from a `@[volery.pbr.MaterialExtension(...)]` attribute read at compile time |
+| `#[uniform(100)]` binding offsets to avoid colliding bind-group entries | Extension bindings 100+ mapped to fixed free slots: uniform block 5, views 17–19, sampler 5 |
 | `AsBindGroup` combined bind groups (`combined_bind_group`) | Concatenated slot tables generated at compile time |
 | Shadow / prepass systems generic over `M: Material` (one monomorphised system per material) | One extractor over a runtime list of `PrepassMaterialSource` records, registered by each `MaterialPlugin[M]` |
 | `#[cfg(feature = "...")]` texture bindings in `StandardMaterial` | Shader defs set from the material's own textures (no build flags) |

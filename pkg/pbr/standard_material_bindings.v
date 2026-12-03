@@ -1,5 +1,6 @@
 module pbr
 
+import volery.pkg.environment_render
 import volery.pkg.mesh
 import volery.pkg.render
 import volery.pkg.shader
@@ -83,6 +84,9 @@ fn standard_draw_uniform(key render.ViewKey, pm &PreparedMaterial) !StandardMate
 	if !view_found { return render.RetryNextUpdate{} }
 	images := render.render_assets[render.GpuImage]()
 	for binding in pm.image_bindings {
+		if binding.view_slot < shader.view_material_first {
+			continue // an ExtendedMaterial's own images (views 17-19)
+		}
 		index := if binding.view_slot < 27 {
 			binding.view_slot - 20
 		} else {
@@ -106,6 +110,23 @@ fn bind_standard_view(key render.ViewKey, pm &PreparedMaterial, mut pass render.
 	if shadows != .success { return shadows }
 	environment := bind_environment(key, mut pass)
 	if environment != .success { return environment }
+	return bind_view_fragment_block(key, mut pass)
+}
+
+// bind_view_fragment_block sets the per-view fragment block 6: physical
+// lighting (64 bytes), then the environment (64 bytes). Uniform block 5 is
+// free for material extensions.
+fn bind_view_fragment_block(key render.ViewKey, mut pass render.TrackedRenderPass) render.DrawResult {
+	st := physical_lighting_state() or { return .skip }
+	lighting := st.views[u64(key)] or { return .skip }
+	environment := environment_render.environment_uniform(key) or { return .skip }
+	if lighting.uniform.len != 64 || environment.len != 64 { return .failure }
+	mut block := [128]u8{}
+	unsafe {
+		vmemcpy(&block[0], lighting.uniform.data, 64)
+		vmemcpy(&block[environment_render.environment_uniform_offset], environment.data, 64)
+	}
+	pass.set_uniforms_owned(physical_light_uniform_slot, block[..])
 	return .success
 }
 

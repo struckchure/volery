@@ -51,3 +51,11 @@ dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
 
 # shader_advanced/custom_phase_item: one variant, no defs.
 root custom_phase_item.glsl
+
+# shader/extended_material: StandardMaterial's defs for a UV sphere (positions,
+# normals, uvs) plus MATERIAL_EXTENSION; scene-linear like StandardMaterial.
+root extended_material.glsl
+axis VERTEX_POSITIONS+VERTEX_NORMALS+VERTEX_UVS_A+MATERIAL_EXTENSION
+axis - | VERTEX_TANGENTS
+axis - | MAY_DISCARD
+dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u

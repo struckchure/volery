@@ -257,6 +257,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`animate_shader.v`](shader/animate_shader.v) | A shader that uses dynamic data like the time since startup. | window |
 | [`fallback_image.v`](shader/fallback_image.v) | It tests that `FallbackImage` covers every texture dimension. | window |
 | [`shader_defs.v`](shader/shader_defs.v) | One material shader, two variants. | window |
+| [`extended_material.v`](shader/extended_material.v) | A red StandardMaterial sphere extended by a custom shader (assets/shaders/extended_material.glsl) that copies red into blue, quantizes the lit colour and doubles it, under a rotating light. | window, self-check |
 | [`shader_material.v`](shader/shader_material.v) | A cube drawn with a custom material, a colour uniform times a texture, through the shader assets/shaders/custom_material.glsl. | window |
 
 ### `shader_advanced/`

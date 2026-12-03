@@ -104,7 +104,7 @@ fn test_skybox_uses_canonical_target_and_reverse_z() {
 	fragment := desc.fragment or { panic('missing fragment state') }
 	assert fragment.targets[0].format == .rgba16_float
 	assert environment_view_slot == 2 && environment_sampler_slot == 2
-	assert environment_uniform_slot == 5
+	assert environment_uniform_offset == 64
 }
 
 fn test_skybox_uniform_is_dedicated_and_exposes_brightness_once() ! {

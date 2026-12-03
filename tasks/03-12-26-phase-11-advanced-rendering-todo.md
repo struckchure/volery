@@ -48,11 +48,25 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T2 — ExtendedMaterial
 
-- [ ] **T11d — `ExtendedMaterial[B, E]`, 3D forward.** `MaterialExtension`
+- [x] **T11d — `ExtendedMaterial[B, E]`, 3D forward.** `MaterialExtension`
   attribute, extension uniforms appended to block 3, extension images in views
   17–19, key and `specialize` chaining. Port `shader/extended_material` (with
   `assets/shaders/extended_material.glsl`). Tests: packing and slot tables; build
   memory measured against `3d_scene`. Metal recipe.
+  Done 2026-12-03: `pkg/pbr/extended_material.v` (`ExtendedMaterial[B, E]`,
+  `MaterialExtension`, `ExtendedMaterialPlugin[E]`). Design changed from the
+  spec's first draft (§3.5 updated): extension uniforms take uniform block 5,
+  freed by moving the environment's 64 bytes into the per-view block 6; one
+  extension sampler in slot 5; `pbr::render::standard_vertex` shared by
+  extension programs. `examples/shader/extended_material.v` and
+  `assets/shaders/extended_material.glsl` (Bevy's port) pass their pixel check on
+  Metal and GL 4.1; build 1.0 GB. Tests: `extended_material_test.v` (2),
+  `standard_material_render_test.v`, `environment_render/data_test.v`. After the
+  block move, Metal `3d_scene`, `lighting`, `gltf_materials` 0 pixels differ;
+  `3d_shapes` 2 of 1.44 M pixels off by 1 (deterministic, within the Metal gate);
+  `skybox` (also with fog), `environment_layers`, `material_features`,
+  `testbed/3d` pass. Recipe `examples/ci/pending/extended_material.ron` awaits
+  review.
 - [ ] **T11e — prepass and shadows for any material.** `PrepassMaterialSource`
   registered by `MaterialPlugin[M]`; the shadow and prepass extractors iterate the
   sources; `enable_prepass` / `enable_shadows`; extension prepass fragment shader.

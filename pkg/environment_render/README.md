@@ -66,7 +66,7 @@ its multiple scattering), not specular. There is no exposure or tone operation
 inside either receiver. The scalar wrapper supplies scalar dielectric F0,
 zero anisotropy/coat, AO 1 and `lightmapped=false`; it duplicates no formulas.
 
-Receiver resources are **view2/sampler2/fragment UB5**, metadata exactly 64 bytes:
+Receiver resources are **view2/sampler2**, metadata exactly 64 bytes (bytes 64–127 of the forward shader's per-view fragment block 6, which `pbr` binds; block 5 is left to material extensions):
 inverse map quaternion; intensity/max mip/enabled/reserved; linear fog RGBA;
 fog mode/start/end/density (0 disabled,1 linear,2 exp,3 exp2).
 Skybox has its own **vertex UB0**, 96 bytes: inverse clip, quaternion, options.
