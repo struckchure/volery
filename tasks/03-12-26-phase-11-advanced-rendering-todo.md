@@ -21,10 +21,16 @@ The order of T11k–T11aj follows the plan's decision 2.
   `environment_layers`, `standard_material` and the `testbed/3d` furnaces pass
   their own checks. `pkg/pbr` `standard_material_render_test.v` (every dialect,
   16 fragment images) and `skin_morph_test.v` pass.
-- [ ] **T11b — backend capabilities.** `render.RenderCapabilities` from
+- [x] **T11b — backend capabilities.** `render.RenderCapabilities` from
   `sg_query_features` / `sg_query_limits` (compute, storage buffers, fragment
   storage write, max fragment images); a helper effect plugins call to switch off
   with one D8 log. Tests on the dummy backend; Metal and GL 4.1 values logged.
+  Done 2026-12-03: `pkg/render/capabilities.v` (`Capability` flags,
+  `RenderCapabilities`, `RenderContext.supports`), `sg.query_limits` and the full
+  `sg_features` in `internal/sokol_gfx`. `capabilities_test.v` passes (3 tests).
+  Logged: Metal `compute | storage_buffers | fragment_storage_write |
+  storage_images | msaa_texture_bindings | dual_source_blending`, 32 fragment
+  images; macOS GL 4.1 `dual_source_blending` only, 16 fragment images.
 - [ ] **T11c — GL 4.1 image budget.** Per-variant count of sampled images in
   `pkg/shader`; a `glsl410` variant over 16 fails with the inputs listed. The five
   extension-material images move behind defs set from the material's textures.

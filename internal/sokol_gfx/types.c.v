@@ -580,14 +580,47 @@ pub type PipelineDesc = C.sg_pipeline_desc
 @[typedef]
 pub struct C.sg_features {
 pub:
-	origin_top_left    bool
-	compute            bool
-	draw_base_vertex   bool
-	draw_base_instance bool
+	origin_top_left                            bool
+	image_clamp_to_border                      bool
+	mrt_independent_blend_state                bool
+	mrt_independent_write_mask                 bool
+	compute                                    bool
+	msaa_texture_bindings                      bool
+	separate_buffer_types                      bool
+	draw_base_vertex                           bool
+	draw_base_instance                         bool
+	dual_source_blending                       bool
+	vertexformat_int10_n2                      bool
+	copy_buffer_to_image_relaxed_buffer_type   bool
+	copy_buffer_to_image_relaxed_bytes_per_row bool
+	copy_image_to_image_relaxed_pixel_format   bool
+	gl_texture_views                           bool
 }
 
 // Features are the capabilities of the active backend.
 pub type Features = C.sg_features
+
+@[typedef]
+pub struct C.sg_limits {
+pub:
+	max_image_size_2d                      int
+	max_image_size_cube                    int
+	max_image_size_3d                      int
+	max_image_size_array                   int
+	max_image_array_layers                 int
+	max_vertex_attrs                       int
+	max_color_attachments                  int
+	max_texture_bindings_per_stage         int
+	max_storage_buffer_bindings_per_stage  int
+	max_storage_image_bindings_per_stage   int
+	gl_max_vertex_uniform_components       int
+	gl_max_combined_texture_image_units    int
+	d3d11_max_unordered_access_views       int
+	vk_min_uniform_buffer_offset_alignment int
+}
+
+// Limits are the resource limits of the active backend.
+pub type Limits = C.sg_limits
 
 @[typedef]
 pub struct C.sg_slot_info {

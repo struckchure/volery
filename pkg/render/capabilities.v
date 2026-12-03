@@ -1,0 +1,95 @@
+module render
+
+import volery.internal.sokol_gfx as sg
+import log
+
+// Capability is a device feature an effect can depend on. Bevy asks the
+// same of wgpu's `Features`, `Limits` and `DownlevelFlags` (for example
+// `DownlevelFlags::COMPUTE_SHADERS` for SSAO, `FRAGMENT_WRITABLE_STORAGE`
+// for order-independent transparency).
+@[flag]
+pub enum Capability {
+	// compute shaders and dispatch
+	compute
+	// storage buffers bound to the vertex or fragment stage
+	storage_buffers
+	// storage buffers written from a fragment shader
+	fragment_storage_write
+	// storage images written from a compute shader
+	storage_images
+	// multisampled textures bound for sampling
+	msaa_texture_bindings
+	// dual-source blending
+	dual_source_blending
+}
+
+// RenderCapabilities is what the device supports, read from sokol once the
+// device is set up (Bevy's `RenderAdapter` features and limits, reduced to
+// what Volery's effects check). On macOS GL 4.1 there is no compute or
+// storage, and a fragment stage samples at most 16 textures (D15).
+pub struct RenderCapabilities {
+pub:
+	backend  sg.Backend
+	features Capability
+	// max_fragment_images is how many textures one shader stage may sample
+	// (sokol's `max_texture_bindings_per_stage`, at most 32).
+	max_fragment_images int
+	// max_storage_buffers is how many storage buffers one stage may bind.
+	max_storage_buffers int
+	// max_color_attachments is how many colour targets a pass may have.
+	max_color_attachments int
+}
+
+// RenderCapabilities.from maps sokol's features and limits.
+pub fn RenderCapabilities.from(backend sg.Backend, f sg.Features, l sg.Limits) RenderCapabilities {
+	mut c := Capability.zero()
+	if f.compute {
+		// sokol's `compute` covers compute shaders, storage buffers in every
+		// stage (written from fragment shaders too) and storage images.
+		c.set(.compute | .storage_buffers | .fragment_storage_write | .storage_images)
+	}
+	if f.msaa_texture_bindings {
+		c.set(.msaa_texture_bindings)
+	}
+	if f.dual_source_blending {
+		c.set(.dual_source_blending)
+	}
+	return RenderCapabilities{
+		backend:               backend
+		features:              c
+		max_fragment_images:   l.max_texture_bindings_per_stage
+		max_storage_buffers:   l.max_storage_buffer_bindings_per_stage
+		max_color_attachments: l.max_color_attachments
+	}
+}
+
+// has reports whether the device has every capability in `needs`.
+pub fn (c &RenderCapabilities) has(needs Capability) bool {
+	return c.features.all(needs)
+}
+
+// missing lists the capabilities in `needs` the device lacks.
+pub fn (c &RenderCapabilities) missing(needs Capability) []string {
+	mut out := []string{}
+	$for v in Capability.values {
+		if needs.has(v.value) && !c.features.has(v.value) {
+			out << v.name
+		}
+	}
+	return out
+}
+
+// supports reports whether the device can run `effect`, which needs every
+// capability in `needs`. The first time an effect is refused it is logged
+// once, naming what is missing; the effect is then off for this device, as
+// Bevy switches such effects off on WebGL2 (D15).
+pub fn (mut ctx RenderContext) supports(effect string, needs Capability) bool {
+	if ctx.capabilities.has(needs) {
+		return true
+	}
+	if effect !in ctx.refused_effects {
+		ctx.refused_effects[effect] = true
+		log.warn('${effect} is off: the ${ctx.capabilities.backend} device lacks ${ctx.capabilities.missing(needs).join(', ')}')
+	}
+	return false
+}

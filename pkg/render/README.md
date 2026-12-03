@@ -24,6 +24,7 @@ w.spawn(render.Screenshot{path: 'shot.png'}) // next frame saved as PNG
 | `view_hooks.v` | Outside-pass preparation, ordered background/scene/overlay draws and resolved-color batch postprocessing before/after tonemapping |
 | `lifecycle.v` | Pre-device cleanup, neutral window-surface teardown callbacks, resource release and reopen |
 | `tonemapping.v` | `Tonemapping` (all of Bevy's methods), `DebandDither`, `ColorGrading`, the embedded 3D LUTs (`assets/luts`, decoded once by `tools/luts.vsh`), the tonemapping pass, defs for tonemapping in mesh shaders |
+| `capabilities.v` | `RenderCapabilities` from sokol's features and limits (compute, storage, fragment storage writes, images per stage); `RenderContext.supports(effect, needs)` turns an effect off once, with one log line, on a device that lacks what it needs (D15) |
 | `screenshot.v` | `Screenshot`: the composited window drawn into an RGBA8 texture, read back after commit, saved as PNG |
 | `resource.v` | `GpuBuffer` (immutable or transient), `TextureFormat`, `Texture` with sampling, attachment and resolve views, `Sampler` |
 | `texture_cache.v`, `fallback.v`, `globals.v` | `TextureCache` (3-frame aging), `FallbackImage` and `FallbackImageZero` in every dimension, `GlobalsUniform` |

@@ -19,6 +19,7 @@ fn C.sg_draw(base_element int, num_elements int, num_instances int)
 fn C.sg_draw_ex(base_element int, num_elements int, num_instances int, base_vertex int, base_instance int)
 fn C.sg_query_backend() Backend
 fn C.sg_query_features() C.sg_features
+fn C.sg_query_limits() C.sg_limits
 fn C.sg_query_buffer_info(buf C.sg_buffer) C.sg_buffer_info
 fn C.sg_query_image_info(img C.sg_image) C.sg_image_info
 fn C.sg_mtl_device() voidptr
@@ -100,6 +101,12 @@ pub fn query_backend() Backend {
 @[inline]
 pub fn query_features() Features {
 	return C.sg_query_features()
+}
+
+// query_limits returns the active backend's resource limits.
+@[inline]
+pub fn query_limits() Limits {
+	return C.sg_query_limits()
 }
 
 // make_buffer creates a buffer; check it with `query_buffer_state`.

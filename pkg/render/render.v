@@ -14,6 +14,7 @@ import volery.pkg.extract
 import volery.internal.sokol_gfx as sg
 import volery.pkg.time as vtime
 import volery.pkg.window
+import log
 
 // render_app labels the render sub-app (Bevy's `RenderApp`).
 pub const render_app = app.app_label('RenderApp')
@@ -60,11 +61,15 @@ pub mut:
 	windows []ExtractedWindow
 	// clear_color is `ClearColor` sRGB-encoded (for swapchains),
 	// clear_linear the same in linear RGBA (for main textures).
-	clear_color   [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
-	clear_linear  [4]f32 = [f32(0.01), 0.01, 0.013, 1.0]!
-	device        RenderDevice
-	globals       GlobalsUniform
-	texture_cache TextureCache
+	clear_color  [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
+	clear_linear [4]f32 = [f32(0.01), 0.01, 0.013, 1.0]!
+	device       RenderDevice
+	// capabilities is what the device supports (set when it is ready).
+	capabilities RenderCapabilities
+	// refused_effects names the effects already logged as unsupported.
+	refused_effects map[string]bool
+	globals         GlobalsUniform
+	texture_cache   TextureCache
 	// fallback is Bevy's `FallbackImage` (opaque white), `fallback_zero`
 	// its transparent black variant; both exist once the device is ready.
 	fallback      ?FallbackImage
@@ -112,6 +117,8 @@ pub fn (mut c RenderContext) default_sampler() !Sampler {
 
 // on_device_ready creates the resources that need a device.
 fn (mut c RenderContext) on_device_ready() ! {
+	c.capabilities = RenderCapabilities.from(c.device.backend, sg.query_features(), sg.query_limits())
+	log.info('device ${c.device.backend}: ${c.capabilities.features}, ${c.capabilities.max_fragment_images} fragment images')
 	if d := dialect_for(c.device.backend) {
 		c.shaders = ShaderVariants{
 			table:   gen.table()
