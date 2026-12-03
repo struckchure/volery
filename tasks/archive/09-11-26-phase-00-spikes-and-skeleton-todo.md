@@ -1,6 +1,6 @@
 # Phase 0 tasks
 
-Plan: [tasks/09-11-26-phase-00-spikes-and-skeleton-plan.md](09-11-26-phase-00-spikes-and-skeleton-plan.md) · Spec: [docs/phases/phase-00-spikes-and-skeleton.md](../docs/phases/phase-00-spikes-and-skeleton.md)
+Plan: [tasks/archive/09-11-26-phase-00-spikes-and-skeleton-plan.md](09-11-26-phase-00-spikes-and-skeleton-plan.md) · Spec: [docs/phases/phase-00-spikes-and-skeleton.md](../../docs/phases/phase-00-spikes-and-skeleton.md)
 
 Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files, M = 3–5 files.
 

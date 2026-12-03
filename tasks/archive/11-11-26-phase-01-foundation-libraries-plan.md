@@ -1,7 +1,7 @@
 # Implementation Plan: Phase 1 — Foundation libraries
 
-> **Spec:** [docs/phases/phase-01-foundation-libraries.md](../docs/phases/phase-01-foundation-libraries.md) (approved 2026-11-11)
-> **Task details:** [tasks/11-11-26-phase-01-foundation-libraries-todo.md](11-11-26-phase-01-foundation-libraries-todo.md). Task ids match the spec (T1–T17); spec tasks too large for one session are split with letter suffixes (T2a, T2b, …). A spec task is ticked in the spec once all its parts are done.
+> **Spec:** [docs/phases/phase-01-foundation-libraries.md](../../docs/phases/phase-01-foundation-libraries.md) (approved 2026-11-11)
+> **Task details:** [tasks/archive/11-11-26-phase-01-foundation-libraries-todo.md](11-11-26-phase-01-foundation-libraries-todo.md). Task ids match the spec (T1–T17); spec tasks too large for one session are split with letter suffixes (T2a, T2b, …). A spec task is ticked in the spec once all its parts are done.
 
 ## Overview
 

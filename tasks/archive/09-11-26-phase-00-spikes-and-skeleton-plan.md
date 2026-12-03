@@ -1,7 +1,7 @@
 # Implementation Plan: Phase 0 — Spikes and project skeleton
 
-> **Spec:** [docs/phases/phase-00-spikes-and-skeleton.md](../docs/phases/phase-00-spikes-and-skeleton.md) (approved 2026-11-09)
-> **Task details:** [tasks/09-11-26-phase-00-spikes-and-skeleton-todo.md](09-11-26-phase-00-spikes-and-skeleton-todo.md). Task ids match the spec (T0–T16). Spec tasks that were too large are split with letter suffixes (T3a, T3b, …).
+> **Spec:** [docs/phases/phase-00-spikes-and-skeleton.md](../../docs/phases/phase-00-spikes-and-skeleton.md) (approved 2026-11-09)
+> **Task details:** [tasks/archive/09-11-26-phase-00-spikes-and-skeleton-todo.md](09-11-26-phase-00-spikes-and-skeleton-todo.md). Task ids match the spec (T0–T16). Spec tasks that were too large are split with letter suffixes (T3a, T3b, …).
 > Plan files are named `dd-mm-yy-<title>-plan.md` / `-todo.md`, so each phase's plan stays alongside the others; nothing is archived or overwritten.
 
 ## Overview

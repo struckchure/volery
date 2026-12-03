@@ -1,6 +1,6 @@
 # I3 StandardMaterial renderer adapter — first thin slice
 
-Integration: [main plan](14-11-26-phase-06-07-main-integration-plan.md).
+Integration: [main plan](../14-11-26-phase-06-07-main-integration-plan.md).
 
 ## First-slice implementation and focused acceptance
 
@@ -25,8 +25,8 @@ Integration: [main plan](14-11-26-phase-06-07-main-integration-plan.md).
   canonical material views20..31 and samplers6..11. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): done (i4-material-textures todo; SimpleTexture glTF).
 - [x] View-dependent alpha-to-coverage cutoff and single-sample fallback. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): `standard_material.v` single-sample fallback; `a2c` case in examples/3d/material_features.v.
 - [x] Material culling and depth-bias pipeline overrides. Audited 2026-12-01 (tasks/01-12-26-phase-06-07-close-out-todo.md): `pkg/pbr/material_raster.v`.
-- [ ] Resolve macOS GL default-vsync swap wait (also blocks the unchanged
-  Phase 5 clear-color baseline); immediate-presentation probe passes.
+- [x] Resolve macOS GL default-vsync swap wait (also blocks the unchanged
+  Phase 5 clear-color baseline); immediate-presentation probe passes. Resolved 2026-12-01 (C6 in tasks/01-12-26-phase-06-07-close-out-todo.md): no longer reproduces; default-vsync GL 4.1 runs finish normally.
 
 Unsupported inputs fail preparation explicitly rather than silently pretending
 to render physical PBR. Opaque, mask, blend, premultiplied, add and multiply are
@@ -43,6 +43,6 @@ Metal passed all three native configurations (MSAA off, MSAA4, HDR+MSAA4).
 GLSL 4.1 passed the same configurations only with explicitly requested immediate
 presentation; default-vsync GL stalls at first swap. The probe asserts actual
 phase entity counts and checks PNG patches against a CPU color/alpha reference.
-See [acceptance details](../examples/3d/standard_material-acceptance.md).
+See [acceptance details](../../examples/3d/standard_material-acceptance.md).
 No full physical-PBR, D3D11, full-manifest or repository-wide acceptance claim
 is made. No commit was made.

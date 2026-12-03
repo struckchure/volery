@@ -1,6 +1,6 @@
 # Implementation Plan: Phase 5 — Window, input, render core
 
-> **Spec:** [docs/phases/phase-05-window-input-render-core.md](../docs/phases/phase-05-window-input-render-core.md) (approved 2026-11-13)
+> **Spec:** [docs/phases/phase-05-window-input-render-core.md](../../docs/phases/phase-05-window-input-render-core.md) (approved 2026-11-13)
 > **Task details:** [13-11-26-phase-05-window-input-render-core-todo.md](13-11-26-phase-05-window-input-render-core-todo.md). Task ids match the spec (T1–T17).
 
 ## Approach

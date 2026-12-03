@@ -334,7 +334,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Scope**
 - Asset processor: `.meta` files, loader and saver settings, processed output, BCn/ASTC compression with mipmaps written as KTX2 + zstd (Bevy's compressor is a Rust crate, so we need C encoders), KTX2 / Basis / DDS loading, HTTP asset sources with cache.
-- Runtime shader compilation: embedded glslang + SPIRV-Cross (the stack sokol-shdc uses) for hot reload and user materials. Tint only if the WebGPU backend needs WGSL output at runtime. **Done early (2026-12-01):** variants compile on first use, equal to sokol-shdc's output, and sokol-shdc is out of the build ([tasks/15-11-26-runtime-shader-compilation-todo.md](tasks/15-11-26-runtime-shader-compilation-todo.md)); hot reload of `.glsl` files is left.
+- Runtime shader compilation: embedded glslang + SPIRV-Cross (the stack sokol-shdc uses) for hot reload and user materials. Tint only if the WebGPU backend needs WGSL output at runtime. **Done early (2026-12-01):** variants compile on first use, equal to sokol-shdc's output, and sokol-shdc is out of the build ([tasks/archive/15-11-26-runtime-shader-compilation-todo.md](tasks/archive/15-11-26-runtime-shader-compilation-todo.md)); hot reload of `.glsl` files is left.
 - `remote` (BRP): JSON-RPC over HTTP, wire-compatible with Bevy 0.20: 23 namespaced `world.*` methods plus `rpc.discover`, `registry.schema` and `schedule.*`; vectors serialise as arrays, floats widen to f64; a separate render-world port (15703). Can be pulled forward to right after Phase 4.
 - `dev_tools`: FPS overlay, diagnostics overlay with presets, `RenderDebugOverlay` (F1/F2), `schedule_data`, render diagnostics.
 - `log`: Chrome trace and Tracy output.

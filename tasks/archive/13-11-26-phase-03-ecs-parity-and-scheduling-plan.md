@@ -1,6 +1,6 @@
 # Implementation Plan: Phase 3 — ECS parity and scheduling
 
-> **Spec:** [docs/phases/phase-03-ecs-parity-and-scheduling.md](../docs/phases/phase-03-ecs-parity-and-scheduling.md) (approved 2026-11-13)
+> **Spec:** [docs/phases/phase-03-ecs-parity-and-scheduling.md](../../docs/phases/phase-03-ecs-parity-and-scheduling.md) (approved 2026-11-13)
 > **Task details:** [13-11-26-phase-03-ecs-parity-and-scheduling-todo.md](13-11-26-phase-03-ecs-parity-and-scheduling-todo.md). Task ids match the spec (T1–T14).
 
 ## Approach

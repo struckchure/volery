@@ -1,7 +1,7 @@
 #!/usr/bin/env -S v run
 
 // shaders.vsh sets up the shader variant tables. Variants are compiled at
-// run time (tasks/15-11-26-runtime-shader-compilation-plan.md, S5–S6):
+// run time (tasks/archive/15-11-26-runtime-shader-compilation-plan.md, S5–S6):
 // the first time a program asks for a variant, `volery.pkg.shader.compile`
 // composes and compiles it, and keeps it in the table's cache/ for later
 // runs. This writes the tables:

@@ -1,6 +1,6 @@
 # Implementation Plan: Phase 4 — Reflection, assets, scenes, settings
 
-> **Spec:** [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases/phase-04-reflection-assets-scenes-settings.md) (approved 2026-11-13)
+> **Spec:** [docs/phases/phase-04-reflection-assets-scenes-settings.md](../../docs/phases/phase-04-reflection-assets-scenes-settings.md) (approved 2026-11-13)
 > **Task details:** [13-11-26-phase-04-reflection-assets-scenes-settings-todo.md](13-11-26-phase-04-reflection-assets-scenes-settings-todo.md). Task ids match the spec (T1–T16).
 
 ## Approach

@@ -3,7 +3,7 @@ module shader
 import os
 import sync
 
-// Run-time shader compilation (tasks/15-11-26-runtime-shader-compilation-plan.md,
+// Run-time shader compilation (tasks/archive/15-11-26-runtime-shader-compilation-plan.md,
 // S5): a table made with `VariantTable.from_sources` composes a variant
 // from the shader sources the first time it is asked for, compiles it with
 // the given compiler (`volery.pkg.shader.compile`, which this module cannot

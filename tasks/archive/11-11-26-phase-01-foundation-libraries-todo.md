@@ -1,6 +1,6 @@
 # Phase 1 tasks
 
-Plan: [tasks/11-11-26-phase-01-foundation-libraries-plan.md](11-11-26-phase-01-foundation-libraries-plan.md) · Spec: [docs/phases/phase-01-foundation-libraries.md](../docs/phases/phase-01-foundation-libraries.md)
+Plan: [tasks/archive/11-11-26-phase-01-foundation-libraries-plan.md](11-11-26-phase-01-foundation-libraries-plan.md) · Spec: [docs/phases/phase-01-foundation-libraries.md](../../docs/phases/phase-01-foundation-libraries.md)
 
 Every task also meets the Definition of done in the plan. Sizes: S = 1–2 files, M = 3–5 files. Upstream paths: glam = `~/.cargo/registry/src/*/glam-0.33.12`, Bevy = `.ref/bevy/crates`.
 

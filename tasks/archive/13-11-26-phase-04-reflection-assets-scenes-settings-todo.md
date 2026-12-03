@@ -1,6 +1,6 @@
 # Todo: Phase 4 — Reflection, assets, scenes, settings
 
-Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../docs/phases/phase-04-reflection-assets-scenes-settings.md) · Plan: [13-11-26-phase-04-reflection-assets-scenes-settings-plan.md](13-11-26-phase-04-reflection-assets-scenes-settings-plan.md)
+Spec: [docs/phases/phase-04-reflection-assets-scenes-settings.md](../../docs/phases/phase-04-reflection-assets-scenes-settings.md) · Plan: [13-11-26-phase-04-reflection-assets-scenes-settings-plan.md](13-11-26-phase-04-reflection-assets-scenes-settings-plan.md)
 
 - [x] **T1 — inventory** (folded into each task; remaining tests listed in `benchmark.md`).
 - [x] **T2 — V spikes** (folded into the tasks; findings in `spikes/v_capabilities`).

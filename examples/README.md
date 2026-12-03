@@ -35,7 +35,7 @@ VP=$(v run tools/bootstrap_v.vsh)
 VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
 ```
 
-Their shaders are compiled the first time they are used and cached in `shaders/gen/cache/` ([the run-time shader plan](../tasks/15-11-26-runtime-shader-compilation-plan.md)), so the first run of a render example takes a little longer.
+Their shaders are compiled the first time they are used and cached in `shaders/gen/cache/` ([the run-time shader plan](../tasks/archive/15-11-26-runtime-shader-compilation-plan.md)), so the first run of a render example takes a little longer.
 
 They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md](EXAMPLES.md) has each example's build memory and how it is tested.
 

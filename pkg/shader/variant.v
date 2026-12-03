@@ -232,7 +232,7 @@ fn variant_key_from_canonical_defs(module string, canonical string) u64 {
 // of variants compiled ahead of time (`VariantTable.on_disk`, read the
 // first time a variant is asked for), or shader sources compiled at run
 // time (`VariantTable.from_sources`, what `tools/shaders.vsh` generates;
-// tasks/15-11-26-runtime-shader-compilation-plan.md, S5).
+// tasks/archive/15-11-26-runtime-shader-compilation-plan.md, S5).
 pub struct VariantTable {
 mut:
 	index    map[string]int
