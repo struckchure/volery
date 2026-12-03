@@ -83,7 +83,7 @@ fn (mut s Setup) run() ! {
 	})
 }
 
-struct EmitterItem {
+struct MovingEmitterItem {
 mut:
 	tf      &transform.Transform
 	emitter &Emitter
@@ -91,7 +91,7 @@ mut:
 
 struct UpdatePositions {
 mut:
-	emitters ecs.Query[EmitterItem]
+	emitters ecs.Query[MovingEmitterItem]
 	keys     ecs.Res[input.ButtonInput[input.KeyCode]]
 }
 

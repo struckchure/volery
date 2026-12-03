@@ -201,7 +201,8 @@ fn (mut s ButtonStyles) run() ! {
 			normal_button, color.Color(basic.black)
 		}
 		if b.bg.get().color != bg {
-			b.bg.get_mut().color = bg
+			mut bgc := b.bg.get_mut()
+			bgc.color = bg
 			mut bc := b.border.get_mut()
 			unsafe {
 				*bc = ui.border_color_all(border)

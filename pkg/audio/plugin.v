@@ -227,7 +227,7 @@ fn (mut s PlayQueuedAudio) start(mut w ecs.World, mut m Mixer, e ecs.Entity, src
 	mut spatial := SpatialAudioSink{}
 	if settings.spatial {
 		scale := s.spatial_scale(w, settings)
-		left, right := s.ear_positions(w)
+		left, right := s.ear_positions(mut w)
 		mut emitter := vmath.vec3_zero
 		if gt := w.get[transform.GlobalTransform](e) {
 			emitter = gt.translation()
@@ -282,18 +282,20 @@ fn (s &PlayQueuedAudio) spatial_scale(w &ecs.World, settings &PlaybackSettings) 
 
 // ear_positions returns the first `SpatialListener`'s ears in world space,
 // or the default listener's offsets without one (Bevy's `EarPositions`).
-fn (mut s PlayQueuedAudio) ear_positions(w &ecs.World) (vmath.Vec3, vmath.Vec3) {
-	lid := w.component_id[SpatialListener]() or {
-		d := SpatialListener{}
-		return d.left_ear_offset, d.right_ear_offset
-	}
+fn (mut s PlayQueuedAudio) ear_positions(mut w ecs.World) (vmath.Vec3, vmath.Vec3) {
+	// `register_component` (idempotent) and `get_by_id` instead of
+	// `component_id[SpatialListener]` and `get[SpatialListener]`: V's unused-code
+	// pass drops those instantiations in apps that never name `SpatialListener`
+	// themselves (examples/audio/pitch.v failed to link).
+	lid := w.register_component[SpatialListener]()
 	ls := w.entities_with_id(lid)
 	if ls.len > 1 && !s.warned_spatial {
 		log.warn('multiple SpatialListeners found; using ${ls[0]}')
 		s.warned_spatial = true
 	}
 	for le in ls {
-		l := w.get[SpatialListener](le) or { continue }
+		lp := w.get_by_id(le, lid) or { continue }
+		l := unsafe { &SpatialListener(lp) }
 		gt := w.get[transform.GlobalTransform](le) or { continue }
 		return gt.transform_point(l.left_ear_offset), gt.transform_point(l.right_ear_offset)
 	}

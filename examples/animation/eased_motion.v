@@ -78,11 +78,11 @@ fn create_animation(mut graphs asset.Assets[animation.AnimationGraph], mut clips
 	start := math.vec3(-6, 2, 0)
 	end := math.vec3(6, 2, 0)
 	eased := curve.easing_curve(start, end, curve.ease(.cubic_in_out))
-	stretched := curve.reparametrize_linear(eased, curve.interval(0, 3)!)!
-	translation_curve := curve.ping_pong(stretched)!
+	stretched := curve.reparametrize_linear[math.Vec3](eased, curve.interval(0, 3)!)!
+	translation_curve := curve.ping_pong[math.Vec3](stretched)!
 	turn := curve.easing_curve(math.quat_identity, math.quat_from_rotation_y(f32(stdmath.pi / 2)),
 		curve.ease(.elastic_in_out))
-	rotation_curve := curve.reparametrize_linear(turn, curve.interval(0, 4)!)!
+	rotation_curve := curve.reparametrize_linear[math.Quat](turn, curve.interval(0, 4)!)!
 	clip.add_curve_to_target(target_id, animation.animatable_curve_from[math.Vec3](animation.animated_field[transform.Transform, math.Vec3]('translation'),
 		translation_curve))
 	clip.add_curve_to_target(target_id, animation.animatable_curve_from[math.Quat](animation.animated_field[transform.Transform, math.Quat]('rotation'),

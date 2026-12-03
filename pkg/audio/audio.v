@@ -434,10 +434,13 @@ fn (mut c SinkControls) retire(r Retired) {
 // despawned (Bevy stops it in the sink's `Drop`). The stop is never lost:
 // see `Mixer.stop`.
 fn (c &SinkControls) stop_voice(mut dw ecs.DeferredWorld) {
-	if !c.voice.is_valid() || !dw.contains_resource[AudioOutput]() {
+	if !c.voice.is_valid() {
 		return
 	}
-	mut m := dw.resource[AudioOutput]().mixer
+	// `World.get_resource`, not `DeferredWorld.resource`: V's unused-code pass
+	// drops the latter's instantiation in some apps (examples/audio/pitch.v).
+	out := dw.world().get_resource[AudioOutput]() or { return }
+	mut m := out.mixer
 	m.stop(c.voice)
 }
 

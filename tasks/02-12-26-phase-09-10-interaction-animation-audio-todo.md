@@ -121,7 +121,7 @@ Audio (interleaved with Phase 9):
 - [x] **T10j — spatial audio**: `SpatialListener`, `SpatialAudioSink`,
   `DefaultSpatialScale`, two-ear inverse-square gains; `audio/spatial_audio_3d`;
   offline statistics tests. (spec T3)
-  Done 2026-12-02 (agent, reviewed): `SpatialListener`, `SpatialAudioSink`, `SpatialScale`/`DefaultSpatialScale`, rodio 0.22.2's exact ear formula; `audio/spatial_audio_3d` without the 3D scene (`v -check`). `spatial_test` 7. Open: stereo spatial downmix averages (rodio sums), awaiting the user (D21).
+  Done 2026-12-02 (agent, reviewed): `SpatialListener`, `SpatialAudioSink`, `SpatialScale`/`DefaultSpatialScale`, rodio 0.22.2's exact ear formula; `audio/spatial_audio_3d` without the 3D scene (`v -check`). `spatial_test` 7. Downmix settled 2026-12-02: a stereo clip is summed to mono, as rodio does (user decision, `bac0310`).
 - [x] **T10k — WAV** via dr_wav behind `-d volery_wav`. FLAC, MP3 and streaming
   deferred. (spec T2)
 
