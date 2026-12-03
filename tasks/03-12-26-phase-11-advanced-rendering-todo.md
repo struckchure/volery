@@ -7,12 +7,20 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T1 — foundations
 
-- [ ] **T11a — split the standard shader.** `pbr::render::pbr_types` (`PbrInput`,
+- [x] **T11a — split the standard shader.** `pbr::render::pbr_types` (`PbrInput`,
   flag bits), `pbr_fragment` (`pbr_input_from_standard_material`), `pbr_functions`
   (`alpha_discard`, `apply_pbr_lighting`, `main_pass_post_lighting_processing`);
   `standard_material.glsl` main calls them as Bevy's `pbr.wesl`. Check: Phase 7 3D
   references and both white furnaces unchanged on Metal; `glsl410` build of the
   program still 16 images.
+  Done 2026-12-03: `shaders/pbr/render/pbr_types.glsl`, `pbr_fragment.glsl`,
+  `pbr_functions.glsl`; `standard_material.glsl` is Bevy's ten-line `main`. Metal,
+  before against after: `3d_scene`, `3d_shapes`, `lighting`, `split_screen`,
+  `morph_targets`, `mesh_picking`, `gltf_materials` 0 pixels differ (tolerance 0);
+  `material_features`, `physical_material`, `shadow_biases`, `skybox`,
+  `environment_layers`, `standard_material` and the `testbed/3d` furnaces pass
+  their own checks. `pkg/pbr` `standard_material_render_test.v` (every dialect,
+  16 fragment images) and `skin_morph_test.v` pass.
 - [ ] **T11b — backend capabilities.** `render.RenderCapabilities` from
   `sg_query_features` / `sg_query_limits` (compute, storage buffers, fragment
   storage write, max fragment images); a helper effect plugins call to switch off

@@ -1,0 +1,112 @@
+// Port of the forward part of bevy_pbr/src/render/pbr_functions.wesl
+// (Bevy 0.20.1): `alpha_discard`, `apply_pbr_lighting` and
+// `main_pass_post_lighting_processing`, in Bevy's order:
+//
+//     PbrInput pbr_input = pbr_input_from_standard_material(gl_FrontFacing);
+//     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
+//     vec4 color = apply_pbr_lighting(pbr_input); // unless unlit
+//     color = main_pass_post_lighting_processing(pbr_input, color);
+//
+// Lighting is Volery's physical path: CPU-clustered lights from the view's
+// light texture, the shadow array, the environment array and lightmaps.
+// Tonemapping is the camera's post pass (scene-linear 3D views), so the
+// post-lighting step applies fog, the HDR clamp and alpha premultiplication.
+import pbr::render::pbr_types::{PbrInput, StandardMaterial};
+import render::view::View;
+import pbr::render::mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT;
+import pbr::render::physical_lighting_bindings::PhysicalLightingParams;
+import pbr::render::material_brdf::material_direct_brdf;
+import pbr::render::lighting_functions::{lighting_f_ab, lighting_pow5, lighting_cluster_texel, lighting_mask_contains};
+import pbr::render::shadow_sampling::shadow_visibility;
+import pbr::render::environment::{environment_lighting_full, environment_apply_fog};
+
+// alpha_discard applies the material's alpha mode to `output_color`:
+// opaque and mask write alpha 1, mask discards below the cutoff,
+// multisampled alpha-to-coverage turns alpha into coverage.
+vec4 alpha_discard(StandardMaterial material, vec4 output_color) {
+    vec4 color = output_color;
+    uint mode = material.flags&STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
+    bool a2c_multisample = (material.flags&STANDARD_MATERIAL_FLAGS_A2C_MULTISAMPLE_BIT)!=0u;
+    bool a2c = mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ALPHA_TO_COVERAGE;
+    bool mask = mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_MASK || (a2c && !a2c_multisample);
+    if (mask && color.a<material.alpha_cutoff) discard;
+    if (mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE || mask) color.a = 1.0;
+    if (a2c && a2c_multisample)
+        color.a = clamp((color.a-material.alpha_cutoff)/max(fwidth(color.a),0.0001)+0.5,0.0,1.0);
+    return color;
+}
+
+// apply_pbr_lighting returns the exposed scene radiance of a lit material:
+// ambient, lightmap, clustered lights with shadows, environment, emission.
+vec4 apply_pbr_lighting(PbrInput in_) {
+    vec4 color = in_.material.base_color;
+    vec3 n = in_.N, v = in_.V;
+    vec3 position = in_.world_position.xyz;
+    float pr = in_.material.perceptual_roughness;
+    float metallic = in_.material.metallic;
+    float anisotropy = in_.anisotropy_strength;
+    float coat_strength = in_.material.clearcoat;
+    float coat_pr = in_.material.clearcoat_perceptual_roughness;
+    vec3 coat_n = in_.clearcoat_N;
+    vec3 diffuse = color.rgb*(1.0-metallic);
+    vec3 dielectric_f0 = in_.dielectric_f0;
+    vec3 f0 = mix(dielectric_f0,color.rgb,metallic);
+    float nv = max(dot(n,v),0.0001);
+    vec2 da = lighting_f_ab(1.0,nv), sa = lighting_f_ab(pr,nv);
+    float ao = in_.diffuse_occlusion.x;
+    vec3 radiance = ((diffuse*da.x+da.y)+(f0*sa.x+sa.y)*clamp(dot(f0,vec3(16.5)),0.0,1.0))*physical_lighting.ambient_count.rgb*ao;
+    bool lightmapped = (in_.material.flags&STANDARD_MATERIAL_FLAGS_LIGHTMAP_BIT)!=0u;
+    if (lightmapped) {
+        if (physical_lighting.reserved.x<0.5) radiance = vec3(0.0);
+        radiance += in_.lightmap_light*diffuse;
+    }
+    float view_depth = -(view.view_from_world*vec4(position,1.0)).z;
+    int count = clamp(int(physical_lighting.ambient_count.w),0,256);
+    for (int i=0;i<count;i++) {
+        vec4 p = texelFetch(sampler2D(physical_light_texture,physical_light_sampler),ivec2(i*4,0),0);
+        if (p.w>0.5 && physical_lighting.grid.w>0.5) {
+            ivec2 coord = lighting_cluster_texel(i,count,position,view.clip_from_world,view.view_from_world,physical_lighting.grid,physical_lighting.depth);
+            if (coord.x<0 || coord.y<1 || coord.y>=textureSize(sampler2D(physical_light_texture,physical_light_sampler),0).y) continue;
+            if (!lighting_mask_contains(texelFetch(sampler2D(physical_light_texture,physical_light_sampler),coord,0),i,count)) continue;
+        }
+        vec4 d = texelFetch(sampler2D(physical_light_texture,physical_light_sampler),ivec2(i*4+1,0),0);
+        vec4 r = texelFetch(sampler2D(physical_light_texture,physical_light_sampler),ivec2(i*4+2,0),0);
+        vec4 s = texelFetch(sampler2D(physical_light_texture,physical_light_sampler),ivec2(i*4+3,0),0);
+        vec3 delta = p.xyz-position, l = d.xyz;
+        float attenuation = 1.0;
+        if (p.w>0.5) {
+            float dist2 = max(dot(delta,delta),0.0001);
+            l = delta*inversesqrt(dist2);
+            float falloff = max(1.0-pow(dist2*d.w,2.0),0.0);
+            attenuation = falloff*falloff/dist2;
+            if (p.w>1.5) attenuation *= pow(clamp(dot(-l,d.xyz)*r.w+s.x,0.0,1.0),2.0);
+        }
+        float visibility = 1.0;
+        if ((in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u)
+            visibility = shadow_visibility(i,int(p.w),p.xyz,d.xyz,position,in_.world_normal,view_depth);
+        radiance += material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
+            in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*attenuation*visibility;
+    }
+    radiance += environment_lighting_full(n,v,color.rgb,metallic,pr,dielectric_f0,in_.anisotropy_B,
+        anisotropy,coat_n,coat_strength,coat_pr,ao,lightmapped);
+    vec3 emission = in_.material.emissive.rgb;
+    if (coat_strength>0.0) emission *= 1.0-coat_strength*(0.04+0.96*lighting_pow5(1.0-max(dot(coat_n,v),0.0)));
+    emission *= color.a;
+    color.rgb = radiance*view.exposure+emission*mix(1.0,view.exposure,clamp(in_.material.emissive.a,0.0,1.0));
+    return color;
+}
+
+// main_pass_post_lighting_processing applies distance fog, clamps to the
+// half-float range and premultiplies alpha for the additive and multiply
+// blend modes (additive also writes alpha 0).
+vec4 main_pass_post_lighting_processing(PbrInput pbr_input, vec4 input_color) {
+    vec4 color = input_color;
+    if ((pbr_input.material.flags&STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT)!=0u)
+        color.rgb = environment_apply_fog(color.rgb,length(view.world_position-pbr_input.world_position.xyz),view.exposure);
+    color.rgb = clamp(color.rgb,vec3(0.0),vec3(65504.0));
+    uint mode = pbr_input.material.flags&STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
+    if (mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD || mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_MULTIPLY)
+        color.rgb *= color.a;
+    if (mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD) color.a = 0.0;
+    return color;
+}

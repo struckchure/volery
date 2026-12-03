@@ -91,3 +91,11 @@ image dependencies until the material is removed.
 This conversion performs no GPU upload, mipmap/tangent generation, scene
 instantiation or rendering. Scene integration and renderer adapters are separate
 work; no rendering acceptance is claimed here.
+
+## Forward shader structure
+
+`shaders/pbr/render/standard_material.glsl` follows Bevy's `pbr.wesl`:
+`pbr_input_from_standard_material` (`pbr_fragment`) samples the material into
+a `PbrInput` (`pbr_types`), then `alpha_discard`, `apply_pbr_lighting` and
+`main_pass_post_lighting_processing` (`pbr_functions`). Materials that extend
+StandardMaterial call the same functions.
