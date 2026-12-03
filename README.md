@@ -25,7 +25,7 @@ eval "$(vvm shellenv)"   # in your shell profile: `v` is then the project V insi
 vvm install              # build the pinned, patched V (~/.vvm/projects/volery-<hash>)
 ```
 
-In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm needs Git and a C compiler. Every V command in this README then uses the patched compiler, and `vvm which` prints its path.
+In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm needs Git and a C compiler. What `.v-version` may declare is in vvm's [`.v-version` reference](https://github.com/struckchure/vvm/blob/main/docs/v-version.md). Every V command in this README then uses the patched compiler, and `vvm which` prints its path.
 
 On macOS, set this in your shell profile:
 
