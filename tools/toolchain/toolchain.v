@@ -16,9 +16,9 @@ fn cancel_signal(signal os.Signal) {
 	C.volery_toolchain_cancel_set(int(signal))
 }
 
-const approved_base = '8f7ab54152dca5646c4cea73aab14c1272e90712'
+const approved_base = '49692e6f06996d96628682c156ac9aa5748f382b'
 const approved_patch = 'ee4cd75a8d02fcbdbd1e2fca142b082c9d7bcc91a1565aeccd0e20f06242cf62'
-const patch_path = 'tools/compiler-patches/8f7ab541-generic-fixes.patch'
+const patch_path = 'tools/compiler-patches/49692e6f-generic-fixes.patch'
 const gc_path = 'thirdparty/tcc/lib/libgc.a'
 const windows_gc_object = 'thirdparty/libgc/gc.o'
 const windows_atomic_object = 'thirdparty/libatomic_ops/atomic_ops.o'

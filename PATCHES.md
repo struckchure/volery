@@ -1,12 +1,12 @@
 # Compiler patches
 
-Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/8f7ab541-generic-fixes.patch](tools/compiler-patches/8f7ab541-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
+Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/49692e6f-generic-fixes.patch](tools/compiler-patches/49692e6f-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
 
 **How it is applied.** `tools/check.vsh` (and `v run tools/bootstrap_v.vsh`) check out the pinned V commit in `.cache/toolchains/`, apply the patch with `git apply`, check the sha256 of every patched file against [.v-toolchain.json](.v-toolchain.json) and `tools/toolchain/toolchain.v`, and build `v_patched`. Nothing in your own V checkout changes ([docs/v-toolchain.md](docs/v-toolchain.md)).
 
 **Changing it.** Edit the four files in a copy of the patched tree, regenerate the patch with `diff -u --label a/<path> --label b/<path>` against a clean checkout of the base commit, check it with `git -C <clean checkout> apply --check`, then update the patch sha256 and the four source hashes in both files above.
 
-**Upstreaming.** Rebased onto V master `8f7ab54` on 2026-12-03 (`tasks/03-12-26-v-version-bump-plan.md`). Each fix was checked by building that commit with the fix left out: A, C and D are still needed there, B is not (see B). C and D were sent upstream as vlang/v#33209, merged into V's `dev` branch on 2026-12-02 but not yet into `master`; drop them when a pin includes it. A has no upstream fix. All are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A is described from its code comments and the Volery code that hits it.
+**Upstreaming.** The pin moved to V master `49692e6` on 2026-12-03 to match the local V; its six commits after `8f7ab54` change only V's `.github/` CI files, so the patch and the patched-source hashes are unchanged. Rebased onto V master `8f7ab54` on 2026-12-03 (`tasks/03-12-26-v-version-bump-plan.md`). Each fix was checked by building that commit with the fix left out: A, C and D are still needed there, B is not (see B). C and D were sent upstream as vlang/v#33209, merged into V's `dev` branch on 2026-12-02 but not yet into `master`; drop them when a pin includes it. A has no upstream fix. All are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A is described from its code comments and the Volery code that hits it.
 
 | Fix | File | Problem | Status |
 |---|---|---|---|
