@@ -113,18 +113,20 @@ fn view_textures(mut cache TextureCache, width int, height int, f ViewTargetForm
 // BlitPipelines holds the upscaling pipelines per output colour format.
 struct BlitPipelines {
 mut:
-	// shaders by output encoding: [0] writes linear, as Bevy does into
-	// images (sRGB formats encode on store); [1] encodes to sRGB for
-	// windows, whose sokol swapchains are not sRGB formats (Bevy's are).
-	shaders   [4]?sg.Shader
+	// shaders by mode: bit 0 encodes to sRGB (windows and screenshots,
+	// whose sokol formats are not sRGB; Bevy's are) where unset writes
+	// linear, as Bevy does into images (sRGB formats encode on store);
+	// bit 1 is the solid clear; bit 2 draws into a window's default
+	// framebuffer (`VOLERY_GL_WINDOW`: no GL y flip, D18).
+	shaders   [8]?sg.Shader
 	pipelines map[int]sg.Pipeline
 }
 
-fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState, encode_srgb bool, samples int, solid bool) !sg.Pipeline {
+fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth sg.PixelFormat, blend ?camera.BlendState, encode_srgb bool, samples int, solid bool, window bool) !sg.Pipeline {
 	blend_key := if bs := blend { int(bs) + 1 } else { 0 }
 	encode := if encode_srgb { 1 } else { 0 }
-	mode := encode + if solid { 2 } else { 0 }
-	key := (((int(color) * 1000 + int(depth)) * 8 + blend_key) * 4 + mode) * 16 + samples
+	mode := encode + (if solid { 2 } else { 0 }) + if window { 4 } else { 0 }
+	key := (((int(color) * 1000 + int(depth)) * 8 + blend_key) * 8 + mode) * 16 + samples
 	if p := b.pipelines[key] {
 		return p
 	}
@@ -133,10 +135,12 @@ fn (mut b BlitPipelines) get(mut ctx RenderContext, color sg.PixelFormat, depth 
 	if s := b.shaders[mode] {
 		shd = s
 	} else {
-		defs := if encode == 1 {
-			[shader.def_bool('OUTPUT_SRGB', true)]
-		} else {
-			[]shader.ShaderDefVal{}
+		mut defs := []shader.ShaderDefVal{}
+		if encode_srgb {
+			defs << shader.def_bool('OUTPUT_SRGB', true)
+		}
+		if window {
+			defs << shader.def_bool('VOLERY_GL_WINDOW', true)
 		}
 		module_name := if solid { 'core_pipeline::clear' } else { 'core_pipeline::blit' }
 		shd = shaders.make_shader(module_name, defs)!
@@ -272,8 +276,8 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 			}
 		}
 		vp := v.viewport
-		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], true)
-		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], true)
+		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
+		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
 		ctx.draw_view_hooks(&v)
 		sg.end_pass()
 	}
@@ -307,11 +311,12 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 // copy_scene_color runs inside the destination's already-open canonical pass.
 fn (mut ctx RenderContext) copy_scene_color(source Texture, target &ViewTextures, width int, height int) ! {
 	pipeline := ctx.blit.get(mut ctx, target.format.color.pixel_format(),
-		target.format.depth.pixel_format(), none, false, target.format.sample_count, false)!
+		target.format.depth.pixel_format(), none, false, target.format.sample_count, false,
+		false)!
 	sampler := ctx.default_sampler()!
 	sg.apply_pipeline(pipeline)
-	sg.apply_viewport(0, 0, width, height, true)
-	sg.apply_scissor_rect(0, 0, width, height, true)
+	sg.apply_viewport(0, 0, width, height, offscreen_top_left())
+	sg.apply_scissor_rect(0, 0, width, height, offscreen_top_left())
 	mut bindings := sg.Bindings{}
 	bindings.views[0] = source.view
 	bindings.samplers[0] = sampler.handle
@@ -334,7 +339,7 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 	}
 	pass.action.colors[0] = color_action(ctx.clear_color)
 	sg.begin_pass(&pass)
-	ctx.composite(targets, swap_color, .depth_stencil, true)!
+	ctx.composite(targets, swap_color, .depth_stencil, true, true)!
 	sg.end_pass()
 	mut shot := ?Texture(none)
 	if ctx.pending_screenshots.len > 0 {
@@ -349,29 +354,31 @@ fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
 }
 
 // composite blits every main texture into the current pass (Bevy's
-// `upscaling`).
-fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelFormat, depth sg.PixelFormat, encode_srgb bool) ! {
+// `upscaling`). `window` is set for the pass into a window's default
+// framebuffer, the one place GL keeps its bottom-left origin (D18).
+fn (mut ctx RenderContext) composite(targets []ViewTextures, color sg.PixelFormat, depth sg.PixelFormat, encode_srgb bool, window bool) ! {
 	if targets.len == 0 {
 		return
 	}
 	sampler := ctx.default_sampler()!
+	top_left := window || offscreen_top_left()
 	for t in targets {
 		if t.output.skip {
 			continue
 		}
 		pip := ctx.blit.get(mut ctx, color, depth, t.output.blend_state, encode_srgb, 1,
-			false)!
+			false, window)!
 		sg.apply_pipeline(pip)
 		// The source is a full-size attachment. Keep its UV mapping full-size,
 		// but write only this batch's viewport so an isolated split-screen
 		// camera cannot overwrite another camera with its cleared margins.
 		d := t.color.descriptor
-		sg.apply_viewport(0, 0, d.width, d.height, true)
+		sg.apply_viewport(0, 0, d.width, d.height, top_left)
 		vp := t.view.viewport
-		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], true)
+		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], top_left)
 		if clear := output_clear_color(t.output.clear_color, ctx.clear_linear) {
 			clear_pipeline := ctx.blit.get(mut ctx, color, depth, none, encode_srgb, 1,
-				true)!
+				true, window)!
 			sg.apply_pipeline(clear_pipeline)
 			sg.apply_bindings(&sg.Bindings{})
 			sg.apply_uniforms(0, &sg.Range{
@@ -466,7 +473,7 @@ fn (mut ctx RenderContext) draw_image_targets() ! {
 		pass.attachments.colors[0] = rt.attachment_view
 		pass.action.colors[0] = color_action([f32(0), 0, 0, 0]!)
 		sg.begin_pass(&pass)
-		ctx.composite(targets, d.format.pixel_format(), .none, false)!
+		ctx.composite(targets, d.format.pixel_format(), .none, false, false)!
 		sg.end_pass()
 	}
 }

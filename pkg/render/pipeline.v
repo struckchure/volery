@@ -346,11 +346,11 @@ pub fn (d &RenderPipelineDescriptor) to_sg(shader sg.Shader) !sg.PipelineDesc {
 	} else {
 		sg.CullMode.none
 	}
-	desc.face_winding = if d.primitive.front_face == .ccw {
-		sg.FaceWinding.ccw
-	} else {
-		sg.FaceWinding.cw
-	}
+	// GL vertex shaders flip clip-space y (D18), which mirrors every
+	// triangle's winding on screen, so GL swaps the front face (as wgpu's GL
+	// backend does).
+	ccw := (d.primitive.front_face == .ccw) != gl_y_flipped()
+	desc.face_winding = if ccw { sg.FaceWinding.ccw } else { sg.FaceWinding.cw }
 	if ds := d.depth_stencil {
 		desc.depth.pixel_format = ds.format.pixel_format()
 		desc.depth.compare = ds.depth_compare.sg()

@@ -102,14 +102,31 @@ pub fn (mut p TrackedRenderPass) end() {
 	sg.end_pass()
 }
 
-// set_viewport sets the viewport (origin top left, as wgpu).
+// set_viewport sets the viewport (origin top left, as wgpu). Tracked
+// passes draw into textures.
 pub fn (mut p TrackedRenderPass) set_viewport(x int, y int, width int, height int) {
-	sg.apply_viewport(x, y, width, height, true)
+	sg.apply_viewport(x, y, width, height, offscreen_top_left())
 }
 
 // set_scissor_rect sets the scissor rectangle (origin top left).
 pub fn (mut p TrackedRenderPass) set_scissor_rect(x int, y int, width int, height int) {
-	sg.apply_scissor_rect(x, y, width, height, true)
+	sg.apply_scissor_rect(x, y, width, height, offscreen_top_left())
+}
+
+// gl_y_flipped reports D18's GL convention (naga's, for Bevy on GL): GL
+// vertex shaders flip clip-space y, so GL stores render targets top row
+// first, like the other backends. Only the pass into the window's default
+// framebuffer is built without the flip (`VOLERY_GL_WINDOW`).
+fn gl_y_flipped() bool {
+	return sg.compiled_gl()
+}
+
+// offscreen_top_left is sokol's `origin_top_left` for a top-left rectangle
+// in a pass that draws into a texture. sokol would convert it to GL's
+// bottom-left origin, but with the flip the rectangle's rows are already
+// GL's. Passes into the window use `true`.
+fn offscreen_top_left() bool {
+	return !gl_y_flipped()
 }
 
 // set_render_pipeline applies a pipeline unless it is the current one.

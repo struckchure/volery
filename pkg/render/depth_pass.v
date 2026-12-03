@@ -71,8 +71,3 @@ pub fn (a &DepthArray) begin_layer(layer int) !TrackedRenderPass {
 	pass.set_scissor_rect(0, 0, a.texture.descriptor.width, a.texture.descriptor.height)
 	return pass
 }
-
-// depth_sampling_flip_y maps canonical clip XY to attachment sampling UV.
-pub fn depth_sampling_flip_y() bool {
-	return sg.query_backend() !in [.glcore, .gles3]
-}

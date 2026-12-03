@@ -97,6 +97,20 @@ pub fn query_backend() Backend {
 	return C.sg_query_backend()
 }
 
+// compiled_gl reports whether this build uses the GL backend (the same
+// compile-time choice as the includes in sokol_gfx.c.v). Unlike
+// `query_backend` it needs no `setup`, so code that only builds
+// descriptors (and its tests) can use it.
+pub fn compiled_gl() bool {
+	$if test || volery_sokol_dummy ? {
+		return false
+	} $else $if volery_gl ?|| linux {
+		return true
+	} $else {
+		return false
+	}
+}
+
 // query_features returns what the active backend supports.
 @[inline]
 pub fn query_features() Features {

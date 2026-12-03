@@ -6,7 +6,7 @@ layout(binding = 4) uniform ShadowParams {
     vec4 meta[32]; // far split, world depth bias, normal bias scale, filter
     vec4 extra[32]; // overlap
     vec4 layers[256]; // base, count, kind, reserved by physical snapshot index
-    vec4 options; // x attachment Y flip
+    vec4 options; // reserved
 } shadows;
 layout(binding = 1) uniform texture2DArray shadow_texture;
 layout(binding = 1) uniform samplerShadow shadow_sampler;
@@ -24,8 +24,8 @@ float shadow_layer(int layer, vec3 position, vec3 normal, float scale, vec3 towa
         vec4(position + normal * meta.z * scale + toward_light * meta.y, 1.0);
     if (clip.w <= 0.0) return 1.0;
     vec3 projected = clip.xyz / clip.w;
-    vec2 uv = projected.xy * 0.5 + 0.5;
-    if (shadows.options.x > 0.5) uv.y = 1.0 - uv.y;
+    // Clip y points up, texture rows down, on every backend (D18).
+    vec2 uv = projected.xy * vec2(0.5, -0.5) + 0.5;
     if (projected.z < 0.0 || projected.z > 1.0 ||
         any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
     if (meta.w < 0.5)

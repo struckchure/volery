@@ -1,9 +1,9 @@
-// GL readback (spec §3.9): attach the texture to a temporary framebuffer,
-// glReadPixels, and flip the rows to a top-left origin. Included after
-// volery_sokol.c, so sokol has already pulled in the GL headers. Restores
-// the framebuffer binding; the caller resets sokol's state cache.
-#include <stdlib.h>
-#include <string.h>
+// GL readback (spec §3.9): attach the texture to a temporary framebuffer
+// and glReadPixels. GL vertex shaders flip clip-space y (D18), so render
+// targets are stored top row first and rows come back top-left already.
+// Included after volery_sokol.c, so sokol has already pulled in the GL
+// headers. Restores the framebuffer binding; the caller resets sokol's
+// state cache.
 
 // On Windows sokol loads GL through its own loader, which declares neither
 // glReadPixels nor GL_PACK_ALIGNMENT. Both are GL 1.1, exported directly
@@ -32,18 +32,5 @@ bool volery_gl_read_image(uint32_t texture, uint32_t target, int width, int heig
     }
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev_fb);
     glDeleteFramebuffers(1, &fb);
-    if (ok) {
-        // GL rows start at the bottom; flip to top-left.
-        size_t row = (size_t)width * 4;
-        unsigned char* tmp = (unsigned char*)malloc(row);
-        for (int y = 0; y < height / 2; y++) {
-            unsigned char* a = out + (size_t)y * row;
-            unsigned char* b = out + (size_t)(height - 1 - y) * row;
-            memcpy(tmp, a, row);
-            memcpy(a, b, row);
-            memcpy(b, tmp, row);
-        }
-        free(tmp);
-    }
     return ok;
 }

@@ -19,9 +19,6 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 void main() {
     vec2 uv = fullscreen.uv;
-#if SOKOL_GLSL
-    uv.y = 1.0 - uv.y;
-#endif
     vec4 c = source(uv);
     @if(FXAA_ENCODE) {
         c.rgb = linear_to_srgb(c.rgb);

@@ -22,9 +22,6 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 void main() {
     vec2 uv = fullscreen.uv;
-#if SOKOL_GLSL
-    uv.y = 1.0 - uv.y;
-#endif
     vec4 c = source(uv);
     float mode = texel_mode_threshold.z;
     if (mode == 1.0) {

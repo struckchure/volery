@@ -112,7 +112,7 @@ pub fn compose(root &Shader, defs DefSet, r ModuleResolver) !Composed {
 		st.included[root_key] = true
 		deps, mut body := c.expand(root, root_key, text, mut st)!
 		if st.flags['VOLERY_VERTEX'] && !st.flags['VOLERY_GL_CLIP_CONTROL'] {
-			body = wrap_vertex_main(body)
+			body = wrap_vertex_main(body, !st.flags['VOLERY_GL_WINDOW'])
 		}
 		out.write_string(sec.header)
 		for name in st.constants {
@@ -134,18 +134,27 @@ pub fn compose(root &Shader, defs DefSet, r ModuleResolver) !Composed {
 	}
 }
 
-// gl_clip_remap is D18's depth remap for GL, whose clip space has z in
-// [-w, w] where Bevy (and Metal, D3D11) have [0, w]. sokol-shdc applies no
-// clip-space fixup itself (checked in T10), so every vertex shader gets it
-// once, for the GL dialects only (`SOKOL_GLSL` is set by sokol-shdc).
+// gl_clip_remap is D18's clip-space fixup for GL, what naga's GLSL writer
+// does for Bevy on GL (`ADJUST_COORDINATE_SPACE`): GL clip space has z in
+// [-w, w] where Bevy (and Metal, D3D11) have [0, w], and y is negated, so
+// GL stores render targets top row first, like the other backends. A
+// texture a camera renders into then samples the same way everywhere, and
+// `gl_FragCoord` counts rows from the top in a target. sokol-shdc applies
+// no clip-space fixup itself (checked in T10), so every vertex shader gets
+// it once, for the GL dialects only (`SOKOL_GLSL` is set by sokol-shdc).
 const gl_clip_remap = '#if SOKOL_GLSL\n    gl_Position.z = gl_Position.z * 2.0 - gl_Position.w;\n#endif\n'
+const gl_y_flip = '#if SOKOL_GLSL\n    gl_Position.y = -gl_Position.y;\n#endif\n'
 
 // wrap_vertex_main renames a vertex section's `void main()` to
 // `volery_vertex_main` and adds a `main` that calls it and then applies
-// `gl_clip_remap`, so shaders (engine or user) need not remember it. The
-// `VOLERY_GL_CLIP_CONTROL` def turns this off, for contexts with
-// `glClipControl`.
-fn wrap_vertex_main(body string) string {
+// `gl_clip_remap` (and the y flip when `flip_y`), so shaders (engine or
+// user) need not remember it. The `VOLERY_GL_CLIP_CONTROL` def turns the
+// whole fixup off, for contexts with `glClipControl` (which would set
+// `GL_UPPER_LEFT, GL_ZERO_TO_ONE`). `VOLERY_GL_WINDOW` keeps y as is: it is
+// for the one pass that draws into the window's default framebuffer, whose
+// origin stays bottom left (naga's flip back at presentation).
+fn wrap_vertex_main(body string, flip_y bool) string {
+	fixup := if flip_y { gl_clip_remap + gl_y_flip } else { gl_clip_remap }
 	toks := lex(body)
 	mut prev := -1
 	for i, t in toks {
@@ -156,7 +165,7 @@ fn wrap_vertex_main(body string) string {
 			n := next_sig(toks, i + 1)
 			if n < toks.len && toks[n].is(body, '(') {
 				return body[..t.start] + 'volery_vertex_main' + body[t.end..] +
-					'\nvoid main() {\n    volery_vertex_main();\n' + gl_clip_remap + '}\n'
+					'\nvoid main() {\n    volery_vertex_main();\n' + fixup + '}\n'
 			}
 		}
 		prev = i

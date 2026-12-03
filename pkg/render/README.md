@@ -85,11 +85,11 @@ native acceptance matrix has passed. See the dated integration task record.
 
 - **sokol's resource model.** Buffers are immutable or transient (rewritten every frame they are used); there are no in-place updates, so Bevy's persistent `write_buffer` uploads become transient writes. Meshes get one buffer each; Bevy's slab allocator is deferred (`benchmark.md`).
 - **sRGB output.** sokol swapchains are not sRGB formats, so the upscaling blit encodes to sRGB for windows and screenshots (`OUTPUT_SRGB`). Image targets get linear values, as Bevy writes them.
-- **GL orientation (D18).** GL stores render targets bottom row first: the blit flips main textures, and GL vertex shaders remap depth to [-1, 1] (no `glClipControl` in sokol).
+- **GL orientation (D18).** As naga does for Bevy on GL, GL vertex shaders flip clip-space y and remap depth to [-1, 1] (no `glClipControl` in sokol), appended by the shader composer. Render targets are then stored top row first on every backend, so images, `gl_FragCoord` and readback need no GL cases; viewports in texture passes skip sokol's bottom-left conversion and pipelines swap the front face. The one exception is the upscaling pass into a window's default framebuffer, built with `VOLERY_GL_WINDOW` (no y flip), which is naga's flip back at presentation.
 - **Render state in one heap object.** `RenderContext` holds what Bevy keeps in render-world resources. On the pinned V, resources and component ids looked up generically from the render module's extract closure resolved to the wrong type, so render's own component ids are registered in `RenderPlugin.build` (`RenderContext.ids`) and prepared assets are found with `render_assets[G]()`.
 - **Tonemapping variants.** Bevy's three independent colour-grading flags are one axis of four nested sets, keeping the variant count down; the LUT has fixed slots instead of def-driven binding numbers.
 - **No render graph.** The camera driver is code (`view_target.v`): views in camera order, then tonemapping, then upscaling. Prepass, deferred and post-processing hooks come with Phases 7 and 11.
 
 ## Gaps
 
-Device loss and recovery, timestamp queries, GL 4.1's missing storage buffers (uniform-batch fallback in place), D3D11 and GL screenshots (wired in CI, first run pending), and the open items in [benchmark.md](../benchmark.md) (worker panic hang, GL image-target orientation, RGBA8-only readback).
+Device loss and recovery, timestamp queries, GL 4.1's missing storage buffers (uniform-batch fallback in place), D3D11 and GL screenshots (wired in CI, first run pending), and the open items in [benchmark.md](../benchmark.md) (worker panic hang, RGBA8-only readback).

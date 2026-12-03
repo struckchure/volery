@@ -38,7 +38,7 @@ pub mut:
 	meta     [32][4]f32
 	extra    [32][4]f32
 	layers   [256][4]f32
-	options  [4]f32
+	options  [4]f32 // reserved
 }
 
 // bytes borrows the std140 UB4 fragment payload; the uniform must remain alive

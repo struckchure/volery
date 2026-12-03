@@ -196,7 +196,12 @@ fn test_module_scope_blocks_and_vertex_wrapper() {
 	vs := out.source.all_after('@vs vs').all_before('@end')
 	assert vs.contains('void volery_vertex_main() {')
 	assert vs.count('gl_Position.z = gl_Position.z * 2.0 - gl_Position.w;') == 1
+	assert vs.count('gl_Position.y = -gl_Position.y;') == 1
 	assert !out.source.all_after('@fs fs').contains('volery_vertex_main')
 	off := compose(&root, DefSet.from([def('VOLERY_GL_CLIP_CONTROL')]), library([]))!
 	assert !off.source.contains('gl_Position.z =')
+	assert !off.source.contains('gl_Position.y =')
+	window := compose(&root, DefSet.from([def('VOLERY_GL_WINDOW')]), library([]))!
+	assert window.source.count('gl_Position.z = gl_Position.z * 2.0 - gl_Position.w;') == 1
+	assert !window.source.contains('gl_Position.y =')
 }

@@ -267,7 +267,6 @@ fn (mut st ShadowState) render_view(view &render.ExtractedView, mut ctx render.R
 	}
 	state.ready = false
 	mut plan := plan_shadows(view, snapshot.requests)!
-	plan.uniform.options[0] = if render.depth_sampling_flip_y() { 1 } else { 0 }
 	// A valid cleared fallback is still required for fixed-superset receivers.
 	count := if plan.count == 0 { 1 } else { plan.count }
 	if old := state.target {
