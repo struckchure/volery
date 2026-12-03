@@ -57,9 +57,12 @@ pub fn compile(source string, dialect shader.Dialect, name string) ![]shader.Sha
 	for p in inp.programs {
 		vs := inp.snippet(p.vs_name) or { return error('${name}: ${p.vs_name} missing') }
 		fs := inp.snippet(p.fs_name) or { return error('${name}: ${p.fs_name} missing') }
-		out << program_variant(p.name, refls[vs], refls[fs], sources[vs], sources[fs], dialect) or {
+		variant := program_variant(p.name, refls[vs], refls[fs], sources[vs], sources[fs],
+			dialect) or { return error('${name} (program ${p.name}): ${err.msg()}') }
+		check_image_units(variant, dialect) or {
 			return error('${name} (program ${p.name}): ${err.msg()}')
 		}
+		out << variant
 	}
 	return out
 }
@@ -255,5 +258,23 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 			fix_bind_slots(c, &b.slots, dialect)!
 			return c.compile()!
 		}
+	}
+}
+
+// gl41_image_units is GL 4.1's per-stage texture image unit count on macOS
+// (GL_MAX_TEXTURE_IMAGE_UNITS), sokol's portable limit too.
+pub const gl41_image_units = 16
+
+// check_image_units rejects a GLSL 410 variant whose fragment stage needs more
+// than GL 4.1's sixteen image units. On GL every texture-sampler pair is a
+// combined sampler and takes one unit, so the pairs are counted.
+fn check_image_units(v shader.ShaderVariant, dialect shader.Dialect) ! {
+	if dialect != .glsl410 {
+		return
+	}
+	pairs := v.pairs.filter(it.stage == .fragment)
+	if pairs.len > gl41_image_units {
+		names := pairs.map(it.glsl_name).join(', ')
+		return error('the fragment stage samples ${pairs.len} images, GL 4.1 allows ${gl41_image_units}: ${names}')
 	}
 }

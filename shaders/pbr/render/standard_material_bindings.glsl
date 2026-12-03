@@ -14,8 +14,12 @@ layout(binding = 3) uniform StandardMaterialParams {
     vec4 extra_samplers[5];
 } standard_material;
 
-// Twelve material images, plus per-entity lightmap14. Together with light0,
-// shadow1/environment2 this is exactly sixteen active fragment images on GL.
+// Up to twelve material images, plus per-entity lightmap14. Together with
+// light0, shadow1/environment2 this is at most sixteen active fragment images
+// on GL. The five extension images are declared only when the material has
+// them, as Bevy's `pbr_anisotropy_texture`, `pbr_multi_layer_material_textures`
+// and `pbr_specular_textures` features gate them; a material without them
+// leaves five GL 4.1 image units free.
 layout(binding = 20) uniform texture2D base_tex;
 layout(binding = 21) uniform texture2D emissive_tex;
 layout(binding = 22) uniform texture2D metal_tex;
@@ -23,10 +27,15 @@ layout(binding = 23) uniform texture2D normal_tex;
 layout(binding = 24) uniform texture2D occlusion_tex;
 layout(binding = 25) uniform texture2D specular_tex;
 layout(binding = 26) uniform texture2D depth_tex;
+@if(PBR_ANISOTROPY_TEXTURE_SUPPORTED)
 layout(binding = 27) uniform texture2D anisotropy_tex;
+@if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED)
 layout(binding = 28) uniform texture2D clearcoat_tex;
+@if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED)
 layout(binding = 29) uniform texture2D clearcoat_roughness_tex;
+@if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED)
 layout(binding = 30) uniform texture2D clearcoat_normal_tex;
+@if(PBR_SPECULAR_TEXTURES_SUPPORTED)
 layout(binding = 31) uniform texture2D specular_color_tex;
 layout(binding = 14) uniform texture2D lightmap_tex;
 layout(binding = 6) uniform sampler base_smp;

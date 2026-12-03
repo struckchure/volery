@@ -162,8 +162,56 @@ fn test_standard_generated_stage_view_mirror_and_lighting_abi() {
 		assert variant.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 64)
 		assert variant.views.any(it.slot == physical_light_view_slot && it.sample_type == .unfilterable_float)
 		assert variant.samplers.any(it.slot == physical_light_sampler_slot && it.sampler_type == .nonfiltering)
-		assert variant.views.filter(it.kind == .texture && it.stage == .fragment).len == 16
+		// Without the extension-image defs: 16 - 5 images.
+		assert variant.views.filter(it.kind == .texture && it.stage == .fragment).len == 11
 		assert !variant.views.any(it.slot == render.tonemapping_lut_view_slot)
 		assert !variant.samplers.any(it.slot == render.tonemapping_lut_sampler_slot)
 	}
+}
+
+// The extension images are declared only with their defs (T11c): each def
+// adds its images, and all three give the full sixteen, still within GL 4.1.
+fn test_standard_extension_image_defs_fit_gl41() {
+	t := gen.table()
+	base := [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool('VERTEX_NORMALS', true),
+		shader.def_bool('VERTEX_UVS_A', true), shader.def_bool('VERTEX_TANGENTS', true)]
+	cases := [
+		[]string{},
+		['PBR_ANISOTROPY_TEXTURE_SUPPORTED'],
+		['PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED'],
+		['PBR_SPECULAR_TEXTURES_SUPPORTED'],
+		['PBR_ANISOTROPY_TEXTURE_SUPPORTED', 'PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED',
+			'PBR_SPECULAR_TEXTURES_SUPPORTED'],
+	]
+	expected := [11, 12, 14, 12, 16]
+	for i, names in cases {
+		for d in [shader.Dialect.metal_macos, .glsl410] {
+			mut defs := base.clone()
+			defs << names.map(shader.def_bool(it, true))
+			if d == .glsl410 {
+				defs << shader.def_uint('PER_OBJECT_BUFFER_BATCH_SIZE', 64)
+			}
+			v := t.get('pbr::render::standard_material', d, defs) or { panic(err) }
+			assert v.views.filter(it.kind == .texture && it.stage == .fragment).len == expected[i]
+			if d == .glsl410 {
+				assert v.pairs.filter(it.stage == .fragment).len <= 16
+			}
+		}
+	}
+}
+
+fn test_standard_material_defs_follow_its_extension_textures() {
+	plain := StandardMaterial{}
+	assert standard_material_defs(&plain).len == 0
+	img := asset.Handle[image.Image]{}
+	coat := StandardMaterial{
+		clearcoat_normal_texture: MaterialTexture{
+			handle: img
+		}
+		specular_color_texture:   MaterialTexture{
+			handle: img
+		}
+	}
+	names := standard_material_defs(&coat).map(it.name)
+	assert names == ['PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED', 'PBR_SPECULAR_TEXTURES_SUPPORTED']
 }

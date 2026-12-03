@@ -64,9 +64,11 @@ bytes**, not another independently maintained view ABI. Dedicated auxiliary
 pass shaders use their own small blocks; they do not bind the full forward
 shader simultaneously.
 
-The complete physical shader has sixteen active sampled images, the GL limit:
-twelve material images, light/cluster table, shadow array, environment array and
-lightmap. Extension maps share the nearest sampler with explicit filtering
+The complete physical shader has at most sixteen active sampled images, the GL
+4.1 limit: up to twelve material images, light/cluster table, shadow array,
+environment array and lightmap. The five extension images are declared only
+when the material has them (Bevy's `PBR_*_TEXTURE(S)_SUPPORTED` defs), so a
+plain material uses eleven; a `glsl410` variant over sixteen fails to compile. Extension maps share the nearest sampler with explicit filtering
 metadata. A PBR/environment plugin opts the context's 3D views into a float
 scene-linear intermediate; canonical camera post-tonemapping therefore does
 not consume a seventeenth in-material LUT image. Generic-only Phase 5 apps keep

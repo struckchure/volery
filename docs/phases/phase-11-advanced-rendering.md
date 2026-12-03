@@ -139,7 +139,7 @@ Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs
 
 Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-rendering-plan.md) and [todo](../../tasks/03-12-26-phase-11-advanced-rendering-todo.md) (todo ids in brackets).
 
-- [ ] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
+- [x] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
 - [ ] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
 - [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
 - [ ] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.

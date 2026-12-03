@@ -60,7 +60,7 @@ dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
 
 # Full StandardMaterial always writes scene-linear HDR under PbrPlugin policy.
 # The canonical post pass owns tone/dither: adding its LUT here would exceed
-# GL's sixteen-image limit. Retain every actual layout/discard combination.
+# GL's sixteen-image limit (a glsl410 variant over sixteen fails to compile). Retain every actual layout/discard combination.
 root pbr/render/standard_material.glsl
 axis VERTEX_POSITIONS
 axis - | VERTEX_NORMALS
@@ -69,6 +69,11 @@ axis - | VERTEX_UVS_B
 axis - | VERTEX_TANGENTS
 axis - | VERTEX_COLORS
 axis - | MAY_DISCARD
+# Extension images (Bevy's texture features), set from the material's own
+# textures; without them GL 4.1 has five image units free (Phase 11 T11c).
+axis - | PBR_ANISOTROPY_TEXTURE_SUPPORTED
+axis - | PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED
+axis - | PBR_SPECULAR_TEXTURES_SUPPORTED
 dialect glsl410 PER_OBJECT_BUFFER_BATCH_SIZE=64u
 
 # ColorMaterial Mesh2d: canonical mesh vertex/tonemap ABI.

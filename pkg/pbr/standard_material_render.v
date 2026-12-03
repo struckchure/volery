@@ -116,8 +116,33 @@ fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !P
 			}
 			depth_bias: render.DepthBiasState{ constant_f32: m.depth_bias }
 		}
-		// Feature values are dynamic uniforms in one fixed superset shader.
-		// Canonical view/alpha/layout/raster keys already describe the pipeline.
+		// Feature values are dynamic uniforms in one superset shader; only the
+		// extension images are declared per material (GL 4.1's image budget).
+		shader_defs:                standard_material_defs(m)
 		alpha_mode:                 standard_alpha_mode(m.alpha_mode)
 	}
+}
+
+// standard_material_defs declares the extension images the material uses,
+// with Bevy's def names for its texture features (`pbr_anisotropy_texture`,
+// `pbr_multi_layer_material_textures`, `pbr_specular_textures`). Bevy sets
+// them for every material when the feature is on; Volery sets them only for
+// materials with those textures, which keeps a plain material within GL
+// 4.1's sixteen images with room for the view inputs Phase 11 adds.
+fn standard_material_defs(m &StandardMaterial) []shader.ShaderDefVal {
+	mut defs := []shader.ShaderDefVal{}
+	if _ := m.anisotropy_texture {
+		defs << shader.def_bool('PBR_ANISOTROPY_TEXTURE_SUPPORTED', true)
+	}
+	mut coat := false
+	if _ := m.clearcoat_texture { coat = true }
+	if _ := m.clearcoat_roughness_texture { coat = true }
+	if _ := m.clearcoat_normal_texture { coat = true }
+	if coat {
+		defs << shader.def_bool('PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED', true)
+	}
+	if _ := m.specular_color_texture {
+		defs << shader.def_bool('PBR_SPECULAR_TEXTURES_SUPPORTED', true)
+	}
+	return defs
 }

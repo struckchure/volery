@@ -2,7 +2,8 @@
 // fragment stage builds a `PbrInput` from the material (`pbr_fragment`),
 // applies the alpha mode, lights it and post-processes it (`pbr_functions`).
 // Scene-linear output: the camera's post pass owns tonemapping.
-// Twelve material images + light/shadow/environment + per-entity lightmap =16.
+// Up to twelve material images + light/shadow/environment + per-entity lightmap
+// = at most 16 (the extension images only when the material has them).
 @vs standard_material_vs
 import pbr::render::mesh_vertex::mesh_vertex;
 import pbr::render::mesh_bindings::{get_mesh, mesh_instance_index};

@@ -31,10 +31,20 @@ The order of T11k–T11aj follows the plan's decision 2.
   Logged: Metal `compute | storage_buffers | fragment_storage_write |
   storage_images | msaa_texture_bindings | dual_source_blending`, 32 fragment
   images; macOS GL 4.1 `dual_source_blending` only, 16 fragment images.
-- [ ] **T11c — GL 4.1 image budget.** Per-variant count of sampled images in
+- [x] **T11c — GL 4.1 image budget.** Per-variant count of sampled images in
   `pkg/shader`; a `glsl410` variant over 16 fails with the inputs listed. The five
   extension-material images move behind defs set from the material's textures.
   Tests: counts for plain, full-extension and lightmapped variants.
+  Done 2026-12-03: `compile.check_image_units` rejects a `glsl410` variant whose
+  fragment stage has more than 16 texture-sampler pairs, naming them. The
+  extension images sit behind Bevy's def names (`PBR_ANISOTROPY_TEXTURE_SUPPORTED`,
+  `PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED`, `PBR_SPECULAR_TEXTURES_SUPPORTED`),
+  set by `standard_material_defs` from the material's own textures: 11 images
+  plain, 16 with all three. Tests: `pkg/shader/compile/image_units_test.v`,
+  `pkg/pbr/standard_material_render_test.v`. Metal: `3d_scene`, `lighting`,
+  `gltf_materials` 0 pixels differ; `material_features`, `physical_material`,
+  `environment_layers`, `testbed/3d` pass; GL 4.1: `material_features`,
+  `physical_material` pass.
 
 ## T2 — ExtendedMaterial
 

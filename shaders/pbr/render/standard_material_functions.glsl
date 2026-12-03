@@ -24,11 +24,16 @@ vec2 material_uv(int slot) {
 }
 
 ivec2 material_extension_size(int slot) {
+@if(PBR_ANISOTROPY_TEXTURE_SUPPORTED)
     if (slot==0) return textureSize(sampler2D(anisotropy_tex,physical_light_sampler),0);
+@if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED) {
     if (slot==1) return textureSize(sampler2D(clearcoat_tex,physical_light_sampler),0);
     if (slot==2) return textureSize(sampler2D(clearcoat_roughness_tex,physical_light_sampler),0);
     if (slot==3) return textureSize(sampler2D(clearcoat_normal_tex,physical_light_sampler),0);
-    return textureSize(sampler2D(specular_color_tex,physical_light_sampler),0);
+}
+@if(PBR_SPECULAR_TEXTURES_SUPPORTED)
+    if (slot==4) return textureSize(sampler2D(specular_color_tex,physical_light_sampler),0);
+    return ivec2(1);
 }
 
 int material_address(int coordinate, int size, float mode) {
@@ -44,11 +49,16 @@ vec4 material_extension_fetch(int slot, ivec2 coordinate) {
     vec4 state = standard_material.extra_samplers[slot];
     ivec2 p = ivec2(material_address(coordinate.x,size.x,state.x),
         material_address(coordinate.y,size.y,state.y));
+@if(PBR_ANISOTROPY_TEXTURE_SUPPORTED)
     if (slot==0) return texelFetch(sampler2D(anisotropy_tex,physical_light_sampler),p,0);
+@if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED) {
     if (slot==1) return texelFetch(sampler2D(clearcoat_tex,physical_light_sampler),p,0);
     if (slot==2) return texelFetch(sampler2D(clearcoat_roughness_tex,physical_light_sampler),p,0);
     if (slot==3) return texelFetch(sampler2D(clearcoat_normal_tex,physical_light_sampler),p,0);
-    return texelFetch(sampler2D(specular_color_tex,physical_light_sampler),p,0);
+}
+@if(PBR_SPECULAR_TEXTURES_SUPPORTED)
+    if (slot==4) return texelFetch(sampler2D(specular_color_tex,physical_light_sampler),p,0);
+    return vec4(0.0);
 }
 
 vec4 material_extension_sample(int slot, vec2 uv) {
