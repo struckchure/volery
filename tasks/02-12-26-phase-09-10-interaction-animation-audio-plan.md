@@ -1,5 +1,7 @@
 # Plan: Phases 9 and 10 — interaction, widgets, animation and audio
 
+**Status: done on macOS (2026-12-03).** Reports: [Phase 9](03-12-26-phase-09-interaction-and-widgets-report.md), [Phase 10](03-12-26-phase-10-animation-and-audio-report.md). Decision 5 changed: morph deltas use storage buffers, as Bevy 0.20 does on desktop; gain changes step at rodio's polls (user, 2026-12-03).
+
 Written 2026-12-02. Todo: [02-12-26-phase-09-10-interaction-animation-audio-todo.md](02-12-26-phase-09-10-interaction-animation-audio-todo.md).
 Specs: [Phase 9](../docs/phases/phase-09-interaction-and-widgets.md),
 [Phase 10](../docs/phases/phase-10-animation-and-audio.md). Start: `main` at `b9b690f`

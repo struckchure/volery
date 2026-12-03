@@ -1,7 +1,6 @@
 module picking
 
 import volery.pkg.app
-import volery.pkg.ecs
 import volery.pkg.input
 import volery.pkg.math
 import volery.pkg.window

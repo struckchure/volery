@@ -39,7 +39,7 @@ Audio: Phase 4 (assets), Phase 5 (`volery.sdl` / SDL3 audio). Animation: Phases 
 - [x] **T5 — animation graph and player**, transitions, masks, events; `animation/animation_graph`, `animation/animation_events`.
 - [x] **T6 — skinning and morph targets** (render side); `animation/custom_skinned_mesh`.
 - [x] **T7 — glTF skins, animations, morphs**; `animation/animated_mesh`, `animation/morph_targets`.
-- [ ] **T8 — report.**
+- [x] **T8 — report.**
 
 ## 6. Acceptance
 

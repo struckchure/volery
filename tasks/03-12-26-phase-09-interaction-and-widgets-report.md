@@ -46,7 +46,7 @@ Plan and todo (shared with Phase 10): [plan](02-12-26-phase-09-10-interaction-an
 |---|---|
 | Tests | Passed with the patched compiler, per package as each task landed: picking, ui (34), ui_widgets, input_focus, text, ui_render (4), feathers (20), app (6), clipboard, a11y, sprite, render (16), sdl, window. |
 | Screenshots | Metal references committed for `picking/mesh_picking`, `ui/standard_widgets` and `ui/feathers_gallery`. GL and D3D11 are owed off-Mac. |
-| `tools/check.vsh` | CHECK_RESULT |
+| `tools/check.vsh` | Passed on macOS (Metal, patched compiler), in pieces: no single run fit the 2-hour background limit. Version, layout, shaders, imports, format and vet were green. The 89 examples related to the branch built after four fixes (`9044987`). All 88 test directories passed with `-W -nocache`, plus the no-assembly runs of `pkg/math` and `pkg/shape`, after `-W` fixes in `pkg/audio`, `pkg/picking`, `pkg/input_focus`, `pkg/ui`, `pkg/time` and the gizmo renderer. One job per core swapped this 16 GB Mac, so `check.vsh` now sizes `VJOBS` by memory (8 GB per job). |
 
 ## Not done, and where it went
 

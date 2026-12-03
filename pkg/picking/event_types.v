@@ -14,7 +14,7 @@ import volery.pkg.math
 // `PointerTraversal`), and written as a message.
 
 // PointerCancel: the pointer is cancelled over the entity (Bevy's `PointerCancel`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerCancel {
 pub:
 	entity  ecs.Entity
@@ -31,7 +31,7 @@ pub fn (e &PointerCancel) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity
 }
 
 // PointerOver: the pointer starts hovering the entity (Bevy's `PointerOver`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerOver {
 pub:
 	entity  ecs.Entity
@@ -48,7 +48,7 @@ pub fn (e &PointerOver) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity {
 }
 
 // PointerEnter: the pointer enters the entity or one of its descendants (like the web's `mouseenter`); `is_in_bounds` is whether it is over the entity itself (Bevy's `PointerEnter`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerEnter {
 pub:
 	entity       ecs.Entity
@@ -66,7 +66,7 @@ pub fn (e &PointerEnter) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity 
 }
 
 // PointerOut: the pointer stops hovering the entity (Bevy's `PointerOut`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerOut {
 pub:
 	entity  ecs.Entity
@@ -83,7 +83,7 @@ pub fn (e &PointerOut) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity {
 }
 
 // PointerLeave: the pointer leaves the entity and all its descendants (like `mouseleave`); sent without propagation, to each entity left (Bevy's `PointerLeave`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerLeave {
 pub:
 	entity        ecs.Entity
@@ -101,7 +101,7 @@ pub fn (e &PointerLeave) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity 
 }
 
 // PointerPress: the pointer presses a button over the entity; `count` counts quick repeats (Bevy's `PointerPress`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerPress {
 pub:
 	entity  ecs.Entity
@@ -120,7 +120,7 @@ pub fn (e &PointerPress) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity 
 }
 
 // PointerRelease: the pointer releases a button over the entity (Bevy's `PointerRelease`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerRelease {
 pub:
 	entity  ecs.Entity
@@ -138,7 +138,7 @@ pub fn (e &PointerRelease) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entit
 }
 
 // PointerClick: the pointer presses and releases a button over the same entity (Bevy's `PointerClick`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerClick {
 pub:
 	entity   ecs.Entity
@@ -158,7 +158,7 @@ pub fn (e &PointerClick) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity 
 }
 
 // PointerMove: the pointer moves over the entity (Bevy's `PointerMove`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerMove {
 pub:
 	entity  ecs.Entity
@@ -176,7 +176,7 @@ pub fn (e &PointerMove) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity {
 }
 
 // PointerDragStart: the pointer starts dragging the entity it pressed (Bevy's `PointerDragStart`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragStart {
 pub:
 	entity  ecs.Entity
@@ -194,7 +194,7 @@ pub fn (e &PointerDragStart) traverse(w &ecs.World, current ecs.Entity) ?ecs.Ent
 }
 
 // PointerDrag: the pointer drags the entity; `distance` is from the drag start, `delta` from the last drag event (Bevy's `PointerDrag`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDrag {
 pub:
 	entity   ecs.Entity
@@ -213,7 +213,7 @@ pub fn (e &PointerDrag) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entity {
 }
 
 // PointerDragEnd: the pointer stops dragging the entity (Bevy's `PointerDragEnd`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragEnd {
 pub:
 	entity   ecs.Entity
@@ -231,7 +231,7 @@ pub fn (e &PointerDragEnd) traverse(w &ecs.World, current ecs.Entity) ?ecs.Entit
 }
 
 // PointerDragEnter: the pointer drags `dragged` onto the entity (Bevy's `PointerDragEnter`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragEnter {
 pub:
 	entity  ecs.Entity
@@ -250,7 +250,7 @@ pub fn (e &PointerDragEnter) traverse(w &ecs.World, current ecs.Entity) ?ecs.Ent
 }
 
 // PointerDragOver: the pointer drags `dragged` over the entity (Bevy's `PointerDragOver`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragOver {
 pub:
 	entity  ecs.Entity
@@ -269,7 +269,7 @@ pub fn (e &PointerDragOver) traverse(w &ecs.World, current ecs.Entity) ?ecs.Enti
 }
 
 // PointerDragLeave: the pointer drags `dragged` off the entity (Bevy's `PointerDragLeave`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragLeave {
 pub:
 	entity  ecs.Entity
@@ -288,7 +288,7 @@ pub fn (e &PointerDragLeave) traverse(w &ecs.World, current ecs.Entity) ?ecs.Ent
 }
 
 // PointerDragDrop: the pointer drops `dropped` onto the entity (Bevy's `PointerDragDrop`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerDragDrop {
 pub:
 	entity  ecs.Entity
@@ -307,7 +307,7 @@ pub fn (e &PointerDragDrop) traverse(w &ecs.World, current ecs.Entity) ?ecs.Enti
 }
 
 // PointerScroll: the pointer scrolls over the entity (Bevy's `PointerScroll`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct PointerScroll {
 pub:
 	entity  ecs.Entity

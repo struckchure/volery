@@ -65,16 +65,12 @@ pub fn (m &TransformGizmoMaterials) color(axis tg.TransformGizmoAxis, highlight 
 // TransformGizmoMaterials.new derives the highlighted and inactive colours.
 pub fn TransformGizmoMaterials.new() TransformGizmoMaterials {
 	colors := [tg.color_x, tg.color_y, tg.color_z, tg.color_view]!
-	mut highlight := [4]color.Color{}
-	mut inactive := [4]color.Color{}
-	for i, c in colors {
-		highlight[i] = highlight_color(c)
-		inactive[i] = inactive_color(c)
-	}
 	return TransformGizmoMaterials{
 		normal_colors:    colors
-		highlight_colors: highlight
-		inactive_colors:  inactive
+		highlight_colors: [highlight_color(colors[0]), highlight_color(colors[1]),
+			highlight_color(colors[2]), highlight_color(colors[3])]!
+		inactive_colors:  [inactive_color(colors[0]), inactive_color(colors[1]),
+			inactive_color(colors[2]), inactive_color(colors[3])]!
 	}
 }
 

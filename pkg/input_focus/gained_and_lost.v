@@ -14,7 +14,7 @@ pub enum FocusCause {
 
 // FocusGained is sent to an entity that got the focus; it bubbles up `ChildOf`
 // (Bevy's `FocusGained`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct FocusGained {
 pub:
 	entity ecs.Entity
@@ -23,7 +23,7 @@ pub:
 
 // FocusLost is sent to an entity that lost the focus; it bubbles up `ChildOf`
 // (Bevy's `FocusLost`).
-@[Propagate]
+@[volery.ecs.Propagate]
 pub struct FocusLost {
 pub:
 	entity ecs.Entity

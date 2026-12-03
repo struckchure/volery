@@ -105,8 +105,11 @@ Tick each task here, in the plan and in the phase spec in the same commit.
   flips and caches the cursor (`custom_cursor.v`, 4 tests). `testbed/ui`
   written with Grid, Borders, BoxShadow, TextWrap (for Bevy's asset-heavy Text)
   and Overflow (`v -check`); EditableText scene added after T9g (built, 4.6 GB).
-- [ ] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
+- [x] **T9m — checks and report**: `v run tools/check.vsh` green on macOS, report,
   `examples/EXAMPLES.md`, roadmap Phase 9 "done", non-macOS todo appended.
+  Done 2026-12-03: [report](03-12-26-phase-09-interaction-and-widgets-report.md);
+  checks green on macOS in pieces (see the report); screenshot references for
+  `mesh_picking`, `standard_widgets`, `feathers_gallery`, `morph_targets`.
 
 ## Phase 10 — animation and audio
 
@@ -140,5 +143,7 @@ Animation (after T9f):
 - [x] **T10o — glTF skins, animations, morphs** wired into clips and scenes;
   `animation/animated_mesh`, `animation/morph_targets` (screenshot). (spec T7)
   Done 2026-12-02 (agent, reviewed): glTF morph targets and names, animations to clips (LINEAR, STEP, CUBICSPLINE; weights as wide curves), `AnimationPlayer`/`AnimationTargetId`/`AnimatedBy`/`SkinnedMesh`/`MorphWeights` spawned as Bevy's loader does; generated CC0 fixtures in `assets/fixtures/animation/`; `animated_mesh`, `morph_targets` (built 3.65 GB footprint, run once with `ci/pending/morph_targets.ron`; screenshot shows the morph). Tests: gltf 6, gltf_scene 6, mesh 5, pbr 20, render 16.
-- [ ] **T10p — checks and report**: `v run tools/check.vsh` green on macOS, report,
+- [x] **T10p — checks and report**: `v run tools/check.vsh` green on macOS, report,
   roadmap Phase 10 "done", non-macOS todo appended. (spec T8)
+  Done 2026-12-03: [report](03-12-26-phase-10-animation-and-audio-report.md);
+  gain changes now step at rodio's polls (user decision, `fdba401`).

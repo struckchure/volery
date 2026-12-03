@@ -279,6 +279,8 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `picking/mesh_picking`, `picking/sprite_picking`, `picking/simple_picking`, `ui/navigation/directional_navigation`, `ui/widgets/tab_navigation`, `ui/widgets/standard_widgets`, `ui/widgets/feathers_gallery`, `ui/widgets/feathers_counter`, `ui/widgets/feathers_number_input`.
 
+**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-09-interaction-and-widgets.md](docs/phases/phase-09-interaction-and-widgets.md), [tasks/03-12-26-phase-09-interaction-and-widgets-report.md](tasks/03-12-26-phase-09-interaction-and-widgets-report.md); todo: [tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Picking (UI, sprite and mesh backends, 17 observer events), input focus with tab and directional navigation, every headless widget, `EditableText`, Feathers, clipboard, accessibility tree data, the infinite grid and the transform gizmo work; `testbed/ui`, `window/window_resizing` and `window/custom_cursor_image` moved here from Phase 8. Metal references for `mesh_picking`, `standard_widgets` and `feathers_gallery`. Not done: the AccessKit platform adapter, Feathers `virtual_keyboard`, HSL hue gradients. GL and D3D11 screenshots are owed with the non-macOS todo.
+
 ## Phase 10 — Animation and audio
 
 **Goal:** animated characters and sound. Audio needs only Phase 4, so it can start early on a separate track.
@@ -291,7 +293,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `audio/audio`, `audio/audio_control`, `audio/spatial_audio_3d`, `animation/animated_mesh`, `animation/animation_graph`, `animation/morph_targets`, `animation/animated_transform`, `animation/animation_events`.
 
-**Status: audio first slice done (2026-11-16).** Ogg Vorbis play-once on SDL3 ([tasks/16-11-26-phase-10-audio-first-slice-todo.md](tasks/16-11-26-phase-10-audio-first-slice-todo.md)); live controls, looping, spatial audio, streaming and other formats are next. Animation has not started.
+**Status: done on macOS (2026-12-03).** Spec and report: [docs/phases/phase-10-animation-and-audio.md](docs/phases/phase-10-animation-and-audio.md), [tasks/03-12-26-phase-10-animation-and-audio-report.md](tasks/03-12-26-phase-10-animation-and-audio-report.md); todos: [audio first slice](tasks/16-11-26-phase-10-audio-first-slice-todo.md), [Phases 9–10](tasks/02-12-26-phase-09-10-interaction-animation-audio-todo.md). Audio follows rodio (live sink controls, the playback modes, `GlobalVolume`, two-ear spatial audio, gain steps at its 5 and 10 ms polls), with Ogg Vorbis and WAV behind `-d volery_wav`; animation has clips, curves, the player, graphs with blends and masks, transitions, events, skinning, morph targets and glTF animations. Not done: skinning and morphs in prepass and shadows (Phase 11) and on GL 4.1, `AnimationPlugin` in `DefaultPlugins`, streaming, FLAC and MP3. GL and D3D11 screenshots and audio off macOS are owed with the non-macOS todo.
 
 ## Phase 11 — Advanced rendering
 

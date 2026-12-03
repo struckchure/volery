@@ -132,9 +132,10 @@ fn (mut s UiStackSystem) run() ! {
 		if p := w.get_by_id(e, si_id) {
 			if unsafe { &ComputedStackIndex(p) }.index != u32(i) {
 				if q := w.get_mut_by_id(e, si_id) {
-					unsafe {
-						(&ComputedStackIndex(q)).index = u32(i)
-					}
+					// Bound first: `-W` rejects the cast as an assignment target
+					// even inside `unsafe`.
+					mut sp := unsafe { &ComputedStackIndex(q) }
+					sp.index = u32(i)
 				}
 			}
 		}

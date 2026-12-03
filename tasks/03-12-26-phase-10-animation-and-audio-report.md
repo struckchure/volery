@@ -44,7 +44,7 @@ and the rest, shared with Phase 9 ([plan](02-12-26-phase-09-10-interaction-anima
 |---|---|
 | Tests | Passed with the patched compiler: audio (9 files; controls 15, modes 15, spatial 7), `internal/dr_wav`, animation (4 files, 39 tests, Bevy's ported where they exist), gltf (6), gltf_scene (6), mesh (5), pbr (20), render (16). |
 | Screenshots | Metal reference committed for `animation/morph_targets`. GL and D3D11 are owed off-Mac. |
-| `tools/check.vsh` | CHECK_RESULT |
+| `tools/check.vsh` | Passed on macOS (Metal, patched compiler), in pieces: no single run fit the 2-hour background limit. Version, layout, shaders, imports, format and vet were green. The 89 examples related to the branch built after four fixes (`9044987`). All 88 test directories passed with `-W -nocache`, plus the no-assembly runs of `pkg/math` and `pkg/shape`, after `-W` fixes in `pkg/audio`, `pkg/picking`, `pkg/input_focus`, `pkg/ui`, `pkg/time` and the gizmo renderer. One job per core swapped this 16 GB Mac, so `check.vsh` now sizes `VJOBS` by memory (8 GB per job). |
 
 ## Not done, and where it went
 
