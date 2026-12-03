@@ -100,10 +100,22 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T3 — skinning and morphs in every pass
 
-- [ ] **T11f — prepass and shadows.** `SKINNED` / `MORPH_TARGETS` in the shadow
+- [x] **T11f — prepass and shadows.** `SKINNED` / `MORPH_TARGETS` in the shadow
   and prepass keys and vertex stages; skinned bounds for casters. Tests: key bits;
   a skinned caster's shadow moves with its pose (`animation/animated_mesh` with
   shadows, Metal).
+  Done 2026-12-04: `shaders/pbr/render/auxiliary_deform.glsl` (skin and morph
+  for the auxiliary passes, per-draw skin offset and morph descriptor),
+  `shadow.glsl` and `prepass.glsl` use it under `SKINNED` / `MORPH_TARGETS`;
+  `ShadowState.skin_morph` holds the joints and weights of every auxiliary mesh
+  (off-screen casters included), shared with the prepass;
+  `append_deform_attributes` adds the joint attributes on storage backends.
+  Metal: `animation/animated_mesh` frame 40, the bent strip's shadow follows its
+  pose (before: the bind pose's straight wedge); `3d_scene` 0 pixels differ,
+  `morph_targets` 0 pixels differ from its reference, `shadow_biases` passes.
+  Tests: `shadow_test.v`, `prepass_test.v` (vertex uniform now 288 bytes),
+  `skin_morph_test.v`. Previous-frame joints for motion vectors come with T11h.
+  Full check: batched at the end of T3–T4 (user, 2026-12-04).
 
 ## T4 — motion vectors and deferred
 

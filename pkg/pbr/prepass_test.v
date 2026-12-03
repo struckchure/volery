@@ -119,7 +119,8 @@ fn test_prepass_material_and_vertex_uniform_contracts() ! {
 	}
 	u := prepass_material_uniform(&m, true)
 	assert sizeof(PrepassMaterialUniform) == 112
-	assert sizeof(PrepassVertexUniform) == 208
+	// 208 + clip_from_world (64) + deform (16) for skinned and morphed meshes (T11f).
+	assert sizeof(PrepassVertexUniform) == 288
 	assert u.flags == [f32(6), 0.5, 1, 0]!
 	assert u.uv_rows[0] == [f32(2), 0, 5, 1]!
 	assert u.uv_rows[1] == [f32(0), 3, 7, 1]!

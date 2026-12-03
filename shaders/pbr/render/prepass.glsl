@@ -1,10 +1,13 @@
 // Single canonical auxiliary-mesh pass; shader preprocessor owns GL Z remap.
 @vs prepass_vs
+import pbr::render::auxiliary_deform;
 layout(binding = 0) uniform PrepassVertex {
     mat4 clip_from_local;
     mat4 world_from_local;
     mat4 normal_from_local;
     vec4 options; // x determinant sign
+    mat4 clip_from_world; // skinned meshes: the joints carry world_from_local
+    vec4 deform; // x skin offset, y morph descriptor (uint bits; u32::MAX none)
 } vertex;
 in vec3 position;
 @if(NORMAL_PREPASS)
@@ -17,22 +20,45 @@ in vec2 texcoord1;
 in vec4 color0;
 @if(VERTEX_TANGENTS)
 in vec4 tangent;
+@if(SKINNED)
+in uvec4 joint_indices;
+@if(SKINNED)
+in vec4 joint_weights;
 out vec3 world_normal;
 out vec4 world_tangent;
 out vec2 uv0;
 out vec2 uv1;
 out float vertex_alpha;
 void main() {
-    gl_Position = vertex.clip_from_local * vec4(position, 1.0);
+    vec3 local = position;
+@if(MORPH_TARGETS)
+    local = auxiliary_morph_position(local, uint(gl_VertexIndex), floatBitsToUint(vertex.deform.y));
+    gl_Position = vertex.clip_from_local * vec4(local, 1.0);
+    bool skinned = false;
+    mat4 world_from_local = vertex.world_from_local;
+@if(SKINNED) {
+    uint skin = floatBitsToUint(vertex.deform.x);
+    if (skin != 0xffffffffu) {
+        skinned = true;
+        world_from_local = auxiliary_skin(joint_indices, joint_weights, skin);
+        gl_Position = vertex.clip_from_world * (world_from_local * vec4(local, 1.0));
+    }
+}
     world_normal = vec3(0.0, 0.0, 1.0);
     world_tangent = vec4(0.0);
     uv0 = vec2(0.0);
     uv1 = vec2(0.0);
     vertex_alpha = 1.0;
-@if(NORMAL_PREPASS)
-    world_normal = normalize((vertex.normal_from_local * vec4(normal, 0.0)).xyz);
+@if(NORMAL_PREPASS) {
+    vec3 local_normal = normal;
+@if(MORPH_TARGETS)
+    local_normal = auxiliary_morph_normal(local_normal, uint(gl_VertexIndex), floatBitsToUint(vertex.deform.y));
+    world_normal = normalize((vertex.normal_from_local * vec4(local_normal, 0.0)).xyz);
+@if(SKINNED)
+    if (skinned) world_normal = auxiliary_skin_normal(world_from_local, local_normal);
+}
 @if(VERTEX_TANGENTS)
-    world_tangent = vec4(normalize((vertex.world_from_local * vec4(tangent.xyz, 0.0)).xyz),
+    world_tangent = vec4(normalize((world_from_local * vec4(tangent.xyz, 0.0)).xyz),
         tangent.w * vertex.options.x);
 @if(VERTEX_UVS_A)
     uv0 = texcoord0;

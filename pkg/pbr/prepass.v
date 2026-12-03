@@ -365,6 +365,9 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 			pass.set_view(20 + i, texture.view)
 			pass.set_sampler(6 + i, sampler)
 		}
+		if shared := shadow_state() {
+			shared.skin_morph.bind(mut pass, &gpu)
+		}
 		vertex := prepass_vertex_uniform(&draw.mesh, view)!
 		pass.set_uniforms(0, unsafe { (&u8(&vertex)).vbytes(int(sizeof(PrepassVertexUniform))) })
 		pass.set_uniforms(3, unsafe { (&u8(&draw.uniform)).vbytes(int(sizeof(PrepassMaterialUniform))) })

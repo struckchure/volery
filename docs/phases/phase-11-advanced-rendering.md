@@ -38,7 +38,7 @@ The rest of Bevy 0.20's 3D feature table that sokol can carry: `ExtendedMaterial
 
 - **sokol_gfx (vendored, unpatched, D3/D14).** Per stage: 32 views (textures, storage buffers, storage images), 12 samplers, 8 uniform blocks; 8 colour attachments (4 portable). Compute, storage buffers and storage images need GL 4.3; macOS stops at GL 4.1 (`sokol_gfx.h:1743`). Fragment shaders may write storage buffers, provided the buffer has no other role in the same pass (`sokol_gfx.h:1855`), which is what OIT needs. No indirect draws, no cube-map arrays, no texture copies (the Phase 5 blit replaces them), no dual-source blending.
 - **Shaders compile at run time** (`pkg/shader`: our GLSL 450 preprocessor with WESL-style imports and `@if`, glslang to SPIR-V, SPIRV-Cross to MSL, HLSL 5, GLSL 410 or 430). A variant compiles on first use; new effects add shader modules under `shaders/` and need no build step. sokol-shdc is out of the build.
-- **Binding slots** (`pkg/shader/slots.v`, `pkg/render/README.md`). The forward `standard_material` program uses all 8 uniform blocks (0 view VS, 1 globals, 2 mesh, 3 material — 41 vec4s, 4 shadow, 5 environment, 6 physical lighting, 7 view FS) and all 12 samplers. Views 0–2, 14, 16 and 20–31 are in use; **views 3–13 and 17–19 are free**. On GL 4.1 the program already samples 16 images, the limit there.
+- **Binding slots** (`pkg/shader/slots.v`, `pkg/render/README.md`). The forward `standard_material` program uses all 8 uniform blocks (0 view VS, 1 globals, 2 mesh, 3 material — 41 vec4s, 4 shadow, 5 environment, 6 physical lighting, 7 view FS) and all 12 samplers. Views 0–2, 14, 16–19 (mesh, joint and morph buffers, Phase 10) and 20–31 are in use; **views 3–13 and 15 are free** (15 is the tonemapping LUT's, unused in scene-linear 3D; T11d gives it to extensions). On GL 4.1 the program already samples 16 images, the limit there.
 - **CPU paths stay**: CPU frustum culling, CPU batching, CPU light clustering into a data texture (view 0), read with `texelFetch`.
 - **Hooks**: effects attach to the camera driver through `RenderContext.add_before_view_hook`, `add_background_view_hook`, `add_overlay_view_hook` and `add_view_batch_hook` (post-processing stages before and after tonemapping), as bloom and FXAA do.
 
@@ -55,7 +55,7 @@ A `render.RenderCapabilities` resource is filled from `sg_query_features()` / `s
 
 ### 3.3 Binding budget for new forward-shader inputs
 
-Every new input the forward shader reads takes one of the free views (3–13, 17–19) and **shares an existing sampler**; there is no sampler slot left. Group-0 samplers get fixed roles: 0 nearest-clamp (data textures, prepass and SSAO textures), 2 linear-clamp (environment and probe arrays, LUTs, decal and light-texture arrays), 1 comparison (shadows). The table is extended in `pkg/render/README.md` as each slice lands, and the shader build checks it.
+Every new input the forward shader reads takes one of the free views (3–13) and **shares an existing sampler**; there is no sampler slot left. Group-0 samplers get fixed roles: 0 nearest-clamp (data textures, prepass and SSAO textures), 2 linear-clamp (environment and probe arrays, LUTs, decal and light-texture arrays), 1 comparison (shadows). The table is extended in `pkg/render/README.md` as each slice lands, and the shader build checks it.
 
 | Input | View | Sampler | Slice |
 |---|---|---|---|

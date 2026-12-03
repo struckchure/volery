@@ -10,6 +10,8 @@ struct PrepassVertexUniform {
 	world_from_local  [16]f32
 	normal_from_local [16]f32
 	options           [4]f32
+	clip_from_world   [16]f32
+	deform            [4]f32
 }
 
 struct PrepassMaterialUniform {
@@ -64,6 +66,8 @@ fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView) !Prep
 			0,
 			0,
 		]!
+		clip_from_world:   clip.to_cols_array()
+		deform:            deform_row(draw)
 	}
 }
 
@@ -97,6 +101,7 @@ fn prepass_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh, normal 
 			defs << shader.def_bool(name, true)
 		}
 	}
+	append_deform_attributes(gpu, mut attributes, mut defs)
 	for i, slot in [draw.material.base_color_texture, draw.material.normal_map_texture] {
 		if i == 0 && !draw.material.alpha_mode.may_discard(1) { continue }
 		if i == 1 && !normal { continue }

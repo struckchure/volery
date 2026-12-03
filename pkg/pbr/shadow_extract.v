@@ -23,6 +23,10 @@ pub:
 	// prepass is false for a material whose extension opts out of the
 	// prepass (Bevy's `MaterialExtension::enable_prepass`).
 	prepass bool = true
+	// skin_index and morph_index point into the shadow state's joint and
+	// weight buffers this frame (`no_index`: undeformed).
+	skin_index  u32 = no_index
+	morph_index u32 = no_index
 }
 
 // PrepassMaterialSource is one material type that shadows and prepasses draw

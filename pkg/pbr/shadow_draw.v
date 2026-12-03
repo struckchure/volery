@@ -31,9 +31,18 @@ struct ShadowDraw {
 	texture_key string
 }
 
+// std140, as the shader's ShadowClip: clip_from_local, options,
+// clip_from_world (skinned), deform (skin offset, morph descriptor bits).
 struct ShadowClipUniform {
-	clip    [16]f32
-	options [4]f32
+	clip            [16]f32
+	options         [4]f32
+	clip_from_world [16]f32
+	deform          [4]f32
+}
+
+// deform_row packs a mesh's skin offset and morph descriptor as float bits.
+fn deform_row(m &AuxiliaryMesh) [4]f32 {
+	return [f32_bits(m.skin_index), f32_bits(m.morph_index), f32(0), f32(0)]!
 }
 
 struct ShadowAlphaUniform {
@@ -54,6 +63,10 @@ mut:
 	views     map[u64]&ShadowView
 	draws     []ShadowDraw
 	sampler   ?render.Sampler
+	// skin_morph holds the joint matrices and morph weights of every
+	// auxiliary mesh this frame, for shadows and prepasses alike (they may
+	// be off-screen, so the forward pass's buffers do not cover them).
+	skin_morph &SkinMorphData = &SkinMorphData{}
 }
 
 __global shadow_state_ptr = unsafe { nil }
@@ -109,6 +122,18 @@ fn (mut s ExtractShadows) run() ! {
 	mut st := unsafe { &ShadowState(s.state) }
 	main := s.extract.get().main_world()
 	st.meshes = snapshot_auxiliary_meshes(main, st.ids.auxiliary)
+	mut sm := st.skin_morph
+	sm.clear()
+	if storage_dialect() {
+		sm.init(main)
+		for i, m in st.meshes {
+			st.meshes[i] = AuxiliaryMesh{
+				...m
+				skin_index:  sm.extract_skin(main, m.entity)
+				morph_index: sm.extract_morph(main, m.entity, m.mesh_key)
+			}
+		}
+	}
 	st.snapshots.clear()
 	for _, mut view in st.views { view.ready = false }
 	lighting := physical_lighting_state() or { return }
@@ -146,6 +171,9 @@ fn (mut s PrepareShadows) run() ! {
 		st.views.delete(key)
 	}
 	st.draws.clear()
+	if storage_dialect() {
+		st.skin_morph.upload()!
+	}
 	meshes := render.render_assets[render.GpuMesh]()
 	mut cache := render.pipeline_cache()
 	for mesh in st.meshes {
@@ -199,6 +227,7 @@ fn shadow_pipeline_descriptor(gpu &render.GpuMesh, draw &AuxiliaryMesh) !render.
 			defs << shader.def_bool(name, true)
 		}
 	}
+	append_deform_attributes(gpu, mut attributes, mut defs)
 	// A textured mask must have its requested UV set, not an accidental UV0.
 	if t := draw.material.base_color_texture {
 		if draw.material.alpha_mode.may_discard(1) {
@@ -322,9 +351,12 @@ fn (st &ShadowState) draw_layer(mut pass render.TrackedRenderPass, plan &ShadowP
 		pass.set_view(20, texture)
 		pass.set_sampler(6, sampler)
 		clip := ShadowClipUniform{
-			clip:    (plan.uniform.matrices[layer] * math.mat4_from_affine3a(draw.mesh.world_from_local)).to_cols_array()
-			options: [if plan.directional[layer] { f32(1) } else { f32(0) }, 0, 0, 0]!
+			clip:            (plan.uniform.matrices[layer] * math.mat4_from_affine3a(draw.mesh.world_from_local)).to_cols_array()
+			options:         [if plan.directional[layer] { f32(1) } else { f32(0) }, 0, 0, 0]!
+			clip_from_world: plan.uniform.matrices[layer].to_cols_array()
+			deform:          deform_row(&draw.mesh)
 		}
+		st.skin_morph.bind(mut pass, &gpu)
 		pass.set_uniforms(0, unsafe { (&u8(&clip)).vbytes(int(sizeof(ShadowClipUniform))) })
 		pass.set_uniforms(3, unsafe { (&u8(&draw.alpha)).vbytes(int(sizeof(ShadowAlphaUniform))) })
 		pass.set_vertex_buffer(0, gpu.vertex_buffer.handle, 0)
@@ -359,4 +391,23 @@ pub fn (mut st ShadowState) destroy() {
 	st.meshes.clear()
 	st.draws.clear()
 	st.sampler = none
+}
+
+// append_deform_attributes adds the joint attributes and the SKINNED /
+// MORPH_TARGETS defs for an auxiliary (shadow or prepass) pipeline, on
+// backends with storage buffers (GL 4.1 draws them undeformed).
+fn append_deform_attributes(gpu &render.GpuMesh, mut attributes []mesh.VertexAttributeDescriptor, mut defs []shader.ShaderDefVal) {
+	skinned := skinned_layout(&gpu.layout)
+	morphed := gpu.morph_targets != none
+	if !(skinned || morphed) || !storage_dialect() {
+		return
+	}
+	if skinned {
+		attributes << mesh.attribute_joint_index.at_shader_location(u32(attributes.len))
+		attributes << mesh.attribute_joint_weight.at_shader_location(u32(attributes.len))
+		defs << shader.def_bool('SKINNED', true)
+	}
+	if morphed {
+		defs << shader.def_bool('MORPH_TARGETS', true)
+	}
 }

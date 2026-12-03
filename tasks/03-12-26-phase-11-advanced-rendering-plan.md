@@ -41,7 +41,7 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 - Per slice: the touched modules' tests; the related example builds; the Metal
   screenshot where listed. For slices touching the forward shader, the Phase 7
   3D references and both furnaces (K4).
-- Before every commit: `v run tools/check.vsh`. Commit messages start with the
+- Before every commit: `v run tools/check.vsh`. Changed 2026-12-04 (user): from T3 on, slices are verified with focused tests and screenshots and committed; one full check runs per batch (T3–T4), before its push. Commit messages start with the
   todo id (`T11a: …`). `git pull --rebase`, push to `main`.
 - End of phase: report in `tasks/`, roadmap status, spec ticked, plan and todo
   archived.

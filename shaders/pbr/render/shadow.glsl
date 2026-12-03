@@ -1,9 +1,12 @@
 // Depth-only reverse-Z. The shader preprocessor owns GL clip-Z remapping.
 // Clamp raster depth for directional casters, retaining original depth for FS.
 @vs shadow_vs
+import pbr::render::auxiliary_deform;
 layout(binding = 0) uniform ShadowClip {
     mat4 clip_from_local;
     vec4 options; // x directional depth clamp
+    mat4 clip_from_world; // skinned meshes: the joints carry world_from_local
+    vec4 deform; // x skin offset, y morph descriptor (uint bits; u32::MAX none)
 } shadow;
 in vec3 position;
 @if(VERTEX_UVS_A)
@@ -12,12 +15,23 @@ in vec2 texcoord0;
 in vec2 texcoord1;
 @if(VERTEX_COLORS)
 in vec4 color0;
+@if(SKINNED)
+in uvec4 joint_indices;
+@if(SKINNED)
+in vec4 joint_weights;
 out vec2 original_depth;
 out vec2 uv0;
 out vec2 uv1;
 out float vertex_alpha;
 void main() {
-    vec4 p = shadow.clip_from_local * vec4(position, 1.0);
+    vec3 local = position;
+@if(MORPH_TARGETS)
+    local = auxiliary_morph_position(local, uint(gl_VertexIndex), floatBitsToUint(shadow.deform.y));
+    vec4 p = shadow.clip_from_local * vec4(local, 1.0);
+@if(SKINNED) {
+    uint skin = floatBitsToUint(shadow.deform.x);
+    if (skin != 0xffffffffu) p = shadow.clip_from_world * (auxiliary_skin(joint_indices, joint_weights, skin) * vec4(local, 1.0));
+}
     original_depth = p.zw;
     if (shadow.options.x > 0.5) p.z = clamp(p.z, 0.0, p.w);
     gl_Position = p;
