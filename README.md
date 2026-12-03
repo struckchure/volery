@@ -17,15 +17,15 @@ cd volery
 
 ### 2. Install V at the pinned commit
 
-Volery is pinned to one V commit, in [.v-version](.v-version). Build V from that commit:
+Volery is pinned to one V commit, in [.v-version](.v-version), plus the compiler patch in [.v-patches/](.v-patches) ([PATCHES.md](PATCHES.md) says why). [vvm](https://github.com/struckchure/vvm) builds exactly that, for this checkout only, on macOS, Linux and Windows:
 
 ```sh
-git clone https://github.com/vlang/v ~/v
-git -C ~/v checkout "$(cat .v-version)"
-cd ~/v && make && ./v symlink && cd -
+curl -fsSL https://raw.githubusercontent.com/struckchure/vvm/main/install.sh | sh
+eval "$(vvm shellenv)"   # in your shell profile: `v` is then the project V inside volery
+vvm install              # build the pinned, patched V (~/.vvm/projects/volery-<hash>)
 ```
 
-On Windows, run `makev.bat` instead of `make`.
+In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm needs Git and a C compiler. Every V command in this README then uses the patched compiler, and `vvm which` prints its path.
 
 On macOS, set this in your shell profile:
 
@@ -34,12 +34,6 @@ export V_MACOS_V3_NO_FALLBACK=1
 ```
 
 Without it, V's driver silently retries a failed build with an older bundled compiler.
-
-**Patched compiler.** Some engine code needs fixes to the pinned compiler's generics, explained in [PATCHES.md](PATCHES.md) and pinned in [.v-toolchain.json](.v-toolchain.json). `tools/check.vsh` builds and uses it automatically. To build examples with it yourself, print its path once:
-
-```sh
-v run tools/bootstrap_v.vsh   # builds .cache/toolchains/v/<hash>/v_patched if needed, prints its path
-```
 
 ### 3. Fetch dependencies and build shaders
 

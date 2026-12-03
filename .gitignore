@@ -30,7 +30,7 @@ bin/
 # Upstream reference checkouts (read-only)
 .ref/
 
-# Compiler toolchains and test fixtures (tools/bootstrap_v.vsh)
+# Local caches: benchmark programs and reference checkouts
 .cache/
 
 # Downloaded and built dependency binaries (tools/deps.vsh, vendor/README.md)

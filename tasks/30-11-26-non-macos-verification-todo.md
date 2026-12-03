@@ -56,11 +56,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
-- [ ] **V bootstrap:** `makev.bat latest_tcc && makev.bat --local` with vlang/vc
-  pinned at `99533a7` (V `520c064`, three commits before the `f4a0789` pin);
-  the latest vc needs `thirdparty/stdatomic/win/atomic.h`, absent at the pin.
-- [ ] **Patched compiler:** `v run tools/bootstrap_v.vsh` succeeds with git
-  given `/dev/null` (Git for Windows could not open `\\.\nul`).
+- [ ] **V bootstrap:** `vvm install` (`makev.bat --local` with vlang/vc pinned
+  at `99533a7` by the `vc windows` line in `.v-version`; the latest vc needs
+  `thirdparty/stdatomic/win/atomic.h`, absent at the pin).
 - [ ] **`v run tools/check.vsh`** green.
 - [ ] **D3D11 and GL screenshot gates** (`tools/screenshots.vsh --backend d3d11`
   and `--backend gl`), with scaled references where the display is 1×. Phase 8

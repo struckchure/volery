@@ -1,1 +1,9 @@
 49692e6f06996d96628682c156ac9aa5748f382b
+
+# vlang/vc C snapshots vvm bootstraps this V from (github.com/struckchure/vvm).
+# The latest vc stopped compiling on x86-64 glibc after the pin (`struct pollfd`
+# redefinition), so Linux uses the last snapshot before it. Windows uses one
+# generated from V 520c064: later ones need thirdparty/stdatomic/win/atomic.h,
+# which the pin lacks. macOS takes vvm's default.
+vc linux aaf7a08c4a3186b43bb827c01d7acb370d6539fd
+vc windows 99533a7cecef5d59f7bf01ee5034f24b759ce294

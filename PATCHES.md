@@ -1,10 +1,10 @@
 # Compiler patches
 
-Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [tools/compiler-patches/49692e6f-generic-fixes.patch](tools/compiler-patches/49692e6f-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
+Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [.v-patches/49692e6f-generic-fixes.patch](.v-patches/49692e6f-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
 
-**How it is applied.** `tools/check.vsh` (and `v run tools/bootstrap_v.vsh`) check out the pinned V commit in `.cache/toolchains/`, apply the patch with `git apply`, check the sha256 of every patched file against [.v-toolchain.json](.v-toolchain.json) and `tools/toolchain/toolchain.v`, and build `v_patched`. Nothing in your own V checkout changes ([docs/v-toolchain.md](docs/v-toolchain.md)).
+**How it is applied.** [vvm](https://github.com/struckchure/vvm) checks out the pinned V commit, commits every `.v-patches/*.patch` on top with `git apply`, and builds that compiler for this checkout (`vvm install`; README, step 2). `vvm` records the patch's sha256, so a changed patch rebuilds the compiler on the next call. `tools/check.vsh` runs on `vvm which --strict`, which refuses a compiler whose sources have unsaved edits. Nothing in your own V checkout changes.
 
-**Changing it.** Edit the four files in a copy of the patched tree, regenerate the patch with `diff -u --label a/<path> --label b/<path>` against a clean checkout of the base commit, check it with `git -C <clean checkout> apply --check`, then update the patch sha256 and the four source hashes in both files above.
+**Changing it.** Edit the patched sources in `$(vvm src)` and try them with `vvm rebuild`. Then `vvm patch save --into .v-patches/49692e6f-generic-fixes.patch` rewrites the patch as the full diff from the pinned commit and rebuilds. Say why in this file.
 
 **Upstreaming.** The pin moved to V master `49692e6` on 2026-12-03 to match the local V; its six commits after `8f7ab54` change only V's `.github/` CI files, so the patch and the patched-source hashes are unchanged. Rebased onto V master `8f7ab54` on 2026-12-03 (`tasks/03-12-26-v-version-bump-plan.md`). Each fix was checked by building that commit with the fix left out: A, C and D are still needed there, B is not (see B). C and D were sent upstream as vlang/v#33209, merged into V's `dev` branch on 2026-12-02 but not yet into `master`; drop them when a pin includes it. A has no upstream fix. All are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A is described from its code comments and the Volery code that hits it.
 
@@ -90,7 +90,7 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)�
 - On `8f7ab54` (2026-12-03): `v run tools/check.vsh` with the patched compiler; see `tasks/03-12-26-v-version-bump-todo.md`.
 - On `f4a0789` and earlier: with the patched compiler, V's own tests for the touched areas pass: `vlib/v/markused` (13 files), and the generic, monomorphize and call tests in `vlib/v/types` and `vlib/v/transform` (46 files).
 - `examples/3d/wireframe.v`, `examples/3d/tonemapping.v`, `examples/camera/free_camera_controller.v`, `examples/camera/pan_orbit_camera_cad.v` and `examples/gltf/load_gltf.v` build (3.4–5.3 GB, 21–31 s). They passed V's memory limit before.
-- V's full test suite has **not** been run with the patch. Run it before proposing B, C or D upstream: `v_patched test vlib/v`.
+- V's full test suite has **not** been run with the patch. Run it before proposing B, C or D upstream: `"$(vvm which)" test vlib/v`.
 
 ## Known upstream issues worked around, not patched
 

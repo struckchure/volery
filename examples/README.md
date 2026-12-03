@@ -28,11 +28,10 @@ VOLERY_INTERACTIVE=1 v run examples/input/keyboard_input.v
 
 ### The 2D, 3D, camera, gizmo, glTF and testbed examples
 
-These need the patched compiler:
+These need the patched compiler, which `v` is under vvm (README, step 2):
 
 ```sh
-VP=$(v run tools/bootstrap_v.vsh)
-VOLERY_INTERACTIVE=1 $VP run examples/3d/standard_material.v
+VOLERY_INTERACTIVE=1 v run examples/3d/standard_material.v
 ```
 
 Their shaders are compiled the first time they are used and cached in `shaders/gen/cache/` ([the run-time shader plan](../tasks/archive/15-11-26-runtime-shader-compilation-plan.md)), so the first run of a render example takes a little longer.

@@ -15,7 +15,6 @@ import crypto.sha256
 import os
 import runtime
 import time
-import volery.tools.toolchain
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 
@@ -106,20 +105,26 @@ fn run(label string, args []string) bool {
 	return true
 }
 
-fn check_version() bool {
-	pinned := os.read_file(os.join_path(root, '.v-version')) or {
-		eprintln('FAIL version: .v-version is missing')
-		return false
+// vvm_compiler asks vvm (github.com/struckchure/vvm) for this checkout's V:
+// the commit in .v-version with .v-patches/ applied, built first when it is
+// missing or out of date. `--strict` refuses one with unsaved source edits.
+fn vvm_compiler() !string {
+	vvm := os.getenv_opt('VVM') or {
+		os.find_abs_path_of_executable('vvm') or {
+			return error('vvm is not on PATH; install it (README, step 2) or set VVM')
+		}
 	}
-	pin := pinned.trim_space()
-	// `v version` prints e.g. `V 0.5.2 fe88363`; the last word is the commit.
-	res := os.exec([@VEXE, 'version'])
-	current := res.output.trim_space().all_after_last(' ')
-	if res.exit_code != 0 || current.len < 7 || !pin.starts_with(current) {
-		eprintln('FAIL version: V is at `${res.output.trim_space()}`, .v-version pins ${pin}')
-		return false
+	res := os.exec([vvm, 'which', '--strict'])
+	if res.exit_code != 0 {
+		return error(res.output.trim_space())
 	}
-	return true
+	// vvm reports on stderr; the path is the last line.
+	lines := res.output.trim_space().split_into_lines()
+	path := if lines.len > 0 { lines.last().trim_space() } else { '' }
+	if path == '' || !os.is_file(path) {
+		return error('`vvm which --strict` printed no compiler:\n${res.output.trim_space()}')
+	}
+	return os.real_path(path)
 }
 
 fn check_layout() bool {
@@ -381,7 +386,7 @@ fn test_jobs() int {
 // `v test` builds in parallel, can keep an object of a module (`app`) that
 // lacks a generic instance another program needs, and every later build then
 // fails to link (`_ecs__World_app__MainScheduleOrder__resource`). Seen with
-// the pinned V with and without tools/compiler-patches (PATCHES.md).
+// the pinned V with and without .v-patches/ (PATCHES.md).
 fn check_tests(files []string, have_sdl3 bool) bool {
 	dirs := test_files_by_dir(files, [])
 	mut ok := true
@@ -491,11 +496,10 @@ fn main() {
 	for key in ['VFLAGS', 'VEXE', 'VROOT'] {
 		os.unsetenv(key)
 	}
-	// This must precede every gate (including version/shaders) and child V.
-	// A path plus a fully checked receipt, never an environment marker, decides
-	// whether this is already the effective compiler.
+	// This must precede every gate (including shaders) and child V: all of
+	// them run on the pinned, patched V that vvm builds, never another one.
 	toolchain_watch := progress('toolchain')
-	effective := toolchain.resolve(root, @VEXE) or {
+	effective := vvm_compiler() or {
 		eprintln('FAIL toolchain: ${err}')
 		elapsed('toolchain', toolchain_watch)
 		exit(1)
@@ -541,7 +545,6 @@ fn main() {
 	}
 	files := v_files()
 	steps := [
-		'version',
 		'layout',
 		'shaders',
 		'imports',
@@ -554,7 +557,6 @@ fn main() {
 	for step in steps {
 		watch := progress(step)
 		ok := match step {
-			'version' { check_version() }
 			'layout' { check_layout() }
 			// The shader variant tables (shaders/gen/variants.v, which
 			// `volery.render` imports, and the examples'); variants are

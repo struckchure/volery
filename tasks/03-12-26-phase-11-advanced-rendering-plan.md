@@ -30,8 +30,8 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 - **Binding slots are assigned up front** (spec §3.3); each slice that adds a
   forward input updates the slot table in `pkg/render/README.md` and
   `pkg/shader/slots.v` in the same commit.
-- **One heavy build at a time.** Patched compiler: `VP=$(v run tools/bootstrap_v.vsh)`
-  (`.cache/toolchains/v/*/v_patched`); `VTEST_NO_BATCH=1` for large folders;
+- **One heavy build at a time.** Patched compiler: `VP=$(vvm which)`
+  (vvm, README step 2); `VTEST_NO_BATCH=1` for large folders;
   `-nocache` against the shared module cache (PATCHES.md).
 - **Off-Mac work** goes into `tasks/30-11-26-non-macos-verification-todo.md` as
   each slice lands (GL 4.3 and D3D11 references, Linux/Windows runs).

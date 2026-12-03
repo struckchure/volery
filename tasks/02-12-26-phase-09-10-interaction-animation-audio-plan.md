@@ -29,7 +29,7 @@ The user's rule: follow how Bevy does it, except where Bevy's choice comes from 
   report. Phase 10 audio (T10h–T10k) is light (`v test pkg/audio`, offline mixes),
   so it is interleaved between Phase 9's heavy builds. Animation (T10l–T10o) starts
   after Phase 9's widgets, when the UI track no longer holds the build slot.
-- **One heavy build at a time.** Patched compiler: `VP=$(v run tools/bootstrap_v.vsh)`,
+- **One heavy build at a time.** Patched compiler: `VP=$(vvm which)`,
   `$VP -nocache test <dir>`. `v run tools/check.vsh` once per phase, at its end.
 - **Picking** mirrors `bevy_picking`: input → `PointerLocation`/`PointerPress` state
   → backends write `PointerHits` messages → `HoverMap` / `PreviousHoverMap` →
