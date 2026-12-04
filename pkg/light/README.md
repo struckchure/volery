@@ -24,6 +24,8 @@ of this module.
   local XY plane facing local -Z; white, 1,000,000 lumens over the whole area,
   20 m range, 1 x 1 m. No shadows. Clustered by its range sphere
   (`RectLight.cluster_bounds`); `pbr` shades it with the LTC tables.
+- `IrradianceVolume` (T11t): voxels (a 3D image in Bevy's ambient-cube
+  layout), intensity, `affects_lightmapped_meshes`; requires `LightProbe`.
 - `LightProbe` (falloff) and `ParallaxCorrection` (`none`, `auto`, `custom`
   bounds), Bevy's `bevy_light::probe` (T11s); `light_probe_weight` is Bevy's
   falloff ramp.

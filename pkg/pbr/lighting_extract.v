@@ -32,6 +32,7 @@ pub:
 	light_probe       ecs.ComponentId
 	environment_light ecs.ComponentId
 	parallax          ecs.ComponentId
+	irradiance_volume ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
@@ -55,6 +56,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		light_probe:       world.register_component[light.LightProbe]()
 		environment_light: world.register_component[environment.EnvironmentMapLight]()
 		parallax:          world.register_component[light.ParallaxCorrection]()
+		irradiance_volume: world.register_component[light.IrradianceVolume]()
 	}
 }
 
@@ -219,6 +221,8 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 		clusters:                    clusters
 		textures:                    textures
 		probes:                      snapshot_reflection_probes(world, ids, view_layers,
+			pose.affine.translation.to_vec3())
+		volumes:                     snapshot_irradiance_volumes(world, ids, view_layers,
 			pose.affine.translation.to_vec3())
 	}
 }

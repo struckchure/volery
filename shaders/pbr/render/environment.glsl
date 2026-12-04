@@ -51,7 +51,8 @@ void environment_radiances(vec3 P, vec3 n, vec3 r, float lod, out vec3 irradianc
     irradiance = vec3(0.0);
     radiance = vec3(0.0);
     float total_weight = 0.0;
-    int count = int(physical_lighting.environment_map_info.w+0.5);
+    // Reflection probes; irradiance volumes count in sixteens.
+    int count = int(physical_lighting.environment_map_info.w+0.5)%16;
     if (count>0) {
         int row = textureSize(sampler2D(physical_light_texture,view_nearest_sampler),0).y-1;
         for (int i=0;i<count;i++) {

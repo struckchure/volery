@@ -254,17 +254,19 @@ fn (mut st PhysicalLightingState) drop_probe_array(key u64) {
 // (`environment_map_info.y`).
 fn bind_reflection_probes(key render.ViewKey, mut block []u8, mut pass render.TrackedRenderPass) {
 	st := physical_lighting_state() or { return }
-	if !st.probe_ready[u64(key)] {
-		return
-	}
 	data := st.cpu_snapshots[u64(key)] or { return }
-	probes := st.probe_arrays[u64(key)] or { return }
-	pass.set_view(environment_render.environment_view_slot, probes.array.texture.view)
-	count := f32(data.probes.len)
-	last_mip := f32(probes.mips - 1)
-	unsafe {
-		vmemcpy(&block[environment_render.environment_uniform_offset + 28], &count, 4)
-		vmemcpy(&block[environment_render.environment_uniform_offset + 20], &last_mip, 4)
+	// Irradiance volumes (T11t) count in sixteens.
+	mut count := f32(16 * packed_irradiance_volumes(&data))
+	if st.probe_ready[u64(key)] {
+		if probes := st.probe_arrays[u64(key)] {
+			pass.set_view(environment_render.environment_view_slot, probes.array.texture.view)
+			count += f32(data.probes.len)
+			last_mip := f32(probes.mips - 1)
+			unsafe { vmemcpy(&block[environment_render.environment_uniform_offset + 20], &last_mip, 4) }
+		}
+	}
+	if count > 0 {
+		unsafe { vmemcpy(&block[environment_render.environment_uniform_offset + 28], &count, 4) }
 	}
 }
 

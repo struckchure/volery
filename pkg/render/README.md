@@ -67,6 +67,7 @@ Phase 5 material slots:
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 | Light-texture array (`LIGHT_TEXTURES`, views with a textured light) | — | 9 / 2 |
 | View transmission texture (`VIEW_TRANSMISSION_TEXTURE`, transmissive items of views with `ScreenSpaceTransmission`) | — | 10 / 2 |
+| Irradiance-volume atlas (`IRRADIANCE_VOLUME`, views with irradiance volumes; not on GL 4.1) | — | 11 / 2 |
 | Reflection-probe array (views with reflection probes: the view's environment map and its probes' maps, replacing the environment binding; count in block 6 `environment_map_info.w`, records in the light texture's last row) | Fragment 6 | 2 / 2 |
 | Shadow array with PCSS (`PCSS_SAMPLERS_AVAILABLE`, views with a soft-shadowed light) | — | 1 / 0 (unfilterable, compared in the shader; no comparison sampler) |
 

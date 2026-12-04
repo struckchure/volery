@@ -1,5 +1,8 @@
 module light
 
+import volery.pkg.asset
+import volery.pkg.ecs
+import volery.pkg.image
 import volery.pkg.math
 
 // LightProbe marks a cuboid region that lights the fragments inside it
@@ -74,4 +77,26 @@ pub fn light_probe_weight(probe_space_pos math.Vec3, falloff math.Vec3) f32 {
 		}
 	}
 	return weight
+}
+
+// IrradianceVolume is a voxel grid of diffuse light inside a `LightProbe`'s
+// box (Bevy's `IrradianceVolume`): each voxel an ambient cube, the
+// irradiance from +X, -X, +Y, -Y, +Z and -Z (Valve's ambient cube basis).
+// `voxels` is a 3D image in Bevy's layout: for a grid of (x, y, z) voxels it
+// is x wide, 2y high and 3z deep; the slab z in [0, z) holds the X faces,
+// [z, 2z) the Y faces and [2z, 3z) the Z faces, each with the positive face
+// in rows [0, y) and the negative one in rows [y, 2y).
+pub struct IrradianceVolume {
+pub mut:
+	voxels asset.Handle[image.Image]
+	// intensity scales the light, in cd/m² after scaling (Bevy's default 0).
+	intensity f32
+	// affects_lightmapped_meshes is false when lightmaps already hold this
+	// light.
+	affects_lightmapped_meshes bool = true
+}
+
+// required returns what an irradiance volume requires: a `LightProbe`.
+pub fn (v IrradianceVolume) required() []ecs.Required {
+	return [ecs.require(LightProbe{})]
 }

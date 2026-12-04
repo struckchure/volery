@@ -144,6 +144,9 @@ pub mut:
 	// samples_transmission marks pipelines whose shader samples the view
 	// transmission texture (`VIEW_TRANSMISSION_TEXTURE`, view 10).
 	samples_transmission map[u32]bool
+	// samples_irradiance marks pipelines whose shader samples the
+	// irradiance-volume atlas (`IRRADIANCE_VOLUME`, view 11).
+	samples_irradiance map[u32]bool
 	// transmission_textures are this frame's view transmission textures,
 	// by view.
 	transmission_textures map[u64]render.Texture
@@ -495,7 +498,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)) | u64(irradiance_volume_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -701,6 +704,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.samples_transmission {
 		st.samples_transmission[u32(id)] = true
 	}
+	if desc.samples_irradiance {
+		st.samples_irradiance[u32(id)] = true
+	}
 	if desc.samples_area_luts {
 		st.samples_area_luts[u32(id)] = true
 		if st.area_light_luts == none {
@@ -736,6 +742,7 @@ struct MaterialPipeline {
 	samples_area_luts      bool
 	samples_light_textures bool
 	samples_transmission   bool
+	samples_irradiance     bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -819,6 +826,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_area_luts := variant.views.any(it.slot == area_light_luts_view_slot)
 	samples_light_textures := variant.views.any(it.slot == light_textures_view_slot)
 	samples_transmission := variant.views.any(it.slot == view_transmission_texture_slot)
+	samples_irradiance := variant.views.any(it.slot == irradiance_volume_view_slot)
 	return MaterialPipeline{
 		uniform_blocks:         ubs
 		samples_lut:            samples_lut
@@ -827,6 +835,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		samples_area_luts:      samples_area_luts
 		samples_light_textures: samples_light_textures
 		samples_transmission:   samples_transmission
+		samples_irradiance:     samples_irradiance
 		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -1049,6 +1058,12 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		lighting := physical_lighting_state() or { return .skip }
 		textures := lighting.light_textures or { return .skip }
 		pass.set_view(light_textures_view_slot, textures.view)
+	}
+	if st.samples_irradiance[u32(item.pipeline)] {
+		// Sampler 2 again (linear clamp).
+		lighting := physical_lighting_state() or { return .skip }
+		atlas := lighting.irradiance_texture or { return .skip }
+		pass.set_view(irradiance_volume_view_slot, atlas.view)
 	}
 	if st.samples_transmission[u32(item.pipeline)] {
 		if !st.bind_transmission_texture(view, mut pass) {

@@ -99,12 +99,37 @@ pub mut:
 // Image is a texture's pixels and how to sample it (Bevy's `Image`).
 pub struct Image {
 pub mut:
-	width       u32
-	height      u32
+	width  u32
+	height u32
+	// depth is a 3D image's depth (Bevy's `size.depth_or_array_layers`
+	// with `TextureDimension::D3`); 1 for 2D images. Slices follow each
+	// other in `data`.
+	depth       u32 = 1
+	dimension   ImageDimension
 	format      TextureFormat = .rgba8_unorm_srgb
 	data        []u8
 	sampler     ImageSampler
 	asset_usage RenderAssetUsages
+}
+
+// ImageDimension is an image's dimensionality (Bevy's `TextureDimension`
+// for images: 2D, or 3D for volumes such as irradiance volumes).
+pub enum ImageDimension {
+	d2
+	d3
+}
+
+// Image.new_3d returns a 3D image of `format` with zeroed voxels, `depth`
+// slices of `width` × `height`.
+pub fn Image.new_3d(width u32, height u32, depth u32, format TextureFormat) Image {
+	return Image{
+		width:     width
+		height:    height
+		depth:     depth
+		dimension: .d3
+		format:    format
+		data:      []u8{len: int(width * height * depth) * format.bytes_per_pixel()}
+	}
 }
 
 // Image.new returns an image of `format` with zeroed pixels.

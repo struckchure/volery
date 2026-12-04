@@ -43,6 +43,10 @@ mut:
 	probe_ready   map[u64]bool
 	probe_warned  map[u64]bool
 	probe_sampler ?render.Sampler
+	// Irradiance volumes (T11t): every view's voxels in one 3D atlas.
+	irradiance_atlas   IrradianceAtlas
+	irradiance_dirty   bool
+	irradiance_texture ?render.Texture
 }
 
 __global physical_lighting_state_ptr = unsafe { nil }
@@ -129,8 +133,10 @@ fn (mut s ExtractPhysicalLighting) run() ! {
 		}
 		st.cpu_snapshots[view.entity.to_bits()] = data
 	}
-	// Masks get their array layers across all views before packing.
+	// Masks get their array layers, volumes their atlas columns, across all
+	// views before packing.
 	st.assign_light_texture_layers(main)
+	st.assign_irradiance_atlas(main)
 	mut failed := []u64{}
 	for key, data in st.cpu_snapshots {
 		packed := pack_physical_lighting(data) or {
@@ -157,6 +163,7 @@ fn (mut s PreparePhysicalLighting) run() ! {
 		return
 	}
 	st.prepare_light_textures()
+	st.prepare_irradiance_atlas()
 	st.prepare()!
 }
 
@@ -250,6 +257,11 @@ pub fn (mut st PhysicalLightingState) destroy() {
 		sampler.destroy()
 	}
 	st.probe_sampler = none
+	if atlas := st.irradiance_texture {
+		atlas.destroy()
+	}
+	st.irradiance_texture = none
+	st.irradiance_atlas = IrradianceAtlas{}
 	st.views.clear()
 	st.cpu_snapshots.clear()
 	st.snapshots.clear()

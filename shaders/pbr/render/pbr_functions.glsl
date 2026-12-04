@@ -34,6 +34,8 @@ import pbr::ssr::raymarch::{DepthRayMarch, DepthRayMarchResult, depth_ray_march_
 }
 import pbr::render::rect_light::rect_light;
 import pbr::render::light_texture::light_texture_mask;
+@if(IRRADIANCE_VOLUME)
+import pbr::light_probe::irradiance_volume::irradiance_volume_light;
 
 // alpha_discard applies the material's alpha mode to `output_color`:
 // opaque and mask write alpha 1, mask discards below the cutoff,
@@ -188,8 +190,17 @@ vec4 apply_pbr_lighting(PbrInput in_) {
     vec2 tda = lighting_f_ab(1.0,1.0);
     transmitted_light += (diffuse_transmissive_color*tda.x+tda.y)*physical_lighting.ambient_count.rgb;
 }
+    // Diffuse indirect light (Bevy's priority): lightmap, then irradiance
+    // volumes, then the environment. A view with irradiance volumes takes
+    // no environment diffuse light, as in Bevy.
+    bool found_diffuse_indirect = lightmapped;
+@if(IRRADIANCE_VOLUME) {
+    if (!found_diffuse_indirect)
+        radiance += irradiance_volume_light(position,n)*diffuse*in_.diffuse_occlusion;
+    found_diffuse_indirect = true;
+}
     radiance += environment_lighting_full(n,v,color.rgb,metallic,pr,dielectric_f0,in_.anisotropy_B,
-        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped,diffuse_scale,position);
+        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,found_diffuse_indirect,diffuse_scale,position);
     // The environment seen through the material: the view vector bent
     // through the thickness towards the exit point (Bevy's).
     vec3 specular_transmitted_environment_light = vec3(0.0);

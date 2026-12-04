@@ -82,10 +82,12 @@ pub:
 // context's default sampler.
 pub fn prepare_image(img &image.Image, mut ctx RenderContext) !GpuImage {
 	t := create_texture(TextureDescriptor{
-		label:  'image'
-		width:  int(img.width)
-		height: int(img.height)
-		format: TextureFormat.from_image(img.format)
+		label:     'image'
+		width:     int(img.width)
+		height:    int(img.height)
+		layers:    if img.dimension == .d3 { int(img.depth) } else { 1 }
+		dimension: if img.dimension == .d3 { TextureDimension.d3 } else { TextureDimension.d2 }
+		format:    TextureFormat.from_image(img.format)
 	}, img.data)!
 	s := if img.sampler.is_default {
 		ctx.default_sampler() or {

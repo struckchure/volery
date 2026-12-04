@@ -405,9 +405,34 @@ The order of T11k–T11aj follows the plan's decision 2.
   `3d_scene`, `lighting` 0 pixels differ (K4), `testbed/3d` furnaces pass,
   `transmission` captures unchanged. Recipes in `examples/ci/pending/` await
   review.
-- [ ] **T11t — irradiance volumes and blending.** 3D atlas (view 11), up to 8
+- [x] **T11t — irradiance volumes and blending.** 3D atlas (view 11), up to 8
   probes per fragment; `3d/irradiance_volumes`, `3d/light_probe_blending`,
   `3d/mixed_lighting`.
+  Done 2026-12-04: `light.IrradianceVolume` (Bevy's, requires `LightProbe`);
+  `image.Image` gained Bevy's 3D dimension (`depth`, `dimension`,
+  `Image.new_3d`; GPU upload as a 3D texture). The view's 8 nearest volumes
+  are extracted with the probes; all views' voxels are packed side by side
+  along X into one rgba32 float 3D atlas on the CPU (rebuilt on image
+  revisions, like the light textures), bound at view 11 with sampler 2 for
+  `IRRADIANCE_VOLUME` (`mesh_key_irradiance_volume`, bit 14) pipelines;
+  records from texel 512 of the light texture's last row, count × 16 in block
+  6's `environment_map_info.w`. `pbr::light_probe::irradiance_volume` is
+  Bevy's `irradiance_volume_light` (edge clamp, negative halves, Valve's
+  ambient cube, falloff weights); `apply_pbr_lighting` takes Bevy's diffuse
+  priority (lightmap, volume, environment; a view with volumes takes no
+  environment diffuse). Off on GL 4.1 (Bevy's WebGL2 rule). Multi-probe
+  blending (T11s) needs no extra image unit here, so it stays on on GL 4.1,
+  unlike the spec's §3.2 table. Tests: `irradiance_volume_test.v` (Bevy's
+  layout validation, atlas packing along X, records after the probes', the
+  probe row for volumes alone, the variant with a 3D view 11 on Metal, HLSL 5
+  and GLSL 4.3). Examples: `irradiance_volumes` (Metal: sphere RGB +67/+112/
+  +130 with the volume, green from -X and blue from +Z; GL 4.1: unchanged,
+  volumes off); `light_probe_blending` red share 0.69, 0.69, 0.50, 0.31,
+  0.31 from room to room on Metal and GL 4.1 (0 pixels differ);
+  `mixed_lighting` lightmapped floor 208 with and without the volume, sphere
+  133.7 against 0.7 (Metal; GL 4.1 volumes off, floor unchanged).
+  `3d_scene`, `lighting` 0 pixels differ (K4). Recipes in
+  `examples/ci/pending/` await review.
 - [ ] **T11u — generated environment maps.** Compute filtering
   (`GeneratedEnvironmentMapLight`); off without compute.
 

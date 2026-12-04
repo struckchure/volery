@@ -140,10 +140,13 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		}
 		values << rows
 	}
-	// Reflection-probe records (T11s) are the last row when the view has
-	// probes; their count is in block 6's environment_map_info.w.
-	if data.probes.len > 0 {
-		values << pack_reflection_probes(data.probes)!
+	// Reflection-probe records (T11s) and, from texel 512, irradiance-volume
+	// records (T11t) are the last row when the view has either; the counts
+	// are in block 6's environment_map_info.w (probes + 16 × volumes).
+	if data.probes.len > 0 || packed_irradiance_volumes(&data) > 0 {
+		mut row := pack_reflection_probes(data.probes)!
+		pack_irradiance_volumes(data.volumes, mut row)!
+		values << row
 	}
 	return PackedPhysicalLighting{
 		texture: image.Image{

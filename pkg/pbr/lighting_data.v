@@ -68,6 +68,9 @@ pub mut:
 	textures []LightTextureRecord
 	// probes are the view's reflection probes (T11s), nearest first.
 	probes []ReflectionProbeRecord
+	// volumes are the view's irradiance volumes (T11t), nearest first,
+	// placed in the shared atlas during extraction.
+	volumes []IrradianceVolumeRecord
 }
 
 fn validate_physical_light(l PhysicalLight) ! {

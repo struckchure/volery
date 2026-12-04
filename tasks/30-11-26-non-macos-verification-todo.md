@@ -85,6 +85,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and its pending recipe (the main pass split and resumed around the copy,
   MSAA 4); `pkg/pbr/transmission_test.v` compiles the `glsl430` variants but
   they have not run.
+- [ ] **Irradiance volumes on GL 4.3 (Phase 11 T11t):** `3d/irradiance_volumes`,
+  `3d/light_probe_blending`, `3d/mixed_lighting` self-checks and recipes (the
+  3D atlas at view 11; `glsl430` variant compiles in `irradiance_volume_test.v`).
 - [ ] **Reflection probes on GL 4.3 (Phase 11 T11s):** `3d/reflection_probes`,
   `3d/pccm`, `3d/rotate_environment_map` self-checks and recipes (the probe
   array copy draws into array layers and mips).
@@ -129,6 +132,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (MSAA 4 and `VOLERY_PROBE_MSAA=off`).
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
+- [ ] **Irradiance volumes on D3D11 (Phase 11 T11t):** the same three
+  examples; the `hlsl5` variant (Texture3D at t11) compiles but has not run.
 - [ ] **Reflection probes on D3D11 (Phase 11 T11s):** `3d/reflection_probes`,
   `3d/pccm`, `3d/rotate_environment_map` self-checks and recipes.
 - [ ] **Material examples on D3D11 (Phase 11 T11r):** `3d/parallax_mapping`,

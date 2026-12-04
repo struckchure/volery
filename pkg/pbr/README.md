@@ -185,3 +185,18 @@ not clustered (Bevy's path without storage buffers); their records, eight
 texels each, are the last row of the view's light texture, and block 6's
 `environment_map_info.w` holds their count. A probe whose map is not uploaded
 yet leaves the view without probes for that frame.
+
+## Irradiance volumes
+
+Bevy's irradiance volumes (T11t): `light.IrradianceVolume` (voxels a 3D
+`image.Image` in Bevy's ambient-cube layout, x wide, 2y high, 3z deep;
+`image.Image` gained Bevy's 3D dimension for it) on a `light.LightProbe`
+gives fragments in its box diffuse light (Valve's ambient cube), blended by
+falloff weights; a view with volumes takes no environment diffuse light and
+lightmaps take precedence, as in Bevy. The voxels of all views' volumes
+(8 nearest per view) are packed side by side along X into one rgba32 float
+3D atlas on the CPU (view 11, sampler 2), rebuilt when an image changes;
+records from texel 512 of the light texture's last row hold each volume's
+atlas column and grid, and block 6's `environment_map_info.w` adds 16 × the
+count. `IRRADIANCE_VOLUME` (`mesh_key_irradiance_volume`) is set for views
+with volumes, never on GL 4.1 (Bevy's WebGL2 rule).
