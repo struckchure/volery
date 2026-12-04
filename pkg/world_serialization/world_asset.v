@@ -132,11 +132,14 @@ fn (mut system SpawnWorldAssets) run() ! {
 	for bits, previous in system.instances {
 		entity := ecs.Entity.from_bits(bits)
 		if bits !in roots {
+			// A despawned root has already taken its hierarchy with it.
 			for child in previous.instance.entities {
-				world.despawn(child)
+				if world.contains(child) {
+					world.despawn(child)
+				}
 			}
 			system.instances.delete(bits)
-			if world.entities().contains(entity) {
+			if world.contains(entity) {
 				world.remove[WorldInstance](entity)!
 			}
 		}
@@ -169,7 +172,9 @@ fn (mut system SpawnWorldAssets) run() ! {
 		}
 		if previous := system.instances[bits] {
 			for child in previous.instance.entities {
-				world.despawn(child)
+				if world.contains(child) {
+					world.despawn(child)
+				}
 			}
 		}
 		world.insert(entity, instance)!
