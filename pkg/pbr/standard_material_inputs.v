@@ -116,9 +116,11 @@ fn validate_standard_inputs(m &StandardMaterial) ! {
 		|| m.relief_mapping_search_steps > 32 {
 		return error('pbr: parallax supports 0..256 layers and at most32 relief refinement steps')
 	}
-	if m.reflectance < 0 || m.reflectance > 1 || m.emissive.red < 0 || m.emissive.green < 0
-		|| m.emissive.blue < 0 || m.occlusion_strength < 0 || m.occlusion_strength > 1 {
-		return error('pbr: reflectance/occlusion must be in 0..1 and emissive nonnegative')
+	// Bevy bounds reflectance below only: its specular maps hold [0, 0.5]
+	// and expect `reflectance: 2.0` to span the full range (3d/specular_tint).
+	if m.reflectance < 0 || m.emissive.red < 0 || m.emissive.green < 0 || m.emissive.blue < 0
+		|| m.occlusion_strength < 0 || m.occlusion_strength > 1 {
+		return error('pbr: occlusion must be in 0..1, reflectance and emissive nonnegative')
 	}
 	if m.diffuse_transmission < 0 || m.diffuse_transmission > 1 || m.specular_transmission < 0
 		|| m.specular_transmission > 1 || m.thickness < 0 {

@@ -87,17 +87,21 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 |---|---|---|
 | [`3d_scene.v`](3d/3d_scene.v) | Bevy's 3d/3d_scene: a cube on a circular base lit by a shadow-casting point light; checks the cube, the lit base and the shadow. | window |
 | [`3d_shapes.v`](3d/3d_shapes.v) | Bevy's 3d/3d_shapes: the 3D primitive meshes with a UV-debug texture and shadows; checks every shape drew textured. | window |
+| [`anisotropy.v`](3d/anisotropy.v) | Bevy's 3d/anisotropy sphere scene, simplified (a generated anisotropy map on a second sphere instead of the barn lamp; no animation or toggles): checks anisotropy stretches the highlight and the map changes the mapped sphere. | window |
+| [`clearcoat.v`](3d/clearcoat.v) | Bevy's 3d/clearcoat, simplified (generated normal maps, a dimpled sphere for the golf ball, a generated environment; no animation or UI): car paint, a coated bubble, a golf ball and scratched gold; checks the coat adds a highlight and the scratched coat spreads it. | window |
 | [`environment_layers.v`](3d/environment_layers.v) | A skybox and metallic receivers lit by an environment map at low and high roughness; checks the skybox face centres. An optional argument copies the capture there. | window |
 | [`light_textures.v`](3d/light_textures.v) | Bevy's 3d/light_textures, simplified (generated masks, no faces model or editing UI): directional, spot and point light masks in a room; checks each mask lands where its light projects it. | window |
 | [`lighting.v`](3d/lighting.v) | After Bevy's 3d/lighting: a red point light, a green spot light and a white directional light with shadows on one floor; checks where each lands. | window |
 | [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
 | [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |
+| [`parallax_mapping.v`](3d/parallax_mapping.v) | Bevy's 3d/parallax_mapping, simplified (generated brick maps; no spin, camera moves or controls): checks relief and occlusion mapping shift the cube's faces alike against no depth map. | window |
 | [`pcss.v`](3d/pcss.v) | Bevy's 3d/pcss, simplified (a stand-in tree, no skybox, TAA or buttons): directional, point and spot lights with soft shadows on and off; checks every shadow changes and the directional penumbra widens. | window |
 | [`physical_material.v`](3d/physical_material.v) | One cuboid face shaded by `StandardMaterial`, compared pixel by pixel with a CPU BRDF. VOLERY_PHYSICAL_CASE picks the case; run one per process. | window |
 | [`rect_light.v`](3d/rect_light.v) | Bevy's 3d/rect_light: a sphere on a metal floor lit by a red and a blue `RectLight` (LTC area lights) with their gizmos; checks where each light lands and that the blue light's back stays dark. | window |
 | [`render_to_texture.v`](3d/render_to_texture.v) | Renders a scene into a texture and checks the render target's lifetime. | window |
 | [`render_window_reopen.v`](3d/render_window_reopen.v) | Closes and reopens the window while keeping the same App, and checks that rendering carries on. | window |
 | [`shadow_biases.v`](3d/shadow_biases.v) | An occluder shadowing a receiver, read back and checked. VOLERY_SHADOW_KIND, _FILTER, _CASCADES and _CONTROL pick the light and case (examples/README.md). | window |
+| [`specular_tint.v`](3d/specular_tint.v) | Bevy's 3d/specular_tint, simplified (a generated noise map and environment; a hue per capture, no rotation or UI): checks a red and a blue tint colour the reflections and the tint map varies them. | window |
 | [`split_screen.v`](3d/split_screen.v) | Bevy's 3d/split_screen: four cameras, each in a quarter of the window following its size; checks each quarter's clear colour and scene. | window |
 | [`skybox.v`](3d/skybox.v) | A skybox with environment lighting, plus optional fog, prepass and blending checks (VOLERY_SKYBOX_FOG, VOLERY_PREPASS, VOLERY_PREPASS_DEBUG, VOLERY_ENV_LATE, VOLERY_SKYBOX_BLEND; examples/README.md). | window |
 | [`standard_material.v`](3d/standard_material.v) | One mesh switches material phase (opaque, mask, blend) without being respawned; centre pixels are checked against computed colours. | window |

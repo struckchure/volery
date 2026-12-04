@@ -102,3 +102,12 @@ fn test_material_key_bits_are_independent() {
 	assert StandardMaterial{ anisotropy_strength: 0.2 }.pipeline_key(1)! == StandardMaterial{ anisotropy_strength: 1 }.pipeline_key(1)!
 	assert StandardMaterial{ normal_map_texture: texture, flip_normal_map_y: true }.pipeline_key(1)! != StandardMaterial{ normal_map_texture: texture }.pipeline_key(1)!
 }
+
+// Bevy bounds reflectance below only: its specular-tint map mode sets 2.0
+// (3d/specular_tint); F0 is then 0.16 * 2² = 0.64.
+fn test_reflectance_above_one_is_accepted() ! {
+	validate_standard_inputs(&StandardMaterial{ reflectance: 2 })!
+	if _ := validate_standard_inputs(&StandardMaterial{ reflectance: -0.1 }) {
+		assert false
+	}
+}

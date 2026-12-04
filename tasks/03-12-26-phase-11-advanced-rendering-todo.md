@@ -351,9 +351,27 @@ The order of T11k–T11aj follows the plan's decision 2.
   Metal against GL 4.1 1 pixel differs per capture (max delta 11); build
   0.57 GB. `3d_scene`, `lighting` 0 pixels differ (K4), `testbed/3d` furnaces
   pass. `examples/ci/pending/transmission.ron` awaits review.
-- [ ] **T11r — material examples.** `3d/anisotropy`, `3d/clearcoat`,
+- [x] **T11r — material examples.** `3d/anisotropy`, `3d/clearcoat`,
   `3d/specular_tint`, `3d/parallax_mapping` on the existing shader paths; fix what
   they show.
+  Done 2026-12-04: four examples with generated stand-ins for Bevy's assets
+  (brick colour/depth/normal maps, noise/dimple/scratch normal maps, a colour
+  noise tint map, a stripe anisotropy map; two-tone environments instead of
+  Pisa; no animation, controls or UI). Fixed: `StandardMaterial` validation
+  capped `reflectance` at 1, which Bevy's specular-tint map mode (2.0) needs
+  above; it is bounded below only now (`standard_material_test.v`). Found:
+  a `Handle` kept in a resource does not keep an image alive (Volery's
+  claims), so the example retains its map (`Assets.retain`), as Bevy's
+  `AppAssets` holds a strong handle. Each passes its checks on Metal and
+  GL 4.1: `parallax_mapping` relief and occlusion shift the cube faces by
+  17.4 and 17.6 against no depth map, 0.26 against each other;
+  `clearcoat` changes car paint 14.8, golf ball 0.7, gold 1.0 (bubble drawn),
+  the scratched coat spreads the gold's highlight over 85 bright pixels
+  against the car paint's 21; `specular_tint` mean RGB 113/28/27 red,
+  26/28/112 blue, the map gives red-, green- and blue-dominant reflections;
+  `anisotropy` highlight elongation 11.5 against 3.0 isotropic, the map
+  changes 5547 pixels of its sphere. Metal against GL 4.1: at most 3 pixels
+  differ per capture. Recipes in `examples/ci/pending/` await review.
 
 ## T8 — light probes
 

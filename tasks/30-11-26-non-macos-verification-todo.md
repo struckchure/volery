@@ -85,6 +85,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and its pending recipe (the main pass split and resumed around the copy,
   MSAA 4); `pkg/pbr/transmission_test.v` compiles the `glsl430` variants but
   they have not run.
+- [ ] **Material examples on GL 4.3 (Phase 11 T11r):** `3d/parallax_mapping`,
+  `3d/clearcoat`, `3d/specular_tint`, `3d/anisotropy` self-checks and their
+  pending recipes.
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -123,6 +126,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (MSAA 4 and `VOLERY_PROBE_MSAA=off`).
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
+- [ ] **Material examples on D3D11 (Phase 11 T11r):** `3d/parallax_mapping`,
+  `3d/clearcoat`, `3d/specular_tint`, `3d/anisotropy` self-checks and recipes.
 - [ ] **Transmission on D3D11 (Phase 11 T11q):** `3d/transmission` self-check
   and recipe (HLSL 5: view transmission texture in t10, the mesh transform in
   three flat interpolants); the `hlsl5` variants compile but have not run.
