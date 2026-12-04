@@ -112,6 +112,26 @@ pub fn (ctx &RenderContext) view_prepass_textures(view ViewKey) ?ViewPrepassText
 	return source(view)
 }
 
+// ViewAutoExposureFn returns the storage buffer holding a view's auto
+// exposure this frame (one f32, in F-stops), none when auto exposure did
+// not run for it.
+pub type ViewAutoExposureFn = fn (view &ExtractedView) ?StorageBuffer
+
+// set_view_auto_exposure registers auto exposure's lookup
+// (post_process's `AutoExposurePlugin`). Bevy's auto exposure adds its
+// result to the view's colour-grading exposure on the GPU; Volery's view
+// block is filled on the CPU, so the tonemapping pass reads the buffer
+// (the AUTO_EXPOSURE def) and adds it there instead.
+pub fn (mut ctx RenderContext) set_view_auto_exposure(source ViewAutoExposureFn) {
+	ctx.auto_exposure = source
+}
+
+// view_auto_exposure returns `view`'s auto exposure buffer this frame.
+pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?StorageBuffer {
+	source := ctx.auto_exposure or { return none }
+	return source(view)
+}
+
 // PostProcessStage names the camera driver's post-processing slots, run in
 // declaration order (Bevy 0.20's Core3d schedule: `EarlyPostProcess`, then
 // `motion_blur.before(bloom)`, `bloom.before(tonemapping)`,

@@ -1,8 +1,10 @@
 // Port of bevy_core_pipeline/src/tonemapping/tonemapping_frag.wesl (Bevy
 // 0.20.1) with the fullscreen vertex stage: tonemaps an HDR main texture
 // into an LDR (sRGB) target. Defs: one `TONEMAP_METHOD_*`, HUE_ROTATE,
-// WHITE_BALANCE, SECTIONAL_COLOR_GRADING (core_pipeline::tonemapping) and
-// DEBAND_DITHER.
+// WHITE_BALANCE, SECTIONAL_COLOR_GRADING (core_pipeline::tonemapping),
+// DEBAND_DITHER and AUTO_EXPOSURE (Volery: Bevy's auto exposure writes the
+// view's colour-grading exposure on the GPU; here the pass adds the
+// exposure from auto exposure's state buffer in view slot 1).
 //
 // Bindings (shader/slots.v group 0): the View block in uniform block slot
 // 0, the HDR texture in view slot 0 with its sampler in sampler slot 0,
@@ -21,10 +23,20 @@ void main() {
 import render::view::View;
 import render::maths::powsafe;
 import core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import core_pipeline::tonemapping::{tone_mapping, screen_space_dither, view_color_grading};
+import core_pipeline::tonemapping::{ColorGrading, tone_mapping, screen_space_dither, view_color_grading};
 
 layout(binding = 0) uniform texture2D hdr_texture;
 layout(binding = 0) uniform sampler hdr_sampler;
+
+@if(AUTO_EXPOSURE) {
+// sokol needs a storage buffer to be a flexible array of a struct.
+struct AutoExposureState {
+    float exposure;
+};
+layout(binding = 1) readonly buffer AutoExposureStateBuffer {
+    AutoExposureState auto_exposure_state[];
+};
+}
 
 layout(location = 0) out vec4 frag_color;
 
@@ -32,7 +44,11 @@ void main() {
     vec2 uv = fullscreen.uv;
     vec4 hdr_color = texture(sampler2D(hdr_texture, hdr_sampler), uv);
 
-    vec3 output_rgb = tone_mapping(hdr_color, view_color_grading()).rgb;
+    ColorGrading color_grading = view_color_grading();
+@if(AUTO_EXPOSURE) {
+    color_grading.exposure += auto_exposure_state[0].exposure;
+}
+    vec3 output_rgb = tone_mapping(hdr_color, color_grading).rgb;
 
 @if(DEBAND_DITHER) {
     output_rgb = powsafe(output_rgb.rgb, 1.0 / 2.2);

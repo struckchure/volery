@@ -358,8 +358,30 @@ The order of T11k–T11aj follows the plan's decision 2.
   sphere (scale -4000) does not show in Volery (the clear colour does): a
   negative-scale mesh issue outside this group, left as is. Recipe
   `examples/ci/pending/motion_blur.ron` awaits review.
-- [ ] **T11ad — auto exposure.** Compute histogram, compensation curve;
+- [x] **T11ad — auto exposure.** Compute histogram, compensation curve;
   `3d/auto_exposure`. Off without compute.
+  Done 2026-12-04: `post_process.AutoExposurePlugin` (added by the app,
+  as Bevy's is not in the default plugins), `AutoExposure` (Bevy's
+  defaults; requires `render.Hdr`), `AutoExposureCompensationCurve` asset
+  with `from_curve` over a `curve.CubicCurve[math.Vec2]`. Two compute
+  passes of `shaders/post_process/auto_exposure/auto_exposure.glsl`
+  (COMPUTE_HISTOGRAM / COMPUTE_AVERAGE) on T11l's compute support, with
+  new `render.StorageBuffer` histogram and per-view state buffers. Bevy
+  writes the result into the view's colour-grading exposure on the GPU;
+  Volery's view block is CPU-filled, so the tonemapping pass reads the state
+  buffer (`render.set_view_auto_exposure`, AUTO_EXPOSURE def of
+  `tonemapping_frag`, new manifest axis). sokol departures: 256x1 curve
+  texture, 32-thread average pass (Metal), histogram accumulation guarded to
+  64 bins. `pkg/post_process/auto_exposure_test.v` (defaults, packing,
+  Bevy's example curve, stage gating, both programs and the tonemapping
+  variant compile on metal/glsl430/hlsl5). `examples/3d/auto_exposure.v`
+  (1/60 s frames; Bevy's metering mask and curve; a bright emissive panel
+  stands in for the KTX2 skybox) passes on Metal: the slot's sky goes from
+  238.8 to 201.6 mean luma in 4 s, the dim wall from 4.1 to 89.8 in 11 s.
+  On GL 4.1 it logs `AutoExposure is off` once and reports no compute.
+  Recipe `examples/ci/pending/auto_exposure.ron` (frame 120, the adapted
+  sky) awaits review; the metering mask is Bevy's
+  `assets/textures/basic_metering_mask.png`.
 
 ## T13 — anti-aliasing
 

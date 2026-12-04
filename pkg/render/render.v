@@ -87,6 +87,7 @@ pub mut:
 	view_batch_hooks      []ViewBatchHook
 	depth_texture_queries []ViewDepthTextureQuery
 	prepass_textures      ?ViewPrepassTexturesFn
+	auto_exposure         ?ViewAutoExposureFn
 	// shaders are the engine's generated shader variants for the device's
 	// dialect; none on backends without one (the dummy backend).
 	shaders ?ShaderVariants

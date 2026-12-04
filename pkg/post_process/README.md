@@ -76,3 +76,32 @@ MSAA camera logs once and renders without motion blur (Bevy's example turns
 MSAA off on WebGL2). Bindings: colour view 0, motion vectors view 1, depth
 view 2, bilinear sampler 0, nearest sampler 1, settings in block 0, globals
 in block 1.
+
+# Auto exposure
+
+`AutoExposurePlugin` is Bevy 0.20's auto exposure and, like Bevy's, is not
+added by the default plugins: add it next to `pbr.PbrPlugin`.
+`AutoExposure` on a camera requires `render.Hdr` and has Bevy's defaults
+(range -8..8 EV, filter 10%..90%, brighten 3 and darken 1 stops per second,
+exponential transition 1.5 stops). Bevy's `RangeInclusive` fields are
+`range_min`/`range_max` and `filter_low`/`filter_high`. The metering mask is
+an optional `Handle[image.Image]` (none is the white fallback), the
+compensation curve an optional `Handle[AutoExposureCompensationCurve]`
+(none is a flat line at 0), built with `from_curve` from a
+`curve.CubicCurve[math.Vec2]` (`curve.linear_spline(points).to_curve()`).
+In the `auto_exposure` stage two compute passes of
+`shaders/post_process/auto_exposure/auto_exposure.glsl` (Bevy's entry
+points as the defs COMPUTE_HISTOGRAM and COMPUTE_AVERAGE) build a 64-bin
+histogram of the HDR colour and move the view's exposure, kept in a storage
+buffer, towards the target. Bevy then adds it to the view's colour-grading
+exposure on the GPU; Volery's view block is filled on the CPU, so the
+tonemapping pass reads the buffer instead (`render.set_view_auto_exposure`
+and the AUTO_EXPOSURE def of `core_pipeline::tonemapping_frag`, view slot
+1). Departures forced by sokol: the curve is a 256x1 2D texture (no 1D
+textures), the average pass runs 32 threads of which the first works
+(Metal needs a multiple of 32), and only the first 64 histogram invocations
+add their bin (Bevy relies on WGSL bounds clamping). It needs compute and
+storage buffers, so on macOS GL 4.1 it logs once and is off, as Bevy on
+WebGL2. Bindings: settings in block 0 (32 bytes), globals in block 1, the
+curve's extents in block 2 (16 bytes), colour, mask and curve views 0-2 with
+nearest sampler 0, histogram view 3, state view 4.

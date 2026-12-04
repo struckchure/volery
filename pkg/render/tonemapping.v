@@ -275,6 +275,10 @@ pub fn tonemap_in_shader_defs(hdr bool, method Tonemapping, deband bool) []shade
 // The LUT's slots (shaders/core_pipeline/lut_bindings.glsl): the last view
 // and sampler slots of group 0.
 pub const tonemapping_lut_view_slot = 15
+
+// tonemapping_auto_exposure_view_slot is the view slot of the auto exposure
+// buffer in the tonemapping pass (AUTO_EXPOSURE).
+pub const tonemapping_auto_exposure_view_slot = 1
 pub const tonemapping_lut_sampler_slot = 5
 
 // LutData is a decoded LUT file (tools/luts.vsh): a 3D texture's level 0.
@@ -469,7 +473,16 @@ pub fn (mut ctx RenderContext) tonemap(src Texture, dst Texture, view &Extracted
 pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &ExtractedView, method Tonemapping, deband bool, grading ColorGrading) ! {
 	shaders := ctx.shaders or { return error('render: no shaders for backend ${ctx.device.backend}') }
 	g := if method == .none { ColorGrading{} } else { grading }
-	defs := tonemapping_pass_defs(method, deband, g)
+	mut defs := tonemapping_pass_defs(method, deband, g)
+	// Auto exposure (post_process) adds to the grading's exposure.
+	auto_exposure := if method == .none {
+		?StorageBuffer(none)
+	} else {
+		ctx.view_auto_exposure(view)
+	}
+	if _ := auto_exposure {
+		defs << shader.def_bool('AUTO_EXPOSURE', true)
+	}
 	variant := shaders.table.get('core_pipeline::tonemapping_frag', shaders.dialect, defs)!
 	mut ub_size := 0
 	for ub in variant.uniform_blocks {
@@ -529,6 +542,9 @@ pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &Ex
 	if needs_lut {
 		luts := ctx.tonemapping_luts()!
 		luts.bind(mut b, method)
+	}
+	if buf := auto_exposure {
+		b.views[tonemapping_auto_exposure_view_slot] = buf.view
 	}
 	mut pass := sg.Pass{}
 	pass.attachments.colors[0] = dst.attachment_view

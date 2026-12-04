@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (120, NamedScreenshot("auto_exposure")),
+        (124, AppExit),
+    ],
+)

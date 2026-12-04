@@ -267,7 +267,8 @@ const feature_examples = {
 	'mesh':               ['examples/2d/2d_shapes.v', 'examples/2d/mesh2d.v']
 	'pbr':                ['examples/3d', 'examples/testbed/3d.v']
 	'post_process':       ['examples/3d/tonemapping.v', 'examples/3d/post_processing.v',
-		'examples/3d/color_grading.v', 'examples/3d/depth_of_field.v', 'examples/3d/motion_blur.v']
+		'examples/3d/color_grading.v', 'examples/3d/depth_of_field.v', 'examples/3d/motion_blur.v',
+		'examples/3d/auto_exposure.v']
 	'reflect':            ['examples/reflection']
 	'shader':             ['examples/shader', 'examples/shader_advanced']
 	'shape':              ['examples/2d/2d_shapes.v']

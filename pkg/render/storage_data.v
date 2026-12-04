@@ -97,3 +97,33 @@ pub fn prepare_morph_targets(m &mesh.Mesh) !GpuMorphTargets {
 fn destroy_storage_view(v sg.View) {
 	sg.destroy_view(v)
 }
+
+// StorageBuffer is a storage buffer that compute shaders read and write,
+// created with its initial contents, and its view (Bevy's `StorageBuffer`
+// written once): auto exposure's histogram and per-view state.
+pub struct StorageBuffer {
+pub:
+	buffer GpuBuffer
+	view   sg.View
+}
+
+// create_storage_buffer creates a GPU-writable storage buffer holding
+// `data`. It fails without storage buffers.
+pub fn create_storage_buffer(data []u8, label string) !StorageBuffer {
+	buf := create_buffer_with_data(.storage, data, label)!
+	view := storage_view(buf)
+	if sg.query_view_state(view) != .valid {
+		buf.destroy()
+		return error('render: storage view of `${label}` failed')
+	}
+	return StorageBuffer{
+		buffer: buf
+		view:   view
+	}
+}
+
+// destroy frees the view and the buffer.
+pub fn (s &StorageBuffer) destroy() {
+	sg.destroy_view(s.view)
+	s.buffer.destroy()
+}
