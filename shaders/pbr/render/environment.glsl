@@ -28,7 +28,7 @@ float environment_pow5(float x) {
 
 // Full archived environment path. Caller supplies textured dielectric F0 and
 // the anisotropy bitangent / coat normal in world space, after normal mapping.
-vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, float ao, bool lightmapped) {
+vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, vec3 diffuse_occlusion, float specular_occlusion, bool lightmapped) {
     if (physical_lighting.environment_map_info.z < 0.5) return vec3(0.0);
     m = clamp(m,0.0,1.0);
     pr = clamp(pr,0.089,1.0);
@@ -68,13 +68,15 @@ vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec
         env_diffuse *= 1.0-coat_f;
         env_specular = env_specular*pow(1.0-coat_f,2.0)+coat_radiance*coat_f;
     }
-    return (env_diffuse+env_specular)*physical_lighting.environment_map_info.x*ao;
+    // Bevy's environment_map_light: diffuse occlusion on the diffuse lobe,
+    // specular occlusion on the specular one.
+    return (env_diffuse*diffuse_occlusion+env_specular*specular_occlusion)*physical_lighting.environment_map_info.x;
 }
 
 // Scalar compatibility path shares the same energy rule; no duplicate formulas.
 vec3 environment_lighting(vec3 n, vec3 v, vec3 base, float metallic, float perceptual_roughness, float reflectance) {
     return environment_lighting_full(n,v,base,metallic,perceptual_roughness,
-        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,1.0,false);
+        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,vec3(1.0),1.0,false);
 }
 
 float environment_fog_visibility(float distance) {

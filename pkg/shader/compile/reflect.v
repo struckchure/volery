@@ -39,9 +39,12 @@ struct SbufRefl {
 }
 
 struct SimgRefl {
-	slot int
-	name string
-	bind BindSlot
+	slot          int
+	name          string
+	image_type    shader.ImageType
+	access_format string
+	writeonly     bool
+	bind          BindSlot
 }
 
 struct TexRefl {
@@ -76,6 +79,8 @@ struct StageRefl {
 	textures []TexRefl
 	samplers []SmpRefl
 	pairs    []PairRefl
+	// local_size is a compute stage's workgroup size.
+	local_size []int
 }
 
 // sokol_type is reflection.cc's type tables: (base type, columns, vector
@@ -242,7 +247,11 @@ fn reflect(inp &Input, b Blob) !StageRefl {
 	to_combined_image_samplers(c)!
 	c.compile()!
 	comparisons := spvc.comparison_ids(b.words)!
-	stage := if b.kind == .vertex { shader.ShaderStage.vertex } else { shader.ShaderStage.fragment }
+	stage := match b.kind {
+		.vertex { shader.ShaderStage.vertex }
+		.fragment { .fragment }
+		.compute { .compute }
+	}
 	mut inputs := []AttrRefl{}
 	for r in c.resources(.stage_input)! {
 		inputs << AttrRefl{
@@ -321,10 +330,18 @@ fn reflect(inp &Input, b Blob) !StageRefl {
 		if slot < 0 {
 			return error("no binding found for storageimage '${r.name}' (might be unused in shader code?)")
 		}
+		t := c.type_of(r.type_id)
 		simgs << SimgRefl{
-			slot: slot
-			name: r.name
-			bind: b.slots.views[slot]
+			slot:          slot
+			name:          r.name
+			image_type:    image_type(t) or {
+				return error('storage image `${r.name}`: unsupported type')
+			}
+			access_format: storage_format_name(t.image_format()) or {
+				return error('storage image `${r.name}`: unsupported access format (SPIR-V ImageFormat ${t.image_format()})')
+			}
+			writeonly:     b.slots.views[slot].writeonly
+			bind:          b.slots.views[slot]
 		}
 	}
 	mut textures := []TexRefl{}
@@ -385,15 +402,47 @@ fn reflect(inp &Input, b Blob) !StageRefl {
 		}
 	}
 	return StageRefl{
-		stage:    stage
-		entry:    c.entry_point()!
-		inputs:   inputs
-		ubs:      ubs
-		sbufs:    sbufs
-		simgs:    simgs
-		textures: textures
-		samplers: samplers
-		pairs:    pairs
+		local_size: if stage == .compute { c.local_size()[..] } else { []int{} }
+		stage:      stage
+		entry:      c.entry_point()!
+		inputs:     inputs
+		ubs:        ubs
+		sbufs:      sbufs
+		simgs:      simgs
+		textures:   textures
+		samplers:   samplers
+		pairs:      pairs
+	}
+}
+
+// storage_format_name maps a SPIR-V ImageFormat to sokol's pixel format
+// name (the storage image formats sokol supports on every backend).
+fn storage_format_name(f int) ?string {
+	return match f {
+		1 { 'rgba32f' }
+		2 { 'rgba16f' }
+		3 { 'r32f' }
+		4 { 'rgba8' }
+		9 { 'r16f' }
+		7 { 'rg16f' }
+		24 { 'r32si' }
+		30 { 'rgba32ui' }
+		33 { 'r32ui' }
+		38 { 'r16ui' }
+		else { none }
+	}
+}
+
+// compute_variant is a compute program's variant: the one stage's
+// resources, its function and workgroup size.
+fn compute_variant(name string, cs StageRefl, cs_src string, dialect shader.Dialect) !shader.ShaderVariant {
+	v := program_variant(name, cs, StageRefl{ stage: .compute }, cs_src, '', dialect)!
+	return shader.ShaderVariant{
+		...v
+		vertex:         shader.StageFunc{}
+		fragment:       shader.StageFunc{}
+		compute:        stage_func(cs, cs_src, dialect)
+		workgroup_size: cs.local_size
 	}
 }
 
@@ -542,6 +591,9 @@ fn program_variant(name string, vs StageRefl, fs StageRefl, vs_src string, fs_sr
 					stage:             simg_stage[s.name]
 					slot:              s.slot
 					name:              s.name
+					image_type:        s.image_type
+					access_format:     s.access_format
+					writeonly:         s.writeonly
 					msl_texture_n:     opt_n(msl, s.bind.msl_texture_n)
 					hlsl_register_u_n: opt_n(hlsl, s.bind.hlsl_register_u_n)
 					glsl_binding_n:    opt_n(gl, s.bind.glsl_binding_n)
@@ -602,7 +654,11 @@ fn stage_func(st StageRefl, src string, dialect shader.Dialect) shader.StageFunc
 		source:       src
 		entry:        if dialect == .metal_macos { st.entry + '0' } else { st.entry }
 		d3d11_target: if dialect == .hlsl5 {
-			if st.stage == .vertex { 'vs_5_0' } else { 'ps_5_0' }
+			match st.stage {
+				.vertex { 'vs_5_0' }
+				.compute { 'cs_5_0' }
+				else { 'ps_5_0' }
+			}
 		} else {
 			''
 		}

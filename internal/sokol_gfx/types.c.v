@@ -316,9 +316,19 @@ pub mut:
 pub type ImageDesc = C.sg_image_desc
 
 @[typedef]
+pub struct C.sg_texture_view_range {
+pub mut:
+	base  int
+	count int
+}
+
+@[typedef]
 pub struct C.sg_texture_view_desc {
 pub mut:
 	image C.sg_image
+	// mip_levels and slices select a range; zero counts mean all.
+	mip_levels C.sg_texture_view_range
+	slices     C.sg_texture_view_range
 }
 
 @[typedef]
@@ -341,6 +351,7 @@ pub struct C.sg_view_desc {
 pub mut:
 	texture                  C.sg_texture_view_desc
 	storage_buffer           C.sg_buffer_view_desc
+	storage_image            C.sg_image_view_desc
 	color_attachment         C.sg_image_view_desc
 	resolve_attachment       C.sg_image_view_desc
 	depth_stencil_attachment C.sg_image_view_desc
@@ -435,10 +446,31 @@ pub mut:
 }
 
 @[typedef]
+pub struct C.sg_shader_storage_image_view {
+pub mut:
+	stage             ShaderStage
+	image_type        ImageType
+	access_format     PixelFormat
+	writeonly         bool
+	hlsl_register_u_n u8
+	msl_texture_n     u8
+	glsl_binding_n    u8
+}
+
+@[typedef]
 pub struct C.sg_shader_view {
 pub mut:
 	texture        C.sg_shader_texture_view
 	storage_buffer C.sg_shader_storage_buffer_view
+	storage_image  C.sg_shader_storage_image_view
+}
+
+@[typedef]
+pub struct C.sg_mtl_shader_threads_per_threadgroup {
+pub mut:
+	x int
+	y int
+	z int
 }
 
 @[typedef]
@@ -472,7 +504,9 @@ pub mut:
 	views                 [max_view_bindslots]C.sg_shader_view
 	samplers              [max_sampler_bindslots]C.sg_shader_sampler
 	texture_sampler_pairs [max_texture_sampler_pairs]C.sg_shader_texture_sampler_pair
-	label                 &char = unsafe { nil }
+	// mtl_threads_per_threadgroup is a Metal compute shader's workgroup size.
+	mtl_threads_per_threadgroup C.sg_mtl_shader_threads_per_threadgroup
+	label                       &char = unsafe { nil }
 }
 
 // ShaderDesc describes a shader for `make_shader`.
@@ -576,6 +610,24 @@ pub mut:
 pub type PipelineDesc = C.sg_pipeline_desc
 
 // --- queries ---------------------------------------------------------------
+
+@[typedef]
+pub struct C.sg_pixelformat_info {
+pub:
+	sample          bool
+	filter          bool
+	render          bool
+	blend           bool
+	msaa            bool
+	depth           bool
+	compressed      bool
+	read            bool
+	write           bool
+	bytes_per_pixel int
+}
+
+// PixelformatInfo is what the device can do with a pixel format.
+pub type PixelformatInfo = C.sg_pixelformat_info
 
 @[typedef]
 pub struct C.sg_features {

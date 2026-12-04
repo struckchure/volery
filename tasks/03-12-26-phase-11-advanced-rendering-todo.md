@@ -195,8 +195,34 @@ The order of T11k–T11aj follows the plan's decision 2.
   `shader_material` 0 pixels differ; `shader_prepass` (Metal, GL 4.1) and
   `extended_material` pass. Recipe `examples/ci/pending/contact_shadows.ron`
   awaits review.
-- [ ] **T11l — SSAO.** VBAO compute passes (preprocess depth, SSAO, spatial
+- [x] **T11l — SSAO.** VBAO compute passes (preprocess depth, SSAO, spatial
   denoise), quality levels, view 6; off without compute. `3d/ssao`.
+  Done 2026-12-04. Compute support first (Volery had none above sokol):
+  `@cs` snippets and `@program name cs` in `pkg/shader/compile` (storage-image
+  access formats, write-only flags and the workgroup size reflected; variant
+  cache format 2), sokol bindings (`sg_dispatch`, storage-image views and
+  shader views, Metal threads per threadgroup, `sg_query_pixelformat`,
+  texture-view ranges), `render.ComputePipelineDescriptor`,
+  `PipelineCache.queue_compute_pipeline` / `get_compute_pipeline`,
+  `render.ComputePass`, `render.StorageTexture` (per-mip storage views),
+  `r16_float` / `r32_uint` formats. SSAO: `pbr.ScreenSpaceAmbientOcclusion`
+  (Bevy's defaults and quality levels, requires depth and normal prepasses,
+  Msaa off), `ScreenSpaceAmbientOcclusionPlugin` (in `PbrPlugin`), Bevy's
+  three shaders ported to `shaders/pbr/ssao/` (texel fetches for gathers,
+  the Hilbert index computed in-shader with the LUT's transposition, signed
+  normals), R16Float where storage-writable and filterable else R32Float,
+  forward `SCREEN_SPACE_AMBIENT_OCCLUSION` reading view 6 with Bevy's
+  multibounce and specular occlusion; ambient and environment now apply
+  diffuse and specular occlusion separately (identical without SSAO). No
+  TAA, so no temporal jitter. `examples/3d/ssao.v` (no TAA or help text)
+  passes on Metal (92 413 of 1 228 800 pixels darkened in the creases, none
+  brightened beyond 1/20); on GL 4.1 SSAO is off with one warning and the
+  example runs. Tests: `compile_test.v` (compute programs on Metal, GL 4.3,
+  HLSL), `render/compute_test.v`, `ssao_test.v` (every compute dialect, both
+  storage formats). Metal gate: `3d_scene`, `3d_shapes`, `lighting`,
+  `split_screen`, `morph_targets` 0 pixels differ; `material_features`,
+  `environment_layers`, `contact_shadows` pass. Recipe
+  `examples/ci/pending/ssao.ron` awaits review.
 - [ ] **T11m — SSR.** Deferred-only raymarch pass; `3d/ssr`.
 
 ## T6 — lights

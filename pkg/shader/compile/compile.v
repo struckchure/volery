@@ -29,7 +29,11 @@ pub fn compile(source string, dialect shader.Dialect, name string) ![]shader.Sha
 	mut blobs := []Blob{}
 	for i, sn in inp.snippets {
 		merged := merge_source(inp, sn, dialect)
-		stage := if sn.kind == .vertex { glslang.Stage.vertex } else { glslang.Stage.fragment }
+		stage := match sn.kind {
+			.vertex { glslang.Stage.vertex }
+			.fragment { glslang.Stage.fragment }
+			.compute { glslang.Stage.compute }
+		}
 		r := glslang.compile(stage, merged, name) or {
 			return error('${name} (${sn.name}, ${dialect}): ${err.msg()}')
 		}
@@ -55,6 +59,13 @@ pub fn compile(source string, dialect shader.Dialect, name string) ![]shader.Sha
 	}
 	mut out := []shader.ShaderVariant{}
 	for p in inp.programs {
+		if p.cs_name != '' {
+			cs := inp.snippet(p.cs_name) or { return error('${name}: ${p.cs_name} missing') }
+			out << compute_variant(p.name, refls[cs], sources[cs], dialect) or {
+				return error('${name} (program ${p.name}): ${err.msg()}')
+			}
+			continue
+		}
 		vs := inp.snippet(p.vs_name) or { return error('${name}: ${p.vs_name} missing') }
 		fs := inp.snippet(p.fs_name) or { return error('${name}: ${p.fs_name} missing') }
 		variant := program_variant(p.name, refls[vs], refls[fs], sources[vs], sources[fs],

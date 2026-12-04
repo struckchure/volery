@@ -127,8 +127,10 @@ pub mut:
 	// reads_prepass marks pipelines whose shader reads the prepass
 	// (`pbr::prepass::utils`, views 3-5), by pipeline id.
 	reads_prepass map[u32]bool
-	failed        map[u64]bool
-	layouts       mesh.MeshVertexBufferLayouts
+	// reads_ssao marks pipelines whose shader reads the SSAO texture.
+	reads_ssao map[u32]bool
+	failed     map[u64]bool
+	layouts    mesh.MeshVertexBufferLayouts
 	// Last observed refs remain available to existing diagnostic/custom code.
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
 	layout_refs        map[string]mesh.MeshVertexBufferLayoutRef
@@ -612,6 +614,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.reads_prepass {
 		st.reads_prepass[u32(id)] = true
 	}
+	if desc.reads_ssao {
+		st.reads_ssao[u32(id)] = true
+	}
 	if m := key.tonemapping() {
 		if desc.samples_lut {
 			st.luts[u32(id)] = m
@@ -633,6 +638,7 @@ struct MaterialPipeline {
 	uniform_blocks u8
 	samples_lut    bool
 	reads_prepass  bool
+	reads_ssao     bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -724,10 +730,12 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	}
 	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
 	reads_prepass := variant.views.any(it.slot in prepass_view_slots)
+	reads_ssao := variant.views.any(it.slot == ssao_view_slot && it.kind == .texture)
 	return MaterialPipeline{
 		uniform_blocks: ubs
 		samples_lut:    samples_lut
 		reads_prepass:  reads_prepass
+		reads_ssao:     reads_ssao
 		desc:           render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -919,6 +927,11 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		if luts := st.tonemapping_lut {
 			pass.set_view(render.tonemapping_lut_view_slot, luts.texture(method).view)
 			pass.set_sampler(render.tonemapping_lut_sampler_slot, luts.sampler.handle)
+		}
+	}
+	if st.reads_ssao[u32(item.pipeline)] {
+		if !bind_ssao_texture(view, mut pass) {
+			return .skip
 		}
 	}
 	if st.reads_prepass[u32(item.pipeline)] {

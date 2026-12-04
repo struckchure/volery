@@ -141,3 +141,51 @@ fn test_sample_type_annotations_may_repeat_identically() ! {
 		assert false
 	}
 }
+
+const compute_source = '@cs cs
+@image_sample_type src_tex unfilterable_float
+@sampler_type src_smp nonfiltering
+layout(local_size_x = 8, local_size_y = 4, local_size_z = 1) in;
+layout(binding = 2) uniform Params {
+    vec4 scale;
+} params;
+layout(binding = 0) uniform texture2D src_tex;
+layout(binding = 1) uniform sampler src_smp;
+layout(binding = 3, r32f) uniform writeonly image2D dst_img;
+layout(binding = 4, r32ui) uniform writeonly uimage2D bits_img;
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    float v = texelFetch(sampler2D(src_tex, src_smp), p, 0).r * params.scale.x;
+    imageStore(dst_img, p, vec4(v));
+    imageStore(bits_img, p, uvec4(floatBitsToUint(v)));
+}
+@end
+
+@program prog cs
+'
+
+// A compute program (`@cs` and `@program name cs`): one stage, storage
+// images with their access formats, the workgroup size Metal needs.
+fn test_compile_compute_programs() ! {
+	for d in [shader.Dialect.metal_macos, .glsl430, .hlsl5] {
+		vs := compile(compute_source, d, 'compute.glsl')!
+		assert vs.len == 1
+		v := vs[0]
+		assert v.vertex.is_empty() && v.fragment.is_empty()
+		assert !v.compute.is_empty()
+		assert v.workgroup_size == [8, 4, 1]
+		assert v.uniform_blocks.len == 1 && v.uniform_blocks[0].stage == .compute
+		images := v.views.filter(it.kind == .storage_image)
+		assert images.map('${it.slot}:${it.access_format}:${it.writeonly}') == [
+			'3:r32f:true',
+			'4:r32ui:true',
+		]
+		assert v.views.any(it.kind == .texture && it.slot == 0 && it.stage == .compute)
+		if d == .hlsl5 {
+			assert v.compute.d3d11_target == 'cs_5_0'
+		}
+		if d == .metal_macos {
+			assert v.compute.entry == 'main0'
+		}
+	}
+}

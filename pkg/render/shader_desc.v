@@ -51,6 +51,24 @@ fn cstr(s string) &char {
 	return if s == '' { unsafe { nil } } else { &char(s.str) }
 }
 
+// storage_access_format maps a storage image's access format name (as
+// `pkg/shader/compile` reflects it) to sokol's pixel format.
+fn storage_access_format(name string) ?sg.PixelFormat {
+	return match name {
+		'rgba32f' { sg.PixelFormat.rgba32f }
+		'rgba16f' { .rgba16f }
+		'r32f' { .r32f }
+		'rgba8' { .rgba8 }
+		'r16f' { .r16f }
+		'rg16f' { .rg16f }
+		'r32si' { .r32si }
+		'rgba32ui' { .rgba32ui }
+		'r32ui' { .r32ui }
+		'r16ui' { .r16ui }
+		else { none }
+	}
+}
+
 // shader_desc builds the sokol description of a variant.
 pub fn shader_desc(v &shader.ShaderVariant) !&sg.ShaderDesc {
 	mut d := &sg.ShaderDesc{
@@ -134,7 +152,22 @@ pub fn shader_desc(v &shader.ShaderVariant) !&sg.ShaderDesc {
 				}
 			}
 			.storage_image {
-				return error('render: ${v.module}: storage images are not supported yet')
+				d.views[sv.slot].storage_image = C.sg_shader_storage_image_view{
+					stage:             stage(sv.stage)
+					image_type:        match sv.image_type {
+						.dim_2d { sg.ImageType._2d }
+						.cube { .cube }
+						.dim_3d { ._3d }
+						.array { .array }
+					}
+					access_format:     storage_access_format(sv.access_format) or {
+						return error('render: ${v.module}: storage image `${sv.name}` has unsupported access format `${sv.access_format}`')
+					}
+					writeonly:         sv.writeonly
+					hlsl_register_u_n: u8(sv.hlsl_register_u_n)
+					msl_texture_n:     u8(sv.msl_texture_n)
+					glsl_binding_n:    u8(sv.glsl_binding_n)
+				}
 			}
 		}
 	}
@@ -151,6 +184,13 @@ pub fn shader_desc(v &shader.ShaderVariant) !&sg.ShaderDesc {
 			}
 			hlsl_register_s_n: u8(s.hlsl_register_s_n)
 			msl_sampler_n:     u8(s.msl_sampler_n)
+		}
+	}
+	if v.workgroup_size.len == 3 {
+		d.mtl_threads_per_threadgroup = C.sg_mtl_shader_threads_per_threadgroup{
+			x: v.workgroup_size[0]
+			y: v.workgroup_size[1]
+			z: v.workgroup_size[2]
 		}
 	}
 	if v.pairs.len > sg.max_texture_sampler_pairs {

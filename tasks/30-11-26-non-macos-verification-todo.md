@@ -61,6 +61,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   self-check (contact shadows darken the contacts, scene lit) and its pending
   recipe against the Metal reference once reviewed; `v -W test
   pkg/pbr/contact_shadows_test.v` (compiles the `glsl430` variant).
+- [ ] **SSAO and compute on GL 4.3 (Phase 11 T11l):** the first compute
+  passes run on GL: `3d/ssao` self-check and its pending recipe;
+  `pkg/pbr/ssao_test.v` compiles the `glsl430` programs but they have not run.
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -93,6 +96,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Contact shadows on D3D11 (Phase 11 T11k):** `3d/contact_shadows`
   self-check and recipe; the HLSL variant compiles in
   `pkg/pbr/contact_shadows_test.v`, but the raymarch has not run on D3D11.
+- [ ] **SSAO and compute on D3D11 (Phase 11 T11l):** `3d/ssao` self-check
+  and recipe; the `cs_5_0` programs compile but have not run.
 
 ## Still owed on macOS (needs a person, not another OS)
 

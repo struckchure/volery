@@ -86,6 +86,7 @@ fn C.spvc_compiler_get_name(c &C.spvc_compiler_s, id u32) &char
 fn C.spvc_compiler_get_member_name(c &C.spvc_compiler_s, id u32, index u32) &char
 fn C.spvc_compiler_get_entry_points(c &C.spvc_compiler_s, list &&C.spvc_entry_point, count &uint) int
 fn C.spvc_compiler_get_execution_model(c &C.spvc_compiler_s) int
+fn C.spvc_compiler_get_execution_mode_argument_by_index(c &C.spvc_compiler_s, mode int, index u32) u32
 fn C.spvc_compiler_get_buffer_block_decorations(c &C.spvc_compiler_s, id u32, decorations &&i32, count &uint) int
 fn C.spvc_compiler_build_combined_image_samplers(c &C.spvc_compiler_s) int
 fn C.spvc_compiler_get_combined_image_samplers(c &C.spvc_compiler_s, list &&C.spvc_combined_image_sampler, count &uint) int
@@ -193,6 +194,9 @@ pub const execution_model_vertex = 0
 pub const execution_model_fragment = 4
 
 pub const execution_model_glcompute = 5
+
+// execution_mode_local_size is SpvExecutionModeLocalSize.
+pub const execution_mode_local_size = 17
 
 pub const dim_2d = 1
 
@@ -392,6 +396,16 @@ pub fn (c Compiler) member_name(type_id u32, index u32) string {
 // execution_model is the stage (a SPIR-V execution model) of the entry point.
 pub fn (c Compiler) execution_model() int {
 	return C.spvc_compiler_get_execution_model(c.c)
+}
+
+// local_size returns a compute shader's workgroup size (the `LocalSize`
+// execution mode's x, y, z).
+pub fn (c Compiler) local_size() [3]int {
+	return [
+		int(C.spvc_compiler_get_execution_mode_argument_by_index(c.c, execution_mode_local_size, 0)),
+		int(C.spvc_compiler_get_execution_mode_argument_by_index(c.c, execution_mode_local_size, 1)),
+		int(C.spvc_compiler_get_execution_mode_argument_by_index(c.c, execution_mode_local_size, 2)),
+	]!
 }
 
 // entry_point is the name of the entry point of the compiler's execution

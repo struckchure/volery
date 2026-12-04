@@ -137,14 +137,19 @@ pub enum SampleType {
 // (sokol's `sg_shader_view`).
 pub struct ShaderView {
 pub:
-	kind              ViewKind
-	stage             ShaderStage
-	slot              int
-	name              string
-	image_type        ImageType
-	sample_type       SampleType
-	multisampled      bool
-	readonly          bool
+	kind         ViewKind
+	stage        ShaderStage
+	slot         int
+	name         string
+	image_type   ImageType
+	sample_type  SampleType
+	multisampled bool
+	readonly     bool
+	// access_format and writeonly describe a storage image: its shader
+	// access format (sokol's pixel format name, `r32f`, `r16f`, `r32ui`,
+	// `rgba16f`, ...) and whether the shader only writes it.
+	access_format     string
+	writeonly         bool
 	msl_texture_n     int
 	msl_buffer_n      int
 	hlsl_register_t_n int
@@ -198,6 +203,9 @@ pub:
 	views          []ShaderView
 	samplers       []ShaderSampler
 	pairs          []TextureSamplerPair
+	// workgroup_size is a compute program's local size (x, y, z), which
+	// Metal needs at shader creation; empty for render programs.
+	workgroup_size []int
 }
 
 // canonical_defs sorts defs by name, a later def of the same name

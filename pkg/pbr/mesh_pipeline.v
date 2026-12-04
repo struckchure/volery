@@ -60,9 +60,13 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 			defs << shader.def_bool('MORPH_TARGETS', true)
 		}
 	}
-	// The view's effects (Bevy's `DEPTH_PREPASS` and `CONTACT_SHADOWS`).
+	// The view's effects (Bevy's `DEPTH_PREPASS`, `SCREEN_SPACE_AMBIENT_OCCLUSION`
+	// and `CONTACT_SHADOWS`).
 	if k.has(mesh_key_depth_prepass) {
 		defs << shader.def_bool('DEPTH_PREPASS', true)
+	}
+	if k.has(mesh_key_screen_space_ambient_occlusion) {
+		defs << shader.def_bool('SCREEN_SPACE_AMBIENT_OCCLUSION', true)
 	}
 	if k.has(mesh_key_contact_shadows) {
 		defs << shader.def_bool('CONTACT_SHADOWS', true)

@@ -52,6 +52,10 @@ mut:
 	by_key    map[string]u32
 	waiting   []u32
 	shaders   map[u64]sg.Shader // shaders made from descriptor functions
+	// compute pipelines (compute.v), a separate id space as in Bevy
+	compute         []CachedComputePipeline
+	compute_by_key  map[string]u32
+	compute_waiting []u32
 }
 
 // queue_render_pipeline returns the id of the pipeline for `d`, queueing
@@ -121,6 +125,7 @@ pub fn (c &PipelineCache) get_render_pipeline_error(id CachedRenderPipelineId) s
 // process_queue creates queued pipelines, at most `budget` of them
 // (Bevy's `process_pipeline_queue_system`). It needs a device.
 pub fn (mut c PipelineCache) process_queue() {
+	c.process_compute_queue()
 	if c.waiting.len == 0 || !sg.is_valid() {
 		return
 	}
@@ -216,6 +221,7 @@ fn (mut p CachedPipeline) fail(msg string) {
 // reset_device releases GPU state but preserves ids referenced by specializers.
 // Descriptor-backed pipelines are queued again on the next device.
 pub fn (mut c PipelineCache) reset_device() {
+	c.reset_compute_device()
 	c.waiting.clear()
 	for i, mut p in c.pipelines {
 		if p.state == .ok {
@@ -243,6 +249,7 @@ pub fn (mut c PipelineCache) reset_device() {
 
 // destroy frees every pipeline and the shaders the cache made.
 pub fn (mut c PipelineCache) destroy() {
+	c.destroy_compute()
 	for p in c.pipelines {
 		if p.state == .ok {
 			sg.destroy_pipeline(p.pipeline)

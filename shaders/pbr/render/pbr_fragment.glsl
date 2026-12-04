@@ -11,6 +11,8 @@ import pbr::render::pbr_types::{PbrInput, pbr_input_new};
 import pbr::render::forward_io::VertexOutput;
 import render::view::View;
 import pbr::render::standard_material_functions;
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION) import pbr::ssao::utils::ssao_multibounce;
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION) import pbr::render::mesh_view_bindings::view_nearest_sampler;
 
 // Sample types of the unfilterable bindings, here so that every program
 // using `pbr_input_from_standard_material` (StandardMaterial and its
@@ -25,6 +27,13 @@ import pbr::render::standard_material_functions;
 @image_sample_type specular_color_tex unfilterable_float
 
 layout(location = 8) flat in uint standard_mesh_flags;
+
+// The camera's SSAO visibility (Bevy's `screen_space_ambient_occlusion_texture`,
+// group 0): view 6, sampler 0 (spec §3.3).
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
+@image_sample_type screen_space_ambient_occlusion_texture unfilterable_float
+layout(binding = 6) uniform texture2D screen_space_ambient_occlusion_texture;
+}
 
 // pbr_input_from_standard_material samples every StandardMaterial texture
 // at this fragment. Lighting inputs (normal map, roughness, occlusion,
@@ -139,8 +148,22 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     pbr_input.material.clearcoat_perceptual_roughness = coat_pr;
     pbr_input.material.anisotropy_strength = anisotropy;
     pbr_input.dielectric_f0 = dielectric_f0;
-    pbr_input.diffuse_occlusion = vec3(ao);
-    pbr_input.specular_occlusion = ao;
+    vec3 diffuse_occlusion = vec3(ao);
+    float specular_occlusion = ao;
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
+    ivec2 ssao_tex_pos = ivec2(gl_FragCoord.xy - view.viewport.xy);
+    float ssao = texelFetch(sampler2D(screen_space_ambient_occlusion_texture, view_nearest_sampler), ssao_tex_pos, 0).r;
+    vec3 ssao_bounce = ssao_multibounce(ssao, pbr_input.material.base_color.rgb);
+    diffuse_occlusion = min(diffuse_occlusion, ssao_bounce);
+    // Use SSAO to estimate the specular occlusion.
+    // Lagarde and Rousiers 2014, "Moving Frostbite to Physically Based Rendering"
+    float ssao_pr = clamp(pr, 0.089, 1.0);
+    float roughness = ssao_pr * ssao_pr;
+    float NdotV = max(dot(n, v), 0.0001);
+    specular_occlusion = clamp(pow(NdotV + ssao, exp2(-16.0 * roughness - 1.0)) - 1.0 + ssao, 0.0, 1.0);
+}
+    pbr_input.diffuse_occlusion = diffuse_occlusion;
+    pbr_input.specular_occlusion = specular_occlusion;
     if ((flags&STANDARD_MATERIAL_FLAGS_LIGHTMAP_BIT)!=0u)
         pbr_input.lightmap_light = material_lightmap_sample(material_uv(7));
     pbr_input.material.emissive = vec4(standard_material.emissive.rgb*

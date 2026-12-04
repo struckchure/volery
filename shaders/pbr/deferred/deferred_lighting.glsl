@@ -17,7 +17,6 @@ void main() {
 
 @fs deferred_lighting_fs
 @image_sample_type physical_light_texture unfilterable_float
-@sampler_type physical_light_sampler nonfiltering
 @image_sample_type deferred_depth_texture unfilterable_float
 @image_sample_type deferred_prepass_texture uint
 @image_sample_type deferred_lighting_pass_id_texture uint
@@ -36,10 +35,10 @@ layout(location = 0) out vec4 frag_color;
 
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    uint pass_id = texelFetch(usampler2D(deferred_lighting_pass_id_texture, physical_light_sampler), pixel, 0).r;
+    uint pass_id = texelFetch(usampler2D(deferred_lighting_pass_id_texture, view_nearest_sampler), pixel, 0).r;
     if (pass_id != DEFAULT_PBR_DEFERRED_LIGHTING_PASS_ID) discard;
-    uvec4 deferred_data = texelFetch(usampler2D(deferred_prepass_texture, physical_light_sampler), pixel, 0);
-    float depth = texelFetch(sampler2D(deferred_depth_texture, physical_light_sampler), pixel, 0).r;
+    uvec4 deferred_data = texelFetch(usampler2D(deferred_prepass_texture, view_nearest_sampler), pixel, 0);
+    float depth = texelFetch(sampler2D(deferred_depth_texture, view_nearest_sampler), pixel, 0).r;
     vec4 frag_coord = vec4(gl_FragCoord.xy, depth, 0.0);
     PbrInput pbr_input = pbr_input_from_deferred_gbuffer(frag_coord, deferred_data);
     vec4 output_color = pbr_input.material.base_color;

@@ -52,7 +52,8 @@ pub fn VariantStore.on_disk(dir string) VariantStore {
 	}
 }
 
-const variant_cache_format = 1
+// 2: storage-image access formats and compute workgroup sizes (Phase 11 T11l).
+const variant_cache_format = 2
 
 // The payload checksum detects damaged entries even when they are valid JSON.
 // This is integrity checking for a disposable local cache, not authentication.

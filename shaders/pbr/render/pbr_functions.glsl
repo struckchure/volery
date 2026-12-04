@@ -82,8 +82,9 @@ vec4 apply_pbr_lighting(PbrInput in_) {
     vec3 f0 = mix(dielectric_f0,color.rgb,metallic);
     float nv = max(dot(n,v),0.0001);
     vec2 da = lighting_f_ab(1.0,nv), sa = lighting_f_ab(pr,nv);
-    float ao = in_.diffuse_occlusion.x;
-    vec3 radiance = ((diffuse*da.x+da.y)+(f0*sa.x+sa.y)*clamp(dot(f0,vec3(16.5)),0.0,1.0))*physical_lighting.ambient_count.rgb*ao;
+    // Ambient (Bevy's `ambient_light`): diffuse occlusion on the diffuse
+    // term, specular occlusion on the specular one (equal unless SSAO).
+    vec3 radiance = ((diffuse*da.x+da.y)*in_.diffuse_occlusion+(f0*sa.x+sa.y)*clamp(dot(f0,vec3(16.5)),0.0,1.0)*in_.specular_occlusion)*physical_lighting.ambient_count.rgb;
     bool lightmapped = (in_.material.flags&STANDARD_MATERIAL_FLAGS_LIGHTMAP_BIT)!=0u;
     if (lightmapped) {
         if (physical_lighting.reserved.x<0.5) radiance = vec3(0.0);
@@ -124,7 +125,7 @@ vec4 apply_pbr_lighting(PbrInput in_) {
             in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*attenuation*visibility;
     }
     radiance += environment_lighting_full(n,v,color.rgb,metallic,pr,dielectric_f0,in_.anisotropy_B,
-        anisotropy,coat_n,coat_strength,coat_pr,ao,lightmapped);
+        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped);
     vec3 emission = in_.material.emissive.rgb;
     if (coat_strength>0.0) emission *= 1.0-coat_strength*(0.04+0.96*lighting_pow5(1.0-max(dot(coat_n,v),0.0)));
     emission *= color.a;

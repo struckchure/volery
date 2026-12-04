@@ -10,6 +10,7 @@ fn C.sg_isvalid() bool
 fn C.sg_commit()
 fn C.sg_begin_pass(pass &C.sg_pass)
 fn C.sg_end_pass()
+fn C.sg_dispatch(num_groups_x int, num_groups_y int, num_groups_z int)
 fn C.sg_apply_viewport(x int, y int, width int, height int, origin_top_left bool)
 fn C.sg_apply_scissor_rect(x int, y int, width int, height int, origin_top_left bool)
 fn C.sg_apply_pipeline(pip C.sg_pipeline)
@@ -19,6 +20,7 @@ fn C.sg_draw(base_element int, num_elements int, num_instances int)
 fn C.sg_draw_ex(base_element int, num_elements int, num_instances int, base_vertex int, base_instance int)
 fn C.sg_query_backend() Backend
 fn C.sg_query_features() C.sg_features
+fn C.sg_query_pixelformat(fmt PixelFormat) C.sg_pixelformat_info
 fn C.sg_query_limits() C.sg_limits
 fn C.sg_query_buffer_info(buf C.sg_buffer) C.sg_buffer_info
 fn C.sg_query_image_info(img C.sg_image) C.sg_image_info
@@ -115,6 +117,11 @@ pub fn compiled_gl() bool {
 @[inline]
 pub fn query_features() Features {
 	return C.sg_query_features()
+}
+
+// query_pixelformat returns what the device can do with a pixel format.
+pub fn query_pixelformat(fmt PixelFormat) PixelformatInfo {
+	return C.sg_query_pixelformat(fmt)
 }
 
 // query_limits returns the active backend's resource limits.
@@ -235,6 +242,13 @@ pub fn query_view_state(h View) ResourceState {
 @[inline]
 pub fn begin_pass(pass &Pass) {
 	C.sg_begin_pass(pass)
+}
+
+// dispatch runs the applied compute pipeline over a grid of workgroups;
+// only inside a compute pass (`Pass.compute`).
+@[inline]
+pub fn dispatch(num_groups_x int, num_groups_y int, num_groups_z int) {
+	C.sg_dispatch(num_groups_x, num_groups_y, num_groups_z)
 }
 
 // end_pass ends the current pass.

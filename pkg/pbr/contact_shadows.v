@@ -35,8 +35,8 @@ pub fn (c ContactShadows) required() []ecs.Required {
 }
 
 // view_effects_key returns the mesh pipeline key bits of a view's effects:
-// the depth prepass and contact shadows (Bevy's `DEPTH_PREPASS` and
-// `CONTACT_SHADOWS` bits, from `Has<DepthPrepass>` and `Has<ContactShadows>`
+// the depth prepass, SSAO and contact shadows (Bevy's `DEPTH_PREPASS`,
+// `SCREEN_SPACE_AMBIENT_OCCLUSION` and `CONTACT_SHADOWS` bits, from `Has<DepthPrepass>` and `Has<ContactShadows>`
 // on the view in `bevy_pbr::render::mesh`).
 fn view_effects_key(view_key u64) MeshPipelineKey {
 	mut key := mesh_key_none
@@ -46,6 +46,9 @@ fn view_effects_key(view_key u64) MeshPipelineKey {
 				key = MeshPipelineKey(u64(key) | u64(mesh_key_depth_prepass))
 			}
 		}
+	}
+	if ssao_active(view_key) {
+		key = MeshPipelineKey(u64(key) | u64(mesh_key_screen_space_ambient_occlusion))
 	}
 	if st := physical_lighting_state() {
 		if snapshot := st.cpu_snapshots[view_key] {

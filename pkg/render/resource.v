@@ -142,6 +142,8 @@ pub enum TextureFormat {
 	rg16_float  // motion vectors (Bevy's MOTION_VECTOR_PREPASS_FORMAT)
 	rgba32_uint // the deferred G-buffer (Bevy's DEFERRED_PREPASS_FORMAT)
 	r8_uint     // deferred lighting pass ids (Bevy's DEFERRED_LIGHTING_PASS_ID_FORMAT)
+	r16_float   // SSAO depth and visibility where storage-writable
+	r32_uint    // SSAO depth differences (packed edges)
 	rgba32_float
 	r32_float
 	rg11b10_float
@@ -162,6 +164,8 @@ pub fn (f TextureFormat) pixel_format() sg.PixelFormat {
 		.rg16_float { .rg16f }
 		.rgba32_uint { .rgba32ui }
 		.r8_uint { .r8ui }
+		.r16_float { .r16f }
+		.r32_uint { .r32ui }
 		.rgba32_float { .rgba32f }
 		.r32_float { .r32f }
 		.rg11b10_float { .rg11b10f }
@@ -179,6 +183,8 @@ pub fn (f TextureFormat) bytes_per_pixel() int {
 		.rg16_float { 4 }
 		.rgba32_uint { 16 }
 		.r8_uint { 1 }
+		.r16_float { 2 }
+		.r32_uint { 4 }
 		.rgba8_unorm, .rgba8_unorm_srgb, .bgra8_unorm, .r32_float, .rg11b10_float,
 		.depth32_float, .depth24_plus_stencil8, .rgb9e5_ufloat {
 			4

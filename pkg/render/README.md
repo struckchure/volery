@@ -32,6 +32,7 @@ w.spawn(render.Screenshot{path: 'shot.png'}) // next frame saved as PNG
 | `pipeline.v`, `pipeline_cache.v` | `RenderPipelineDescriptor` mapped onto `sg_pipeline_desc` (its shader named by module and defs, a compiled variant, as Bevy's shader handle and `shader_defs`), `PipelineCache` with a per-frame creation budget that remembers each shader's uniform blocks, `SpecializedRenderPipelines`, `SpecializedMeshPipelines` |
 | `phase.v`, `phase_plugin.v`, `rangefinder.v` | Retained `BinnedRenderPhase` and `SortedRenderPhase` with packed keys and radix sort, the phase registry, `DirtySpecializations`, `ViewRangefinder3d` |
 | `batching.v`, `gpu_component_array.v`, `draw.v`, `tracked_pass.v` | CPU batching over `GpuArrayBuffer` (storage or uniform batches), draw functions by id, `TrackedRenderPass` skipping redundant state and dropping uniform blocks the pipeline's shader does not declare (sokol rejects them; Bevy's render commands set whole bind groups) |
+| `compute.v` | `ComputePipelineDescriptor` and the cache's compute pipelines, `ComputePass` (views, samplers, uniforms applied at dispatch), `StorageTexture` with per-mip storage views; compute needs `Capability.compute` |
 | `shader_desc.v`, `shader_library.v` | Generated shader variants (T10) as sokol shaders; a program's own variant tables |
 
 ## Binding slots
@@ -58,6 +59,7 @@ Phase 5 material slots:
 | Twelve-layer diffuse/specular environment | Fragment 6, bytes 64–127 | 2 / 2 |
 | Physical lights and CPU cluster masks | Fragment 6, bytes 0–63 | 0 / 0 |
 | Prepass depth, normals, motion vectors (`pbr::prepass::utils`; contact shadows read the depth) | — | 3, 4, 5 / 0 |
+| SSAO visibility (`ScreenSpaceAmbientOcclusion`) | — | 6 / 0 |
 | Contact-shadow settings (`ContactShadows`: steps, thickness, length) | Fragment 6, bytes 52–63 (`reserved.yzw`) | — |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |

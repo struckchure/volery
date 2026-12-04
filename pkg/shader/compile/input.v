@@ -1,15 +1,17 @@
 module compile
 
 // The annotated source sokol-shdc reads, as `pkg/shader`'s composer writes
-// it: `@vs name` / `@fs name` ... `@end` snippets, `@program name vs fs`,
-// and `@image_sample_type` / `@sampler_type` hints. Ported from
-// sokol-tools 8ddcfe3 src/shdc/input.cc for those tags; the others
-// (`@block`, `@include`, `@module`, options, compute) are not used by
-// volery and are rejected as unknown.
+// it: `@vs name` / `@fs name` / `@cs name` ... `@end` snippets,
+// `@program name vs fs` (render) or `@program name cs` (compute), and
+// `@image_sample_type` / `@sampler_type` hints. Ported from sokol-tools
+// 8ddcfe3 src/shdc/input.cc for those tags; the others (`@block`,
+// `@include`, `@module`, options) are not used by volery and are rejected
+// as unknown.
 
 enum SnippetKind {
 	vertex
 	fragment
+	compute
 }
 
 struct Snippet {
@@ -22,6 +24,7 @@ struct Program {
 	name    string
 	vs_name string
 	fs_name string
+	cs_name string // a compute program has only this
 }
 
 struct Input {
@@ -62,7 +65,7 @@ fn parse_input(src string) !Input {
 		mut add_line := in_snippet
 		if tokens.len > 0 && tokens[0].starts_with('@') {
 			match tokens[0] {
-				'@vs', '@fs' {
+				'@vs', '@fs', '@cs' {
 					if tokens.len != 2 {
 						return error('line ${i + 1}: ${tokens[0]} must have one arg (name)')
 					}
@@ -72,7 +75,11 @@ fn parse_input(src string) !Input {
 					if _ := inp.snippet(tokens[1]) {
 						return error('line ${i + 1}: `${tokens[1]}` already defined')
 					}
-					cur_kind = if tokens[0] == '@vs' { .vertex } else { .fragment }
+					cur_kind = match tokens[0] {
+						'@vs' { SnippetKind.vertex }
+						'@fs' { .fragment }
+						else { .compute }
+					}
 					cur_name = tokens[1]
 					cur_lines = []int{}
 					in_snippet = true
@@ -91,13 +98,24 @@ fn parse_input(src string) !Input {
 					add_line = false
 				}
 				'@program' {
-					if tokens.len != 4 {
-						return error('line ${i + 1}: @program must have 3 args (name vs fs)')
+					if tokens.len != 4 && tokens.len != 3 {
+						return error('line ${i + 1}: @program must have 2 or 3 args (name vs fs, or name cs)')
 					}
 					if in_snippet {
 						return error('line ${i + 1}: @program inside a block')
 					}
-					programs[tokens[1]] = Program{tokens[1], tokens[2], tokens[3]}
+					programs[tokens[1]] = if tokens.len == 3 {
+						Program{
+							name:    tokens[1]
+							cs_name: tokens[2]
+						}
+					} else {
+						Program{
+							name:    tokens[1]
+							vs_name: tokens[2]
+							fs_name: tokens[3]
+						}
+					}
 					add_line = false
 				}
 				'@image_sample_type' {
@@ -142,6 +160,16 @@ fn parse_input(src string) !Input {
 	names.sort()
 	for n in names {
 		p := programs[n]
+		if p.cs_name != '' {
+			cs := inp.snippet(p.cs_name) or {
+				return error('@program ${n}: compute shader `${p.cs_name}` not found')
+			}
+			if inp.snippets[cs].kind != .compute {
+				return error('@program ${n}: needs a @cs')
+			}
+			inp.programs << p
+			continue
+		}
 		vs := inp.snippet(p.vs_name) or {
 			return error('@program ${n}: vertex shader `${p.vs_name}` not found')
 		}
