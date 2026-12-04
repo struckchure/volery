@@ -134,8 +134,11 @@ pub mut:
 	// tables' texture, created with the first such pipeline.
 	samples_area_luts map[u32]bool
 	area_light_luts   ?render.Texture
-	// view_defs_dropped records the optional view inputs each material's
-	// GL 4.1 variant had no image unit left for (warned once each).
+	// samples_light_textures marks pipelines whose shader samples the
+	// light-texture array (`LIGHT_TEXTURES`, view 9), by pipeline id.
+	samples_light_textures map[u32]bool
+	// view_defs_dropped records the view inputs a material's GL 4.1 variant
+	// had no image unit for (warned once each).
 	view_defs_dropped map[string]bool
 	failed            map[u64]bool
 	layouts           mesh.MeshVertexBufferLayouts
@@ -457,7 +460,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -625,6 +628,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.reads_ssao {
 		st.reads_ssao[u32(id)] = true
 	}
+	if desc.samples_light_textures {
+		st.samples_light_textures[u32(id)] = true
+	}
 	if desc.samples_area_luts {
 		st.samples_area_luts[u32(id)] = true
 		if st.area_light_luts == none {
@@ -652,12 +658,13 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 }
 
 struct MaterialPipeline {
-	desc              render.RenderPipelineDescriptor
-	uniform_blocks    u8
-	samples_lut       bool
-	reads_prepass     bool
-	reads_ssao        bool
-	samples_area_luts bool
+	desc                   render.RenderPipelineDescriptor
+	uniform_blocks         u8
+	samples_lut            bool
+	reads_prepass          bool
+	reads_ssao             bool
+	samples_area_luts      bool
+	samples_light_textures bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -739,13 +746,15 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	reads_prepass := variant.views.any(it.slot in prepass_view_slots)
 	reads_ssao := variant.views.any(it.slot == ssao_view_slot && it.kind == .texture)
 	samples_area_luts := variant.views.any(it.slot == area_light_luts_view_slot)
+	samples_light_textures := variant.views.any(it.slot == light_textures_view_slot)
 	return MaterialPipeline{
-		uniform_blocks:    ubs
-		samples_lut:       samples_lut
-		reads_prepass:     reads_prepass
-		reads_ssao:        reads_ssao
-		samples_area_luts: samples_area_luts
-		desc:              render.RenderPipelineDescriptor{
+		uniform_blocks:         ubs
+		samples_lut:            samples_lut
+		reads_prepass:          reads_prepass
+		reads_ssao:             reads_ssao
+		samples_area_luts:      samples_area_luts
+		samples_light_textures: samples_light_textures
+		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
 			shader_module: props.shader_module
@@ -949,6 +958,12 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		luts := st.area_light_luts or { return .skip }
 		pass.set_view(area_light_luts_view_slot, luts.view)
 	}
+	if st.samples_light_textures[u32(item.pipeline)] {
+		// Sampler 2 again, as for the LTC tables.
+		lighting := physical_lighting_state() or { return .skip }
+		textures := lighting.light_textures or { return .skip }
+		pass.set_view(light_textures_view_slot, textures.view)
+	}
 	if st.reads_prepass[u32(item.pipeline)] {
 		if !bind_prepass_textures(view, mut pass) {
 			return .skip
@@ -1056,9 +1071,10 @@ pub fn render_deferred_phases(view &render.ExtractedView, mut ctx render.RenderC
 }
 
 // Optional view inputs, dropped in this order when a GL 4.1 variant runs out
-// of its sixteen image units (Bevy's WebGL2 rule, spec §3.2): the LTC
-// tables, then contact shadows (which read the depth prepass).
-const optional_view_defs = ['AREA_LIGHT_LUTS', 'CONTACT_SHADOWS']
+// of its sixteen image units (Bevy's WebGL2 rule, spec §3.2): the light
+// textures, the LTC tables, then contact shadows (which read the depth
+// prepass).
+const optional_view_defs = ['LIGHT_TEXTURES', 'AREA_LIGHT_LUTS', 'CONTACT_SHADOWS']
 
 // variant_within_budget compiles the variant; on GL 4.1 a failing variant
 // drops optional view inputs until it compiles, with one warning per

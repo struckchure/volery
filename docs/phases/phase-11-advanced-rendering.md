@@ -148,7 +148,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
 - [x] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
 - [x] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.
-- [ ] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.
+- [x] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.
 - [ ] **T7 — materials**: transmission; anisotropy, clearcoat, specular tint, parallax examples [T11q, T11r]; `3d/transmission`, `3d/anisotropy`, `3d/clearcoat`, `3d/specular_tint`, `3d/parallax_mapping`.
 - [ ] **T8 — light probes** [T11s–T11u]; `3d/reflection_probes`, `3d/pccm`, `3d/irradiance_volumes`, `3d/light_probe_blending`, `3d/rotate_environment_map`, `3d/mixed_lighting`.
 - [ ] **T9 — decals** [T11v]; `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.

@@ -24,6 +24,9 @@ of this module.
   local XY plane facing local -Z; white, 1,000,000 lumens over the whole area,
   20 m range, 1 x 1 m. No shadows. Clustered by its range sphere
   (`RectLight.cluster_bounds`); `pbr` shades it with the LTC tables.
+- Light textures (T11p): `PointLightTexture` (a packed cubemap in a
+  `camera.CubemapLayout`), `SpotLightTexture` and `DirectionalLightTexture`
+  (`tiled` or one tile), Bevy's masks; only the image's R channel is read.
 
 Data fields retain authored values. Conversion/bounds functions validate the
 inputs they consume; the structs themselves do not enforce physical validity.

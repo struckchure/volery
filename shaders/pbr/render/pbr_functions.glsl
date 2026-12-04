@@ -27,6 +27,7 @@ import pbr::render::view_transformations::position_world_to_ndc;
 import pbr::ssr::raymarch::{DepthRayMarch, DepthRayMarchResult, depth_ray_march_new_from_depth, depth_ray_march_from_cs, depth_ray_march_to_ws, depth_ray_march_march};
 }
 import pbr::render::rect_light::rect_light;
+import pbr::render::light_texture::light_texture_mask;
 
 // alpha_discard applies the material's alpha mode to `output_color`:
 // opaque and mask write alpha 1, mask discards below the cutoff,
@@ -124,6 +125,9 @@ vec4 apply_pbr_lighting(PbrInput in_) {
             attenuation = falloff*falloff/dist2;
             if (p.w>1.5) attenuation *= pow(clamp(dot(-l,d.xyz)*r.w+s.x,0.0,1.0),2.0);
         }
+        // The light's texture mask (Bevy's `texture_sample`), when it has one.
+        @if(LIGHT_TEXTURES)
+        if (s.z>0.5) attenuation *= light_texture_mask(int(s.z)-1,int(p.w+0.5),position);
         float visibility = 1.0;
         if ((in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u)
             visibility = shadow_visibility(i,int(p.w),p.xyz,d.xyz,position,in_.world_normal,view_depth);

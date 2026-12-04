@@ -293,8 +293,27 @@ The order of T11k–T11aj follows the plan's decision 2.
   their shadows, narrow by Bevy's formula at near 50 m; Metal against GL 4.1
   at most 18 pixels differ per capture. `3d_scene`, `lighting` 0 pixels
   differ (K4). `examples/ci/pending/pcss.ron` awaits review.
-- [ ] **T11p — light textures.** Point, spot and directional light textures in one
+- [x] **T11p — light textures.** Point, spot and directional light textures in one
   array (view 9, D16); `3d/light_textures`.
+  Done 2026-12-04: `light.PointLightTexture` (with `camera.CubemapLayout`),
+  `SpotLightTexture`, `DirectionalLightTexture`; records (local_from_world,
+  layer, tag, tan of the outer angle) in light-table rows after the cluster
+  masks (start row derived from the cell count; block 6's `reserved` is contact shadows'), the light's texel 3 z pointing at its record; the masks of all views
+  in one rgba8 sRGB array at the largest mask's size, rebuilt on the CPU when
+  an image's revision changes (`light_texture.v`); `pbr::render::light_texture`
+  (Bevy's `cubemap_uv` and the three mask lookups) under `LIGHT_TEXTURES`
+  (`mesh_key_light_textures`, bit 50, Volery: views with a textured light).
+  GL 4.1: a plain material with LTC, PCSS and light textures uses 13 image
+  units; over 16 the pipeline drops `LIGHT_TEXTURES`, then `AREA_LIGHT_LUTS`,
+  then `CONTACT_SHADOWS`, with one warning each. Tests: `light_texture_test.v` (resampling to one size,
+  extraction and packing of all three kinds, unloaded masks untextured, the
+  variant on every dialect, 13 units on GL 4.1). `examples/3d/light_textures.v`
+  (simplified: generated masks, no faces model or UI) passes on Metal and GL
+  4.1: 10 lit and 11 dark checker cells where the directional mask projects
+  them, the spot mask's dark half dark and lit half lit on the cube, no blue
+  under the point light's black -Y face; Metal against GL 4.1 3 and 0 pixels
+  differ. `3d_scene`, `lighting` 0 pixels differ (K4).
+  `examples/ci/pending/light_textures.ron` awaits review.
 
 ## T7 — materials
 

@@ -80,6 +80,9 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 	if k.has(mesh_key_pcss) {
 		defs << shader.def_bool('PCSS_SAMPLERS_AVAILABLE', true)
 	}
+	if k.has(mesh_key_light_textures) {
+		defs << shader.def_bool('LIGHT_TEXTURES', true)
+	}
 	// In-shader tonemapping: LDR views tonemap in their mesh shaders.
 	if m := k.tonemapping() {
 		defs << render.tonemap_in_shader_defs(false, m, k.has(mesh_key_deband_dither))

@@ -22,6 +22,9 @@ pub:
 	point            ecs.ComponentId
 	spot             ecs.ComponentId
 	rect             ecs.ComponentId
+	point_texture    ecs.ComponentId
+	spot_texture     ecs.ComponentId
+	dir_texture      ecs.ComponentId
 	projection       ecs.ComponentId
 	contact_shadows  ecs.ComponentId
 }
@@ -39,6 +42,9 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		point:            world.register_component[light.PointLight]()
 		spot:             world.register_component[light.SpotLight]()
 		rect:             world.register_component[light.RectLight]()
+		point_texture:    world.register_component[light.PointLightTexture]()
+		spot_texture:     world.register_component[light.SpotLightTexture]()
+		dir_texture:      world.register_component[light.DirectionalLightTexture]()
 		projection:       world.register_component[camera.Projection]()
 		contact_shadows:  world.register_component[ContactShadows]()
 	}
@@ -80,6 +86,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 	}
 	frustum := projection.compute_frustum(&pose)
 	mut lights := []PhysicalLight{}
+	mut textures := []LightTextureRecord{}
 	for kind, id in [ids.directional, ids.point, ids.spot, ids.rect] {
 		for entity in world.entities_with_id(id) {
 			if value := world.get_by_id(entity, ids.inherited) {
@@ -175,9 +182,15 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 				}
 			}
 			validate_physical_light(extracted)!
+			mut texture := -1
+			if record := light_texture_record(world, ids, entity, kind, gt, value) {
+				texture = textures.len
+				textures << record
+			}
 			lights << PhysicalLight{
 				...extracted
-				entity: entity
+				entity:  entity
+				texture: texture
 			}
 			if lights.len > 256 {
 				return error('pbr: physical light table exceeds 256 lights')
@@ -196,6 +209,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 		ambient_affects_lightmapped: ambient.affects_lightmapped_meshes
 		lights:                      lights
 		clusters:                    clusters
+		textures:                    textures
 	}
 }
 

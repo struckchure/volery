@@ -26,7 +26,7 @@ pub fn (p &PackedPhysicalLighting) uniform_bytes() []u8 {
 }
 
 // pack_physical_lighting uses exactly one RGBA32F row for 256 four-texel light
-// records (texel 3: spot offset, contact-shadows flag, unused, radius) and zero or more mask rows starting at row1 on ALL backends. Four
+// records (texel 3: spot offset, contact-shadows flag, 1 + light-texture record, radius) and zero or more mask rows starting at row1 on ALL backends. Four
 // texels/cell store sixteen numeric u16 masks. Every integer is exactly
 // representable as f32, including bit255 (word15 bit15).
 // Default/empty data produces a valid zero-filled 1024x1 texture and zero count.
@@ -46,10 +46,17 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 			copy(mut values[i * 16..(i + 1) * 16], record)
 			continue
 		}
-		record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x, l.direction.y,
-			l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y, l.radiance.z,
-			l.spot_scale, l.spot_offset, if l.contact_shadows { f32(1) } else { f32(0) }, f32(0),
-			l.radius]
+		mut record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
+			l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
+			l.radiance.z, l.spot_scale, l.spot_offset, if l.contact_shadows {
+				f32(1)
+			} else {
+				f32(0)
+			}, f32(0), l.radius]
+		// Texel 3's z: 1 + the light's texture record (T11p), 0 for none.
+		if l.texture >= 0 && l.texture < data.textures.len && data.textures[l.texture].layer >= 0 {
+			record[14] = f32(l.texture + 1)
+		}
 		copy(mut values[i * 16..(i + 1) * 16], record)
 	}
 	mut uniform := [16]f32{}
@@ -108,6 +115,30 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		uniform[4], uniform[5], uniform[6], uniform[7] = f32(d.x), f32(d.y), f32(d.z), 1
 		uniform[8], uniform[9] = clusters.near, clusters.far
 		uniform[10], uniform[11] = if clusters.perspective { f32(1) } else { f32(0) }, f32(cells)
+	}
+	// Light-texture records (T11p) follow the cluster masks, at row
+	// 1 + ceil(cells * 16 / 4096), which the shader derives from the cell
+	// count: four texels each, local_from_world's three rows, then layer,
+	// tag, tan(outer angle).
+	if data.textures.len > 256 {
+		return error('pbr: more than 256 light textures')
+	}
+	if data.textures.any(it.layer >= 0) {
+		mut rows := []f32{len: 4096}
+		for i, t in data.textures {
+			m := t.local_from_world
+			cols := [m.x_axis.to_array(), m.y_axis.to_array(), m.z_axis.to_array(),
+				m.w_axis.to_array()]
+			for r in 0 .. 3 {
+				for c in 0 .. 4 {
+					rows[i * 16 + r * 4 + c] = cols[c][r]
+				}
+			}
+			rows[i * 16 + 12] = f32(t.layer)
+			rows[i * 16 + 13] = f32(t.tag)
+			rows[i * 16 + 14] = t.tan_angle
+		}
+		values << rows
 	}
 	return PackedPhysicalLighting{
 		texture: image.Image{

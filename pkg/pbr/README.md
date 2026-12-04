@@ -126,3 +126,17 @@ unfilterable through the nearest sampler 0 and compares in the shader with
 the hardware's bilinear 2x2 weights (`pcss.v`). It needs no extra image unit,
 so it also runs on GL 4.1. Point lights keep their six faces as 2D layers and
 use Bevy's spot-light (2D) PCSS per face rather than its cubemap variant.
+
+## Light textures
+
+Bevy's light textures (T11p): Bevy keeps each mask as a clustered decal in a
+binding array; Volery packs the masks of all views into one rgba8 sRGB
+2D-array texture (D16) at the largest mask's size (view 9, sampler 2), built
+on the CPU from the main-world images when their revisions change
+(`light_texture.v`). A textured light's record holds 1 + its texture record in
+texel 3's z; the records (local_from_world rows, layer, tag, tan of the outer
+angle) follow the cluster masks in the light table, from row
+1 + ceil(cells × 16 / 4096), which the shader derives from the cell count. `pbr::render::light_texture` is Bevy's `cubemap_uv` and mask
+lookups, under `LIGHT_TEXTURES` (`mesh_key_light_textures`, views with a
+textured light only). A mask whose image has no main-world pixels
+(render-only assets) leaves its light untextured, with one warning.

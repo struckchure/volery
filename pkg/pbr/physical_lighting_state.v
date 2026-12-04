@@ -32,6 +32,11 @@ mut:
 	snapshots     map[u64]PackedPhysicalLighting
 	views         map[u64]&PhysicalLightingView
 	sampler       ?render.Sampler
+	// The light-texture array (light_texture.v), shared by the views.
+	texture_layers LightTextureLayers
+	texture_dirty  bool
+	texture_warned map[string]bool
+	light_textures ?render.Texture
 }
 
 __global physical_lighting_state_ptr = unsafe { nil }
@@ -108,13 +113,21 @@ fn (mut s ExtractPhysicalLighting) run() ! {
 			log.error(err.msg())
 			continue
 		}
+		st.cpu_snapshots[view.entity.to_bits()] = data
+	}
+	// Masks get their array layers across all views before packing.
+	st.assign_light_texture_layers(main)
+	mut failed := []u64{}
+	for key, data in st.cpu_snapshots {
 		packed := pack_physical_lighting(data) or {
 			log.error(err.msg())
+			failed << key
 			continue
 		}
-		key := view.entity.to_bits()
-		st.cpu_snapshots[key] = data
 		st.snapshots[key] = packed
+	}
+	for key in failed {
+		st.cpu_snapshots.delete(key)
 	}
 }
 
@@ -129,6 +142,7 @@ fn (mut s PreparePhysicalLighting) run() ! {
 	if !render.context().device.ready {
 		return
 	}
+	st.prepare_light_textures()
 	st.prepare()!
 }
 
@@ -208,6 +222,11 @@ pub fn (mut st PhysicalLightingState) destroy() {
 	if sampler := st.sampler {
 		sampler.destroy()
 	}
+	if textures := st.light_textures {
+		textures.destroy()
+	}
+	st.light_textures = none
+	st.texture_layers = LightTextureLayers{}
 	st.views.clear()
 	st.cpu_snapshots.clear()
 	st.snapshots.clear()

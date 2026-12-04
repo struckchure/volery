@@ -36,6 +36,8 @@ pub:
 	up              math.Vec3
 	width           f32
 	height          f32
+	// texture indexes PhysicalLighting.textures (T11p); -1 is none.
+	texture int = -1
 }
 
 // PhysicalClusters maps local indices back to indices in the full light table.
@@ -60,6 +62,10 @@ pub:
 	clusters                    ?PhysicalClusters
 	// contact_shadows is the view's `ContactShadows`, none without one.
 	contact_shadows ?ContactShadows
+pub mut:
+	// textures are the lights' masks (Bevy's light textures), by
+	// PhysicalLight.texture; their layers are assigned across views.
+	textures []LightTextureRecord
 }
 
 fn validate_physical_light(l PhysicalLight) ! {

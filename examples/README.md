@@ -88,6 +88,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`3d_scene.v`](3d/3d_scene.v) | Bevy's 3d/3d_scene: a cube on a circular base lit by a shadow-casting point light; checks the cube, the lit base and the shadow. | window |
 | [`3d_shapes.v`](3d/3d_shapes.v) | Bevy's 3d/3d_shapes: the 3D primitive meshes with a UV-debug texture and shadows; checks every shape drew textured. | window |
 | [`environment_layers.v`](3d/environment_layers.v) | A skybox and metallic receivers lit by an environment map at low and high roughness; checks the skybox face centres. An optional argument copies the capture there. | window |
+| [`light_textures.v`](3d/light_textures.v) | Bevy's 3d/light_textures, simplified (generated masks, no faces model or editing UI): directional, spot and point light masks in a room; checks each mask lands where its light projects it. | window |
 | [`lighting.v`](3d/lighting.v) | After Bevy's 3d/lighting: a red point light, a green spot light and a white directional light with shadows on one floor; checks where each lands. | window |
 | [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
 | [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |

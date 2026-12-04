@@ -195,3 +195,16 @@ pub fn (f &Frustum) contains_aabb_identity(a &Aabb) bool {
 	}
 	return true
 }
+
+// CubemapLayout is the order of the faces in a packed cubemap image (Bevy's
+// `CubemapLayout`, `bevy_camera::primitives`).
+pub enum CubemapLayout {
+	// cross_vertical:   +y / -x -z +x / -y / +z
+	cross_vertical
+	// cross_horizontal: +y / -x -z +x +z / -y
+	cross_horizontal
+	// sequence_vertical: +x, -x, +y, -y, -z, +z top to bottom
+	sequence_vertical
+	// sequence_horizontal: +x -x +y -y -z +z left to right
+	sequence_horizontal
+}
