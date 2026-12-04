@@ -55,12 +55,32 @@ fn (mut ctx RenderContext) prepare_view(view &ExtractedView, width int, height i
 	}
 }
 
-// PostProcessStage separates linear HDR effects (bloom) from display-space
-// effects (FXAA). Both run outside a pass, once per compatible camera batch.
+// PostProcessStage names the camera driver's post-processing slots, run in
+// declaration order (Bevy 0.20's Core3d schedule: `EarlyPostProcess`, then
+// `motion_blur.before(bloom)`, `bloom.before(tonemapping)`,
+// `depth_of_field.after(bloom)`, `post_processing.after(depth_of_field)`,
+// `auto_exposure.before(tonemapping)`, tonemapping, `fxaa` / `smaa`
+// `.after(tonemapping)`, `cas.after(fxaa).after(smaa)`). Each stage runs
+// outside a pass, once per compatible camera batch; a hook acts in its own
+// stage and returns the source unchanged in the others. Stages before
+// `after_tonemapping` see linear scene colour (HDR when the view is HDR).
 pub enum PostProcessStage {
-	before_tonemapping
-	after_tonemapping
+	early_post_process // TAA
+	motion_blur
+	bloom
+	depth_of_field
+	effect_stack // chromatic aberration, lens distortion, vignette
+	auto_exposure
+	after_tonemapping // FXAA, SMAA
+	contrast_adaptive_sharpening
 }
+
+// pre_tonemapping_stages are the stages before the tonemapping pass, in order.
+pub const pre_tonemapping_stages = [PostProcessStage.early_post_process, .motion_blur, .bloom,
+	.depth_of_field, .effect_stack, .auto_exposure]
+
+// post_tonemapping_stages are the stages after the tonemapping pass, in order.
+pub const post_tonemapping_stages = [PostProcessStage.after_tonemapping, .contrast_adaptive_sharpening]
 
 // ViewBatchHook receives the resolved, single-sampled batch color. It must
 // retain its returned texture through composition/commit (normally by using
@@ -68,6 +88,8 @@ pub enum PostProcessStage {
 // owns the main attachments and invokes the canonical tone pass between stages.
 pub type ViewBatchHook = fn (view &ExtractedView, target &ViewTargetInfo, stage PostProcessStage, source Texture, mut ctx RenderContext) !Texture
 
+// add_view_batch_hook registers a post-processing hook; it is called once
+// per stage in `pre_tonemapping_stages` and `post_tonemapping_stages` order.
 pub fn (mut ctx RenderContext) add_view_batch_hook(hook ViewBatchHook) {
 	ctx.view_batch_hooks << hook
 }
@@ -86,6 +108,14 @@ fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, he
 			|| d.format != source.descriptor.format {
 			return error('render: a view batch hook must return same-size, same-format resolved color')
 		}
+	}
+	return result
+}
+
+fn (mut ctx RenderContext) process_view_stages(view &ExtractedView, width int, height int, stages []PostProcessStage, source Texture) !Texture {
+	mut result := source
+	for stage in stages {
+		result = ctx.process_view_batch(view, width, height, stage, result)!
 	}
 	return result
 }

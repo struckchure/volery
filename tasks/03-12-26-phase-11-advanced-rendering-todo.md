@@ -277,8 +277,25 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T12 — post-processing
 
-- [ ] **T11aa — effect stack.** Chromatic aberration, vignette, lens distortion;
+- [x] **T11aa — effect stack.** Chromatic aberration, vignette, lens distortion;
   `3d/post_processing`, `3d/color_grading`.
+  Done 2026-12-04: `render.PostProcessStage` now has Bevy 0.20's Core3d
+  stages in order (`early_post_process`, `motion_blur`, `bloom` (was
+  `before_tonemapping`), `depth_of_field`, `effect_stack`, `auto_exposure`,
+  tonemapping, `after_tonemapping`, `contrast_adaptive_sharpening`); spec §3.9
+  corrected to Bevy's source order. `pkg/post_process/effect_stack.v`
+  (`ChromaticAberration`, `Vignette`, `LensDistortion`, `EffectStackPlugin`,
+  added by `PbrPlugin`), `shaders/post_process/effect_stack/` (ports of Bevy's
+  four `.wesl` files; views 0-1, sampler 0, uniform blocks 0-2). Tests:
+  `effect_stack_test.v` (defaults, extraction thresholds, packing with Bevy's
+  clamps, block sizes on every dialect, stage gating), `view_hooks_test.v`
+  (stage order), `bloom_test.v`, `fxaa_test.v`, `view_target_policy_test.v`.
+  `examples/3d/post_processing.v` (centre unchanged, corners black, distorted
+  edges) and `examples/3d/color_grading.v` (exposure, temperature, saturation,
+  gain) pass on Metal and GL 4.1, GL 0 pixels differ from Metal (tolerance 2)
+  in all 7 captures; simplified ports (no glTF scenes, KTX2 environment map
+  or UI). `tonemapping` with bloom and FXAA passes. Recipes
+  `examples/ci/pending/post_processing.ron`, `color_grading.ron` await review.
 - [ ] **T11ab — depth of field.** Gaussian and bokeh; `3d/depth_of_field`.
 - [ ] **T11ac — motion blur.** `3d/motion_blur`.
 - [ ] **T11ad — auto exposure.** Compute histogram, compensation curve;

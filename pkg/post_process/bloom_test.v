@@ -37,7 +37,7 @@ fn test_bloom_plugin_extracts_into_batch_hook_and_validates_before_gpu_use() {
 	}
 	hook := ctx.view_batch_hooks[0]
 	view := render.ExtractedView{ entity: e }
-	if _ := hook(&view, &render.ViewTargetInfo{}, .before_tonemapping, source, mut ctx) {
+	if _ := hook(&view, &render.ViewTargetInfo{}, .bloom, source, mut ctx) {
 		assert false, 'enabled invalid bloom must fail before GPU allocation'
 	}
 	untouched := hook(&view, &render.ViewTargetInfo{}, .after_tonemapping, source, mut ctx) or {
@@ -46,7 +46,7 @@ fn test_bloom_plugin_extracts_into_batch_hook_and_validates_before_gpu_use() {
 	assert untouched.descriptor == source.descriptor
 	world.remove[Bloom](e) or { panic(err) }
 	a.update()
-	result := hook(&view, &render.ViewTargetInfo{}, .before_tonemapping, source, mut ctx) or {
+	result := hook(&view, &render.ViewTargetInfo{}, .bloom, source, mut ctx) or {
 		panic(err)
 	}
 	assert result.descriptor == source.descriptor
@@ -63,10 +63,10 @@ fn test_disabled_zero_intensity_and_ldr_bloom_are_allocation_free() {
 	}
 	ldr := render.Texture{ descriptor: render.TextureDescriptor{ width: 1, height: 8 } }
 	for settings in [Bloom{}, Bloom{ enabled: true, intensity: 0 }] {
-		result := apply_bloom(settings, .before_tonemapping, hdr, mut ctx) or { panic(err) }
+		result := apply_bloom(settings, .bloom, hdr, mut ctx) or { panic(err) }
 		assert result.descriptor == hdr.descriptor
 	}
-	result := apply_bloom(Bloom{ enabled: true }, .before_tonemapping, ldr, mut ctx) or {
+	result := apply_bloom(Bloom{ enabled: true }, .bloom, ldr, mut ctx) or {
 		panic(err)
 	}
 	assert result.descriptor == ldr.descriptor

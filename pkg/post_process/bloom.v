@@ -64,7 +64,7 @@ fn bloom_target(mut ctx render.RenderContext, width int, height int, format rend
 }
 
 fn apply_bloom(settings Bloom, stage render.PostProcessStage, source render.Texture, mut ctx render.RenderContext) !render.Texture {
-	if stage != .before_tonemapping || !settings.enabled {
+	if stage != .bloom || !settings.enabled {
 		return source
 	}
 	settings.validate()!

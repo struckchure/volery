@@ -284,11 +284,11 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 	// Tonemapping (Bevy's `tonemapping` node): HDR main textures are mapped
 	// into an LDR texture; LDR views tonemap in their shaders.
 	for mut t in targets {
-		t.processed = ctx.process_view_batch(&t.view, width, height, .before_tonemapping,
+		scene := ctx.process_view_stages(&t.view, width, height, pre_tonemapping_stages,
 			t.sampled())!
 		if !t.format.hdr || !t.view.tonemapping.is_enabled() {
-			t.processed = ctx.process_view_batch(&t.view, width, height, .after_tonemapping,
-				t.sampled())!
+			t.processed = ctx.process_view_stages(&t.view, width, height, post_tonemapping_stages,
+				scene)!
 			continue
 		}
 		dst := ctx.texture_cache.get(TextureDescriptor{
@@ -300,9 +300,9 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 				render_attachment: true
 			}
 		})!
-		ctx.tonemap_graded(t.sampled(), dst, &t.view, t.view.tonemapping, t.view.deband,
+		ctx.tonemap_graded(scene, dst, &t.view, t.view.tonemapping, t.view.deband,
 			t.view.grading)!
-		t.processed = ctx.process_view_batch(&t.view, width, height, .after_tonemapping,
+		t.processed = ctx.process_view_stages(&t.view, width, height, post_tonemapping_stages,
 			dst)!
 	}
 	return targets

@@ -31,7 +31,7 @@ fn test_fxaa_plugin_and_bypass_stages_do_not_allocate() {
 	source := render.Texture{ descriptor: render.TextureDescriptor{ width: 9, height: 5 } }
 	hook := ctx.view_batch_hooks[0]
 	view := render.ExtractedView{ entity: e }
-	result := hook(&view, &render.ViewTargetInfo{}, .before_tonemapping, source, mut ctx) or {
+	result := hook(&view, &render.ViewTargetInfo{}, .bloom, source, mut ctx) or {
 		panic(err)
 	}
 	assert result.descriptor == source.descriptor

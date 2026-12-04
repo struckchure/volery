@@ -64,6 +64,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **SSAO and compute on GL 4.3 (Phase 11 T11l):** the first compute
   passes run on GL: `3d/ssao` self-check and its pending recipe;
   `pkg/pbr/ssao_test.v` compiles the `glsl430` programs but they have not run.
+- [ ] **Phase 11 effect stack on GL 4.3 (T11aa):** `3d/post_processing` and
+  `3d/color_grading` pass their own checks (Metal and macOS GL 4.1 do, 0 pixels
+  differ between them).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -91,6 +94,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Phase 11 so far on D3D11 (T11d–T11j):** the same four examples as the
   Linux item; `3d/deferred_rendering` is the one that exercises integer
   render targets and `SV_Depth` on HLSL.
+- [ ] **Phase 11 effect stack on D3D11 (T11aa):** `3d/post_processing` and
+  `3d/color_grading` pass their own checks.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 - [ ] **Contact shadows on D3D11 (Phase 11 T11k):** `3d/contact_shadows`

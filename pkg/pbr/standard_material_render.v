@@ -31,6 +31,9 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 		a.add_plugins(ScreenSpaceAmbientOcclusionPlugin{})
 	}
 	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
+	if !a.is_plugin_added[post_process.EffectStackPlugin]() {
+		a.add_plugins(post_process.EffectStackPlugin{})
+	}
 	if !a.is_plugin_added[anti_alias.FxaaPlugin]() { a.add_plugins(anti_alias.FxaaPlugin{}) }
 	a.add_plugins(MaterialPlugin[StandardMaterial]{
 		shader_module: 'pbr::render::standard_material'

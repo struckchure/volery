@@ -129,7 +129,7 @@ D17 unchanged. sokol now allows fragment-writable storage buffers on Metal, D3D1
 
 ### 3.9 Post-processing and AA order
 
-The camera driver gains Bevy's 0.20 ordering: prepass → deferred → main opaque → transmissive → transparent (or OIT resolve) → TAA → DoF → motion blur → bloom → auto exposure (feeds the next frame's exposure) → tonemapping → effect stack → SMAA / FXAA → CAS → upscaling. Each is a `ViewBatchHook` at a named stage; `PostProcessStage` grows the stages it needs.
+The camera driver gains Bevy's 0.20 ordering: prepass → deferred → main opaque → transmissive → transparent (or OIT resolve) → TAA → motion blur → bloom → DoF → effect stack → auto exposure → tonemapping → SMAA / FXAA → CAS → upscaling. Each is a `ViewBatchHook` at a named `PostProcessStage` (T11aa, as built): `early_post_process` (TAA), `motion_blur`, `bloom`, `depth_of_field`, `effect_stack`, `auto_exposure`, then the tonemapping pass, `after_tonemapping` (FXAA, SMAA), `contrast_adaptive_sharpening`. Corrected 2026-12-04 from Bevy's source (`bevy_post_process`, `bevy_anti_alias`): the first draft had TAA → DoF → motion blur → bloom and the effect stack after tonemapping, but Bevy schedules `motion_blur.before(bloom)`, `depth_of_field.after(bloom)`, `post_processing.after(depth_of_field).before(tonemapping)` and `auto_exposure.before(tonemapping)`.
 
 ## 4. Dependencies
 

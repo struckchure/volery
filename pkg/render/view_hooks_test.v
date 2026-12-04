@@ -50,7 +50,7 @@ fn test_batch_hooks_are_ordered_and_receive_resolved_color() ! {
 	ctx.add_view_batch_hook(fn [trace] (_ &ExtractedView, target &ViewTargetInfo, stage PostProcessStage, source Texture, mut _ RenderContext) !Texture {
 		mut observed := unsafe { trace }
 		assert observed.count == 0
-		assert stage == .before_tonemapping
+		assert stage == .bloom
 		assert target.width == 64 && target.height == 32
 		assert source.descriptor.sample_count == 1
 		observed.count++
@@ -69,7 +69,7 @@ fn test_batch_hooks_are_ordered_and_receive_resolved_color() ! {
 			format: .rgba16_float
 		}
 	}
-	result := ctx.process_view_batch(&ExtractedView{}, 64, 32, .before_tonemapping, src)!
+	result := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src)!
 	assert result.descriptor == src.descriptor
 	assert trace.count == 2
 }
@@ -92,7 +92,7 @@ fn test_batch_hook_rejects_multisampled_or_mismatched_output() {
 			format: .rgba16_float
 		}
 	}
-	if _ := ctx.process_view_batch(&ExtractedView{}, 64, 32, .before_tonemapping, src) {
+	if _ := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src) {
 		assert false
 	} else {
 		assert err.msg().contains('resolved color')
@@ -128,4 +128,32 @@ fn test_background_and_overlay_order_is_independent_of_plugin_registration() {
 		ctx.draw_view_hooks(&ExtractedView{})
 		assert trace.count == 3
 	}
+}
+
+struct StageTrace {
+mut:
+	stages []PostProcessStage
+}
+
+// Bevy 0.20's Core3d order: TAA, motion blur, bloom, depth of field, the
+// effect stack and auto exposure before tonemapping; FXAA/SMAA, then CAS.
+fn test_stages_run_in_bevy_order() ! {
+	mut ctx := RenderContext{}
+	trace := &StageTrace{}
+	ctx.add_view_batch_hook(fn [trace] (_ &ExtractedView, _ &ViewTargetInfo, stage PostProcessStage, source Texture, mut _ RenderContext) !Texture {
+		mut t := unsafe { trace }
+		t.stages << stage
+		return source
+	})
+	src := Texture{
+		descriptor: TextureDescriptor{
+			width:  8
+			height: 8
+			format: .rgba16_float
+		}
+	}
+	ctx.process_view_stages(&ExtractedView{}, 8, 8, pre_tonemapping_stages, src)!
+	ctx.process_view_stages(&ExtractedView{}, 8, 8, post_tonemapping_stages, src)!
+	assert trace.stages == [PostProcessStage.early_post_process, .motion_blur, .bloom, .depth_of_field,
+		.effect_stack, .auto_exposure, .after_tonemapping, .contrast_adaptive_sharpening]
 }
