@@ -67,6 +67,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Phase 11 effect stack on GL 4.3 (T11aa):** `3d/post_processing` and
   `3d/color_grading` pass their own checks (Metal and macOS GL 4.1 do, 0 pixels
   differ between them).
+- [ ] **Phase 11 depth of field on GL 4.3 (T11ab):** `3d/depth_of_field` with
+  its default MSAA (GL 4.3 binds multisampled textures; macOS GL 4.1 passes
+  only with `VOLERY_PROBE_MSAA=off`).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -96,6 +99,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   render targets and `SV_Depth` on HLSL.
 - [ ] **Phase 11 effect stack on D3D11 (T11aa):** `3d/post_processing` and
   `3d/color_grading` pass their own checks.
+- [ ] **Phase 11 depth of field on D3D11 (T11ab):** `3d/depth_of_field`
+  (MSAA 4 and `VOLERY_PROBE_MSAA=off`).
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 - [ ] **Contact shadows on D3D11 (Phase 11 T11k):** `3d/contact_shadows`

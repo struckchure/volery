@@ -296,7 +296,24 @@ The order of T11k–T11aj follows the plan's decision 2.
   in all 7 captures; simplified ports (no glTF scenes, KTX2 environment map
   or UI). `tonemapping` with bloom and FXAA passes. Recipes
   `examples/ci/pending/post_processing.ron`, `color_grading.ron` await review.
-- [ ] **T11ab — depth of field.** Gaussian and bokeh; `3d/depth_of_field`.
+- [x] **T11ab — depth of field.** Gaussian and bokeh; `3d/depth_of_field`.
+  Done 2026-12-04: `pkg/post_process/dof.v` (`DepthOfField`,
+  `DepthOfFieldMode`, `DepthOfFieldPlugin` added by `PbrPlugin`,
+  `calculate_focal_length`), `camera.PhysicalCameraParameters`,
+  `shaders/post_process/gaussian_blur.glsl` and `dof/dof.glsl` (Bevy's entry
+  points as defs). Render: `ViewDepthTextureQuery` makes a view's main depth
+  sampleable and stored, passed to hooks as `ViewTargetInfo.depth`;
+  `begin_color_pass_targets` for bokeh's two targets. MSAA depth is read at
+  sample 0; without `msaa_texture_bindings` (macOS GL 4.1) an MSAA camera
+  logs once and renders without it. Tests: `dof_test.v` (defaults, focal
+  length and packing, perspective-only, extraction, all 4 passes with and
+  without MSAA compiling on every dialect), `view_hooks_test.v` (depth
+  queries), `fullscreen_pass_test.v`. `examples/3d/depth_of_field.v`
+  (simplified port: cubes at known depths; the focused cube keeps >= 0.6 of
+  its edge strength, the near and far ones drop to <= 0.45, measured 0.22 and
+  0.12-0.15) passes on Metal with MSAA 4 and off, and on GL 4.1 with MSAA off
+  (at most 17 of 1.23 M pixels differ from Metal, shadow edges). Recipe
+  `examples/ci/pending/depth_of_field.ron` awaits review.
 - [ ] **T11ac — motion blur.** `3d/motion_blur`.
 - [ ] **T11ad — auto exposure.** Compute histogram, compensation curve;
   `3d/auto_exposure`. Off without compute.

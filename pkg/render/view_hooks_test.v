@@ -69,7 +69,7 @@ fn test_batch_hooks_are_ordered_and_receive_resolved_color() ! {
 			format: .rgba16_float
 		}
 	}
-	result := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src)!
+	result := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src, none)!
 	assert result.descriptor == src.descriptor
 	assert trace.count == 2
 }
@@ -92,7 +92,7 @@ fn test_batch_hook_rejects_multisampled_or_mismatched_output() {
 			format: .rgba16_float
 		}
 	}
-	if _ := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src) {
+	if _ := ctx.process_view_batch(&ExtractedView{}, 64, 32, .bloom, src, none) {
 		assert false
 	} else {
 		assert err.msg().contains('resolved color')
@@ -152,8 +152,37 @@ fn test_stages_run_in_bevy_order() ! {
 			format: .rgba16_float
 		}
 	}
-	ctx.process_view_stages(&ExtractedView{}, 8, 8, pre_tonemapping_stages, src)!
-	ctx.process_view_stages(&ExtractedView{}, 8, 8, post_tonemapping_stages, src)!
+	ctx.process_view_stages(&ExtractedView{}, 8, 8, pre_tonemapping_stages, src, none)!
+	ctx.process_view_stages(&ExtractedView{}, 8, 8, post_tonemapping_stages, src, none)!
 	assert trace.stages == [PostProcessStage.early_post_process, .motion_blur, .bloom, .depth_of_field,
 		.effect_stack, .auto_exposure, .after_tonemapping, .contrast_adaptive_sharpening]
+}
+
+// A view's depth is bindable when a query asks for it; multisampled depth
+// only on devices that bind multisampled textures.
+fn test_depth_texture_queries() {
+	mut ctx := RenderContext{}
+	single := ExtractedView{
+		order:  1
+		format: ViewTargetFormat{
+			sample_count: 1
+		}
+	}
+	multi := ExtractedView{
+		order:  1
+		format: ViewTargetFormat{
+			sample_count: 4
+		}
+	}
+	assert !ctx.view_depth_texture_binding(&single)
+	ctx.add_view_depth_texture_query(fn (view &ExtractedView) bool {
+		return view.order == 1
+	})
+	assert ctx.view_depth_texture_binding(&single)
+	assert !ctx.view_depth_texture_binding(&ExtractedView{})
+	assert !ctx.view_depth_texture_binding(&multi)
+	ctx.capabilities = RenderCapabilities{
+		features: .msaa_texture_bindings
+	}
+	assert ctx.view_depth_texture_binding(&multi)
 }

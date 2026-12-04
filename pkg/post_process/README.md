@@ -38,3 +38,24 @@ prepared), settings in uniform blocks 0 (aberration, 16 bytes), 1 (vignette,
 Core3d order: `early_post_process` (TAA), `motion_blur`, `bloom`,
 `depth_of_field`, `effect_stack`, `auto_exposure`, tonemapping,
 `after_tonemapping` (FXAA, SMAA), `contrast_adaptive_sharpening`.
+
+# Depth of field
+
+`DepthOfFieldPlugin` (added by `pbr.PbrPlugin`) is Bevy 0.20's depth of
+field: `DepthOfField` on a perspective camera (an orthographic one renders
+without it), Gaussian (default) or hexagonal bokeh, with Bevy's defaults
+(focus 10 m, Super 35 sensor, f/1, 64 px maximum circle of confusion).
+`camera.PhysicalCameraParameters` and `DepthOfField.from_physical_camera`
+are Bevy's. It runs in the `depth_of_field` stage (after bloom, before the
+effect stack) and reads the view's own depth: the plugin registers a
+`render.ViewDepthTextureQuery`, so the camera's main depth texture is
+created sampleable and stored (Bevy's `TEXTURE_BINDING` in
+`depth_texture_usages`) and reaches the hook as `ViewTargetInfo.depth`.
+Multisampled depth is read at sample 0 (Bevy's `MULTISAMPLED`); a device
+without `msaa_texture_bindings` (macOS GL 4.1) logs once and renders an MSAA
+camera without depth of field. Each pass is one program variant of
+`shaders/post_process/dof/dof.glsl` selected by a def named after Bevy's
+entry point; bokeh's first pass writes two targets
+(`render.begin_color_pass_targets`). Bindings: view block 7, parameters in
+block 0 (32 bytes), depth view 1, colour views 2-3, bilinear sampler 0,
+nearest sampler 1.

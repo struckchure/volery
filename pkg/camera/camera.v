@@ -293,3 +293,24 @@ pub fn (e Exposure) exposure() f32 {
 fn pow2(x f32) f32 {
 	return ops.exp2(x)
 }
+
+// PhysicalCameraParameters are a physical camera's settings (Bevy's
+// `PhysicalCameraParameters`), used by depth of field and exposure.
+pub struct PhysicalCameraParameters {
+pub mut:
+	// aperture_f_stops is the f-number.
+	aperture_f_stops f32 = 1.0
+	// shutter_speed_s is the shutter speed in seconds.
+	shutter_speed_s f32 = 1.0 / 125.0
+	// sensitivity_iso is the film speed.
+	sensitivity_iso f32 = 100.0
+	// sensor_height is the height of the image sensor in meters; focal
+	// length is derived from it and the field of view. The default, 18.66 mm,
+	// is the Super 35 format.
+	sensor_height f32 = 0.01866
+}
+
+// ev100 returns the EV100 of these settings (Bevy's `ev100`).
+pub fn (p PhysicalCameraParameters) ev100() f32 {
+	return ops.log2(p.aperture_f_stops * p.aperture_f_stops * 100.0 / (p.shutter_speed_s * p.sensitivity_iso))
+}

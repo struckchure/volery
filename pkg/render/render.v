@@ -85,6 +85,7 @@ pub mut:
 	view_hooks            []ViewDrawHook
 	overlay_view_hooks    []ViewDrawHook
 	view_batch_hooks      []ViewBatchHook
+	depth_texture_queries []ViewDepthTextureQuery
 	// shaders are the engine's generated shader variants for the device's
 	// dialect; none on backends without one (the dummy backend).
 	shaders ?ShaderVariants

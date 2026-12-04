@@ -7,6 +7,35 @@ pub:
 	width  int
 	height int
 	format ViewTargetFormat
+	// depth is the view's main depth texture, bindable for sampling, when a
+	// `ViewDepthTextureQuery` asked for it (Bevy's `ViewDepthTexture` with
+	// `TEXTURE_BINDING` in `Camera3d::depth_texture_usages`). It holds the
+	// batch's depth (multisampled when the view is) after the main passes.
+	depth ?Texture
+}
+
+// ViewDepthTextureQuery reports whether a view's main depth texture must be
+// bindable for sampling (Bevy's effects add `TextureUsages::TEXTURE_BINDING`
+// to `Camera3d::depth_texture_usages`, as depth of field does).
+pub type ViewDepthTextureQuery = fn (view &ExtractedView) bool
+
+// add_view_depth_texture_query registers a query; a view whose depth any
+// query asks for gets a sampleable depth texture in `ViewTargetInfo.depth`.
+// Multisampled depth is bindable only with `msaa_texture_bindings`.
+pub fn (mut ctx RenderContext) add_view_depth_texture_query(query ViewDepthTextureQuery) {
+	ctx.depth_texture_queries << query
+}
+
+fn (ctx &RenderContext) view_depth_texture_binding(view &ExtractedView) bool {
+	if view.format.sample_count > 1 && !ctx.capabilities.has(.msaa_texture_bindings) {
+		return false
+	}
+	for query in ctx.depth_texture_queries {
+		if query(view) {
+			return true
+		}
+	}
+	return false
 }
 
 // BeforeViewHook prepares a view outside its active color pass. It may render
@@ -94,11 +123,12 @@ pub fn (mut ctx RenderContext) add_view_batch_hook(hook ViewBatchHook) {
 	ctx.view_batch_hooks << hook
 }
 
-fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, height int, stage PostProcessStage, source Texture) !Texture {
+fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, height int, stage PostProcessStage, source Texture, depth ?Texture) !Texture {
 	info := ViewTargetInfo{
 		width:  width
 		height: height
 		format: view.format
+		depth:  depth
 	}
 	mut result := source
 	for hook in ctx.view_batch_hooks {
@@ -112,10 +142,10 @@ fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, he
 	return result
 }
 
-fn (mut ctx RenderContext) process_view_stages(view &ExtractedView, width int, height int, stages []PostProcessStage, source Texture) !Texture {
+fn (mut ctx RenderContext) process_view_stages(view &ExtractedView, width int, height int, stages []PostProcessStage, source Texture, depth ?Texture) !Texture {
 	mut result := source
 	for stage in stages {
-		result = ctx.process_view_batch(view, width, height, stage, result)!
+		result = ctx.process_view_batch(view, width, height, stage, result, depth)!
 	}
 	return result
 }

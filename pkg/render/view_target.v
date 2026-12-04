@@ -66,7 +66,7 @@ fn (t &ViewTextures) scene_color() Texture {
 	return t.color
 }
 
-fn view_textures(mut cache TextureCache, width int, height int, f ViewTargetFormat) !ViewTextures {
+fn view_textures(mut cache TextureCache, width int, height int, f ViewTargetFormat, depth_binding bool) !ViewTextures {
 	ms := f.sample_count > 1
 	color := cache.get(TextureDescriptor{
 		label:        'main_texture'
@@ -98,7 +98,7 @@ fn view_textures(mut cache TextureCache, width int, height int, f ViewTargetForm
 		format:       f.depth
 		sample_count: f.sample_count
 		usage:        TextureUsages{
-			texture_binding:   false
+			texture_binding:   depth_binding
 			render_attachment: true
 		}
 	})!
@@ -234,7 +234,8 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 			if v.clear == none && targets.len > 0 {
 				previous = targets[targets.len - 1].scene_color()
 			}
-			mut nt := view_textures(mut ctx.texture_cache, width, height, v.format)!
+			mut nt := view_textures(mut ctx.texture_cache, width, height, v.format,
+				ctx.view_depth_texture_binding(&v))!
 			nt.output = v.output
 			nt.view = v
 			targets << nt
@@ -262,8 +263,9 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 			}
 		}
 		pass.action.depth = C.sg_depth_attachment_action{
-			load_action: .clear
-			clear_value: 0 // reverse-Z: far is 0
+			load_action:  .clear
+			clear_value:  0 // reverse-Z: far is 0
+			store_action: if t.depth.descriptor.usage.texture_binding { .store } else { .dontcare }
 		}
 		sg.begin_pass(&pass)
 		if source := previous {
@@ -284,11 +286,12 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 	// Tonemapping (Bevy's `tonemapping` node): HDR main textures are mapped
 	// into an LDR texture; LDR views tonemap in their shaders.
 	for mut t in targets {
+		depth := if t.depth.descriptor.usage.texture_binding { ?Texture(t.depth) } else { none }
 		scene := ctx.process_view_stages(&t.view, width, height, pre_tonemapping_stages,
-			t.sampled())!
+			t.sampled(), depth)!
 		if !t.format.hdr || !t.view.tonemapping.is_enabled() {
 			t.processed = ctx.process_view_stages(&t.view, width, height, post_tonemapping_stages,
-				scene)!
+				scene, depth)!
 			continue
 		}
 		dst := ctx.texture_cache.get(TextureDescriptor{
@@ -303,7 +306,7 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 		ctx.tonemap_graded(scene, dst, &t.view, t.view.tonemapping, t.view.deband,
 			t.view.grading)!
 		t.processed = ctx.process_view_stages(&t.view, width, height, post_tonemapping_stages,
-			dst)!
+			dst, depth)!
 	}
 	return targets
 }
