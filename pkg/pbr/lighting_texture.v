@@ -140,6 +140,11 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		}
 		values << rows
 	}
+	// Reflection-probe records (T11s) are the last row when the view has
+	// probes; their count is in block 6's environment_map_info.w.
+	if data.probes.len > 0 {
+		values << pack_reflection_probes(data.probes)!
+	}
 	return PackedPhysicalLighting{
 		texture: image.Image{
 			width:   1024

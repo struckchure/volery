@@ -14,6 +14,77 @@ vec3 environment_sample(vec3 direction, float layer_offset, float lod) {
     return textureLod(sampler2DArray(environment_texture,environment_sampler),address,lod).rgb;
 }
 
+// environment_probe_sample samples the view's probe array at `layer_offset`
+// in probe space (no view rotation: Bevy rotates only the view's map).
+vec3 environment_probe_sample(vec3 direction, float layer_offset, float lod) {
+    vec3 address = environment_cube_address(direction);
+    address.z += layer_offset;
+    return textureLod(sampler2DArray(environment_texture,environment_sampler),address,lod).rgb;
+}
+
+// light_probe_sample_dir is Bevy's `compute_cubemap_sample_dir`: the
+// direction in probe space, parallax-corrected by intersecting the ray with
+// the correction box (half extents `bounds.xyz`, on when `bounds.w` is 1).
+vec3 light_probe_sample_dir(vec3 world_origin, vec3 world_direction, mat4 light_from_world, vec4 bounds) {
+    if (bounds.w > 0.5) {
+        vec3 origin = (light_from_world*vec4(world_origin,1.0)).xyz;
+        vec3 direction = (light_from_world*vec4(world_direction,0.0)).xyz;
+        vec3 t0 = (-bounds.xyz-origin)/direction;
+        vec3 t1 = (bounds.xyz-origin)/direction;
+        // Forward intersections only (Bevy's FLOAT_MAX for the others).
+        t0 = mix(vec3(3.40282347e+38),t0,greaterThanEqual(t0,vec3(0.0)));
+        t1 = mix(vec3(3.40282347e+38),t1,greaterThanEqual(t1,vec3(0.0)));
+        vec3 t_min = min(t0,t1);
+        return origin+direction*min(min(t_min.x,t_min.y),t_min.z);
+    }
+    return (light_from_world*vec4(world_direction,0.0)).xyz;
+}
+
+// environment_radiances is Bevy's `compute_radiances`: the irradiance along
+// `n` and the radiance along `r` (at `lod`) at world position `P`, blended
+// over the view's reflection probes that contain `P` by their falloff
+// weights, the view's environment map filling in up to a total weight of 1,
+// then normalised by the total. With no probes it is the view's map. The
+// probes' records are the light texture's last row (reflection_probe.v),
+// their count `environment_map_info.w`; intensities are applied here.
+void environment_radiances(vec3 P, vec3 n, vec3 r, float lod, out vec3 irradiance, out vec3 radiance) {
+    irradiance = vec3(0.0);
+    radiance = vec3(0.0);
+    float total_weight = 0.0;
+    int count = int(physical_lighting.environment_map_info.w+0.5);
+    if (count>0) {
+        int row = textureSize(sampler2D(physical_light_texture,view_nearest_sampler),0).y-1;
+        for (int i=0;i<count;i++) {
+            vec4 r0 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8,row),0);
+            vec4 r1 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8+1,row),0);
+            vec4 r2 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8+2,row),0);
+            vec4 falloff_intensity = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8+3,row),0);
+            vec4 bounds = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8+4,row),0);
+            vec4 layers = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*8+5,row),0);
+            mat4 light_from_world = transpose(mat4(r0,r1,r2,vec4(0.0,0.0,0.0,1.0)));
+            vec3 probe_space_pos = (light_from_world*vec4(P,1.0)).xyz;
+            vec3 falloff = max(falloff_intensity.xyz,vec3(0.0001));
+            vec3 axis_weights = clamp((1.0-2.0*abs(probe_space_pos))/(2.0*falloff),0.0,1.0);
+            float weight = min(min(axis_weights.x,axis_weights.y),axis_weights.z);
+            if (weight==0.0) continue;
+            float scale = falloff_intensity.w*weight;
+            irradiance += environment_probe_sample(light_probe_sample_dir(P,n,light_from_world,bounds),layers.x,0.0)*scale;
+            radiance += environment_probe_sample(light_probe_sample_dir(P,r,light_from_world,bounds),layers.x+6.0,lod)*scale;
+            total_weight += weight;
+        }
+    }
+    if (total_weight<0.9999 && physical_lighting.environment_map_info.z>0.5) {
+        float scale = physical_lighting.environment_map_info.x*(1.0-total_weight);
+        irradiance += environment_sample(n,0.0,0.0)*scale;
+        radiance += environment_sample(r,6.0,lod)*scale;
+        total_weight = 1.0;
+    }
+    if (total_weight!=0.0) {
+        irradiance /= total_weight;
+        radiance /= total_weight;
+    }
+}
+
 // Analytic DFG fit, shared convention with physical lighting's lighting_f_ab.
 vec2 environment_dfg(float pr, float nv) {
     vec4 r = pr*vec4(-1.0,-0.0275,-0.572,0.022)+vec4(1.0,0.0425,1.04,-0.04);
@@ -30,8 +101,9 @@ float environment_pow5(float x) {
 // the anisotropy bitangent / coat normal in world space, after normal mapping.
 // `diffuse_scale` is Bevy's `calculate_diffuse_color` factor for
 // transmission, (1 - specular_transmission) * (1 - diffuse_transmission).
-vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, vec3 diffuse_occlusion, float specular_occlusion, bool lightmapped, float diffuse_scale) {
-    if (physical_lighting.environment_map_info.z < 0.5) return vec3(0.0);
+// `position` is the fragment's world position, for reflection probes.
+vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, vec3 diffuse_occlusion, float specular_occlusion, bool lightmapped, float diffuse_scale, vec3 position) {
+    if (physical_lighting.environment_map_info.z < 0.5 && physical_lighting.environment_map_info.w < 0.5) return vec3(0.0);
     m = clamp(m,0.0,1.0);
     pr = clamp(pr,0.089,1.0);
     float nv = max(dot(n,v),0.0001);
@@ -45,9 +117,10 @@ vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec
         env_n = normalize(mix(bent,n,pow(bend,4.0)));
         reflection = normalize(mix(reflect(-v,env_n),env_n,pow(pr,4.0)));
     }
-    vec3 radiance = environment_sample(reflection,6.0,pr*physical_lighting.environment_map_info.y);
-    // Diffuse authored irradiance already includes / PI.
-    vec3 irradiance = environment_sample(env_n,0.0,0.0);
+    // Diffuse authored irradiance already includes / PI. Both carry the
+    // maps' intensities.
+    vec3 irradiance, radiance;
+    environment_radiances(position,env_n,reflection,pr*physical_lighting.environment_map_info.y,irradiance,radiance);
     vec3 diffuse = base*(1.0-m)*diffuse_scale;
     // Preserve archived pbr.glsl's split-sum multiscattering energy partition.
     // Do not reuse the ambient approximation or direct-light compensation here:
@@ -65,20 +138,21 @@ vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec
     vec3 env_specular = mix(die_ss,met_ss,m)*radiance;
     if (coat_strength > 0.0) {
         float coat_f = coat_strength*(0.04+0.96*environment_pow5(1.0-max(dot(coat_n,v),0.0)));
-        vec3 coat_radiance = environment_sample(reflect(-v,coat_n),6.0,
-            clamp(coat_pr,0.089,1.0)*physical_lighting.environment_map_info.y);
+        vec3 coat_irradiance, coat_radiance;
+        environment_radiances(position,coat_n,reflect(-v,coat_n),
+            clamp(coat_pr,0.089,1.0)*physical_lighting.environment_map_info.y,coat_irradiance,coat_radiance);
         env_diffuse *= 1.0-coat_f;
         env_specular = env_specular*pow(1.0-coat_f,2.0)+coat_radiance*coat_f;
     }
     // Bevy's environment_map_light: diffuse occlusion on the diffuse lobe,
     // specular occlusion on the specular one.
-    return (env_diffuse*diffuse_occlusion+env_specular*specular_occlusion)*physical_lighting.environment_map_info.x;
+    return env_diffuse*diffuse_occlusion+env_specular*specular_occlusion;
 }
 
 // Scalar compatibility path shares the same energy rule; no duplicate formulas.
 vec3 environment_lighting(vec3 n, vec3 v, vec3 base, float metallic, float perceptual_roughness, float reflectance) {
     return environment_lighting_full(n,v,base,metallic,perceptual_roughness,
-        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,vec3(1.0),1.0,false,1.0);
+        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,vec3(1.0),1.0,false,1.0,vec3(0.0));
 }
 
 // environment_transmitted_light is Bevy's `environment_map_light` with the
@@ -88,13 +162,14 @@ vec3 environment_lighting(vec3 n, vec3 v, vec3 base, float metallic, float perce
 // constants: Ess = 0.2, FssEss = 0.2, Fms * Ems = 0.8 and kD = 0, so the
 // diffuse part is 0.8 * irradiance(-N) and the specular part
 // 0.2 * radiance(T); the caller weights them by its transmissive colours.
-void environment_transmitted_light(vec3 n, vec3 t, float pr, out vec3 diffuse, out vec3 specular) {
+void environment_transmitted_light(vec3 position, vec3 n, vec3 t, float pr, out vec3 diffuse, out vec3 specular) {
     diffuse = vec3(0.0);
     specular = vec3(0.0);
-    if (physical_lighting.environment_map_info.z < 0.5) return;
-    float intensity = physical_lighting.environment_map_info.x;
-    diffuse = 0.8*environment_sample(-n,0.0,0.0)*intensity;
-    specular = 0.2*environment_sample(t,6.0,pr*physical_lighting.environment_map_info.y)*intensity;
+    if (physical_lighting.environment_map_info.z < 0.5 && physical_lighting.environment_map_info.w < 0.5) return;
+    vec3 irradiance, radiance;
+    environment_radiances(position,-n,t,pr*physical_lighting.environment_map_info.y,irradiance,radiance);
+    diffuse = 0.8*irradiance;
+    specular = 0.2*radiance;
 }
 
 float environment_fog_visibility(float distance) {

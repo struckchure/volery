@@ -4,6 +4,7 @@ module pbr
 import math as stdmath
 import volery.pkg.camera
 import volery.pkg.ecs
+import volery.pkg.environment
 import volery.pkg.light
 import volery.pkg.math
 import volery.pkg.transform
@@ -27,26 +28,33 @@ pub:
 	dir_texture      ecs.ComponentId
 	projection       ecs.ComponentId
 	contact_shadows  ecs.ComponentId
+	// Reflection probes (T11s).
+	light_probe       ecs.ComponentId
+	environment_light ecs.ComponentId
+	parallax          ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
 pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 	return PhysicalLightingIds{
-		ambient:          world.register_component[light.AmbientLight]()
-		global_ambient:   world.register_component[light.GlobalAmbientLight]()
-		layers:           world.register_component[camera.RenderLayers]()
-		inherited:        world.register_component[camera.InheritedVisibility]()
-		visibility:       world.register_component[camera.Visibility]()
-		global_transform: world.register_component[transform.GlobalTransform]()
-		directional:      world.register_component[light.DirectionalLight]()
-		point:            world.register_component[light.PointLight]()
-		spot:             world.register_component[light.SpotLight]()
-		rect:             world.register_component[light.RectLight]()
-		point_texture:    world.register_component[light.PointLightTexture]()
-		spot_texture:     world.register_component[light.SpotLightTexture]()
-		dir_texture:      world.register_component[light.DirectionalLightTexture]()
-		projection:       world.register_component[camera.Projection]()
-		contact_shadows:  world.register_component[ContactShadows]()
+		ambient:           world.register_component[light.AmbientLight]()
+		global_ambient:    world.register_component[light.GlobalAmbientLight]()
+		layers:            world.register_component[camera.RenderLayers]()
+		inherited:         world.register_component[camera.InheritedVisibility]()
+		visibility:        world.register_component[camera.Visibility]()
+		global_transform:  world.register_component[transform.GlobalTransform]()
+		directional:       world.register_component[light.DirectionalLight]()
+		point:             world.register_component[light.PointLight]()
+		spot:              world.register_component[light.SpotLight]()
+		rect:              world.register_component[light.RectLight]()
+		point_texture:     world.register_component[light.PointLightTexture]()
+		spot_texture:      world.register_component[light.SpotLightTexture]()
+		dir_texture:       world.register_component[light.DirectionalLightTexture]()
+		projection:        world.register_component[camera.Projection]()
+		contact_shadows:   world.register_component[ContactShadows]()
+		light_probe:       world.register_component[light.LightProbe]()
+		environment_light: world.register_component[environment.EnvironmentMapLight]()
+		parallax:          world.register_component[light.ParallaxCorrection]()
 	}
 }
 
@@ -210,6 +218,8 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 		lights:                      lights
 		clusters:                    clusters
 		textures:                    textures
+		probes:                      snapshot_reflection_probes(world, ids, view_layers,
+			pose.affine.translation.to_vec3())
 	}
 }
 

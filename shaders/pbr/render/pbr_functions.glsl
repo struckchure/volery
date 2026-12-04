@@ -189,14 +189,14 @@ vec4 apply_pbr_lighting(PbrInput in_) {
     transmitted_light += (diffuse_transmissive_color*tda.x+tda.y)*physical_lighting.ambient_count.rgb;
 }
     radiance += environment_lighting_full(n,v,color.rgb,metallic,pr,dielectric_f0,in_.anisotropy_B,
-        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped,diffuse_scale);
+        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped,diffuse_scale,position);
     // The environment seen through the material: the view vector bent
     // through the thickness towards the exit point (Bevy's).
     vec3 specular_transmitted_environment_light = vec3(0.0);
 @if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION) {
     vec3 transmitted_t = -normalize(v+refract(v,-n,1.0/ior)*thickness);
     vec3 transmitted_environment_diffuse, transmitted_environment_specular;
-    environment_transmitted_light(n,transmitted_t,pr,transmitted_environment_diffuse,transmitted_environment_specular);
+    environment_transmitted_light(position,n,transmitted_t,pr,transmitted_environment_diffuse,transmitted_environment_specular);
     @if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION)
     transmitted_light += transmitted_environment_diffuse*diffuse_transmissive_color;
     @if(STANDARD_MATERIAL_SPECULAR_TRANSMISSION)

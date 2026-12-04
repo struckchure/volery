@@ -37,6 +37,12 @@ mut:
 	texture_dirty  bool
 	texture_warned map[string]bool
 	light_textures ?render.Texture
+	// Reflection probes (T11s): each view's environment and probe maps in
+	// one array, whether it is ready this frame, and the copy sampler.
+	probe_arrays  map[u64]ReflectionProbeArray
+	probe_ready   map[u64]bool
+	probe_warned  map[u64]bool
+	probe_sampler ?render.Sampler
 }
 
 __global physical_lighting_state_ptr = unsafe { nil }
@@ -77,6 +83,14 @@ pub fn (p PhysicalLightingPlugin) build(mut a app.App) {
 		state.destroy()
 	})
 	mut sub := a.sub_app_mut(render.render_app)
+	// The probe arrays are copied outside the camera pass, after the
+	// environment maps are prepared.
+	ctx.add_before_view_hook(fn [ptr] (view &render.ExtractedView, _ &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
+		mut state := unsafe { &PhysicalLightingState(ptr) }
+		state.prepare_reflection_probe_array(view, mut ctx) or {
+			state.log_probe_error(view.entity.to_bits(), err)
+		}
+	})
 	sub.add_systems(extract.extract_schedule, ecs.system(ExtractPhysicalLighting{ state: voidptr(st) }))
 	sub.add_systems(render.render_schedule, ecs.system(PreparePhysicalLighting{
 		state: voidptr(st)
@@ -227,6 +241,15 @@ pub fn (mut st PhysicalLightingState) destroy() {
 	}
 	st.light_textures = none
 	st.texture_layers = LightTextureLayers{}
+	for _, probes in st.probe_arrays {
+		probes.array.destroy()
+	}
+	st.probe_arrays.clear()
+	st.probe_ready.clear()
+	if sampler := st.probe_sampler {
+		sampler.destroy()
+	}
+	st.probe_sampler = none
 	st.views.clear()
 	st.cpu_snapshots.clear()
 	st.snapshots.clear()

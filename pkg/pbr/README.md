@@ -164,3 +164,24 @@ set on those items, not the whole view). Diffuse transmission is Bevy's second
 Lambertian lobe `thickness` behind the surface in `apply_pbr_lighting`, for
 every light kind, the ambient light and the environment;
 `light.TransmittedShadowReceiver` adds shadows on that lobe.
+
+## Reflection probes
+
+Bevy's reflection probes (T11s): an entity with `light.LightProbe` and
+`environment.EnvironmentMapLight` lights the fragments in its unit cube
+(transformed by its `GlobalTransform`) with its map, weighted by Bevy's
+falloff ramp; overlapping probes blend, and the view's environment map fills
+the remaining weight (`environment_radiances`, Bevy's `compute_radiances`).
+Reflections are parallax-corrected to the probe's box unless its
+`light.ParallaxCorrection` is `none` (Bevy's `Auto` default; `custom` sets
+the box). Each view takes its 8 nearest probes (Bevy's
+`MAX_VIEW_LIGHT_PROBES`). Volery copies the view's environment map and its
+probes' maps into one rgba16 float 2D array per view (`render.ColorArray`,
+`pbr::light_probe::copy`; twelve layers per map, resampled to the largest
+face size and mip count, rebuilt when the maps change) in a before-view hook,
+and binds it in place of the view's map at view 2 / sampler 2, so probes use
+no extra image unit and work on GL 4.1. The probes are tested per fragment,
+not clustered (Bevy's path without storage buffers); their records, eight
+texels each, are the last row of the view's light texture, and block 6's
+`environment_map_info.w` holds their count. A probe whose map is not uploaded
+yet leaves the view without probes for that frame.

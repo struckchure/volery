@@ -375,9 +375,36 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T8 — light probes
 
-- [ ] **T11s — reflection probes.** `LightProbe` + `EnvironmentMapLight` probes in
+- [x] **T11s — reflection probes.** `LightProbe` + `EnvironmentMapLight` probes in
   a cube-layer array (D14/D16), parallax correction, clustering as objects;
   `3d/reflection_probes`, `3d/pccm`, `3d/rotate_environment_map`.
+  Done 2026-12-04: `light.LightProbe` (falloff), `light.ParallaxCorrection`
+  (`none`/`auto`/`custom`, `auto` for probes without one, as Bevy adds it);
+  the view's 8 nearest probes (Bevy's `MAX_VIEW_LIGHT_PROBES`) extracted with
+  the lights, their records (light_from_world, falloff, intensity, parallax
+  box, first layer) the light texture's last row, the count in block 6's
+  `environment_map_info.w`. The view's map and its probes' maps are copied
+  into one rgba16 float array per view (`render.ColorArray`, per-layer and
+  per-mip attachments; `pbr::light_probe::copy`, resampled to the largest
+  size and mip count; rebuilt when a map's texture changes) in a before-view
+  hook and bound at view 2 in place of the view's map: no extra image unit,
+  so probes are on GL 4.1 too. `environment_radiances` is Bevy's
+  `compute_radiances` (falloff weights, `compute_cubemap_sample_dir`
+  parallax correction, view map filling the remaining weight, normalised)
+  for the base, coat and transmitted environment light. Divergence: probes
+  are not clustered; the shader tests the view's probes per fragment (Bevy's
+  path without storage buffers). Tests: `reflection_probe_test.v` (Bevy's
+  falloff ramp, parallax bounds, record packing and the texture's last row,
+  extraction: nearest 8, needs a map, hidden skipped), `transmission_test.v`
+  variants, `standard_material_render_test.v`. Examples, Metal and GL 4.1:
+  `reflection_probes` sphere saturation 82.7 with the probe, 0.5 without, 0
+  sky pixels change; `pccm` 37 687 of 89 856 box-top pixels move with
+  parallax correction, 0 wall pixels change; `rotate_environment_map` 102 870
+  of 125 561 sphere pixels change, the sky turns from the blue -Z face to a
+  side face. Metal against GL 4.1: 0 pixels differ (max delta 1).
+  `3d_scene`, `lighting` 0 pixels differ (K4), `testbed/3d` furnaces pass,
+  `transmission` captures unchanged. Recipes in `examples/ci/pending/` await
+  review.
 - [ ] **T11t — irradiance volumes and blending.** 3D atlas (view 11), up to 8
   probes per fragment; `3d/irradiance_volumes`, `3d/light_probe_blending`,
   `3d/mixed_lighting`.

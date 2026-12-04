@@ -17,6 +17,7 @@ pub const environment_uniform_offset = 64
 
 struct PreparedEnvironmentView {
 	light          GpuEnvironmentMap
+	enabled        bool
 	skybox         ?GpuEnvironmentMap
 	uniform        []u8
 	skybox_uniform []u8
@@ -153,6 +154,7 @@ fn (mut s PrepareEnvironments) run() ! {
 		}
 		st.views[key] = PreparedEnvironmentView{
 			light:          light
+			enabled:        enabled
 			skybox:         skybox
 			uniform:        params.bytes()
 			skybox_uniform: skybox_uniform
@@ -182,6 +184,16 @@ pub fn bind_environment(key render.ViewKey, mut pass render.TrackedRenderPass) r
 	pass.set_view(environment_view_slot, view.light.texture.view)
 	pass.set_sampler(environment_sampler_slot, sampler.handle)
 	return .success
+}
+
+// view_environment_light returns the environment map a view's receivers
+// sample this frame (the black fallback when it has none) and whether it
+// has one; none while the view is not prepared. Reflection probes copy it
+// into their array.
+pub fn view_environment_light(key render.ViewKey) ?(GpuEnvironmentMap, bool) {
+	st := environment_state() or { return none }
+	view := st.views[u64(key)] or { return none }
+	return view.light, view.enabled
 }
 
 // environment_uniform returns a view's 64 environment bytes (EnvironmentParams).

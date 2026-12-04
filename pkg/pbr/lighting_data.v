@@ -66,6 +66,8 @@ pub mut:
 	// textures are the lights' masks (Bevy's light textures), by
 	// PhysicalLight.texture; their layers are assigned across views.
 	textures []LightTextureRecord
+	// probes are the view's reflection probes (T11s), nearest first.
+	probes []ReflectionProbeRecord
 }
 
 fn validate_physical_light(l PhysicalLight) ! {

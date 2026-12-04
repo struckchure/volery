@@ -24,6 +24,9 @@ of this module.
   local XY plane facing local -Z; white, 1,000,000 lumens over the whole area,
   20 m range, 1 x 1 m. No shadows. Clustered by its range sphere
   (`RectLight.cluster_bounds`); `pbr` shades it with the LTC tables.
+- `LightProbe` (falloff) and `ParallaxCorrection` (`none`, `auto`, `custom`
+  bounds), Bevy's `bevy_light::probe` (T11s); `light_probe_weight` is Bevy's
+  falloff ramp.
 - `TransmittedShadowReceiver` (T11q): shadows on the transmitted lobe of
   materials with diffuse transmission.
 - Light textures (T11p): `PointLightTexture` (a packed cubemap in a

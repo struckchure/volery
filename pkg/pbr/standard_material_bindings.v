@@ -126,7 +126,11 @@ fn bind_view_fragment_block(key render.ViewKey, mut pass render.TrackedRenderPas
 		vmemcpy(&block[0], lighting.uniform.data, 64)
 		vmemcpy(&block[environment_render.environment_uniform_offset], environment.data, 64)
 	}
-	pass.set_uniforms_owned(physical_light_uniform_slot, block[..])
+	// Reflection probes replace the environment binding and patch the
+	// environment fields (T11s).
+	mut bytes := block[..]
+	bind_reflection_probes(key, mut bytes, mut pass)
+	pass.set_uniforms_owned(physical_light_uniform_slot, bytes)
 	return .success
 }
 
