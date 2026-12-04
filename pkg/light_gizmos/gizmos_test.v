@@ -137,3 +137,22 @@ fn test_builtin_message_registry_accessor_preserves_absence_and_live_state() {
 	registry.should_update = .ready
 	assert found.should_update == .ready // the accessor borrows live storage
 }
+
+fn test_rect_light_outline_follows_rotation() ! {
+	mut a := standalone()
+	mut w := a.world_mut()
+	e := w.spawn(LightGizmo{})
+	w.insert(e, light.RectLight{ width: 2, height: 1 })!
+	// Turned a quarter about y: the rectangle's width runs along z.
+	w.insert(e, transform.Transform{
+		translation: math.Vec3{0, 3, 0}
+		rotation:    math.quat_from_rotation_y(f32(stdmath.pi / 2))
+	})!
+	a.update()
+	c := a.world().resource[Captured]()
+	s := c.frames[0][0]
+	assert s.segments.len > 4
+	// The first edge joins (hw, hh) and (-hw, hh): two metres along -z/+z.
+	assert s.segments[0].start.abs_diff_eq(math.Vec3{0, 3.5, -1}, 0.0001)
+	assert s.segments[0].end.abs_diff_eq(math.Vec3{0, 3.5, 1}, 0.0001)
+}

@@ -44,6 +44,11 @@ pub const mesh_key_atmosphere = MeshPipelineKey(u64(1) << 21)
 pub const mesh_key_invert_culling = MeshPipelineKey(u64(1) << 22)
 pub const mesh_key_prepass_reads_material = MeshPipelineKey(u64(1) << 23)
 pub const mesh_key_contact_shadows = MeshPipelineKey(u64(1) << 24)
+// Volery: Bevy declares `AREA_LIGHT_LUTS` for every view when its
+// `area_light_luts` cargo feature is on; Volery sets it for the views that
+// have rect lights, so other views keep their variants and GL 4.1 image
+// budget. Between the depth-format and index-format fields.
+pub const mesh_key_area_light_luts = MeshPipelineKey(u64(1) << 48)
 pub const mesh_key_morph_targets = MeshPipelineKey(u64(1) << 63)
 
 // Packed field positions (Bevy's `*_SHIFT_BITS` and `*_MASK_BITS`).

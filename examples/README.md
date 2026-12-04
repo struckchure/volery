@@ -92,6 +92,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
 | [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |
 | [`physical_material.v`](3d/physical_material.v) | One cuboid face shaded by `StandardMaterial`, compared pixel by pixel with a CPU BRDF. VOLERY_PHYSICAL_CASE picks the case; run one per process. | window |
+| [`rect_light.v`](3d/rect_light.v) | Bevy's 3d/rect_light: a sphere on a metal floor lit by a red and a blue `RectLight` (LTC area lights) with their gizmos; checks where each light lands and that the blue light's back stays dark. | window |
 | [`render_to_texture.v`](3d/render_to_texture.v) | Renders a scene into a texture and checks the render target's lifetime. | window |
 | [`render_window_reopen.v`](3d/render_window_reopen.v) | Closes and reopens the window while keeping the same App, and checks that rendering carries on. | window |
 | [`shadow_biases.v`](3d/shadow_biases.v) | An occluder shadowing a receiver, read back and checked. VOLERY_SHADOW_KIND, _FILTER, _CASCADES and _CONTROL pick the light and case (examples/README.md). | window |

@@ -66,3 +66,16 @@ fn test_influence_spheres_use_range_not_emitter_radius() {
 		assert false
 	}
 }
+
+fn test_rect_light_defaults_and_bounds() {
+	r := RectLight{}
+	assert r.intensity == 1000000 && r.range == 20
+	assert r.width == 1 && r.height == 1 && r.color == color.color_white
+	s := r.cluster_bounds(math.Vec3{1, 2, 3}.to_vec3a())!
+	assert s.radius == 20 && s.center.x == 1
+	if _ := RectLight{
+		width: 0
+	}.cluster_bounds(math.Vec3A{}) {
+		assert false
+	}
+}

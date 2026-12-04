@@ -17,6 +17,10 @@ of this module.
   Spot intensity is Bevy's isotropic-equivalent flux, not cone-integrated flux.
 - Spot cone scale/offset validates `0 <= inner <= outer < pi/2`, with a `1e-4`
   denominator floor for equal/nearly equal angles.
+- `RectLight` (Bevy's, Phase 11 T11n): a width x height rectangle in the
+  local XY plane facing local -Z; white, 1,000,000 lumens over the whole area,
+  20 m range, 1 x 1 m. No shadows. Clustered by its range sphere
+  (`RectLight.cluster_bounds`); `pbr` shades it with the LTC tables.
 
 Data fields retain authored values. Conversion/bounds functions validate the
 inputs they consume; the structs themselves do not enforce physical validity.

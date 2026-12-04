@@ -6,8 +6,9 @@
 //
 //   v run tools/luts.vsh
 //
-// Reads .ref/bevy/crates/bevy_core_pipeline/src/tonemapping/luts/*.ktx2
-// and writes assets/luts/<name>.lut. KTX2 support proper stays in Phase 13;
+// Reads .ref/bevy/crates/bevy_core_pipeline/src/tonemapping/luts/*.ktx2 and
+// the area-light LTC tables (.ref/bevy/crates/bevy_pbr/src/ltc/ltc.ktx2, a
+// 64x64 two-layer 2D array) and writes assets/luts/<name>.lut. KTX2 support proper stays in Phase 13;
 // the zstd step runs the `zstd` command-line tool (a dev tool, not engine
 // code).
 //
@@ -16,7 +17,7 @@
 //   0  'VLUT'
 //   4  u32 width
 //   8  u32 height
-//   12 u32 depth
+//   12 u32 depth (3D textures) or layer count (2D arrays)
 //   16 u32 Vulkan format (97 R16G16B16A16_SFLOAT, 123 E5B9G9R9_UFLOAT_PACK32)
 //   20 level 0 texels, tightly packed (x fastest, then y, then z)
 import os
@@ -25,6 +26,7 @@ import encoding.binary
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const src_dir = os.join_path(root, '.ref', 'bevy', 'crates', 'bevy_core_pipeline', 'src',
 	'tonemapping', 'luts')
+const ltc_src = os.join_path(root, '.ref', 'bevy', 'crates', 'bevy_pbr', 'src', 'ltc', 'ltc.ktx2')
 const out_dir = os.join_path(root, 'assets', 'luts')
 
 const ktx2_id = [u8(0xab), 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -38,6 +40,7 @@ const luts = [
 	Lut{'tony_mc_mapface.ktx2', 'tony_mc_mapface.lut'},
 	Lut{'AgX-default_contrast.ktx2', 'agx.lut'},
 	Lut{'Blender_-11_12.ktx2', 'blender_filmic.lut'},
+	Lut{'ltc.ktx2', 'ltc.lut'},
 ]
 
 fn bytes_per_texel(vk_format u32) !int {
@@ -80,14 +83,17 @@ fn decode(path string) ![]u8 {
 	vk_format := u(12)
 	width, height, depth := u(20), u(24), u(28)
 	layers, faces, levels, scheme := u(32), u(36), u(40), u(44)
-	if depth == 0 || layers > 1 || faces != 1 {
-		return error('${path}: not a single 3D texture')
+	// A single 3D texture, or a 2D array (depth 0): the layers take depth's
+	// place in the output.
+	if faces != 1 || (depth == 0) == (layers <= 1) {
+		return error('${path}: neither a single 3D texture nor a 2D array')
 	}
+	slices := if depth == 0 { layers } else { depth }
 	if levels > 1 {
 		eprintln('${path}: ${levels} levels, keeping level 0')
 	}
 	bpt := bytes_per_texel(vk_format)!
-	expected := int(width * height * depth) * bpt
+	expected := int(width * height * slices) * bpt
 	// The level index starts at 80: byteOffset, byteLength,
 	// uncompressedByteLength (u64 each) per level.
 	off := int(u64at(80))
@@ -104,19 +110,20 @@ fn decode(path string) ![]u8 {
 	}
 	mut out := []u8{cap: 20 + texels.len}
 	out << 'VLUT'.bytes()
-	for v in [width, height, depth, vk_format] {
+	for v in [width, height, slices, vk_format] {
 		mut w := []u8{len: 4}
 		binary.little_endian_put_u32(mut w, v)
 		out << w
 	}
 	out << texels
-	println('${os.file_name(path)}: ${width}x${height}x${depth}, vkFormat ${vk_format}, ${out.len} bytes')
+	println('${os.file_name(path)}: ${width}x${height}x${slices}, vkFormat ${vk_format}, ${out.len} bytes')
 	return out
 }
 
 os.mkdir_all(out_dir)!
 for l in luts {
-	data := decode(os.join_path(src_dir, l.src)) or {
+	src := if l.src == 'ltc.ktx2' { ltc_src } else { os.join_path(src_dir, l.src) }
+	data := decode(src) or {
 		eprintln('luts: ${err}')
 		exit(1)
 	}

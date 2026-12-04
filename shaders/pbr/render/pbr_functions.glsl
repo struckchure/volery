@@ -8,7 +8,8 @@
 //     color = main_pass_post_lighting_processing(pbr_input, color);
 //
 // Lighting is Volery's physical path: CPU-clustered lights from the view's
-// light texture, the shadow array, the environment array and lightmaps.
+// light texture (rect lights among them, with `AREA_LIGHT_LUTS`), the shadow
+// array, the environment array and lightmaps.
 // Tonemapping is the camera's post pass (scene-linear 3D views), so the
 // post-lighting step applies fog, the HDR clamp and alpha premultiplication.
 import pbr::render::pbr_types::{PbrInput, StandardMaterial};
@@ -25,6 +26,7 @@ import pbr::render::utils::interleaved_gradient_noise;
 import pbr::render::view_transformations::position_world_to_ndc;
 import pbr::ssr::raymarch::{DepthRayMarch, DepthRayMarchResult, depth_ray_march_new_from_depth, depth_ray_march_from_cs, depth_ray_march_to_ws, depth_ray_march_march};
 }
+import pbr::render::rect_light::rect_light;
 
 // alpha_discard applies the material's alpha mode to `output_color`:
 // opaque and mask write alpha 1, mask discards below the cutoff,
@@ -106,6 +108,13 @@ vec4 apply_pbr_lighting(PbrInput in_) {
         vec4 d = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4+1,0),0);
         vec4 r = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4+2,0),0);
         vec4 s = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4+3,0),0);
+        if (p.w>2.5) {
+            // Rect lights (Bevy's loop after the directional lights; the
+            // order of a sum does not matter). No shadows.
+            @if(AREA_LIGHT_LUTS)
+            radiance += rect_light(p,d,r,s,position,n,v,diffuse,f0,pr,coat_n,coat_strength,coat_pr);
+            continue;
+        }
         vec3 delta = p.xyz-position, l = d.xyz;
         float attenuation = 1.0;
         if (p.w>0.5) {

@@ -16,5 +16,10 @@ fn (mut state MeshMaterialState) release_device() {
 	state.uniform_blocks.clear()
 	state.luts.clear()
 	state.tonemapping_lut = none
+	state.samples_area_luts.clear()
+	if luts := state.area_light_luts {
+		luts.destroy()
+	}
+	state.area_light_luts = none
 	state.failed.clear()
 }

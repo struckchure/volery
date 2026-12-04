@@ -64,6 +64,7 @@ Phase 5 material slots:
 | SSR pass only (`pbr::ssr::ssr`): settings, deferred-lit image; G-buffer depth, G-buffer, pass ids | Fragment 3 | 20 / 6; 3, 4, 5 / 0 |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
+| Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 
 Uniform block 7 is a stage mirror of the **same view field source and packed
 bytes**, not another independently maintained view ABI. Dedicated auxiliary
@@ -74,7 +75,9 @@ The complete physical shader has at most sixteen active sampled images, the GL
 4.1 limit: up to twelve material images, light/cluster table, shadow array,
 environment array and lightmap. The five extension images are declared only
 when the material has them (Bevy's `PBR_*_TEXTURE(S)_SUPPORTED` defs), so a
-plain material uses eleven; a `glsl410` variant over sixteen fails to compile. Extension maps share the nearest sampler with explicit filtering
+plain material uses eleven (twelve with the LTC tables); a `glsl410` variant
+over sixteen fails to compile, and the material pipeline then drops
+`AREA_LIGHT_LUTS` for that material with one warning. Extension maps share the nearest sampler with explicit filtering
 metadata. A PBR/environment plugin opts the context's 3D views into a float
 scene-linear intermediate; canonical camera post-tonemapping therefore does
 not consume a seventeenth in-material LUT image. Generic-only Phase 5 apps keep

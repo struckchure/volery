@@ -10,11 +10,15 @@ pub enum PhysicalLightKind {
 	directional
 	point
 	spot
+	rect // Bevy's RectLight (T11n): LTC-shaded, never shadowed
 }
 
 // PhysicalLight stores unexposed linear illuminance (directional) or luminous
 // intensity (local). Directional direction points TO the source; spot direction
 // points FROM the emitter. The packed table preserves this distinction.
+// A rect light's radiance is its luminance (Bevy's `ExtractedRectLight`
+// intensity, lumens / (width * height * pi)); direction is the rectangle's
+// right axis and up its up axis, both unit vectors.
 pub struct PhysicalLight {
 pub:
 	entity                ecs.Entity
@@ -29,6 +33,9 @@ pub:
 	// contact_shadows is the light's `contact_shadows_enabled` (Bevy's
 	// `*_LIGHT_FLAGS_CONTACT_SHADOWS_ENABLED_BIT`).
 	contact_shadows bool
+	up              math.Vec3
+	width           f32
+	height          f32
 }
 
 // PhysicalClusters maps local indices back to indices in the full light table.
@@ -56,6 +63,17 @@ pub:
 }
 
 fn validate_physical_light(l PhysicalLight) ! {
+	if l.kind == .rect {
+		if !l.position.is_finite() || !l.direction.is_finite() || !l.up.is_finite()
+			|| !l.radiance.is_finite() || l.radiance.min_element() < 0
+			|| !math.Vec3{l.inverse_range_squared, l.width, l.height}.is_finite()
+			|| l.inverse_range_squared <= 0 || l.width <= 0 || l.height <= 0
+			|| stdmath.abs(l.direction.length_squared() - 1) > 0.001
+			|| stdmath.abs(l.up.length_squared() - 1) > 0.001 {
+			return error('pbr: invalid rect light')
+		}
+		return
+	}
 	if l.kind !in [.directional, .point, .spot]
 		|| !l.position.is_finite() || !l.direction.is_finite() || !l.radiance.is_finite()
 		|| !math.Vec4{l.inverse_range_squared, l.spot_scale, l.spot_offset, l.radius}.is_finite()
@@ -92,6 +110,10 @@ pub fn physical_light_at(l PhysicalLight, position math.Vec3) (math.Vec3, f32) {
 pub fn physical_lighting_reference(data PhysicalLighting, position math.Vec3, n math.Vec3, v math.Vec3, base math.Vec3, metallic f32, pr f32, reflectance f32) math.Vec3 {
 	mut result := lighting_ambient_brdf(n.dot(v), base, metallic, pr, reflectance) * data.ambient
 	for l in data.lights {
+		if l.kind == .rect {
+			result += rect_light_reference(l, position, n, v, base, metallic, pr, reflectance)
+			continue
+		}
 		direction, attenuation := physical_light_at(l, position)
 		radius := if l.kind == .directional { f32(0) } else { l.radius }
 		result += lighting_direct_brdf(n, v, direction, base, metallic, pr, reflectance,

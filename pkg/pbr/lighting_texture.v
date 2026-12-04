@@ -37,6 +37,15 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 	mut values := []f32{len: 4096}
 	for i, l in data.lights {
 		validate_physical_light(l)!
+		if l.kind == .rect {
+			// position, kind; right axis, 1/range²; luminance, up.x;
+			// up.yz, width, height.
+			record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
+				l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
+				l.radiance.z, l.up.x, l.up.y, l.up.z, l.width, l.height]
+			copy(mut values[i * 16..(i + 1) * 16], record)
+			continue
+		}
 		record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x, l.direction.y,
 			l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y, l.radiance.z,
 			l.spot_scale, l.spot_offset, if l.contact_shadows { f32(1) } else { f32(0) }, f32(0),

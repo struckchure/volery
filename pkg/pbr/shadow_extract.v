@@ -194,6 +194,9 @@ fn snapshot_shadow_requests(world &ecs.World, ids ShadowExtractIds, view ecs.Ent
 	}
 	mut out := []ShadowRequest{}
 	for index, physical in lights {
+		if physical.kind == .rect {
+			continue // rect lights cast no shadows (Bevy's)
+		}
 		entity := physical.entity
 		mut layers := camera.RenderLayers{}
 		if p := world.get_by_id(entity, ids.physical.layers) {

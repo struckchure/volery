@@ -129,8 +129,16 @@ pub mut:
 	reads_prepass map[u32]bool
 	// reads_ssao marks pipelines whose shader reads the SSAO texture.
 	reads_ssao map[u32]bool
-	failed     map[u64]bool
-	layouts    mesh.MeshVertexBufferLayouts
+	// samples_area_luts marks pipelines whose shader samples the LTC tables
+	// (`AREA_LIGHT_LUTS`, view 8), by pipeline id; area_light_luts is the
+	// tables' texture, created with the first such pipeline.
+	samples_area_luts map[u32]bool
+	area_light_luts   ?render.Texture
+	// view_defs_dropped records the optional view inputs each material's
+	// GL 4.1 variant had no image unit left for (warned once each).
+	view_defs_dropped map[string]bool
+	failed            map[u64]bool
+	layouts           mesh.MeshVertexBufferLayouts
 	// Last observed refs remain available to existing diagnostic/custom code.
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
 	layout_refs        map[string]mesh.MeshVertexBufferLayoutRef
@@ -449,7 +457,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -617,6 +625,16 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.reads_ssao {
 		st.reads_ssao[u32(id)] = true
 	}
+	if desc.samples_area_luts {
+		st.samples_area_luts[u32(id)] = true
+		if st.area_light_luts == none {
+			// Created here, outside any pass.
+			st.area_light_luts = create_area_light_luts_texture() or {
+				log.error(err.msg())
+				return id
+			}
+		}
+	}
 	if m := key.tonemapping() {
 		if desc.samples_lut {
 			st.luts[u32(id)] = m
@@ -634,11 +652,12 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 }
 
 struct MaterialPipeline {
-	desc           render.RenderPipelineDescriptor
-	uniform_blocks u8
-	samples_lut    bool
-	reads_prepass  bool
-	reads_ssao     bool
+	desc              render.RenderPipelineDescriptor
+	uniform_blocks    u8
+	samples_lut       bool
+	reads_prepass     bool
+	reads_ssao        bool
+	samples_area_luts bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -711,19 +730,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 			buffers: [layout.get_layout(pm.vertex_attributes)!]
 		}
 	}
-	variant := ctx.shader_variant(props.shader_module, defs) or {
-		// GL 4.1 has 16 fragment image units; contact shadows read the
-		// depth prepass, one more. A material that already uses all 16 draws
-		// without them there (Bevy's WebGL2 rule, spec §3.2). Logged once
-		// per pipeline: specialised pipelines are cached.
-		dialect := ctx.shader_dialect() or { return err }
-		if dialect != .glsl410 || !defs.any(it.name == 'CONTACT_SHADOWS') {
-			return err
-		}
-		log.warn('material ${props.name}: no contact shadows on GL 4.1 (${err.msg()})')
-		defs = defs.filter(it.name != 'CONTACT_SHADOWS')
-		ctx.shader_variant(props.shader_module, defs)!
-	}
+	variant := st.variant_within_budget(mut ctx, props, mut defs)!
 	mut ubs := u8(0)
 	for ub in variant.uniform_blocks {
 		ubs |= u8(1) << ub.slot
@@ -731,12 +738,14 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
 	reads_prepass := variant.views.any(it.slot in prepass_view_slots)
 	reads_ssao := variant.views.any(it.slot == ssao_view_slot && it.kind == .texture)
+	samples_area_luts := variant.views.any(it.slot == area_light_luts_view_slot)
 	return MaterialPipeline{
-		uniform_blocks: ubs
-		samples_lut:    samples_lut
-		reads_prepass:  reads_prepass
-		reads_ssao:     reads_ssao
-		desc:           render.RenderPipelineDescriptor{
+		uniform_blocks:    ubs
+		samples_lut:       samples_lut
+		reads_prepass:     reads_prepass
+		reads_ssao:        reads_ssao
+		samples_area_luts: samples_area_luts
+		desc:              render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
 			shader_module: props.shader_module
@@ -934,6 +943,12 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 			return .skip
 		}
 	}
+	if st.samples_area_luts[u32(item.pipeline)] {
+		// The LTC tables share the environment's linear-clamp sampler 2,
+		// which the standard view binding sets.
+		luts := st.area_light_luts or { return .skip }
+		pass.set_view(area_light_luts_view_slot, luts.view)
+	}
 	if st.reads_prepass[u32(item.pipeline)] {
 		if !bind_prepass_textures(view, mut pass) {
 			return .skip
@@ -1038,4 +1053,42 @@ pub fn render_deferred_phases(view &render.ExtractedView, mut ctx render.RenderC
 		}
 	}
 	return true
+}
+
+// Optional view inputs, dropped in this order when a GL 4.1 variant runs out
+// of its sixteen image units (Bevy's WebGL2 rule, spec §3.2): the LTC
+// tables, then contact shadows (which read the depth prepass).
+const optional_view_defs = ['AREA_LIGHT_LUTS', 'CONTACT_SHADOWS']
+
+// variant_within_budget compiles the variant; on GL 4.1 a failing variant
+// drops optional view inputs until it compiles, with one warning per
+// material and input. Other errors are returned as they are.
+fn (st &MeshMaterialState) variant_within_budget(mut ctx render.RenderContext, props &MaterialProperties, mut defs []shader.ShaderDefVal) !&shader.ShaderVariant {
+	if v := ctx.shader_variant(props.shader_module, defs) {
+		return v
+	} else {
+		dialect := ctx.shader_dialect() or { return err }
+		if dialect != .glsl410 {
+			return err
+		}
+		mut last := err
+		for name in optional_view_defs {
+			if !defs.any(it.name == name) {
+				continue
+			}
+			defs = defs.filter(it.name != name)
+			mut stm := unsafe { st }
+			key := '${props.name}:${name}'
+			if !stm.view_defs_dropped[key] {
+				stm.view_defs_dropped[key] = true
+				log.warn('material ${props.name}: no image unit left for ${name} on GL 4.1 (${last.msg()}); it is off for this material')
+			}
+			if v := ctx.shader_variant(props.shader_module, defs) {
+				return v
+			} else {
+				last = err
+			}
+		}
+		return last
+	}
 }

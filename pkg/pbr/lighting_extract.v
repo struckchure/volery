@@ -21,6 +21,7 @@ pub:
 	directional      ecs.ComponentId
 	point            ecs.ComponentId
 	spot             ecs.ComponentId
+	rect             ecs.ComponentId
 	projection       ecs.ComponentId
 	contact_shadows  ecs.ComponentId
 }
@@ -37,6 +38,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		directional:      world.register_component[light.DirectionalLight]()
 		point:            world.register_component[light.PointLight]()
 		spot:             world.register_component[light.SpotLight]()
+		rect:             world.register_component[light.RectLight]()
 		projection:       world.register_component[camera.Projection]()
 		contact_shadows:  world.register_component[ContactShadows]()
 	}
@@ -78,7 +80,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 	}
 	frustum := projection.compute_frustum(&pose)
 	mut lights := []PhysicalLight{}
-	for kind, id in [ids.directional, ids.point, ids.spot] {
+	for kind, id in [ids.directional, ids.point, ids.spot, ids.rect] {
 		for entity in world.entities_with_id(id) {
 			if value := world.get_by_id(entity, ids.inherited) {
 				inherited := unsafe { &camera.InheritedVisibility(value) }
@@ -128,6 +130,29 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 					inverse_range_squared: 1 / (l.range * l.range)
 					radius:                l.radius
 					contact_shadows:       l.contact_shadows_enabled
+				}
+			} else if kind == 3 {
+				// Bevy's `extract_lights` for `RectLight`: the transform's
+				// scale stretches the rectangle, and the flux spreads over it.
+				l := unsafe { &light.RectLight(value) }
+				right_axis := gt.affine.transform_vector3(math.Vec3{1, 0, 0})
+				up_axis := gt.affine.transform_vector3(math.Vec3{0, 1, 0})
+				width := l.width * right_axis.length()
+				height := l.height * up_axis.length()
+				bounds := l.cluster_bounds(gt.affine.translation)!
+				if l.range == 0 || !frustum.intersects_sphere(&bounds, true) {
+					continue
+				}
+				c := l.color.to_linear()
+				extracted = PhysicalLight{
+					kind:                  .rect
+					position:              position
+					direction:             right_axis.normalize()
+					up:                    up_axis.normalize()
+					radiance:              math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.intensity / f32(f64(width) * height * stdmath.pi))
+					inverse_range_squared: 1 / (l.range * l.range)
+					width:                 width
+					height:                height
 				}
 			} else {
 				l := unsafe { &light.SpotLight(value) }

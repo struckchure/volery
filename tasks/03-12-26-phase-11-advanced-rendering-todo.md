@@ -249,8 +249,27 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T6 — lights
 
-- [ ] **T11n — rect lights.** `RectLight`, LTC LUTs as a 2-layer array (view 8),
+- [x] **T11n — rect lights.** `RectLight`, LTC LUTs as a 2-layer array (view 8),
   clustered as lights; `3d/rect_light`.
+  Done 2026-12-04: `light.RectLight`; kind-3 records of the light texture
+  (Bevy's extraction: scaled size, lumens / (w·h·π)), clustered by range, no
+  shadows; `pbr::render::rect_light` (Bevy's `ltc_integrate_edge`,
+  `ltc_integrate_quad`, `rect_light` with clearcoat) in `apply_pbr_lighting`
+  under `AREA_LIGHT_LUTS`, set by `mesh_key_area_light_luts` (bit 48, Volery)
+  only for views with a rect light. Bevy's `ltc.ktx2` decoded by
+  `tools/luts.vsh` to `assets/luts/ltc.lut`, bound in view 8 with the
+  environment's sampler 2; a GL 4.1 variant over 16 images drops the def with
+  one warning. Rect gizmo in `light_gizmos`. Tests: `rect_light_test.v` (LTC
+  table decode; the identity-matrix integral equals the analytic form factor
+  within 1%; CPU `rect_light_reference`; packing, clustering, extraction;
+  variants on every dialect, 12 images on GL 4.1, 17 with all extension
+  images, which GL 4.1 rejects), `light_test.v`, `gizmos_test.v`;
+  `lighting_test.v`, `standard_material_render_test.v`, `shadow_test.v` pass.
+  `examples/3d/rect_light.v` passes its checks on Metal and GL 4.1; Metal
+  against GL 4.1 0 pixels differ (max delta 1); build 0.7 GB.
+  `3d_scene`, `lighting` 0 pixels differ from their references (K4).
+  `examples/ci/pending/rect_light.ron` awaits review. The deferred lighting
+  pass (T11j) needs the def and view 8 when it lands.
 - [ ] **T11o — PCSS.** `soft_shadow_size`, blocker search for directional, point
   and spot; `3d/pcss`.
 - [ ] **T11p — light textures.** Point, spot and directional light textures in one

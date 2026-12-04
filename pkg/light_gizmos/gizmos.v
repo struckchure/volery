@@ -64,8 +64,9 @@ fn (mut s DrawLightGizmos) run() ! {
 	directional := world.register_component[light.DirectionalLight]()
 	point := world.register_component[light.PointLight]()
 	spot := world.register_component[light.SpotLight]()
+	rect := world.register_component[light.RectLight]()
 	mut slot := 0
-	for kind, id in [directional, point, spot] {
+	for kind, id in [directional, point, spot, rect] {
 		for entity in world.entities_with_id(id) {
 			marker := world.get[light_gizmos.LightGizmo](entity) or {
 				if !options.all_lights { continue }
@@ -88,7 +89,15 @@ fn (mut s DrawLightGizmos) run() ! {
 			position := pose.transform_point3(math.Vec3{})
 			if !position.is_finite() { continue }
 			mut physical_pose := math.affine3t_from_translation[f32](position)
-			if kind != 1 {
+			if kind == 3 {
+				// Bevy's `rect_light_gizmo`: the light's rotation, no scale.
+				x := pose.transform_vector3(math.Vec3{1, 0, 0}).try_normalize() or { continue }
+				y := pose.transform_vector3(math.Vec3{0, 1, 0}).try_normalize() or { continue }
+				z := x.cross(y).try_normalize() or { continue }
+				physical_pose = math.affine3_from_mat4(math.mat4_from_cols_array([x.x, x.y, x.z,
+					f32(0), y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, position.x, position.y, position.z,
+					1]!))
+			} else if kind != 1 {
 				direction := pose.transform_vector3(math.Vec3{0, 0, -1})
 				if !direction.is_finite() { continue }
 				unit := direction.try_normalize() or { continue }
@@ -112,6 +121,20 @@ fn (mut s DrawLightGizmos) run() ! {
 				if !valid_local(data.color, data.intensity, data.range, data.radius) { continue }
 				local.sphere(math.Vec3{}, shape.Sphere{ radius: data.range }, data.color, gizmos.CurveOptions{})
 				local.sphere(math.Vec3{}, shape.Sphere{ radius: data.radius }, data.color, gizmos.CurveOptions{})
+			} else if kind == 3 {
+				data := world.get[light.RectLight](entity) or { continue }
+				if !valid_local(data.color, data.intensity, data.range, 0) || !finite(data.width)
+					|| !finite(data.height) || data.width <= 0 || data.height <= 0 {
+					continue
+				}
+				// The rectangle in the light plane and an arrow along -Z.
+				hw, hh := data.width * 0.5, data.height * 0.5
+				corners := [math.Vec3{hw, hh, 0}, math.Vec3{-hw, hh, 0}, math.Vec3{-hw, -hh, 0},
+					math.Vec3{hw, -hh, 0}]
+				for i in 0 .. 4 {
+					local.line(corners[i], corners[(i + 1) % 4], data.color)
+				}
+				local.arrow(math.Vec3{}, math.Vec3{0, 0, -0.6}, 0.15, data.color)
 			} else {
 				data := world.get[light.SpotLight](entity) or { continue }
 				if !valid_local(data.color, data.intensity, data.range, data.radius) { continue }

@@ -99,3 +99,15 @@ work; no rendering acceptance is claimed here.
 a `PbrInput` (`pbr_types`), then `alpha_discard`, `apply_pbr_lighting` and
 `main_pass_post_lighting_processing` (`pbr_functions`). Materials that extend
 StandardMaterial call the same functions.
+
+## Rect lights
+
+`light.RectLight` (Bevy's, T11n) is a kind-3 record of the view's light
+texture (position, right axis, 1/range², luminance, up axis, width, height),
+clustered like the other local lights. `apply_pbr_lighting` shades it with
+Bevy's `rect_light` (`pbr::render::rect_light`: linearly transformed cosines
+over Bevy's LTC tables, `assets/luts/ltc.lut` from `ltc.ktx2` by
+`tools/luts.vsh`), under `AREA_LIGHT_LUTS`. Bevy sets that def from its
+`area_light_luts` cargo feature; Volery sets it (`mesh_key_area_light_luts`)
+only for views that have a rect light, so other scenes keep their variants and
+GL 4.1 its image units. `rect_light_reference` is the CPU oracle.
