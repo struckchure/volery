@@ -1,0 +1,267 @@
+module environment_render
+
+import math as stdmath
+import volery.pkg.asset
+import volery.pkg.ecs
+import volery.pkg.environment
+import volery.pkg.render
+import log
+
+// Generated environment maps (Bevy's `bevy_pbr::light_probe::generate`,
+// Bevy 0.20.1): a `GeneratedEnvironmentMapLight`'s source radiance becomes
+// a twelve-layer environment map on the GPU, the diffuse layers by Bevy's
+// `generate_irradiance_map` (1024 cosine-weighted samples) and each specular
+// mip by its `generate_radiance_map` (bounded-VNDF GGX importance sampling,
+// 32 × 2^⌊4 roughness⌋ samples, roughness = mip / (mips - 1)), reading the
+// source's mip chain with filtered importance sampling.
+//
+// Volery differences: Bevy builds the source mip chain with AMD's
+// single-pass downsampler on the GPU; Volery averages it on the CPU from the
+// asset's first specular level (sokol cannot bind one image as a texture
+// and a storage image at once). Bevy's STBN blue noise is not shipped (plan
+// decision 6), so the radiance filter takes its PCG-noise path. A map is
+// generated once per source revision and dropped when no view or probe uses
+// it. Without compute and storage images (GL 4.1) the light is off.
+
+// generated_key_prefix marks generated maps' keys among asset keys.
+pub const generated_key_prefix = 'generated:'
+
+struct GeneratedSource {
+	size int
+	// mips holds the radiance mip chain, mip-major, six faces each, RGBA.
+	mips [][]f32
+}
+
+struct GeneratedMap {
+	output render.StorageTexture
+	source render.Texture
+	map    GpuEnvironmentMap
+}
+
+// generated_mip_chain averages the source's first specular level down to
+// 1x1, 2x2 texels per step, per face.
+fn generated_mip_chain(level environment.CubeLevel) ![][]f32 {
+	if level.size < 1 || level.data.len != level.size * level.size * 24 {
+		return error('environment: generated map source has an invalid first level')
+	}
+	mut chain := [level.data.clone()]
+	mut size := level.size
+	for size > 1 {
+		half := size / 2
+		prev := chain[chain.len - 1]
+		mut next := []f32{len: half * half * 24}
+		for face in 0 .. 6 {
+			for y in 0 .. half {
+				for x in 0 .. half {
+					for c in 0 .. 4 {
+						mut sum := f32(0)
+						for dy in 0 .. 2 {
+							for dx in 0 .. 2 {
+								sum += prev[((face * size + 2 * y + dy) * size + 2 * x + dx) * 4 + c]
+							}
+						}
+						next[((face * half + y) * half + x) * 4 + c] = sum / 4
+					}
+				}
+			}
+		}
+		chain << next
+		size = half
+	}
+	return chain
+}
+
+// generated_radiance_samples is Bevy's sample count for a specular mip.
+pub fn generated_radiance_samples(roughness f32) int {
+	return 32 * (1 << int(roughness * 4))
+}
+
+// request_generated_environment_map returns the key of the map generated from
+// `handle` (its asset key and revision), asking for it to be generated when
+// it is new; none while the source is not loaded. Call during extraction.
+pub fn request_generated_environment_map(main &ecs.World, handle asset.Handle[environment.EnvironmentMap]) ?string {
+	mut st := environment_state() or { return none }
+	maps_ptr := main.get_resource[asset.Assets[environment.EnvironmentMap]]() or { return none }
+	maps := unsafe { &asset.Assets[environment.EnvironmentMap](maps_ptr) }
+	source := maps.get(handle.id) or { return none }
+	revision := maps.revision(handle.id) or { u64(0) }
+	key := '${generated_key_prefix}${render.asset_key(handle.id)}@${revision}'
+	st.generated_used[key] = true
+	if key in st.generated || key in st.generated_pending {
+		return key
+	}
+	if source.specular.len == 0 {
+		return none
+	}
+	chain := generated_mip_chain(source.specular[0]) or {
+		log.error(err.msg())
+		return none
+	}
+	st.generated_pending[key] = GeneratedSource{
+		size: source.specular[0].size
+		mips: chain
+	}
+	return key
+}
+
+// generated_environment_map returns a generated map once it is built.
+pub fn generated_environment_map(key string) ?GpuEnvironmentMap {
+	st := environment_state() or { return none }
+	g := st.generated[key] or { return none }
+	return g.map
+}
+
+// build_generated_maps generates the pending maps (outside any pass) and
+// drops the maps nothing used this frame.
+fn (mut st EnvironmentState) build_generated_maps(mut ctx render.RenderContext) {
+	mut unused := []string{}
+	for key, _ in st.generated {
+		if key !in st.generated_used {
+			unused << key
+		}
+	}
+	for key in unused {
+		g := st.generated[key] or { continue }
+		g.output.destroy()
+		g.source.destroy()
+		st.generated.delete(key)
+	}
+	st.generated_used.clear()
+	if st.generated_pending.len == 0 {
+		return
+	}
+	if !ctx.supports('GeneratedEnvironmentMapLight', .compute | .storage_images) {
+		st.generated_pending.clear()
+		return
+	}
+	for key, source in st.generated_pending.clone() {
+		g := build_generated_map(source, mut ctx) or {
+			if err is render.RetryNextUpdate {
+				continue // the compute pipelines compile
+			}
+			log.error('environment: generating ${key}: ${err.msg()}')
+			st.generated_pending.delete(key)
+			continue
+		}
+		st.generated[key] = g
+		st.generated_pending.delete(key)
+	}
+}
+
+// build_generated_map uploads the source chain and runs the two filters;
+// RetryNextUpdate while the compute pipelines compile.
+fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !GeneratedMap {
+	mut cache := render.pipeline_cache()
+	irradiance_id := cache.queue_compute_pipeline(render.ComputePipelineDescriptor{
+		label:         'light_probe_irradiance'
+		shader_module: 'pbr::light_probe::environment_irradiance'
+	})
+	radiance_id := cache.queue_compute_pipeline(render.ComputePipelineDescriptor{
+		label:         'light_probe_radiance'
+		shader_module: 'pbr::light_probe::environment_radiance'
+	})
+	cache.block_on_compute_pipeline(irradiance_id)
+	cache.block_on_compute_pipeline(radiance_id)
+	irradiance := cache.get_compute_pipeline(irradiance_id) or {
+		e := cache.get_compute_pipeline_error(irradiance_id)
+		if e != '' {
+			return error(e)
+		}
+		return render.RetryNextUpdate{}
+	}
+	radiance := cache.get_compute_pipeline(radiance_id) or {
+		e := cache.get_compute_pipeline_error(radiance_id)
+		if e != '' {
+			return error(e)
+		}
+		return render.RetryNextUpdate{}
+	}
+	mips := source.mips.len
+	mut halves := []u16{}
+	for level in source.mips {
+		for v in level {
+			halves << environment_half(v)
+		}
+	}
+	bytes := unsafe { (&u8(halves.data)).vbytes(halves.len * 2).clone() }
+	source_texture := render.create_texture(render.TextureDescriptor{
+		label:      'generated_environment_source'
+		width:      source.size
+		height:     source.size
+		layers:     6
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	}, bytes)!
+	output := render.create_layered_storage_texture(render.TextureDescriptor{
+		label:      'generated_environment_map'
+		width:      source.size
+		height:     source.size
+		layers:     12
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	}) or {
+		source_texture.destroy()
+		return err
+	}
+	sampler := ctx.default_sampler()!
+	mut pass := render.ComputePass.begin('generated_environment_map')
+	groups := fn (size int) int {
+		return (size + 7) / 8
+	}
+	// sokol storage views hold one array slice: one dispatch per face.
+	// Diffuse: layers 0-5 of mip 0.
+	pass.set_pipeline(irradiance)
+	for face in 0 .. 6 {
+		pass.clear_bindings()
+		pass.set_view(0, source_texture.view)
+		pass.set_sampler(0, sampler.handle)
+		pass.set_view(1, output.storage_slice(0, face))
+		irr_params := [f32(source.size), f32(face), 1024, 0]!
+		pass.set_uniforms(0, unsafe { (&u8(&irr_params[0])).vbytes(16) })
+		pass.dispatch(groups(source.size), groups(source.size), 1)
+	}
+	// Specular: layers 6-11 of every mip.
+	pass.set_pipeline(radiance)
+	for mip in 0 .. mips {
+		size := render.mip_extent(source.size, mip)
+		roughness := if mips > 1 { f32(mip) / f32(mips - 1) } else { f32(0) }
+		for face in 0 .. 6 {
+			pass.clear_bindings()
+			pass.set_view(0, source_texture.view)
+			pass.set_sampler(0, sampler.handle)
+			pass.set_view(1, output.storage_slice(mip, 6 + face))
+			params := [f32(size), roughness, f32(generated_radiance_samples(roughness)),
+				f32(source.size + face * 65536)]!
+			pass.set_uniforms(0, unsafe { (&u8(&params[0])).vbytes(16) })
+			pass.dispatch(groups(size), groups(size), 1)
+		}
+	}
+	pass.end()
+	return GeneratedMap{
+		output: output
+		source: source_texture
+		map:    GpuEnvironmentMap{
+			texture: output.texture
+			mips:    mips
+		}
+	}
+}
+
+// destroy_generated_maps releases every generated map (device cleanup).
+fn (mut st EnvironmentState) destroy_generated_maps() {
+	for _, g in st.generated {
+		g.output.destroy()
+		g.source.destroy()
+	}
+	st.generated.clear()
+	st.generated_pending.clear()
+	st.generated_used.clear()
+}
+
+// generated_mips_for returns the mip count of a size (Bevy's
+// `compute_mip_count` for powers of two).
+fn generated_mips_for(size int) int {
+	return int(stdmath.log2(f64(size))) + 1
+}

@@ -256,6 +256,11 @@ pub struct StorageTexture {
 pub:
 	texture Texture
 	mips    []sg.View
+	// slices holds, for array textures made by
+	// `create_layered_storage_texture`, a storage view of each slice of
+	// each mip at mip * layers + slice: sokol storage-image views cover one
+	// slice.
+	slices []sg.View
 }
 
 // create_storage_texture creates a sampled, storage-writable texture and a
@@ -292,6 +297,45 @@ pub fn create_storage_texture(d TextureDescriptor) !StorageTexture {
 	}
 }
 
+// create_layered_storage_texture is `create_storage_texture` for an array
+// texture, with a storage view of every slice of every mip (sokol's storage
+// views hold one slice, so a compute pass writes an array layer at a time).
+pub fn create_layered_storage_texture(d TextureDescriptor) !StorageTexture {
+	base := create_storage_texture(d)!
+	mut slices := []sg.View{}
+	for mip in 0 .. d.mip_levels {
+		for slice in 0 .. d.layers {
+			v := sg.make_view(&sg.ViewDesc{
+				storage_image: C.sg_image_view_desc{
+					image:     base.texture.image
+					mip_level: mip
+					slice:     slice
+				}
+			})
+			if sg.query_view_state(v) != .valid {
+				sg.destroy_view(v)
+				for s in slices {
+					sg.destroy_view(s)
+				}
+				base.destroy()
+				return error('render: storage view of `${d.label}` mip ${mip} slice ${slice} failed')
+			}
+			slices << v
+		}
+	}
+	return StorageTexture{
+		texture: base.texture
+		mips:    base.mips
+		slices:  slices
+	}
+}
+
+// storage_slice returns the storage view of slice `slice` of mip `level`
+// (layered storage textures).
+pub fn (t &StorageTexture) storage_slice(level int, slice int) sg.View {
+	return t.slices[level * t.texture.descriptor.layers + slice]
+}
+
 // storage returns the storage-image view of mip `level` (for
 // `ComputePass.set_view`).
 pub fn (t &StorageTexture) storage(level int) sg.View {
@@ -302,6 +346,9 @@ pub fn (t &StorageTexture) storage(level int) sg.View {
 pub fn (t &StorageTexture) destroy() {
 	for m in t.mips {
 		sg.destroy_view(m)
+	}
+	for s in t.slices {
+		sg.destroy_view(s)
 	}
 	t.texture.destroy()
 }

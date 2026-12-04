@@ -33,6 +33,7 @@ pub:
 	environment_light ecs.ComponentId
 	parallax          ecs.ComponentId
 	irradiance_volume ecs.ComponentId
+	generated_light   ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
@@ -57,6 +58,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		environment_light: world.register_component[environment.EnvironmentMapLight]()
 		parallax:          world.register_component[light.ParallaxCorrection]()
 		irradiance_volume: world.register_component[light.IrradianceVolume]()
+		generated_light:   world.register_component[environment.GeneratedEnvironmentMapLight]()
 	}
 }
 

@@ -67,6 +67,20 @@ pub:
 	rotation math.Quat = math.Quat{0, 0, 0, 1}
 }
 
+// GeneratedEnvironmentMapLight lights a camera or a reflection probe with an
+// environment map filtered at run time from `environment_map`'s radiance
+// (Bevy's `GeneratedEnvironmentMapLight`): the specular mip chain by GGX
+// importance sampling and the diffuse map by cosine-weighted sampling, on
+// the GPU. Only the source's first specular level is read. It needs compute
+// and storage images (off on GL 4.1, as Bevy's on WebGL2).
+pub struct GeneratedEnvironmentMapLight {
+pub:
+	environment_map asset.Handle[EnvironmentMap]
+	intensity       f32 = 1
+	// Keep the default literal: pinned V misqualifies cross-module constants here.
+	rotation math.Quat = math.Quat{0, 0, 0, 1}
+}
+
 pub struct Skybox {
 pub:
 	image      asset.Handle[EnvironmentMap]

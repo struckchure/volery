@@ -74,6 +74,20 @@ It uses the same texture2/sampler2 and reverse-Z greater-equal without depth
 writes. Two unprojected points support perspective/infinite/orthographic views.
 Shader composition supplies the GL clip-space remap; skybox adds none itself.
 
+## Generated environment maps (Phase 11 T11u)
+
+`environment.GeneratedEnvironmentMapLight` on a camera (or on a reflection
+probe, through pbr) is filtered on the GPU from its source map's first
+specular level (`generate.v`): the source mip chain is averaged on the CPU
+(sokol cannot bind one image as texture and storage image at once, so no GPU
+downsampler), then Bevy's `generate_irradiance_map` (1024 cosine samples)
+fills the diffuse layers and its `generate_radiance_map` (bounded-VNDF GGX,
+32 × 2^⌊4 roughness⌋ samples, PCG noise in place of STBN) each specular mip,
+one dispatch per face (sokol storage views hold one array slice;
+`render.create_layered_storage_texture`). A map is built once per source
+revision under a `generated:` key and dropped when unused. Off without
+compute and storage images (GL 4.1), with one warning.
+
 ## Validation status
 
 Focused tests cover cube mapping/ties, fog math, validation, authored mip/layer

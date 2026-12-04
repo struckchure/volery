@@ -6,17 +6,19 @@ import volery.pkg.environment
 import volery.pkg.render
 
 pub struct EnvironmentIds {
-	light  ecs.ComponentId
-	skybox ecs.ComponentId
-	fog    ecs.ComponentId
+	light     ecs.ComponentId
+	skybox    ecs.ComponentId
+	fog       ecs.ComponentId
+	generated ecs.ComponentId
 }
 
 // register_environment_ids registers camera component layouts before read-only extraction.
 pub fn register_environment_ids(mut world ecs.World) EnvironmentIds {
 	return EnvironmentIds{
-		light:  world.register_component[environment.EnvironmentMapLight]()
-		skybox: world.register_component[environment.Skybox]()
-		fog:    world.register_component[environment.DistanceFog]()
+		light:     world.register_component[environment.EnvironmentMapLight]()
+		skybox:    world.register_component[environment.Skybox]()
+		fog:       world.register_component[environment.DistanceFog]()
+		generated: world.register_component[environment.GeneratedEnvironmentMapLight]()
 	}
 }
 
@@ -31,6 +33,19 @@ pub fn extract_view(world &ecs.World, ids EnvironmentIds, view &render.Extracted
 			light_key: render.asset_key(light.environment_map.id)
 			intensity: light.intensity
 			rotation:  light.rotation
+		}
+	}
+	if world.get_by_id(view.entity, ids.light) == none {
+		if value := world.get_by_id(view.entity, ids.generated) {
+			generated := unsafe { &environment.GeneratedEnvironmentMapLight(value) }
+			if key := request_generated_environment_map(world, generated.environment_map) {
+				result = EnvironmentView{
+					...result
+					light_key: key
+					intensity: generated.intensity
+					rotation:  generated.rotation
+				}
+			}
 		}
 	}
 	if value := world.get_by_id(view.entity, ids.skybox) {

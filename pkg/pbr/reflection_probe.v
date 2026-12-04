@@ -56,7 +56,23 @@ pub:
 fn snapshot_reflection_probes(world &ecs.World, ids PhysicalLightingIds, view_layers camera.RenderLayers, camera_position math.Vec3) []ReflectionProbeRecord {
 	mut out := []ReflectionProbeRecord{}
 	for entity in world.entities_with_id(ids.light_probe) {
-		env_ptr := world.get_by_id(entity, ids.environment_light) or { continue }
+		// A probe's map: an EnvironmentMapLight, or one generated from a
+		// GeneratedEnvironmentMapLight (T11u).
+		mut map_key := ''
+		mut intensity := f32(0)
+		if env_ptr := world.get_by_id(entity, ids.environment_light) {
+			env := unsafe { &environment.EnvironmentMapLight(env_ptr) }
+			map_key = render.asset_key(env.environment_map.id)
+			intensity = env.intensity
+		} else if gen_ptr := world.get_by_id(entity, ids.generated_light) {
+			generated := unsafe { &environment.GeneratedEnvironmentMapLight(gen_ptr) }
+			map_key = environment_render.request_generated_environment_map(world, generated.environment_map) or {
+				continue
+			}
+			intensity = generated.intensity
+		} else {
+			continue
+		}
 		if value := world.get_by_id(entity, ids.inherited) {
 			if !unsafe { &camera.InheritedVisibility(value) }.get() {
 				continue
@@ -75,7 +91,6 @@ fn snapshot_reflection_probes(world &ecs.World, ids PhysicalLightingIds, view_la
 			continue
 		}
 		probe := unsafe { *&light.LightProbe(world.get_by_id(entity, ids.light_probe) or { continue }) }
-		env := unsafe { &environment.EnvironmentMapLight(env_ptr) }
 		mut gt := transform.GlobalTransform{}
 		if value := world.get_by_id(entity, ids.global_transform) {
 			gt = unsafe { *&transform.GlobalTransform(value) }
@@ -90,9 +105,9 @@ fn snapshot_reflection_probes(world &ecs.World, ids PhysicalLightingIds, view_la
 		out << ReflectionProbeRecord{
 			light_from_world: math.mat4_from_affine3a(gt.affine.inverse())
 			falloff:          probe.falloff
-			intensity:        env.intensity
+			intensity:        intensity
 			parallax:         parallax.half_extents()
-			map_key:          render.asset_key(env.environment_map.id)
+			map_key:          map_key
 			distance:         gt.affine.translation.to_vec3().distance(camera_position)
 		}
 	}
@@ -176,9 +191,16 @@ fn (mut st PhysicalLightingState) prepare_reflection_probe_array(view &render.Ex
 	mut sources := [view_map]
 	mut signature := '${view_map.texture.image.id}'
 	for p in data.probes {
-		gpu := store.get_by_key(p.map_key) or {
-			st.probe_ready.delete(key)
-			return
+		gpu := if p.map_key.starts_with(environment_render.generated_key_prefix) {
+			environment_render.generated_environment_map(p.map_key) or {
+				st.probe_ready.delete(key)
+				return
+			}
+		} else {
+			store.get_by_key(p.map_key) or {
+				st.probe_ready.delete(key)
+				return
+			}
 		}
 		sources << gpu
 		signature += ',${gpu.texture.image.id}'

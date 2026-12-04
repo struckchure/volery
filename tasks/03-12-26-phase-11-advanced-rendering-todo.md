@@ -433,8 +433,26 @@ The order of T11k–T11aj follows the plan's decision 2.
   133.7 against 0.7 (Metal; GL 4.1 volumes off, floor unchanged).
   `3d_scene`, `lighting` 0 pixels differ (K4). Recipes in
   `examples/ci/pending/` await review.
-- [ ] **T11u — generated environment maps.** Compute filtering
+- [x] **T11u — generated environment maps.** Compute filtering
   (`GeneratedEnvironmentMapLight`); off without compute.
+  Done 2026-12-04: `environment.GeneratedEnvironmentMapLight` on cameras and
+  reflection probes; `environment_render/generate.v` builds a twelve-layer
+  rgba16 float map per source revision: the source radiance mip chain
+  averaged on the CPU (sokol cannot sample and store one image in a
+  dispatch, so no GPU downsampler), Bevy's `generate_irradiance_map` and
+  `generate_radiance_map` ported as `pbr::light_probe::environment_irradiance`
+  and `environment_radiance` (bounded-VNDF GGX, filtered importance
+  sampling, Bevy's sample counts, PCG noise as Bevy without STBN), one
+  dispatch per face: found that sokol storage-image views cover a single
+  array slice (writes to other layers were dropped), so
+  `render.create_layered_storage_texture` makes a view per mip and slice.
+  Off without compute or storage images (GL 4.1, one warning). Tests:
+  `generate_test.v` (CPU mip chain, Bevy's sample counts, both filters on
+  Metal, GLSL 4.3 and HLSL 5 with an rgba16f storage image at view 1),
+  `environment_render` tests. `3d/reflection_probes` gained Bevy's generated
+  mode: a probe with a map generated from the sky reflects it within a mean
+  difference of 2.9 of the authored sky map on Metal (0 on GL 4.1, where
+  generation is off and the view's map shows).
 
 ## T9 — decals
 

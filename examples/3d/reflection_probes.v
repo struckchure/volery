@@ -5,9 +5,13 @@
 // `ReflectionProbe` mode), then without it (Bevy's `EnvironmentMap` mode),
 // and checks that the sphere reflects the probe's coloured room with the
 // probe and the grey sky without it, while the sky itself is unchanged.
+// Then it gives the probe a `GeneratedEnvironmentMapLight` filtered at run
+// time from the sky (Bevy's `GeneratedEnvironmentMap` mode) and checks that
+// the sphere reflects the sky as with the authored map (off without compute,
+// on GL 4.1, where the view's map shows instead).
 // Simplified from Bevy: generated maps (a room with a colour per wall for
 // the probe, a grey sky for the view) instead of the Cubes glTF and its
-// baked maps; no runtime-generated mode (T11u), rotation or text.
+// baked maps; no rotation or text.
 import math as stdmath
 import os
 import volery
@@ -35,6 +39,7 @@ const capture_dir = 'build/reflection_probes'
 
 const with_probe = 'probe'
 const without_probe = 'environment'
+const generated_probe = 'generated'
 
 const env_map_intensity = f32(5000)
 
@@ -42,11 +47,12 @@ struct Probe {
 mut:
 	clip_from_world math.Mat4
 	probe           ?ecs.Entity
+	sky             asset.Handle[environment.EnvironmentMap]
 }
 
 fn main() {
 	os.mkdir_all(capture_dir) or { panic(err) }
-	for name in [with_probe, without_probe] {
+	for name in [with_probe, without_probe, generated_probe] {
 		os.rm(capture_path(name)) or {}
 	}
 	mut a := app.App.new()
@@ -130,6 +136,7 @@ fn (mut s Setup) run() ! {
 	room := envs.add(cube_map([math.Vec3{0.6, 0.05, 0.05}, math.Vec3{0.05, 0.6, 0.05},
 		math.Vec3{0.6, 0.6, 0.6}, math.Vec3{0.1, 0.1, 0.1}, math.Vec3{0.05, 0.05, 0.6},
 		math.Vec3{0.6, 0.6, 0.05}]))
+	s.probe.get_mut().sky = sky
 	s.commands.spawn(camera.Camera3d{})
 		.insert(render.Hdr{})
 		.insert(camera.Exposure{ ev100: 11 })
@@ -191,7 +198,21 @@ fn (mut s Cycle) run() ! {
 		20 {
 			s.commands.spawn(render.Screenshot{ path: capture_path(without_probe) })
 		}
-		24 {
+		22 {
+			s.commands.spawn(light.LightProbe{})
+				.insert(environment.GeneratedEnvironmentMapLight{
+					environment_map: s.probe.get().sky
+					intensity:       env_map_intensity
+				})
+				.insert(transform.Transform{
+					scale: math.Vec3{2, 2, 2}
+				})
+				.insert(light.ParallaxCorrection{ kind: .none })
+		}
+		34 {
+			s.commands.spawn(render.Screenshot{ path: capture_path(generated_probe) })
+		}
+		38 {
 			s.exit.write(app.AppExit.success())
 		}
 		else {}
@@ -248,5 +269,28 @@ fn check(p &Probe) ! {
 	if changed > outside / 200 {
 		return error('${changed} of ${outside} pixels of the sky changed with the probe')
 	}
-	println('sphere saturation ${sat_a:.1} with the probe, ${sat_b:.1} without; ${changed} of ${outside} sky pixels changed')
+	// The generated probe reflects the sky, filtered at run time, as the
+	// authored sky map does.
+	g := image.decode(os.read_bytes(capture_path(generated_probe))!, .png, false)!
+	mut gen_diff := 0.0
+	mut sat_g := 0.0
+	for y in 0 .. g.height {
+		for x in 0 .. g.width {
+			dx, dy := f32(x) - cx, f32(y) - cy
+			if dx * dx + dy * dy < r * r * 0.8 * 0.8 {
+				pg := g.pixel_rgba8(x, y)
+				pb := b.pixel_rgba8(x, y)
+				for c in 0 .. 3 {
+					gen_diff += stdmath.abs(int(pg[c]) - int(pb[c]))
+				}
+				sat_g += saturation(pg)
+			}
+		}
+	}
+	gen_diff /= inside * 3
+	sat_g /= inside
+	if gen_diff > 12 || sat_g > 15 {
+		return error('the generated probe does not reflect the sky like the authored map (mean difference ${gen_diff:.1}, saturation ${sat_g:.1})')
+	}
+	println('sphere saturation ${sat_a:.1} with the probe, ${sat_b:.1} without; ${changed} of ${outside} sky pixels changed; generated probe against the authored sky: mean difference ${gen_diff:.1}')
 }
