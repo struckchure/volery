@@ -75,3 +75,17 @@ takes them from its texture cache, whose keys carry the label; Volery's do
 not) and are destroyed on the render thread when the camera loses TAA; a new
 or resized history starts with a reset frame. TAA is a raster effect: it runs
 on every backend, macOS GL 4.1 included.
+
+# CAS
+
+`ContrastAdaptiveSharpening{}` (enabled, strength 0.6, no denoise) on a 2D
+or 3D camera runs AMD FidelityFX's robust contrast adaptive sharpening
+(Bevy's `contrast_adaptive_sharpening`, `robust_contrast_adaptive_sharpening.wesl`;
+`shaders/anti_alias/robust_contrast_adaptive_sharpening.glsl`, MIT, AMD's
+notice in the file) in the `contrast_adaptive_sharpening` stage, after FXAA
+and SMAA. As in Bevy's extraction, a disabled component or zero strength
+extracts nothing and the strength is clamped to [0, 1]; `denoise` selects
+`RCAS_DENOISE`. The sampler is Bevy's default (nearest). Every backend runs
+it.
+
+DLSS (Bevy's `dlss`, NVIDIA's SDK) is not ported.

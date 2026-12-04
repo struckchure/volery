@@ -2,12 +2,13 @@
 // anti-aliasing techniques, on an HDR camera with distance fog over a floor,
 // five textured cubes and a shadowed directional light. Keys as in Bevy:
 // 1 no AA, 2 MSAA (Q/W/E: 2, 4, 8 samples), 3 FXAA, 4 SMAA (Q/W/E/R: low,
-// medium, high, ultra), 5 TAA, O toggles an orthographic projection.
+// medium, high, ultra), 5 TAA; 0 toggles contrast adaptive sharpening
+// (-/+ strength, D denoising); O toggles an orthographic projection.
 // Without a window (the self-check) it captures the scene without
 // anti-aliasing, then with each technique, and checks each: the image
 // changes only along the edges (TAA also filters texture and shadow
 // aliasing, softly), nothing changes strongly away from the edges, and the
-// edges' steps soften. For TAA's reprojection, one cube also slides across
+// edges' steps soften; sharpening steepens them again. For TAA's reprojection, one cube also slides across
 // the floor: a frame with TAA is compared with the same frame without.
 // Simplified from Bevy: a sphere, a torus and a thin post stand in for the
 // FlightHelmet glTF scene, a global ambient light for the environment map
@@ -63,7 +64,11 @@ mut:
 	taa_applied bool
 	// slide is the sliding cube's frame (-1 at rest): the self-check's
 	// moving shots set it, so two shots see the same positions.
-	slide   int  = -1
+	slide int = -1
+	// Bevy's camera starts with `ContrastAdaptiveSharpening{enabled: false}`.
+	cas     anti_alias.ContrastAdaptiveSharpening = anti_alias.ContrastAdaptiveSharpening{
+		enabled: false
+	}
 	changed bool = true
 }
 
@@ -79,6 +84,8 @@ struct Shot {
 	frames int = 8
 	// moving slides the first cube during the shot.
 	moving bool
+	// cas turns contrast adaptive sharpening on (Bevy's defaults).
+	cas bool
 }
 
 const shots = [
@@ -117,6 +124,17 @@ const shots = [
 	Shot{
 		name:   'taa'
 		method: .taa
+		frames: 80
+	},
+	Shot{
+		name:   'cas'
+		method: .off
+		cas:    true
+	},
+	Shot{
+		name:   'taa_cas'
+		method: .taa
+		cas:    true
 		frames: 80
 	},
 	Shot{
@@ -179,9 +197,12 @@ fn main() {
 		.insert_resource(AaState{})
 	a.add_systems(app.startup, ecs.system(Setup{}))
 		.add_systems(app.update, ecs.system(ModifyAa{}))
-		.add_systems(app.update, ecs.system(SelfCheck{}))
-		.add_systems(app.update, ecs.system(ApplyAa{}))
-		.add_systems(app.update, ecs.system(Slide{}))
+		.add_systems(app.update, ecs.system(SelfCheck{}).after(ecs.system_set[ModifyAa]()))
+		.add_systems(
+		// The settings and the cube follow the frame's shot in that frame,
+		// so every run (and backend) captures the same frames.
+		app.update, ecs.system(ApplyAa{}).after(ecs.system_set[SelfCheck]()))
+		.add_systems(app.update, ecs.system(Slide{}).after(ecs.system_set[SelfCheck]()))
 	if a.run().is_error() {
 		eprintln('anti_aliasing exited with an application error')
 		exit(1)
@@ -313,10 +334,12 @@ fn (mut s Setup) run() ! {
 	st.changed = true
 }
 
-// ModifyAa reads Bevy's keys.
+// ModifyAa reads Bevy's keys, and the screenshot recipe's
+// `Custom("<method>")` events (off, msaa, fxaa, smaa, taa, cas).
 struct ModifyAa {
 	keys ecs.Res[input.ButtonInput[input.KeyCode]]
 mut:
+	ci    ecs.MessageReader[ci_testing.CiTestingCustomEvent]
 	state ecs.ResMut[AaState]
 }
 
@@ -324,6 +347,17 @@ fn (mut s ModifyAa) run() ! {
 	k := s.keys.get()
 	mut st := s.state.get_mut()
 	before := *st
+	for e in s.ci.read() {
+		match e.text {
+			'off' { st.method = .off }
+			'msaa' { st.method = .msaa }
+			'fxaa' { st.method = .fxaa }
+			'smaa' { st.method = .smaa }
+			'taa' { st.method = .taa }
+			'cas' { st.cas.enabled = !st.cas.enabled }
+			else {}
+		}
+	}
 	if k.just_pressed(.digit1) {
 		st.method = .off
 	}
@@ -368,11 +402,28 @@ fn (mut s ModifyAa) run() ! {
 		}
 		else {}
 	}
+	// Bevy's `modify_sharpening`.
+	if k.just_pressed(.digit0) {
+		st.cas.enabled = !st.cas.enabled
+	}
+	if st.cas.enabled {
+		if k.just_pressed(.minus) {
+			st.cas.sharpening_strength = f32(stdmath.clamp(st.cas.sharpening_strength - 0.1,
+				0, 1))
+		}
+		if k.just_pressed(.equal) {
+			st.cas.sharpening_strength = f32(stdmath.clamp(st.cas.sharpening_strength + 0.1,
+				0, 1))
+		}
+		if k.just_pressed(.key_d) {
+			st.cas.denoise = !st.cas.denoise
+		}
+	}
 	if k.just_pressed(.key_o) {
 		st.orthographic = !st.orthographic
 	}
 	if st.method != before.method || st.msaa != before.msaa || st.smaa != before.smaa
-		|| st.orthographic != before.orthographic {
+		|| st.orthographic != before.orthographic || st.cas != before.cas {
 		st.changed = true
 	}
 }
@@ -408,6 +459,9 @@ fn (mut s SelfCheck) run() ! {
 		st.msaa = shot.msaa
 		st.smaa = shot.smaa
 		st.orthographic = shot.ortho
+		st.cas = anti_alias.ContrastAdaptiveSharpening{
+			enabled: shot.cas
+		}
 		st.changed = true
 	}
 	st.slide = if shot.moving { n } else { -1 }
@@ -471,6 +525,7 @@ fn (mut s ApplyAa) run() ! {
 		cam.remove[environment.MotionVectorPrepass]()
 	}
 	cam.insert(if st.method == .msaa { st.msaa } else { render.Msaa.off })
+	cam.insert(st.cas)
 	match st.method {
 		.fxaa { cam.insert(anti_alias.Fxaa{ enabled: true }) }
 		.smaa { cam.insert(anti_alias.Smaa{ preset: st.smaa }) }
@@ -524,6 +579,12 @@ fn print_menu(st &AaState) {
 		ui += item('Medium', 'W', st.smaa == .medium)
 		ui += item('High', 'E', st.smaa == .high)
 		ui += item('Ultra', 'R', st.smaa == .ultra)
+	}
+	ui += '\n----------\n\n'
+	ui += item('Sharpening', '0', st.cas.enabled)
+	if st.cas.enabled {
+		ui += '(-/+) Strength: ${st.cas.sharpening_strength:.1f}\n'
+		ui += item('Denoising', 'D', st.cas.denoise)
 	}
 	ui += '\n----------\n\n'
 	ui += item('Orthographic', 'O', st.orthographic)
@@ -628,7 +689,7 @@ fn check() ! {
 	ortho_off := load('ortho_off')!
 	off_moving := load('off_moving')!
 	for shot in shots[1..] {
-		if shot.name in ['ortho_off', 'perspective_again', 'off_moving'] {
+		if shot.name in ['ortho_off', 'perspective_again', 'off_moving'] || shot.cas {
 			continue
 		}
 		reference := if shot.moving {
@@ -655,6 +716,19 @@ fn check() ! {
 		}
 		if st.roughness > 0.9 {
 			return error('${shot.name}: the edges did not soften (${st.roughness:.3f})')
+		}
+	}
+	// Sharpening steepens the edges' steps again, and only a little.
+	for pair in [['off', 'cas'], ['taa', 'taa_cas']] {
+		before := load(pair[0])!
+		after := load(pair[1])!
+		st := compare(&before, &after)
+		println('${pair[1]}: ${st.changed * 100:.2f}% of pixels changed from ${pair[0]}, ${st.strong_off_edge * 100:.3f}% strongly off the edges, edge roughness ${st.roughness:.3f}')
+		if st.roughness < 1.02 {
+			return error('${pair[1]}: the edges did not sharpen (${st.roughness:.3f})')
+		}
+		if st.strong_off_edge > 0.001 {
+			return error('${pair[1]}: ${st.strong_off_edge * 100:.2f}% of the pixels changed strongly off the edges')
 		}
 	}
 }

@@ -630,7 +630,22 @@ The order of T11k–T11aj follows the plan's decision 2.
   of 1.23 M pixels of Metal for the static, orthographic and sliding
   shots). Metal gate after the view-uniform and mip-bias changes:
   `3d_scene`, `3d_shapes`, `lighting` 0 pixels differ.
-- [ ] **T11ag — CAS**; `3d/anti_aliasing` with every mode but DLSS.
+- [x] **T11ag — CAS**; `3d/anti_aliasing` with every mode but DLSS.
+  Done 2026-12-04: `anti_alias.ContrastAdaptiveSharpening`, `CasPlugin` (in
+  `AntiAliasPlugin`) in the `contrast_adaptive_sharpening` stage,
+  `shaders/anti_alias/robust_contrast_adaptive_sharpening.glsl` (Bevy's
+  RCAS port, `RCAS_DENOISE`). Tests: `contrast_adaptive_sharpening_test.v`
+  (defaults, Bevy's extraction rules and clamp, packing, both variants
+  compiling on every dialect). `examples/3d/anti_aliasing.v` now has every
+  mode but DLSS with Bevy's keys (1-5, Q-T, 0, -/+, D, O; menu on stdout)
+  and 16 deterministic captures (the shot systems are ordered; two Metal
+  runs are identical): CAS steepens the edges to 1.12 of no AA and 1.11 of
+  TAA without strong changes off the edges. Final Metal numbers (edge
+  roughness against no AA): MSAA 4 0.57, FXAA 0.33, SMAA 0.49-0.52, TAA
+  0.57 (sliding 0.54, orthographic 0.50). macOS GL 4.1 passes the same
+  self-check; every capture is within 162 of 1,228,800 pixels of Metal
+  (tolerance 2). Recipe `examples/ci/pending/anti_aliasing.ron` (TAA and
+  CAS through `Custom` events, frame 90) awaits review.
 
 ## T14 — GPU-driven within D14
 
