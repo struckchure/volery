@@ -57,13 +57,15 @@ mat3 mat4x4_to_mat3x3(mat4 m) {
 }
 
 // Copy the sign bit from B onto A.
-float copysign(float a, float b) {
+// Bevy's `copysign`; the trailing underscore keeps it apart from Metal's
+// built-in `copysign`, which SPIRV-Cross does not rename.
+float copysign_(float a, float b) {
     return uintBitsToFloat((floatBitsToUint(a) & 0x7FFFFFFFu) | (floatBitsToUint(b) & 0x80000000u));
 }
 
 // Constructs a right-handed orthonormal basis from a given unit Z vector.
 mat3 orthonormalize(vec3 z_basis) {
-    float sign_ = copysign(1.0, z_basis.z);
+    float sign_ = copysign_(1.0, z_basis.z);
     float a = -1.0 / (sign_ + z_basis.z);
     float b = z_basis.x * z_basis.y * a;
     vec3 x_basis = vec3(1.0 + sign_ * z_basis.x * z_basis.x * a, sign_ * b, -sign_ * z_basis.x);

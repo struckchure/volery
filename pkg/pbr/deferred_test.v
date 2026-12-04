@@ -29,12 +29,19 @@ fn test_deferred_lighting_pipeline_writes_depth_into_the_view_target() {
 		color:        .rgba16_float
 		depth:        .depth32_float
 		sample_count: 1
-	})
+	}, false)
 	depth := desc.depth_stencil?
 	assert depth.depth_compare == .always && depth.depth_write_enabled
 	assert depth.format == .depth32_float
 	fragment := desc.fragment?
 	assert fragment.targets.map(it.format) == [render.TextureFormat.rgba16_float]
+	// Off screen (for SSR): no depth attachment, the depth write compiled out.
+	off := deferred_lighting_pipeline(render.ViewTargetFormat{
+		color: .rgba16_float
+		depth: .depth32_float
+	}, true)
+	assert off.depth_stencil == none
+	assert off.shader_defs.any(it.name == 'DEFERRED_LIGHTING_OFFSCREEN')
 }
 
 // The G-buffer output of StandardMaterial and the lighting program compile on

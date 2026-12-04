@@ -7,6 +7,9 @@
 // the pass reads the R8Uint id texture and discards other ids. And Bevy's
 // main pass shares the prepass depth; Volery's main depth is its own, so the
 // pass writes the prepass depth, which later forward draws then test against.
+// With screen-space reflections the pass renders off screen
+// (`DEFERRED_LIGHTING_OFFSCREEN`, no depth attachment) and the SSR pass
+// (`pbr::ssr::ssr`) draws into the main pass in its place.
 @vs deferred_lighting_vs
 import core_pipeline::fullscreen_vertex_shader::fullscreen_vertex_shader;
 
@@ -46,6 +49,7 @@ void main() {
         output_color = apply_pbr_lighting(pbr_input);
     }
     frag_color = main_pass_post_lighting_processing(pbr_input, output_color);
+    @if(!DEFERRED_LIGHTING_OFFSCREEN)
     gl_FragDepth = depth;
 }
 @end

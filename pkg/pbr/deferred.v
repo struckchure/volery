@@ -4,6 +4,7 @@ module pbr
 import volery.pkg.app
 import volery.pkg.material
 import volery.pkg.render
+import volery.pkg.shader
 import log
 
 // OpaqueRendererMethod is how a material's opaque and alpha-masked items are
@@ -100,7 +101,7 @@ pub fn (p DeferredPlugin) build(mut a app.App) {
 	})
 	ctx.add_background_view_hook(fn [ptr] (view &render.ExtractedView, mut ctx render.RenderContext) {
 		mut state := unsafe { &DeferredState(ptr) }
-		state.draw_lighting(view, mut ctx)
+		state.draw_lighting(view)
 	})
 }
 
@@ -171,35 +172,88 @@ fn (mut st DeferredState) render_gbuffer(view &render.ExtractedView, info &rende
 // draw_lighting lights the G-buffer at the start of the main pass (Bevy's
 // deferred lighting node), writing the G-buffer pass's depth so forward
 // items drawn after it are hidden behind deferred ones.
-fn (mut st DeferredState) draw_lighting(view &render.ExtractedView, mut ctx render.RenderContext) {
+fn (mut st DeferredState) draw_lighting(view &render.ExtractedView) {
 	key := view.entity.to_bits()
-	if !(st.ready[key] or { false }) {
+	if !(st.ready[key] or { false }) || ssr_draws_lighting(key) {
 		return
 	}
-	targets := st.targets[key] or { return }
-	ms := mesh_material_state()
-	vd := ms.views[key] or { return }
 	format_key := '${view.format.color}|${view.format.depth}|${view.format.sample_count}'
 	pipeline := st.pipelines[format_key] or {
-		id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(view.format))
+		id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(view.format,
+			false))
 		st.pipelines[format_key] = id
 		id
 	}
 	mut pass := render.TrackedRenderPass{}
+	st.light(key, pipeline, mut pass)
+}
+
+// light_offscreen lights the camera's G-buffer into `target` (cleared to
+// `clear` first) instead of the main pass, for screen-space reflections,
+// which read the lit image (Bevy's SSR reads the main texture after the
+// deferred lighting pass). Returns false when nothing was drawn.
+fn (mut st DeferredState) light_offscreen(view &render.ExtractedView, target render.Texture, clear [4]f32) !bool {
+	key := view.entity.to_bits()
+	if !(st.ready[key] or { false }) {
+		return false
+	}
+	format := render.ViewTargetFormat{
+		...view.format
+		color: target.descriptor.format
+	}
+	format_key := 'offscreen|${format.color}'
+	pipeline := st.pipelines[format_key] or {
+		id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(format,
+			true))
+		st.pipelines[format_key] = id
+		id
+	}
+	if render.pipeline_cache().get_render_pipeline(pipeline) == none {
+		return false
+	}
+	mut pass := render.begin_color_pass_cleared(target, clear)!
+	vp := view.viewport
+	pass.set_viewport(vp[0], vp[1], vp[2], vp[3])
+	pass.set_scissor_rect(vp[0], vp[1], vp[2], vp[3])
+	drawn := st.light(key, pipeline, mut pass)
+	pass.end()
+	return drawn
+}
+
+// light draws the fullscreen lighting triangle with the view's bindings.
+fn (mut st DeferredState) light(key u64, pipeline render.CachedRenderPipelineId, mut pass render.TrackedRenderPass) bool {
+	targets := st.targets[key] or { return false }
+	ms := mesh_material_state()
+	vd := ms.views[key] or { return false }
 	if !pass.set_cached_pipeline(render.pipeline_cache(), pipeline) {
-		return
+		return false
 	}
 	if bind_standard_view(render.ViewKey(key), &PreparedMaterial{}, mut pass) != .success {
-		return
+		return false
 	}
 	pass.set_uniforms(7, vd.uniform.bytes())
 	pass.set_view(3, targets.depth.view)
 	pass.set_view(4, targets.gbuffer.view)
 	pass.set_view(5, targets.pass_id.view)
 	pass.draw(0, 3, 1)
+	return true
 }
 
-fn deferred_lighting_pipeline(format render.ViewTargetFormat) render.RenderPipelineDescriptor {
+// deferred_lighting_pipeline is the lighting pass's pipeline: into the main
+// pass, writing the G-buffer depth, or off screen without depth.
+fn deferred_lighting_pipeline(format render.ViewTargetFormat, offscreen bool) render.RenderPipelineDescriptor {
+	if offscreen {
+		return render.RenderPipelineDescriptor{
+			label:         'deferred_lighting_offscreen'
+			shader_module: 'pbr::deferred::deferred_lighting'
+			shader_defs:   [shader.def_bool('DEFERRED_LIGHTING_OFFSCREEN', true)]
+			fragment:      render.FragmentState{
+				targets: [render.ColorTargetState{
+					format: format.color
+				}]
+			}
+		}
+	}
 	return render.RenderPipelineDescriptor{
 		label:         'deferred_lighting'
 		shader_module: 'pbr::deferred::deferred_lighting'

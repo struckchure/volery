@@ -123,6 +123,8 @@ As built, two divergences from Bevy:
 
 Deferred needs `Msaa.off` (as in Bevy; otherwise one D8 error and the camera stays forward). `ExtendedMaterial` items stay forward until an extension can write its own G-buffer fragment.
 
+**SSR (T11m).** Bevy's SSR reads the main texture after the deferred lighting pass and writes the other post-process texture before the forward draws. Volery's lighting pass runs inside the main pass, so with `ScreenSpaceReflections` it renders off screen before the main pass (`DEFERRED_LIGHTING_OFFSCREEN`, no depth attachment, cleared to the camera's clear colour) and the SSR pass (`pbr::ssr::ssr`) draws into the main pass in its place: lit colour plus reflections on the lighting pass id only, writing the G-buffer depth. The raymarch reads the G-buffer pass's depth, so forward items are not reflected (in Bevy they are not drawn yet either). SSR's own bindings take the material range (Bevy's group 2): settings in block 3, the lit image in view 20 with a linear sampler in slot 6.
+
 ### 3.8 OIT (T11z)
 
 D17 unchanged. sokol now allows fragment-writable storage buffers on Metal, D3D11 and GL 4.3+, so Bevy's linked lists port directly: heads (one u32 per pixel) and nodes in storage buffers bound only to the transparent pass, `atomicAdd` / `atomicExchange` from GLSL through SPIRV-Cross. The first step of the slice confirms the atomics translate and run on Metal through our run-time compiler; only if they fail does that backend fall back to weighted blended OIT (D17). Off on GL 4.1. With MSAA: error through D8, camera renders without OIT.
@@ -145,7 +147,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
 - [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
 - [x] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
-- [ ] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.
+- [x] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.
 - [ ] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.
 - [ ] **T7 — materials**: transmission; anisotropy, clearcoat, specular tint, parallax examples [T11q, T11r]; `3d/transmission`, `3d/anisotropy`, `3d/clearcoat`, `3d/specular_tint`, `3d/parallax_mapping`.
 - [ ] **T8 — light probes** [T11s–T11u]; `3d/reflection_probes`, `3d/pccm`, `3d/irradiance_volumes`, `3d/light_probe_blending`, `3d/rotate_environment_map`, `3d/mixed_lighting`.

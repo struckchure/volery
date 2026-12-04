@@ -61,6 +61,7 @@ Phase 5 material slots:
 | Prepass depth, normals, motion vectors (`pbr::prepass::utils`; contact shadows read the depth) | — | 3, 4, 5 / 0 |
 | SSAO visibility (`ScreenSpaceAmbientOcclusion`) | — | 6 / 0 |
 | Contact-shadow settings (`ContactShadows`: steps, thickness, length) | Fragment 6, bytes 52–63 (`reserved.yzw`) | — |
+| SSR pass only (`pbr::ssr::ssr`): settings, deferred-lit image; G-buffer depth, G-buffer, pass ids | Fragment 3 | 20 / 6; 3, 4, 5 / 0 |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 

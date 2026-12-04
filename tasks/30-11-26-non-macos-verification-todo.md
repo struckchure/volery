@@ -75,6 +75,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
+- [ ] **SSR on GL 4.3 (Phase 11 T11m):** `3d/ssr` self-check (the floor
+  reflects the cube) and its pending recipe; `pkg/pbr/ssr_test.v` compiles
+  the `glsl430` program but it has not run.
 - [ ] **V bootstrap:** `vvm install` (`makev.bat --local` with vlang/vc pinned
   at `99533a7` by the `vc windows` line in `.v-version`; the latest vc needs
   `thirdparty/stdatomic/win/atomic.h`, absent at the pin).
@@ -112,6 +115,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `pkg/pbr/contact_shadows_test.v`, but the raymarch has not run on D3D11.
 - [ ] **SSAO and compute on D3D11 (Phase 11 T11l):** `3d/ssao` self-check
   and recipe; the `cs_5_0` programs compile but have not run.
+- [ ] **SSR on D3D11 (Phase 11 T11m):** `3d/ssr` self-check and recipe; the
+  HLSL program compiles in `pkg/pbr/ssr_test.v` but has not run.
 
 ## Still owed on macOS (needs a person, not another OS)
 

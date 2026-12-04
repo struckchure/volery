@@ -223,7 +223,29 @@ The order of T11k–T11aj follows the plan's decision 2.
   `split_screen`, `morph_targets` 0 pixels differ; `material_features`,
   `environment_layers`, `contact_shadows` pass. Recipe
   `examples/ci/pending/ssao.ron` awaits review.
-- [ ] **T11m — SSR.** Deferred-only raymarch pass; `3d/ssr`.
+- [x] **T11m — SSR.** Deferred-only raymarch pass; `3d/ssr`.
+  Done 2026-12-04. `pbr.ScreenSpaceReflections` (Bevy's defaults, `SsrRange`
+  for Bevy's `Range<f32>`, requires `DepthPrepass` and `DeferredPrepass`,
+  48-byte settings in block 3), `ScreenSpaceReflectionsPlugin` (in
+  `PbrPlugin`, after `DeferredPlugin`), Bevy's `ssr.wesl` ported to
+  `pbr::ssr::ssr` with `pbr::ssr::raymarch` (T11k), Bevy's
+  `sample_visible_ggx` and PCG noise (no STBN). Divergence (spec §3.7): the
+  deferred lighting pass renders off screen (`DEFERRED_LIGHTING_OFFSCREEN`,
+  `render.begin_color_pass_cleared`) before the main pass and the SSR pass
+  draws into the main pass in its place, on the lighting pass id only,
+  writing the G-buffer depth; the raymarch reads the G-buffer pass's depth.
+  Until the SSR pipeline is ready the deferred lighting pass draws as
+  before. On GL 4.1 SSR is on (Bevy's WebGL2 cut-off is a naga bug).
+  `render::maths::copysign` became `copysign_` (Metal's built-in clashed,
+  first hit by `orthonormalize`). `examples/3d/ssr.v` (simplified: no water,
+  helmet, environment map, skybox, TAA or buttons; keys instead) passes on
+  Metal (52 789 of 1 228 800 pixels change with SSR, 47 432 on the floor
+  below the cube) and GL 4.1 (52 792, 47 435). Tests: `ssr_test.v` (4: Bevy's
+  defaults and required prepasses, uniform packing, the pipeline, every
+  dialect compiles with views 3-5 and 20, sampler 6, block 3),
+  `deferred_test.v` (off-screen pipeline). `deferred_rendering` still passes
+  (deferred matches forward). Recipe `examples/ci/pending/ssr.ron` awaits
+  review.
 
 ## T6 — lights
 

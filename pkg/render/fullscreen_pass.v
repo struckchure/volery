@@ -6,7 +6,13 @@ import volery.internal.sokol_gfx as sg
 // The caller ends it; the canonical camera driver alone commits/presents.
 // Targets must not alias any texture sampled by draws in this pass.
 pub fn begin_color_pass(target Texture) !TrackedRenderPass {
-	return begin_color_pass_targets([target])
+	return begin_color_pass_with([target], none)
+}
+
+// begin_color_pass_cleared is begin_color_pass, clearing the target to
+// `clear` (linear RGBA) first.
+pub fn begin_color_pass_cleared(target Texture, clear [4]f32) !TrackedRenderPass {
+	return begin_color_pass_with([target], clear)
 }
 
 // begin_color_pass_targets opens a full-extent pass over several same-size,
@@ -14,6 +20,10 @@ pub fn begin_color_pass(target Texture) !TrackedRenderPass {
 // depth-of-field bokeh pass writes two), in attachment order. The targets'
 // contents are undefined until drawn.
 pub fn begin_color_pass_targets(targets []Texture) !TrackedRenderPass {
+	return begin_color_pass_with(targets, none)
+}
+
+fn begin_color_pass_with(targets []Texture, clear ?[4]f32) !TrackedRenderPass {
 	if !sg.is_valid() {
 		return error('render: color pass requires a live device')
 	}
@@ -32,6 +42,10 @@ pub fn begin_color_pass_targets(targets []Texture) !TrackedRenderPass {
 		}
 		descriptor.attachments.colors[i] = target.attachment_view
 		descriptor.action.colors[i].load_action = .dontcare
+		if c := clear {
+			descriptor.action.colors[i].load_action = .clear
+			descriptor.action.colors[i].clear_value = sg.Color{c[0], c[1], c[2], c[3]}
+		}
 	}
 	mut pass := TrackedRenderPass.begin(&descriptor)
 	pass.set_viewport(0, 0, d.width, d.height)
