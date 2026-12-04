@@ -75,6 +75,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Phase 11 depth of field on GL 4.3 (T11ab):** `3d/depth_of_field` with
   its default MSAA (GL 4.3 binds multisampled textures; macOS GL 4.1 passes
   only with `VOLERY_PROBE_MSAA=off`).
+- [ ] **Phase 11 anti-aliasing on GL 4.3 (T11ae–T11ag):** `3d/anti_aliasing`
+  self-check (Metal and macOS GL 4.1 pass, at most 31 pixels apart).
 - [ ] **Auto exposure on GL 4.3 (Phase 11 T11ad):** the first fragment
   storage-buffer read (tonemapping's AUTO_EXPOSURE) and the histogram
   compute passes run on GL: `3d/auto_exposure` self-check; the `glsl430`
@@ -138,6 +140,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and `VOLERY_PROBE_MSAA=off`).
 - [ ] **Phase 11 depth of field on D3D11 (T11ab):** `3d/depth_of_field`
   (MSAA 4 and `VOLERY_PROBE_MSAA=off`).
+- [ ] **Phase 11 anti-aliasing on D3D11 (T11ae–T11ag):** `3d/anti_aliasing`
+  self-check; the `hlsl5` SMAA programs compile in `pkg/anti_alias` tests but
+  have not run.
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
 - [ ] **Generated environment maps on D3D11 (Phase 11 T11u):**

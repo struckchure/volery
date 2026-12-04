@@ -654,7 +654,9 @@ fn (mut s CameraSystem) run() ! {
 		if size := c.logical_viewport_size() {
 			if size.x > 0 && size.y > 0 {
 				mut p := unsafe { &Projection(pp) }
-				if info_changed || vp_changed {
+				// A replaced projection (Bevy's `camera_projection.is_changed()`)
+				// needs the viewport's aspect too.
+				if info_changed || vp_changed || proj_changed {
 					if mpp := w.get_mut_by_id(e, p_id) {
 						p = unsafe { &Projection(mpp) }
 					}

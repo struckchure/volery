@@ -44,7 +44,9 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 	if !a.is_plugin_added[post_process.EffectStackPlugin]() {
 		a.add_plugins(post_process.EffectStackPlugin{})
 	}
-	if !a.is_plugin_added[anti_alias.FxaaPlugin]() { a.add_plugins(anti_alias.FxaaPlugin{}) }
+	if !a.is_plugin_added[anti_alias.AntiAliasPlugin]() {
+		a.add_plugins(anti_alias.AntiAliasPlugin{})
+	}
 	a.add_plugins(MaterialPlugin[StandardMaterial]{
 		shader_module: 'pbr::render::standard_material'
 		prepare:       prepare_standard_material

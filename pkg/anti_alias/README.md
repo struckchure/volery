@@ -17,3 +17,33 @@ Only the canonical compositor performs the final output transfer.
 
 Transient attachments remain in the texture cache through commit. Samplers,
 shaders and pipelines use canonical render ownership and device teardown.
+
+# AntiAliasPlugin
+
+`pbr.PbrPlugin` adds `AntiAliasPlugin` (Bevy's), which adds each technique's
+plugin once; a renderer without PBR adds it (or a single technique) after
+`render.RenderPlugin`.
+
+# SMAA
+
+`Smaa{preset: .high}` on a camera runs Bevy's SMAA 1x (`smaa.rs`,
+`smaa.wesl`; `shaders/anti_alias/smaa.glsl`) in the after-tonemapping stage:
+luma edge detection into an Rg8 edges texture, blending weights into an
+Rgba8 texture with the area and search LUTs, and neighbourhood blending into
+the view's format. `SmaaPreset` (`low`, `medium`, `high`, `ultra`) picks
+Bevy's shader defs; low and medium turn off diagonal and corner detection.
+
+The LUTs are Bevy's `SMAAAreaLUT.ktx2` (160x560 Rg8Unorm) and
+`SMAASearchLUT.ktx2` (64x16 R8Unorm), from Jorge Jimenez et al.'s SMAA under
+its MIT licence (copyright notice in `smaa.glsl`), decoded once by
+`tools/luts.vsh` into `assets/luts/smaa_area.lut` and `smaa_search.lut` and
+embedded. They are uploaded on first use and freed with the device.
+
+Divergence: Bevy masks the weight pass with a Stencil8 buffer written by the
+edge pass. Volery's colour passes have no stencil attachment, so the weight
+pass runs on every pixel; without edges it writes zero weights, which is what
+the stencil left, so the result is the same. Bevy's per-pass vertex shaders
+only compute texture-coordinate offsets (linear in the coordinate); the
+fullscreen vertex stage passes the coordinate and the fragment stage computes
+the same offsets. Every backend runs SMAA, macOS GL 4.1 included (four
+images at most).

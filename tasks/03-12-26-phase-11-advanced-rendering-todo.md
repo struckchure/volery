@@ -577,7 +577,31 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T13 — anti-aliasing
 
-- [ ] **T11ae — SMAA.** Presets, area and search LUT assets.
+- [x] **T11ae — SMAA.** Presets, area and search LUT assets.
+  Done 2026-12-04: `anti_alias.Smaa`, `SmaaPreset` (Bevy's defs),
+  `SmaaPlugin` in the after-tonemapping stage, and Bevy's `AntiAliasPlugin`
+  (added by `PbrPlugin` in place of `FxaaPlugin`).
+  `shaders/anti_alias/smaa.glsl` ports Bevy's `smaa.wesl` (three passes as
+  defs; the vertex-stage offsets computed in the fragment stage). The LUTs
+  are Bevy's `SMAAAreaLUT.ktx2` / `SMAASearchLUT.ktx2` (SMAA, MIT), decoded
+  by `tools/luts.vsh` (now plain 2D, R8 and RG8) into
+  `assets/luts/smaa_{area,search}.lut`; `render.parse_lut` reads R8/RG8.
+  Divergence: no stencil mask on the weight pass (Volery's colour passes have
+  no stencil; the result is the same). Fixed on the way: `CameraSystem` now
+  calls `Projection.update` when the projection is replaced (Bevy's
+  `camera_projection.is_changed()`), so a swapped projection gets the
+  viewport's aspect. Tests: `smaa_test.v` (defaults, preset defs, info
+  packing, LUT sizes and formats, extraction, every pass at every preset
+  compiling on every dialect), `fxaa_test.v`, `pkg/camera`.
+  `examples/3d/anti_aliasing.v` (started here, finished in T11ag; simplified
+  port: stand-in shapes for the FlightHelmet, ambient light for the KTX2
+  environment map, menu on stdout) captures no AA, MSAA 4, FXAA, the four
+  SMAA presets and orthographic SMAA, and checks each against no AA: SMAA
+  changes 0.47-0.58 % of the pixels, at most 5.5 % of them more than two
+  pixels from an edge, and the edges' squared luma steps fall to 0.49-0.52
+  of no AA's (FXAA 0.33, MSAA 4 0.57). Passes on Metal and GL 4.1; GL
+  differs from Metal in at most 15 of 1,228,800 pixels for the perspective
+  SMAA captures (31 orthographic).
 - [ ] **T11af — TAA.** Jitter, history, reprojection with motion vectors.
 - [ ] **T11ag — CAS**; `3d/anti_aliasing` with every mode but DLSS.
 

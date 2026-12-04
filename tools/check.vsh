@@ -255,7 +255,7 @@ const build_skipped = {
 // used when it exists). A package in neither builds no example: its tests
 // cover it. Entries are directories or single files under `examples/`.
 const feature_examples = {
-	'anti_alias':         ['examples/3d']
+	'anti_alias':         ['examples/3d/anti_aliasing.v', 'examples/3d/tonemapping.v']
 	'camera_controller':  ['examples/camera']
 	'diagnostic':         ['examples/diagnostics']
 	'environment':        ['examples/3d', 'examples/testbed/3d.v']

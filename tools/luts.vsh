@@ -8,7 +8,9 @@
 //
 // Reads .ref/bevy/crates/bevy_core_pipeline/src/tonemapping/luts/*.ktx2 and
 // the area-light LTC tables (.ref/bevy/crates/bevy_pbr/src/ltc/ltc.ktx2, a
-// 64x64 two-layer 2D array) and writes assets/luts/<name>.lut. KTX2 support proper stays in Phase 13;
+// 64x64 two-layer 2D array) and SMAA's area and search textures
+// (.ref/bevy/crates/bevy_anti_alias/src/smaa/SMAA{Area,Search}LUT.ktx2,
+// plain 2D, MIT) and writes assets/luts/<name>.lut. KTX2 support proper stays in Phase 13;
 // the zstd step runs the `zstd` command-line tool (a dev tool, not engine
 // code).
 //
@@ -17,8 +19,9 @@
 //   0  'VLUT'
 //   4  u32 width
 //   8  u32 height
-//   12 u32 depth (3D textures) or layer count (2D arrays)
-//   16 u32 Vulkan format (97 R16G16B16A16_SFLOAT, 123 E5B9G9R9_UFLOAT_PACK32)
+//   12 u32 depth (3D textures), layer count (2D arrays) or 1 (2D textures)
+//   16 u32 Vulkan format (9 R8_UNORM, 16 R8G8_UNORM, 97 R16G16B16A16_SFLOAT,
+//          123 E5B9G9R9_UFLOAT_PACK32)
 //   20 level 0 texels, tightly packed (x fastest, then y, then z)
 import os
 import encoding.binary
@@ -27,6 +30,7 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const src_dir = os.join_path(root, '.ref', 'bevy', 'crates', 'bevy_core_pipeline', 'src',
 	'tonemapping', 'luts')
 const ltc_src = os.join_path(root, '.ref', 'bevy', 'crates', 'bevy_pbr', 'src', 'ltc', 'ltc.ktx2')
+const smaa_dir = os.join_path(root, '.ref', 'bevy', 'crates', 'bevy_anti_alias', 'src', 'smaa')
 const out_dir = os.join_path(root, 'assets', 'luts')
 
 const ktx2_id = [u8(0xab), 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -41,10 +45,14 @@ const luts = [
 	Lut{'AgX-default_contrast.ktx2', 'agx.lut'},
 	Lut{'Blender_-11_12.ktx2', 'blender_filmic.lut'},
 	Lut{'ltc.ktx2', 'ltc.lut'},
+	Lut{'SMAAAreaLUT.ktx2', 'smaa_area.lut'},
+	Lut{'SMAASearchLUT.ktx2', 'smaa_search.lut'},
 ]
 
 fn bytes_per_texel(vk_format u32) !int {
 	return match vk_format {
+		9 { 1 } // VK_FORMAT_R8_UNORM
+		16 { 2 } // VK_FORMAT_R8G8_UNORM
 		97 { 8 } // VK_FORMAT_R16G16B16A16_SFLOAT
 		123 { 4 } // VK_FORMAT_E5B9G9R9_UFLOAT_PACK32
 		else { error('unsupported vkFormat ${vk_format}') }
@@ -83,12 +91,18 @@ fn decode(path string) ![]u8 {
 	vk_format := u(12)
 	width, height, depth := u(20), u(24), u(28)
 	layers, faces, levels, scheme := u(32), u(36), u(40), u(44)
-	// A single 3D texture, or a 2D array (depth 0): the layers take depth's
-	// place in the output.
-	if faces != 1 || (depth == 0) == (layers <= 1) {
-		return error('${path}: neither a single 3D texture nor a 2D array')
+	// A single 3D texture, a 2D array (depth 0) or a plain 2D texture (depth
+	// and layers 0): the layers take depth's place in the output.
+	if faces != 1 || (depth != 0 && layers > 1) {
+		return error('${path}: neither a single 3D texture, a 2D array nor a 2D texture')
 	}
-	slices := if depth == 0 { layers } else { depth }
+	slices := if depth != 0 {
+		depth
+	} else if layers > 1 {
+		layers
+	} else {
+		u32(1)
+	}
 	if levels > 1 {
 		eprintln('${path}: ${levels} levels, keeping level 0')
 	}
@@ -122,7 +136,13 @@ fn decode(path string) ![]u8 {
 
 os.mkdir_all(out_dir)!
 for l in luts {
-	src := if l.src == 'ltc.ktx2' { ltc_src } else { os.join_path(src_dir, l.src) }
+	src := if l.src == 'ltc.ktx2' {
+		ltc_src
+	} else if l.src.starts_with('SMAA') {
+		os.join_path(smaa_dir, l.src)
+	} else {
+		os.join_path(src_dir, l.src)
+	}
 	data := decode(src) or {
 		eprintln('luts: ${err}')
 		exit(1)

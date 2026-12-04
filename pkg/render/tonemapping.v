@@ -281,7 +281,8 @@ pub const tonemapping_lut_view_slot = 15
 pub const tonemapping_auto_exposure_view_slot = 1
 pub const tonemapping_lut_sampler_slot = 5
 
-// LutData is a decoded LUT file (tools/luts.vsh): a 3D texture's level 0.
+// LutData is a decoded LUT file (tools/luts.vsh): level 0 of a 3D texture,
+// a 2D array (`depth` layers) or a 2D texture (`depth` 1).
 pub struct LutData {
 pub:
 	width  int
@@ -301,6 +302,8 @@ pub fn parse_lut(data []u8) !LutData {
 	h := int(binary.little_endian_u32_at(data, 8))
 	d := int(binary.little_endian_u32_at(data, 12))
 	format := match binary.little_endian_u32_at(data, 16) {
+		9 { TextureFormat.r8_unorm }
+		16 { TextureFormat.rg8_unorm }
 		97 { TextureFormat.rgba16_float }
 		123 { TextureFormat.rgb9e5_ufloat }
 		else {
