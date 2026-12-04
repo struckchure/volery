@@ -65,6 +65,7 @@ Phase 5 material slots:
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
+| Shadow array with PCSS (`PCSS_SAMPLERS_AVAILABLE`, views with a soft-shadowed light) | — | 1 / 0 (unfilterable, compared in the shader; no comparison sampler) |
 
 Uniform block 7 is a stage mirror of the **same view field source and packed
 bytes**, not another independently maintained view ABI. Dedicated auxiliary

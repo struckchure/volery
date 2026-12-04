@@ -270,8 +270,29 @@ The order of T11k–T11aj follows the plan's decision 2.
   `3d_scene`, `lighting` 0 pixels differ from their references (K4).
   `examples/ci/pending/rect_light.ron` awaits review. The deferred lighting
   pass (T11j) needs the def and view 8 when it lands.
-- [ ] **T11o — PCSS.** `soft_shadow_size`, blocker search for directional, point
+- [x] **T11o — PCSS.** `soft_shadow_size`, blocker search for directional, point
   and spot; `3d/pcss`.
+  Done 2026-12-04: `DirectionalLight.soft_shadow_size` (Bevy's `Option`,
+  replacing the unused `soft_shadows_enabled`), point/spot `soft_shadows_enabled`
+  with `radius`; `ShadowRequest.soft_size` in the layer allocation's w and the
+  cascade texel size in `extra.y`. `shadow_sampling.glsl`: Bevy's
+  `search_for_blockers_in_shadow_map`, `sample_shadow_map_jimenez_fourteen`
+  (non-temporal) and `sample_shadow_map_pcss`, under `PCSS_SAMPLERS_AVAILABLE`
+  (`mesh_key_pcss`, bit 49, Volery: only views with a soft light). sokol pairs
+  depth only with comparison samplers and no view slot is free, so that
+  variant reads the array unfilterable through sampler 0 and compares in the
+  shader (bilinear 2x2, the hardware's weights): no extra image unit, on on GL
+  4.1. Point faces use Bevy's 2D spot PCSS (no cubemaps in Volery). Tests:
+  `pcss_test.v` (Bevy's light sizes per kind, plan packing, the variant on
+  every dialect: shadow view unfilterable, no comparison sampler, same pair
+  count, GL 4.1 with every extension image <= 16), `shadow_test.v`,
+  `lighting_test.v`, `standard_material_render_test.v`, `pkg/light`.
+  `examples/3d/pcss.v` (simplified: stand-in tree, no skybox/TAA/buttons)
+  passes on Metal and GL 4.1: directional penumbra edge blocks 3273 soft
+  against 2375 hard; point and spot change (975 and 1272 blocks) and keep
+  their shadows, narrow by Bevy's formula at near 50 m; Metal against GL 4.1
+  at most 18 pixels differ per capture. `3d_scene`, `lighting` 0 pixels
+  differ (K4). `examples/ci/pending/pcss.ron` awaits review.
 - [ ] **T11p — light textures.** Point, spot and directional light textures in one
   array (view 9, D16); `3d/light_textures`.
 

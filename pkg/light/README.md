@@ -13,6 +13,9 @@ of this module.
 - Directional default: white, 10,000 lux. Direction is local -Z.
 - Global/per-view ambient defaults: white, 80 cd/m².
 - Shadow flags/biases and participation markers store intent only.
+- Soft shadows (PCSS, T11o) as in Bevy: `DirectionalLight.soft_shadow_size`
+  (an optional light size, `none` by default) and, for point and spot lights,
+  `soft_shadows_enabled`, which sizes the penumbra by `radius`.
 - Point **and spot** intensity converts with `lumens / (4*pi)`, before exposure.
   Spot intensity is Bevy's isotropic-equivalent flux, not cone-integrated flux.
 - Spot cone scale/offset validates `0 <= inner <= outer < pi/2`, with a `1e-4`

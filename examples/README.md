@@ -91,6 +91,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`lighting.v`](3d/lighting.v) | After Bevy's 3d/lighting: a red point light, a green spot light and a white directional light with shadows on one floor; checks where each lands. | window |
 | [`material_features.v`](3d/material_features.v) | `StandardMaterial` features (selected with VOLERY_MATERIAL_FEATURE) on real images and meshes. | window |
 | [`material_reload.v`](3d/material_reload.v) | Replaces a material's image and sampler at run time and checks that the material and image keep their identity. | window |
+| [`pcss.v`](3d/pcss.v) | Bevy's 3d/pcss, simplified (a stand-in tree, no skybox, TAA or buttons): directional, point and spot lights with soft shadows on and off; checks every shadow changes and the directional penumbra widens. | window |
 | [`physical_material.v`](3d/physical_material.v) | One cuboid face shaded by `StandardMaterial`, compared pixel by pixel with a CPU BRDF. VOLERY_PHYSICAL_CASE picks the case; run one per process. | window |
 | [`rect_light.v`](3d/rect_light.v) | Bevy's 3d/rect_light: a sphere on a metal floor lit by a red and a blue `RectLight` (LTC area lights) with their gizmos; checks where each light lands and that the blue light's back stays dark. | window |
 | [`render_to_texture.v`](3d/render_to_texture.v) | Renders a scene into a texture and checks the render target's lifetime. | window |

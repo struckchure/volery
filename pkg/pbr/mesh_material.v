@@ -457,7 +457,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)

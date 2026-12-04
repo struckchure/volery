@@ -215,6 +215,7 @@ fn snapshot_shadow_requests(world &ecs.World, ids ShadowExtractIds, view ecs.Ent
 				direction:   physical.direction.neg()
 				depth_bias:  l.shadow_depth_bias
 				normal_bias: l.shadow_normal_bias
+				soft_size:   l.soft_shadow_size or { 0 }
 				map_size:    dir_size
 				cascades:    cascades
 				filter:      filter
@@ -232,6 +233,7 @@ fn snapshot_shadow_requests(world &ecs.World, ids ShadowExtractIds, view ecs.Ent
 				range:       l.range
 				depth_bias:  l.shadow_depth_bias
 				normal_bias: l.shadow_normal_bias
+				soft_size:   if l.soft_shadows_enabled { l.radius } else { 0 }
 				map_size:    local_size
 				filter:      filter
 				layers:      layers
@@ -250,6 +252,7 @@ fn snapshot_shadow_requests(world &ecs.World, ids ShadowExtractIds, view ecs.Ent
 				outer_angle: l.outer_angle
 				depth_bias:  l.shadow_depth_bias
 				normal_bias: l.shadow_normal_bias
+				soft_size:   if l.soft_shadows_enabled { l.radius } else { 0 }
 				map_size:    local_size
 				filter:      filter
 				layers:      layers

@@ -111,3 +111,18 @@ over Bevy's LTC tables, `assets/luts/ltc.lut` from `ltc.ktx2` by
 `area_light_luts` cargo feature; Volery sets it (`mesh_key_area_light_luts`)
 only for views that have a rect light, so other scenes keep their variants and
 GL 4.1 its image units. `rect_light_reference` is the CPU oracle.
+
+## Soft shadows (PCSS)
+
+Bevy's percentage-closer soft shadows (T11o): a light with a size
+(`DirectionalLight.soft_shadow_size`, or a point or spot light's `radius`
+with `soft_shadows_enabled`) gets Bevy's blocker search and Jimenez '14
+filter (`shadow_sampling.glsl`), the size riding in the shadow block's layer
+allocation. Bevy samples the shadow maps a second time through a plain
+sampler; sokol pairs depth textures only with comparison samplers and every
+view slot is assigned, so views with such a light use the
+`PCSS_SAMPLERS_AVAILABLE` variant (`mesh_key_pcss`), which reads the array as
+unfilterable through the nearest sampler 0 and compares in the shader with
+the hardware's bilinear 2x2 weights (`pcss.v`). It needs no extra image unit,
+so it also runs on GL 4.1. Point lights keep their six faces as 2D layers and
+use Bevy's spot-light (2D) PCSS per face rather than its cubemap variant.

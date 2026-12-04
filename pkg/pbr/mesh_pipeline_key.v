@@ -49,6 +49,11 @@ pub const mesh_key_contact_shadows = MeshPipelineKey(u64(1) << 24)
 // have rect lights, so other views keep their variants and GL 4.1 image
 // budget. Between the depth-format and index-format fields.
 pub const mesh_key_area_light_luts = MeshPipelineKey(u64(1) << 48)
+// Volery: Bevy declares `PCSS_SAMPLERS_AVAILABLE` for every view when its
+// `experimental_pbr_pcss` feature is on; Volery sets it for the views with a
+// soft-shadowed light, whose variant samples the shadow array without the
+// comparison sampler (pcss.v).
+pub const mesh_key_pcss = MeshPipelineKey(u64(1) << 49)
 pub const mesh_key_morph_targets = MeshPipelineKey(u64(1) << 63)
 
 // Packed field positions (Bevy's `*_SHIFT_BITS` and `*_MASK_BITS`).

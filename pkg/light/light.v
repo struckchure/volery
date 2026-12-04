@@ -9,7 +9,8 @@ import volery.pkg.math
 
 // PointLight is an isotropic emitter. intensity is luminous flux in lumens;
 // range and radius are meters. A nonzero radius describes a spherical area
-// emitter, not a larger culling range. Shadow fields are intent only.
+// emitter, not a larger culling range. soft_shadows_enabled turns on
+// percentage-closer soft shadows (PCSS) sized by the radius, as in Bevy.
 pub struct PointLight {
 pub mut:
 	color                   color.Color = color.color_white
@@ -42,14 +43,16 @@ pub mut:
 	shadow_map_near_z       f32 = 0.1
 }
 
-// DirectionalLight faces local -Z; illuminance is in lux.
+// DirectionalLight faces local -Z; illuminance is in lux. soft_shadow_size
+// (Bevy's `Option<f32>`) turns on percentage-closer soft shadows: the light's
+// size, which sets the penumbra width.
 pub struct DirectionalLight {
 pub mut:
 	color                   color.Color = color.color_white
 	illuminance             f32         = 10000
 	shadow_maps_enabled     bool
 	contact_shadows_enabled bool
-	soft_shadows_enabled    bool
+	soft_shadow_size        ?f32
 	shadow_depth_bias       f32 = 0.02
 	shadow_normal_bias      f32 = 1.8
 }

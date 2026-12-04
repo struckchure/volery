@@ -76,9 +76,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   storage-buffer read (tonemapping's AUTO_EXPOSURE) and the histogram
   compute passes run on GL: `3d/auto_exposure` self-check; the `glsl430`
   programs compile in `pkg/post_process/auto_exposure_test.v`.
-- [ ] **Phase 11 lights on GL 4.3 (T11n–T11p):** `3d/rect_light` (once its
-  reference is reviewed) against the Metal reference; `pkg/pbr/rect_light_test.v`
-  (the `AREA_LIGHT_LUTS` variants compile for every dialect on macOS already).
+- [ ] **Phase 11 lights on GL 4.3 (T11n–T11p):** `3d/rect_light` and `3d/pcss`
+  (once their references are reviewed) against the Metal references;
+  `pkg/pbr/rect_light_test.v`, `pkg/pbr/pcss_test.v` (the `AREA_LIGHT_LUTS` and
+  `PCSS_SAMPLERS_AVAILABLE` variants compile for every dialect on macOS already).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -117,8 +118,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (MSAA 4 and `VOLERY_PROBE_MSAA=off`).
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
-- [ ] **Phase 11 lights on D3D11 (T11n–T11p):** `3d/rect_light` against the
-  Metal reference (HLSL 5: LTC tables in view 8 as a `Texture2DArray`).
+- [ ] **Phase 11 lights on D3D11 (T11n–T11p):** `3d/rect_light` and `3d/pcss`
+  against the Metal references (HLSL 5: LTC tables in view 8 as a
+  `Texture2DArray`; PCSS reads the depth array through a point sampler).
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 - [ ] **Contact shadows on D3D11 (Phase 11 T11k):** `3d/contact_shadows`
