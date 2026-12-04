@@ -143,10 +143,28 @@ The order of T11k–T11aj follows the plan's decision 2.
 - [ ] **T11i — skinning and morphs on GL 4.1.** *Deferred (user, 2026-12-04) to the end of Phase 11: the forward shader on GL 4.1 has no free uniform block or vertex-stage sampler for Bevy's WebGL2 path; GL 4.1 keeps drawing them undeformed.* Uniform joints (256) and the morph
   texture where storage buffers are missing. Check: `animation/morph_targets` and
   `animation/animated_mesh` animate on macOS GL; non-macOS todo item ticked.
-- [ ] **T11j — deferred.** `DeferredPrepass`, `Rgba32Uint` G-buffer with Bevy's
+- [x] **T11j — deferred.** `DeferredPrepass`, `Rgba32Uint` G-buffer with Bevy's
   packing, lighting-pass id target, deferred lighting pass calling
   `apply_pbr_lighting`, `OpaqueRendererMethod`, `DefaultOpaqueRendererMethod`.
   Port Bevy's packing tests; `3d/deferred_rendering`.
+  Done 2026-12-04: `pbr::deferred::{types, functions, deferred_lighting}`,
+  `pbr::render::rgb9e5` and `render::utils` (octahedral normals) ported from
+  Bevy; StandardMaterial's fragment writes the G-buffer under
+  `DEFERRED_PREPASS`. `pkg/pbr/deferred.v`: `OpaqueRendererMethod`
+  (StandardMaterial `opaque_render_method: .auto`), `DefaultOpaqueRendererMethod`
+  (forward by default), `DeferredPlugin` in `PbrPlugin`; Opaque3dDeferred and
+  AlphaMask3dDeferred phases. Divergences (spec §3.7): a separate G-buffer pass
+  with its own depth (a depth-equal test against the prepass depth dropped
+  1.6 % of fragments, as the forward and prepass vertex stages compute clip
+  positions differently), and pass ids by discard plus `gl_FragDepth`.
+  Needs `Msaa.off` (one error per camera otherwise); `ExtendedMaterial` stays
+  forward. `examples/3d/deferred_rendering.v` (simplified port; compares a
+  deferred capture with a forward one) passes on Metal and GL 4.1, 11 of
+  1,228,800 pixels differ, max 17 levels. The packing lives in GLSL only and
+  is checked end to end by the example's forward comparison, not by unit tests.
+  Tests: `deferred_test.v` (routing, lighting pipeline, programs compiling on
+  Metal, GL 4.1, GL 4.3, HLSL). `3d_scene`, `3d_shapes`, `lighting`: 0 pixels
+  differ from before.
 
 ## T5 — screen space
 

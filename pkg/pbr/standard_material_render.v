@@ -25,6 +25,7 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 	}
 	if !a.is_plugin_added[ShadowPlugin]() { a.add_plugins(ShadowPlugin{}) }
 	if !a.is_plugin_added[PrepassPlugin]() { a.add_plugins(PrepassPlugin{}) }
+	if !a.is_plugin_added[DeferredPlugin]() { a.add_plugins(DeferredPlugin{}) }
 	if !a.is_plugin_added[SkinningPlugin]() { a.add_plugins(SkinningPlugin{}) }
 	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
 	if !a.is_plugin_added[anti_alias.FxaaPlugin]() { a.add_plugins(anti_alias.FxaaPlugin{}) }
@@ -120,6 +121,7 @@ fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !P
 		// extension images are declared per material (GL 4.1's image budget).
 		shader_defs:                standard_material_defs(m)
 		alpha_mode:                 standard_alpha_mode(m.alpha_mode)
+		opaque_method:              m.opaque_render_method
 	}
 }
 

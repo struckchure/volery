@@ -54,3 +54,39 @@ pub fn begin_prepass_pass_with(depth Texture, normal ?Texture, motion ?Texture) 
 	pass.set_scissor_rect(0, 0, d.width, d.height)
 	return pass
 }
+
+// begin_gbuffer_pass opens the deferred G-buffer pass (Bevy's deferred
+// prepass targets): the G-buffer (rgba32_uint) and lighting pass ids
+// (r8_uint), cleared to zero, over the prepass depth, loaded and tested.
+pub fn begin_gbuffer_pass(depth Texture, gbuffer Texture, pass_id Texture) !TrackedRenderPass {
+	d := depth.descriptor
+	if !sg.is_valid() || d.format != .depth32_float || !d.usage.render_attachment
+		|| sg.query_view_state(depth.attachment_view) != .valid {
+		return error('render: G-buffer pass requires a depth32 attachment')
+	}
+	for t in [gbuffer, pass_id] {
+		td := t.descriptor
+		if td.width != d.width || td.height != d.height || td.sample_count != 1
+			|| sg.query_view_state(t.attachment_view) != .valid {
+			return error('render: G-buffer attachments must match the depth extent')
+		}
+	}
+	if gbuffer.descriptor.format != .rgba32_uint || pass_id.descriptor.format != .r8_uint {
+		return error('render: G-buffer is rgba32_uint and pass ids r8_uint')
+	}
+	mut descriptor := sg.Pass{}
+	descriptor.attachments.depth_stencil = depth.attachment_view
+	descriptor.action.depth.load_action = .clear
+	descriptor.action.depth.clear_value = 0
+	descriptor.action.depth.store_action = .store
+	for i, t in [gbuffer, pass_id] {
+		descriptor.attachments.colors[i] = t.attachment_view
+		descriptor.action.colors[i].load_action = .clear
+		descriptor.action.colors[i].clear_value = sg.Color{0, 0, 0, 0}
+		descriptor.action.colors[i].store_action = .store
+	}
+	mut pass := TrackedRenderPass.begin(&descriptor)
+	pass.set_viewport(0, 0, d.width, d.height)
+	pass.set_scissor_rect(0, 0, d.width, d.height)
+	return pass
+}

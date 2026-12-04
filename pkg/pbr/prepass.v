@@ -121,11 +121,12 @@ struct PrepassDraw {
 // canonical stores and auxiliary geometry is the ShadowState frame snapshot.
 @[heap]
 pub struct PrepassState {
-	context   voidptr
-	depth_id  ecs.ComponentId
-	normal_id ecs.ComponentId
-	motion_id ecs.ComponentId
-	layers_id ecs.ComponentId
+	context     voidptr
+	depth_id    ecs.ComponentId
+	normal_id   ecs.ComponentId
+	motion_id   ecs.ComponentId
+	deferred_id ecs.ComponentId
+	layers_id   ecs.ComponentId
 mut:
 	requests map[u64]PrepassRequest
 	views    map[u64]&PrepassView
@@ -183,11 +184,12 @@ pub fn (p PrepassPlugin) build(mut a app.App) {
 	}
 	mut world := a.world_mut()
 	state := &PrepassState{
-		context:   voidptr(render.context())
-		depth_id:  world.register_component[environment.DepthPrepass]()
-		normal_id: world.register_component[environment.NormalPrepass]()
-		motion_id: world.register_component[environment.MotionVectorPrepass]()
-		layers_id: world.register_component[camera.RenderLayers]()
+		context:     voidptr(render.context())
+		depth_id:    world.register_component[environment.DepthPrepass]()
+		normal_id:   world.register_component[environment.NormalPrepass]()
+		motion_id:   world.register_component[environment.MotionVectorPrepass]()
+		deferred_id: world.register_component[environment.DeferredPrepass]()
+		layers_id:   world.register_component[camera.RenderLayers]()
 	}
 	ptr := voidptr(state)
 	prepass_state_ptr = ptr
@@ -220,7 +222,9 @@ fn (mut s ExtractPrepassRequests) run() ! {
 	for _, mut view in st.views { view.ready = false }
 	for view in render.context().views {
 		if view.core != .core_3d { continue }
+		// A deferred camera needs the prepass depth (Bevy requires DepthPrepass).
 		depth := main.get_by_id(view.entity, st.depth_id) != none
+			|| main.get_by_id(view.entity, st.deferred_id) != none
 		normal := main.get_by_id(view.entity, st.normal_id) != none
 		motion := main.get_by_id(view.entity, st.motion_id) != none
 		if !depth && !normal && !motion { continue }

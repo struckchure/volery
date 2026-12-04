@@ -114,7 +114,14 @@ w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtensio
 
 ### 3.7 Deferred (T11j)
 
-Bevy's G-buffer as is: `Rgba32Uint` with `PbrInput` packed by `pbr_deferred_functions` (base colour, emissive, roughness/metallic/reflectance, normal octahedral, occlusion, flags) and an `R8Uint` deferred-lighting-pass-id target; the lighting pass draws a fullscreen triangle per pass id with a depth test on the id written as depth (Bevy uses `Depth16Unorm`; sokol has only its 32-bit depth formats, which hold the id as well). The deferred lighting fragment calls the same `apply_pbr_lighting` as forward, which is why T11a comes first. sokol supports `RGBA32UI` and `R8UI` attachments on every backend.
+Bevy's G-buffer as is: `Rgba32Uint` with `PbrInput` packed by `pbr_deferred_functions` (base colour, emissive, roughness/metallic/reflectance, normal octahedral, occlusion, flags) and an `R8Uint` deferred-lighting-pass-id target. The deferred lighting fragment calls the same `apply_pbr_lighting` as forward, which is why T11a comes first. sokol supports `RGBA32UI` and `R8UI` attachments on every backend.
+
+As built, two divergences from Bevy:
+
+- **A separate G-buffer pass with its own depth.** Bevy writes the G-buffer in the depth prepass itself. sokol pipelines must match a pass's attachments exactly, so the G-buffer is a second pass (`render.begin_gbuffer_pass`) that draws the material's own fragment stage with `DEFERRED_PREPASS`. It clears and writes its own `depth32_float` target: the forward vertex stage computes clip positions differently from the prepass (`clip_from_world * (world_from_local * p)` against a CPU `clip_from_local`), so a depth-equal test against the prepass depth dropped about 1.6 % of the fragments.
+- **Pass ids by discard.** The lighting pass is one fullscreen triangle at the start of the main pass. It discards pixels whose id is not its own (Bevy: the id as depth plus a depth-equal test; sokol has no `Depth16Unorm`) and writes the G-buffer depth as `gl_FragDepth`, so forward items drawn after it depth-test against the deferred surfaces.
+
+Deferred needs `Msaa.off` (as in Bevy; otherwise one D8 error and the camera stays forward). `ExtendedMaterial` items stay forward until an extension can write its own G-buffer fragment.
 
 ### 3.8 OIT (T11z)
 
@@ -137,7 +144,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
 - [x] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
 - [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
-- [ ] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
+- [x] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
 - [ ] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.
 - [ ] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.
 - [ ] **T7 — materials**: transmission; anisotropy, clearcoat, specular tint, parallax examples [T11q, T11r]; `3d/transmission`, `3d/anisotropy`, `3d/clearcoat`, `3d/specular_tint`, `3d/parallax_mapping`.

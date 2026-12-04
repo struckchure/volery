@@ -5,6 +5,7 @@ import hash.fnv1a
 import volery.pkg.app
 import volery.pkg.camera
 import volery.pkg.ecs
+import volery.pkg.environment
 import volery.pkg.extract
 import volery.pkg.light
 import volery.pkg.math
@@ -26,6 +27,10 @@ import log
 // Phase names, as registered with `render.RenderPhases`.
 pub const opaque_3d = 'Opaque3d'
 pub const alpha_mask_3d = 'AlphaMask3d'
+// Bevy's deferred phases: opaque and alpha-masked items of deferred
+// materials, drawn into the G-buffer by the deferred prepass.
+pub const opaque_3d_deferred = 'Opaque3dDeferred'
+pub const alpha_mask_3d_deferred = 'AlphaMask3dDeferred'
 pub const transparent_3d = 'Transparent3d'
 
 pub const opaque_2d = 'Opaque2d'
@@ -73,8 +78,11 @@ mut:
 	key          MeshPipelineKey
 	format       render.ViewTargetFormat
 	rangefinder  render.ViewRangefinder3d
-	// phase of each queued entity: 0 opaque, 1 mask, 2 transparent.
+	// phase of each queued entity: 0 opaque, 1 mask, 2 transparent,
+	// 3 opaque deferred, 4 mask deferred.
 	queued map[u64]u8
+	// deferred is set for a camera with DeferredPrepass (and MSAA off).
+	deferred bool
 	// ready is set once the view was queued this frame.
 	ready bool
 }
@@ -123,10 +131,16 @@ pub mut:
 	layouts       mesh.MeshVertexBufferLayouts
 	// Last observed refs remain available to existing diagnostic/custom code.
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
-	layout_refs       map[string]mesh.MeshVertexBufferLayoutRef
-	instance_buffer   &render.GpuArrayBuffer = unsafe { nil }
-	skin_morph        &SkinMorphData         = &SkinMorphData{}
-	opaque_id         render.PhaseId
+	layout_refs        map[string]mesh.MeshVertexBufferLayoutRef
+	instance_buffer    &render.GpuArrayBuffer = unsafe { nil }
+	skin_morph         &SkinMorphData         = &SkinMorphData{}
+	opaque_id          render.PhaseId
+	opaque_deferred_id render.PhaseId
+	mask_deferred_id   render.PhaseId
+	deferred_prepass   ecs.ComponentId
+	default_method     ecs.ComponentId
+	// default_deferred is DefaultOpaqueRendererMethod this frame.
+	default_deferred  bool
 	mask_id           render.PhaseId
 	transparent_id    render.PhaseId
 	opaque_2d_id      render.PhaseId
@@ -217,7 +231,15 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	st.opaque_id = phases.register_binned_phase(opaque_3d)
 	st.mask_id = phases.register_binned_phase(alpha_mask_3d)
 	st.transparent_id = phases.register_sorted_phase(transparent_3d)
+	st.opaque_deferred_id = phases.register_binned_phase(opaque_3d_deferred)
+	st.mask_deferred_id = phases.register_binned_phase(alpha_mask_3d_deferred)
+	st.deferred_prepass = w.register_component[environment.DeferredPrepass]()
+	st.default_method = w.register_component[DefaultOpaqueRendererMethod]()
 	ptr := voidptr(st)
+	mut odp := phases.binned_phase(st.opaque_deferred_id)
+	odp.draw_functions.add('draw_material', draw_material, ptr)
+	mut mdp := phases.binned_phase(st.mask_deferred_id)
+	mdp.draw_functions.add('draw_material', draw_material, ptr)
 	st.draw_fn = phases.binned_phase(st.opaque_id).draw_functions.add('draw_material', draw_material,
 		ptr)
 	mut mask := phases.binned_phase(st.mask_id)
@@ -270,6 +292,10 @@ fn (mut s ExtractMeshMaterials) run() ! {
 	ctx := render.context()
 	st.instances.clear()
 	st.instances_2d.clear()
+	st.default_deferred = false
+	if p := main.resource_ptr_by_id(st.default_method) {
+		st.default_deferred = unsafe { *&DefaultOpaqueRendererMethod(p) }.method == .deferred
+	}
 	mut sm := st.skin_morph
 	sm.clear()
 	sm.init(main)
@@ -298,6 +324,7 @@ fn (mut s ExtractMeshMaterials) run() ! {
 		}
 		vd.core = v.core
 		vd.target_image = v.image_key
+		vd.deferred = v.core == .core_3d && main.get_by_id(v.entity, st.deferred_prepass) != none
 		vp := main.get_by_id(v.entity, st.visible) or { continue }
 		ve := unsafe { &camera.VisibleEntities(vp) }
 		class := if v.core == .core_2d { st.class_2d } else { st.class }
@@ -434,6 +461,12 @@ fn (mut s QueueMeshMaterials) run() ! {
 		opaque.prepare_for_new_frame(view_key)
 		mask.prepare_for_new_frame(view_key)
 		transparent.prepare_for_new_frame(view_key)
+		mut opaque_deferred := phases.binned_phase(st.opaque_deferred_id)
+		mut mask_deferred := phases.binned_phase(st.mask_deferred_id)
+		if vd.deferred {
+			opaque_deferred.prepare_for_new_frame(view_key)
+			mask_deferred.prepare_for_new_frame(view_key)
+		}
 		mut op := opaque.get(view_key) or { continue }
 		mut mp := mask.get(view_key) or { continue }
 		mut tp := transparent.get(view_key) or { continue }
@@ -447,10 +480,25 @@ fn (mut s QueueMeshMaterials) run() ! {
 			props := material_properties(inst.material_type)
 			pm := props.get_prepared(inst.material_key) or { continue }
 			gm := meshes.get_by_key(inst.mesh_key) or { continue }
-			pip := st.specialize(mut ctx, vd.core, vd.key, &inst, &gm, &pm) or { continue }
+			deferred := renders_deferred(vd.deferred, pm.phase(), pm.opaque_method,
+				st.default_deferred)
+			pip := st.specialize(mut ctx, vd.core, vd.key, &inst, &gm, &pm, deferred) or { continue }
 			slot := st.material_slot(inst.material_type, inst.material_key, lightmap_binding_key(inst.lightmap), pm)
 			inst.material_slot = slot
 			st.store_instance(vd.core, k, inst)
+			if deferred {
+				bsk := render.pack_batch_set_key(pip, st.draw_fn, slot, 0, 0)
+				bin := fnv1a.sum64_string(inst.mesh_key)
+				phase := if pm.phase() == .opaque { u8(3) } else { u8(4) }
+				mut dp := if phase == 3 {
+					opaque_deferred.get(render.ViewKey(vk)) or { continue }
+				} else {
+					mask_deferred.get(render.ViewKey(vk)) or { continue }
+				}
+				dp.add(bsk, bin, e, e, 0, .batchable_mesh)
+				queued[k] = phase
+				continue
+			}
 			match pm.phase() {
 				.opaque, .alpha_mask {
 					bsk := render.pack_batch_set_key(pip, st.draw_fn, slot, 0, 0)
@@ -486,6 +534,11 @@ fn (mut s QueueMeshMaterials) run() ! {
 				op.remove(e)
 			} else if ph == 1 {
 				mp.remove(e)
+			} else if ph == 3 || ph == 4 {
+				id := if ph == 3 { st.opaque_deferred_id } else { st.mask_deferred_id }
+				if mut dp := phases.binned_phase(id).get(view_key) {
+					dp.remove(e)
+				}
 			}
 		}
 		vd.queued = queued.move()
@@ -508,7 +561,7 @@ fn (mut st MeshMaterialState) material_slot(material_type u16, key string, mesh_
 // specialize returns the pipeline of a mesh with a material in a view
 // (Bevy's `MeshPipeline::specialize` followed by
 // `MaterialPipeline::specialize`), queueing it the first time.
-fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core render.CorePipeline, view_key MeshPipelineKey, inst &RenderMeshInstance, gm &render.GpuMesh, pm &PreparedMaterial) ?render.CachedRenderPipelineId {
+fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core render.CorePipeline, view_key MeshPipelineKey, inst &RenderMeshInstance, gm &render.GpuMesh, pm &PreparedMaterial, deferred bool) ?render.CachedRenderPipelineId {
 	index := if _ := gm.index_buffer { ?mesh.IndexFormat(gm.index_format) } else { none }
 	mut key := MeshPipelineKey(u64(view_key) | u64(key_from_primitive_topology_and_index(gm.topology,
 		index)) | u64(key_from_alpha_mode(pm.alpha_mode)))
@@ -533,7 +586,7 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if _ := pm.raster_state {
 		mirrored = inst.transform.matrix3.determinant() < 0
 	}
-	h := fnv1a.sum64_string('${core}|${u64(key)}|${layout_ref}|${inst.material_type}|${pm.key}|${defs_text}|${material_raster_key(pm.raster_state)}|${mirrored}')
+	h := fnv1a.sum64_string('${core}|${u64(key)}|${layout_ref}|${inst.material_type}|${pm.key}|${defs_text}|${material_raster_key(pm.raster_state)}|${mirrored}|${deferred}')
 	if id := st.pipelines[h] {
 		return id
 	}
@@ -546,7 +599,8 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 		st.failed[h] = true
 		return none
 	}
-	desc := st.pipeline_descriptor(mut ctx, core, key, st.layouts.get(layout_ref), pm, mirrored) or {
+	desc := st.pipeline_descriptor(mut ctx, core, key, st.layouts.get(layout_ref), pm, mirrored,
+		deferred) or {
 		log.error('pipeline for material ${material_properties(inst.material_type).name}: ${err}')
 		st.failed[h] = true
 		return none
@@ -581,7 +635,7 @@ struct MaterialPipeline {
 	reads_prepass  bool
 }
 
-fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool) !MaterialPipeline {
+fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
 	props := material_properties(pm.material_type)
 	// Bevy's `MaterialPipeline::specialize`: the mesh pipeline's
 	// descriptor with the material's shader, defs and vertex attributes.
@@ -619,6 +673,30 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	}
 	mut defs := base.shader_defs.clone()
 	defs << pm.shader_defs
+	if deferred {
+		// Bevy's deferred prepass pipeline: the material's own fragment stage
+		// writes the G-buffer and lighting pass id, depth-tested in the
+		// G-buffer pass's own depth (reverse-Z).
+		defs << shader.def_bool('DEFERRED_PREPASS', true)
+		base = render.RenderPipelineDescriptor{
+			...base
+			depth_stencil: render.DepthStencilState{
+				format:              .depth32_float
+				depth_write_enabled: true
+				depth_compare:       .greater_equal
+			}
+			multisample:   render.MultisampleState{
+				count: 1
+			}
+			fragment:      render.FragmentState{
+				targets: [render.ColorTargetState{
+					format: .rgba32_uint
+				}, render.ColorTargetState{
+					format: .r8_uint
+				}]
+			}
+		}
+	}
 	mut vertex := base.vertex
 	if pm.vertex_attributes.len > 0 {
 		// The material's `specialize` chose the vertex attributes (Bevy's
@@ -681,6 +759,13 @@ fn (mut s PrepareMeshUniforms) run() ! {
 		}
 		if mut tp := phases.sorted_phase(ids.transparent).get(view_key) {
 			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, &provider)
+		}
+		if vd.deferred {
+			for id in [st.opaque_deferred_id, st.mask_deferred_id] {
+				if mut dp := phases.binned_phase(id).get(view_key) {
+					render.batch_and_prepare_binned_render_phase(mut dp, mut buf, &provider)
+				}
+			}
 		}
 	}
 	render.write_batched_instance_buffer(mut buf)!
@@ -902,5 +987,29 @@ fn bind_prepass_textures(view render.ViewKey, mut pass render.TrackedRenderPass)
 	pass.set_view(prepass_view_slots[1], normal)
 	pass.set_view(prepass_view_slots[2], motion)
 	pass.set_sampler(0, s.handle)
+	return true
+}
+
+// render_deferred_phases draws a deferred camera's opaque and masked deferred
+// items into the open G-buffer pass (Bevy's deferred prepass node); false
+// when the view was not queued this frame.
+pub fn render_deferred_phases(view &render.ExtractedView, mut ctx render.RenderContext) bool {
+	mut st := mesh_material_state()
+	vk := view.entity.to_bits()
+	vd := st.views[vk] or { return false }
+	if !vd.ready || !vd.deferred {
+		return false
+	}
+	st.view_uniform = vd.uniform.bytes()
+	st.globals_uniform = ctx.globals.bytes()
+	mut pass := render.TrackedRenderPass{}
+	phases := render.render_phases()
+	view_key := render.ViewKey(vk)
+	for id in [st.opaque_deferred_id, st.mask_deferred_id] {
+		bp := phases.binned_phase(id)
+		if p := bp.get(view_key) {
+			p.render(mut pass, view_key, &bp.draw_functions) or { log.error(err.msg()) }
+		}
+	}
 	return true
 }

@@ -64,29 +64,32 @@ pub enum ParallaxMappingMethod {
 // does not register a shader, bindings or a renderer adapter.
 pub struct StandardMaterial {
 pub mut:
-	base_color                     color.Color = color.color_white
-	base_color_texture             ?MaterialTexture
-	emissive                       color.LinearRgba = color.linear_rgba_black
-	emissive_texture               ?MaterialTexture
-	perceptual_roughness           f32 = 0.5
-	metallic                       f32
-	metallic_roughness_texture     ?MaterialTexture
-	reflectance                    f32         = 0.5
-	specular_tint                  color.Color = color.color_white
-	specular_texture               ?MaterialTexture
-	specular_color_texture         ?MaterialTexture
-	specular_texture_encoding      SpecularTextureEncoding
-	normal_map_texture             ?MaterialTexture
-	normal_map_scale               f32 = 1
-	flip_normal_map_y              bool
-	occlusion_texture              ?MaterialTexture
-	occlusion_strength             f32 = 1
-	double_sided                   bool
-	cull_mode                      CullMode = .back
-	unlit                          bool
-	fog_enabled                    bool = true
-	alpha_mode                     AlphaMode
-	alpha_cutoff                   f32 = 0.5
+	base_color                 color.Color = color.color_white
+	base_color_texture         ?MaterialTexture
+	emissive                   color.LinearRgba = color.linear_rgba_black
+	emissive_texture           ?MaterialTexture
+	perceptual_roughness       f32 = 0.5
+	metallic                   f32
+	metallic_roughness_texture ?MaterialTexture
+	reflectance                f32         = 0.5
+	specular_tint              color.Color = color.color_white
+	specular_texture           ?MaterialTexture
+	specular_color_texture     ?MaterialTexture
+	specular_texture_encoding  SpecularTextureEncoding
+	normal_map_texture         ?MaterialTexture
+	normal_map_scale           f32 = 1
+	flip_normal_map_y          bool
+	occlusion_texture          ?MaterialTexture
+	occlusion_strength         f32 = 1
+	double_sided               bool
+	cull_mode                  CullMode = .back
+	unlit                      bool
+	fog_enabled                bool = true
+	alpha_mode                 AlphaMode
+	// opaque_render_method is Bevy's: forward, deferred, or `auto` (the
+	// DefaultOpaqueRendererMethod resource, forward unless set).
+	opaque_render_method           OpaqueRendererMethod = .auto
+	alpha_cutoff                   f32                  = 0.5
 	depth_bias                     f32
 	anisotropy_strength            f32
 	anisotropy_rotation            f32

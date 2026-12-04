@@ -121,6 +121,11 @@ pub struct NormalPrepass {}
 // clip position since the previous frame, in UV units, Rg16Float.
 pub struct MotionVectorPrepass {}
 
+// DeferredPrepass makes a camera render deferred materials into a G-buffer
+// and light them in a fullscreen pass (Bevy's `DeferredPrepass`). It
+// implies a depth prepass and needs MSAA off, as in Bevy.
+pub struct DeferredPrepass {}
+
 // cube_address uses deterministic major-axis ties. XY is top-left UV, Z face.
 pub fn cube_address(direction math.Vec3) !math.Vec3 {
 	if !direction.is_finite() || direction.length_squared() == 0 {

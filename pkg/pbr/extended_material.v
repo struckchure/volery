@@ -159,6 +159,9 @@ fn prepare_extended_standard[E](m &ExtendedMaterial[StandardMaterial, E], mut ct
 		image_bindings: images
 		key:            base.key ^ (ext.key * 0x100000001b3)
 		shader_defs:    defs
+		// Extension shaders write forward output only (Bevy's deferred
+		// extension path, `deferred_output`, is not ported).
+		opaque_method:  .forward
 	}
 }
 

@@ -52,6 +52,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   session checks the system clipboard), and `window/custom_cursor_image`.
 - [ ] **WAV on Linux:** `v -d volery_wav test pkg/audio/wav_test.v` and
   `v -W test internal/dr_wav`.
+- [ ] **Phase 11 so far on Linux GL (T11d–T11j):** `shader/extended_material`,
+  `2d/extended_material_2d`, `shader/shader_prepass` (Rg16Float motion vectors)
+  and `3d/deferred_rendering` (Rgba32Uint and R8Uint attachments, `usampler2D`
+  reads; the example compares deferred with forward itself) pass.
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -77,6 +81,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (skinning and morphs need storage buffers, which D3D11 has);
   `v -W test pkg/clipboard`; `internal/dr_wav` and `pkg/audio/wav_test.v`
   with `-d volery_wav`; IME preedit in `EditableText` with a Windows IME.
+- [ ] **Phase 11 so far on D3D11 (T11d–T11j):** the same four examples as the
+  Linux item; `3d/deferred_rendering` is the one that exercises integer
+  render targets and `SV_Depth` on HLSL.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
 

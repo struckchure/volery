@@ -87,9 +87,12 @@ pub:
 	bind_group     render.BindGroup
 	image_bindings []MaterialImageBinding
 	raster_state   ?MaterialRasterState
-	key            u64
-	alpha_mode     material.AlphaMode
-	shader_defs    []shader.ShaderDefVal
+	// opaque_method is how opaque and masked items render (deferred only
+	// for StandardMaterial; other materials are forward).
+	opaque_method OpaqueRendererMethod
+	key           u64
+	alpha_mode    material.AlphaMode
+	shader_defs   []shader.ShaderDefVal
 	// vertex_attributes are the material's own vertex attributes (empty:
 	// the mesh pipeline's).
 	vertex_attributes []mesh.VertexAttributeDescriptor

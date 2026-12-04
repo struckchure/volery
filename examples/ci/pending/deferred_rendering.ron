@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (9, NamedScreenshot("deferred_rendering")),
+        (24, AppExit),
+    ],
+)
