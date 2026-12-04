@@ -257,7 +257,10 @@ fn finite_gltf_factor(value f32) bool {
 fn validate_converted_material(material StandardMaterial) ! {
 	$for field in StandardMaterial.fields {
 		$if field.typ is f32 {
-			if !finite_gltf_factor(material.$(field.name)) {
+			// attenuation_distance is +infinity by default (Bevy's, and
+			// KHR_materials_volume's `attenuationDistance`): no absorption.
+			value := material.$(field.name)
+			if !finite_gltf_factor(value) && !(field.name == 'attenuation_distance' && value > 0) {
 				return error('pbr: converted ${field.name} must be finite')
 			}
 		}
