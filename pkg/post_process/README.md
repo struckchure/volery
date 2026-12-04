@@ -59,3 +59,20 @@ entry point; bokeh's first pass writes two targets
 (`render.begin_color_pass_targets`). Bindings: view block 7, parameters in
 block 0 (32 bytes), depth view 1, colour views 2-3, bilinear sampler 0,
 nearest sampler 1.
+
+# Motion blur
+
+`MotionBlurPlugin` (added by `pbr.PbrPlugin`) is Bevy 0.20's per-object
+motion blur: `MotionBlur` on a camera (shutter angle 0.5, 1 sample each way
+by default) requires `environment.MotionVectorPrepass`, as Bevy's
+`#[require]`. It runs in the `motion_blur` stage (before bloom) on the
+resolved scene colour, with the prepass motion vectors (read through
+`render.ViewPrepassTextures`, which pbr's `PrepassPlugin` provides) and the
+view's own depth (a `ViewDepthTextureQuery`, as depth of field). Volery's
+post-processing and prepass are single-sampled, so colour and motion vectors
+follow Bevy's non-MULTISAMPLED path; MSAA depth is read at sample 0 where
+Bevy shades each sample. Without `msaa_texture_bindings` (macOS GL 4.1) an
+MSAA camera logs once and renders without motion blur (Bevy's example turns
+MSAA off on WebGL2). Bindings: colour view 0, motion vectors view 1, depth
+view 2, bilinear sampler 0, nearest sampler 1, settings in block 0, globals
+in block 1.

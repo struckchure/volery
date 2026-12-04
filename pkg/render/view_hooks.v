@@ -84,6 +84,34 @@ fn (mut ctx RenderContext) prepare_view(view &ExtractedView, width int, height i
 	}
 }
 
+// ViewPrepassTextures are a view's prepass outputs this frame (Bevy's
+// core_pipeline `ViewPrepassTextures`): single-sampled depth (a copy, with
+// `DepthPrepass`), signed world normals in rgba16_float (`NormalPrepass`) and
+// rg16_float motion vectors in UV units (`MotionVectorPrepass`).
+pub struct ViewPrepassTextures {
+pub:
+	depth          ?Texture
+	normal         ?Texture
+	motion_vectors ?Texture
+}
+
+// ViewPrepassTexturesFn returns a view's prepass textures, none when the
+// view has no ready prepass.
+pub type ViewPrepassTexturesFn = fn (view ViewKey) ?ViewPrepassTextures
+
+// set_view_prepass_textures registers the prepass owner's lookup (pbr's
+// `PrepassPlugin`), so post-processing reads the prepass without depending
+// on the module that renders it.
+pub fn (mut ctx RenderContext) set_view_prepass_textures(source ViewPrepassTexturesFn) {
+	ctx.prepass_textures = source
+}
+
+// view_prepass_textures returns `view`'s prepass textures this frame.
+pub fn (ctx &RenderContext) view_prepass_textures(view ViewKey) ?ViewPrepassTextures {
+	source := ctx.prepass_textures or { return none }
+	return source(view)
+}
+
 // PostProcessStage names the camera driver's post-processing slots, run in
 // declaration order (Bevy 0.20's Core3d schedule: `EarlyPostProcess`, then
 // `motion_blur.before(bloom)`, `bloom.before(tonemapping)`,

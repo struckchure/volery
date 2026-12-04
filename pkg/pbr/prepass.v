@@ -198,6 +198,15 @@ pub fn (p PrepassPlugin) build(mut a app.App) {
 		mut st := unsafe { &PrepassState(ptr) }
 		st.destroy()
 	})
+	// Post-processing (motion blur) reads the prepass through render.
+	ctx.set_view_prepass_textures(fn (key render.ViewKey) ?render.ViewPrepassTextures {
+		data := prepass_data(key) or { return none }
+		return render.ViewPrepassTextures{
+			depth:          data.depth
+			normal:         data.normal
+			motion_vectors: data.motion_vectors
+		}
+	})
 	ctx.add_before_view_hook(fn [ptr] (view &render.ExtractedView, target &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
 		mut st := unsafe { &PrepassState(ptr) }
 		st.render_view(view, target, mut ctx)!

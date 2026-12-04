@@ -31,6 +31,9 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 		a.add_plugins(ScreenSpaceAmbientOcclusionPlugin{})
 	}
 	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
+	if !a.is_plugin_added[post_process.MotionBlurPlugin]() {
+		a.add_plugins(post_process.MotionBlurPlugin{})
+	}
 	if !a.is_plugin_added[post_process.DepthOfFieldPlugin]() {
 		a.add_plugins(post_process.DepthOfFieldPlugin{})
 	}

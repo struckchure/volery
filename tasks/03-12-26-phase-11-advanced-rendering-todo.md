@@ -314,7 +314,28 @@ The order of T11k–T11aj follows the plan's decision 2.
   0.12-0.15) passes on Metal with MSAA 4 and off, and on GL 4.1 with MSAA off
   (at most 17 of 1.23 M pixels differ from Metal, shadow edges). Recipe
   `examples/ci/pending/depth_of_field.ron` awaits review.
-- [ ] **T11ac — motion blur.** `3d/motion_blur`.
+- [x] **T11ac — motion blur.** `3d/motion_blur`.
+  Done 2026-12-04: `pkg/post_process/motion_blur.v` (`MotionBlur` requiring
+  `MotionVectorPrepass`, `MotionBlurPlugin` added by `PbrPlugin`),
+  `shaders/post_process/motion_blur/motion_blur.glsl`,
+  `shaders/pbr/render/utils.glsl` (`interleaved_gradient_noise` only).
+  `render.ViewPrepassTextures` with `set_view_prepass_textures` (pbr's
+  `PrepassPlugin` provides them) so post-processing reads the prepass; the
+  view depth comes from a `ViewDepthTextureQuery`. Colour and motion vectors
+  take Bevy's single-sampled path (Volery's post-processing and prepass are
+  single-sampled); MSAA depth is read at sample 0; without
+  `msaa_texture_bindings` an MSAA camera logs once and renders without it.
+  Tests: `motion_blur_test.v` (defaults, required prepass, extraction,
+  packing, program with and without MULTISAMPLED on every dialect).
+  `examples/3d/motion_blur.v` (Bevy's race track, moved by frame; two runs
+  render the same frame without and with blur: the chased car's pixels are
+  unchanged, the side scenery's edge strength drops to 0.62-0.64) passes on
+  Metal with MSAA 4 and off, and on GL 4.1 with MSAA off (79 of 1.23 M
+  pixels differ from Metal in the blurred frame). Simplified: wheels do not
+  spin, no logo, Chase camera only, no help text. Bevy's inside-out sky
+  sphere (scale -4000) does not show in Volery (the clear colour does): a
+  negative-scale mesh issue outside this group, left as is. Recipe
+  `examples/ci/pending/motion_blur.ron` awaits review.
 - [ ] **T11ad — auto exposure.** Compute histogram, compensation curve;
   `3d/auto_exposure`. Off without compute.
 
