@@ -127,3 +127,17 @@ fn test_variant_is_a_shader_variant() {
 	assert v.dialect == shader.Dialect.glsl430
 	assert v.vertex.source.starts_with('#version 430')
 }
+
+// A module imported by both stages repeats its sample-type annotations; an
+// identical repeat is accepted, a conflicting one is not.
+fn test_sample_type_annotations_may_repeat_identically() ! {
+	inp := parse_input('@sampler_type s nonfiltering\n@image_sample_type t unfilterable_float\n@sampler_type s nonfiltering\n@image_sample_type t unfilterable_float\n')!
+	assert inp.smp_types['s'] == 'nonfiltering'
+	assert inp.sample_types['t'] == 'unfilterable_float'
+	if _ := parse_input('@sampler_type s nonfiltering\n@sampler_type s filtering\n') {
+		assert false
+	}
+	if _ := parse_input('@image_sample_type t float\n@image_sample_type t depth\n') {
+		assert false
+	}
+}

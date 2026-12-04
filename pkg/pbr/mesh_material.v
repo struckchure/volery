@@ -447,7 +447,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = mesh_view_key(&v)
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -705,7 +705,19 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 			buffers: [layout.get_layout(pm.vertex_attributes)!]
 		}
 	}
-	variant := ctx.shader_variant(props.shader_module, defs)!
+	variant := ctx.shader_variant(props.shader_module, defs) or {
+		// GL 4.1 has 16 fragment image units; contact shadows read the
+		// depth prepass, one more. A material that already uses all 16 draws
+		// without them there (Bevy's WebGL2 rule, spec §3.2). Logged once
+		// per pipeline: specialised pipelines are cached.
+		dialect := ctx.shader_dialect() or { return err }
+		if dialect != .glsl410 || !defs.any(it.name == 'CONTACT_SHADOWS') {
+			return err
+		}
+		log.warn('material ${props.name}: no contact shadows on GL 4.1 (${err.msg()})')
+		defs = defs.filter(it.name != 'CONTACT_SHADOWS')
+		ctx.shader_variant(props.shader_module, defs)!
+	}
 	mut ubs := u8(0)
 	for ub in variant.uniform_blocks {
 		ubs |= u8(1) << ub.slot
@@ -958,13 +970,14 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 const prepass_view_slots = [3, 4, 5]
 
 // bind_prepass_textures binds the camera's prepass outputs for a material
-// that reads them, the fallback image for an output the camera did not
-// request, and a nearest sampler at slot 0; false when no such sampler
-// exists yet (the draw is skipped, as Bevy skips items whose bindings are
-// not ready).
+// that reads them, the zero fallback image for an output the camera did not
+// request or has not drawn yet (depth 0 is the far plane in reverse-Z, so
+// contact shadows find no occluder; no normal; no motion), and a nearest
+// sampler at slot 0; false when no such sampler exists yet (the draw is
+// skipped, as Bevy skips items whose bindings are not ready).
 fn bind_prepass_textures(view render.ViewKey, mut pass render.TrackedRenderPass) bool {
 	ctx := render.context()
-	fallback := ctx.fallback or { return false }
+	fallback := ctx.fallback_zero or { return false }
 	mut depth := fallback.texture(.d2).view
 	mut normal := depth
 	mut motion := depth

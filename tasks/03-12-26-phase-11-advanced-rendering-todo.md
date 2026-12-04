@@ -168,8 +168,33 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T5 — screen space
 
-- [ ] **T11k — blue noise and contact shadows.** STBN array asset (licence
+- [x] **T11k — blue noise and contact shadows.** STBN array asset (licence
   checked), `ContactShadows` raymarch in `apply_pbr_lighting`; `3d/contact_shadows`.
+  Done 2026-12-04. Blue noise: NVIDIA's STBN texture is under a non-commercial
+  licence, so it is not shipped (plan decision 6, user); contact shadows use
+  Bevy's default interleaved gradient noise (`pbr::render::utils`), view 7
+  stays free. `pbr.ContactShadows` (requires `DepthPrepass`), the lights'
+  `contact_shadows_enabled` in texel 3 of each light record, the settings in
+  block 6's `reserved.yzw`; Bevy's `DEPTH_PREPASS` / `CONTACT_SHADOWS` key bits
+  and defs; `pbr::ssr::raymarch` (Bevy's port of `raymarch.hlsl`, kept for
+  SSR) and `calculate_contact_shadow` in `apply_pbr_lighting`. Sampler 0 is
+  one declaration (`view_nearest_sampler` in `mesh_view_bindings`) shared by
+  the light table and the prepass textures; identical `@sampler_type` /
+  `@image_sample_type` repeats from a module imported by both stages are
+  accepted. Missing prepass outputs bind the zero fallback (far depth). On GL
+  4.1 a material already at 16 images drops contact shadows with a warning.
+  `examples/3d/contact_shadows.v` (simplified port: shapes for the
+  FlightHelmet, keys for the radio buttons, no environment map, SSAO, TAA,
+  bloom or motion blur) passes its self-check on Metal and GL 4.1 (38 358 of
+  1 228 800 pixels darkened near the contacts, none brightened beyond 1/20);
+  its recipe screenshot is identical on Metal and GL 4.1 (0 pixels differ,
+  max delta 1). Without TAA the jittered self-shadowing on the sphere stays
+  visible, as in Bevy without TAA. Tests: `contact_shadows_test.v` (5: every
+  dialect compiles, 12 GL 4.1 images), `compile_test.v`, `pkg/pbr` (22 files) and `pkg/shader`
+  (8) pass. Metal gate: `3d_scene`, `3d_shapes`, `lighting`, `fallback_image`,
+  `shader_material` 0 pixels differ; `shader_prepass` (Metal, GL 4.1) and
+  `extended_material` pass. Recipe `examples/ci/pending/contact_shadows.ron`
+  awaits review.
 - [ ] **T11l — SSAO.** VBAO compute passes (preprocess depth, SSAO, spatial
   denoise), quality levels, view 6; off without compute. `3d/ssao`.
 - [ ] **T11m — SSR.** Deferred-only raymarch pass; `3d/ssr`.

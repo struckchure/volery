@@ -16,7 +16,6 @@ import pbr::render::standard_material_functions;
 // using `pbr_input_from_standard_material` (StandardMaterial and its
 // extensions) gets them.
 @image_sample_type physical_light_texture unfilterable_float
-@sampler_type physical_light_sampler nonfiltering
 @image_sample_type lightmap_tex unfilterable_float
 @sampler_type lightmap_smp nonfiltering
 @image_sample_type anisotropy_tex unfilterable_float

@@ -104,8 +104,12 @@ fn parse_input(src string) !Input {
 					if tokens.len != 3 || tokens[2] !in image_sample_types {
 						return error('line ${i + 1}: @image_sample_type needs a texture and one of ${image_sample_types.join(', ')}')
 					}
-					if tokens[1] in inp.sample_types {
-						return error('line ${i + 1}: duplicate @image_sample_type (texture name must be unique)')
+					// A module imported by both stages repeats its
+					// annotations; only a conflicting repeat is an error.
+					if old := inp.sample_types[tokens[1]] {
+						if old != tokens[2] {
+							return error('line ${i + 1}: conflicting @image_sample_type for `${tokens[1]}`')
+						}
 					}
 					inp.sample_types[tokens[1]] = tokens[2]
 					add_line = false
@@ -114,8 +118,10 @@ fn parse_input(src string) !Input {
 					if tokens.len != 3 || tokens[2] !in sampler_types {
 						return error('line ${i + 1}: @sampler_type needs a sampler and one of ${sampler_types.join(', ')}')
 					}
-					if tokens[1] in inp.smp_types {
-						return error('line ${i + 1}: duplicate @sampler_type (sampler name must be unique)')
+					if old := inp.smp_types[tokens[1]] {
+						if old != tokens[2] {
+							return error('line ${i + 1}: conflicting @sampler_type for `${tokens[1]}`')
+						}
 					}
 					inp.smp_types[tokens[1]] = tokens[2]
 					add_line = false

@@ -26,6 +26,9 @@ pub:
 	spot_scale            f32
 	spot_offset           f32
 	radius                f32
+	// contact_shadows is the light's `contact_shadows_enabled` (Bevy's
+	// `*_LIGHT_FLAGS_CONTACT_SHADOWS_ENABLED_BIT`).
+	contact_shadows bool
 }
 
 // PhysicalClusters maps local indices back to indices in the full light table.
@@ -48,6 +51,8 @@ pub:
 	ambient_affects_lightmapped bool = true
 	lights                      []PhysicalLight
 	clusters                    ?PhysicalClusters
+	// contact_shadows is the view's `ContactShadows`, none without one.
+	contact_shadows ?ContactShadows
 }
 
 fn validate_physical_light(l PhysicalLight) ! {

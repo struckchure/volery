@@ -22,6 +22,7 @@ pub:
 	point            ecs.ComponentId
 	spot             ecs.ComponentId
 	projection       ecs.ComponentId
+	contact_shadows  ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
@@ -37,6 +38,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		point:            world.register_component[light.PointLight]()
 		spot:             world.register_component[light.SpotLight]()
 		projection:       world.register_component[camera.Projection]()
+		contact_shadows:  world.register_component[ContactShadows]()
 	}
 }
 
@@ -108,8 +110,9 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 				l := unsafe { &light.DirectionalLight(value) }
 				c := l.color.to_linear()
 				extracted = PhysicalLight{
-					direction: direction.neg()
-					radiance:  math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.illuminance)
+					direction:       direction.neg()
+					radiance:        math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.illuminance)
+					contact_shadows: l.contact_shadows_enabled
 				}
 			} else if kind == 1 {
 				l := unsafe { &light.PointLight(value) }
@@ -124,6 +127,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 					radiance:              math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.luminous_intensity()!)
 					inverse_range_squared: 1 / (l.range * l.range)
 					radius:                l.radius
+					contact_shadows:       l.contact_shadows_enabled
 				}
 			} else {
 				l := unsafe { &light.SpotLight(value) }
@@ -142,6 +146,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 					spot_scale:            cone.scale
 					spot_offset:           cone.offset
 					radius:                l.radius
+					contact_shadows:       l.contact_shadows_enabled
 				}
 			}
 			validate_physical_light(extracted)!
@@ -156,7 +161,12 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 	}
 	clusters := physical_clusters(projection, world_from_view.inverse(), lights,
 		light.ClusterDimensions{})!
+	mut contact_shadows := ?ContactShadows(none)
+	if value := world.get_by_id(view_entity, ids.contact_shadows) {
+		contact_shadows = unsafe { *&ContactShadows(value) }
+	}
 	return PhysicalLighting{
+		contact_shadows:             contact_shadows
 		ambient:                     ambient_rgb
 		ambient_affects_lightmapped: ambient.affects_lightmapped_meshes
 		lights:                      lights

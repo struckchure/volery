@@ -15,6 +15,7 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 | 3 | GL 4.1 | Bevy's WebGL2 rule (user, 2026-12-03): compute/storage and image-hungry effects off; raster effects on within 16 images; Bevy's no-storage skinning and morph path. |
 | 4 | testbed/3d references | Volery-reviewed Metal references only (user, 2026-12-03); no Bevy build. |
 | 5 | GL 4.1 skinning and morphs (T11i) | Deferred to the end of the phase (user, 2026-12-04): no free uniform block or vertex sampler on GL 4.1's forward shader; GL 4.1 draws them undeformed meanwhile. |
+| 6 | Blue noise (T11k) | Bevy's default path (user, 2026-12-04): NVIDIA's STBN texture is under a non-commercial licence, so it is not shipped; contact shadows use interleaved gradient noise, as Bevy does without its `bluenoise_texture` feature. View 7 stays free. |
 | — | Bindless, occlusion culling, meshlets | Out (D14, D16, Phase 14). |
 
 ## Approach

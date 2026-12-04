@@ -57,6 +57,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and `3d/deferred_rendering` (Rgba32Uint and R8Uint attachments, `usampler2D`
   reads; the example compares deferred with forward itself) pass.
 - [ ] **Wayland CI lane** (prepared in a Delta side thread, not merged).
+- [ ] **Contact shadows on GL 4.3 (Phase 11 T11k):** `3d/contact_shadows`
+  self-check (contact shadows darken the contacts, scene lit) and its pending
+  recipe against the Metal reference once reviewed; `v -W test
+  pkg/pbr/contact_shadows_test.v` (compiles the `glsl430` variant).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -86,6 +90,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   render targets and `SV_Depth` on HLSL.
 - [ ] **Audio on Windows:** focused tests and one audible run of
   `VOLERY_AUDIO_DEVICE=1` on `examples/audio/audio.v`.
+- [ ] **Contact shadows on D3D11 (Phase 11 T11k):** `3d/contact_shadows`
+  self-check and recipe; the HLSL variant compiles in
+  `pkg/pbr/contact_shadows_test.v`, but the raymarch has not run on D3D11.
 
 ## Still owed on macOS (needs a person, not another OS)
 

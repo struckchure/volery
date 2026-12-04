@@ -2,6 +2,7 @@
 // physical lighting (pbr), then the environment map and fog
 // (environment_render). Uniform block 5 is left to material extensions
 // (Bevy's extension bindings, Phase 11 T11d).
+import pbr::render::mesh_view_bindings::view_nearest_sampler;
 layout(binding = 6) uniform PhysicalLightingParams {
     vec4 ambient_count;
     vec4 grid;
@@ -13,4 +14,3 @@ layout(binding = 6) uniform PhysicalLightingParams {
     vec4 environment_fog_info; // 0 disabled / 1 linear / 2 exp / 3 exp2, start,end,density
 } physical_lighting;
 layout(binding = 0) uniform texture2D physical_light_texture;
-layout(binding = 0) uniform sampler physical_light_sampler;

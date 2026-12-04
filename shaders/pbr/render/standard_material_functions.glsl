@@ -2,7 +2,7 @@
 // material ownership or graphics resources are created by this function module.
 import pbr::render::standard_material_bindings::StandardMaterialParams;
 import pbr::render::forward_io::VertexOutput;
-import pbr::render::physical_lighting_bindings::physical_light_sampler;
+import pbr::render::mesh_view_bindings::view_nearest_sampler;
 
 vec2 material_uv_shift;
 
@@ -25,14 +25,14 @@ vec2 material_uv(int slot) {
 
 ivec2 material_extension_size(int slot) {
 @if(PBR_ANISOTROPY_TEXTURE_SUPPORTED)
-    if (slot==0) return textureSize(sampler2D(anisotropy_tex,physical_light_sampler),0);
+    if (slot==0) return textureSize(sampler2D(anisotropy_tex,view_nearest_sampler),0);
 @if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED) {
-    if (slot==1) return textureSize(sampler2D(clearcoat_tex,physical_light_sampler),0);
-    if (slot==2) return textureSize(sampler2D(clearcoat_roughness_tex,physical_light_sampler),0);
-    if (slot==3) return textureSize(sampler2D(clearcoat_normal_tex,physical_light_sampler),0);
+    if (slot==1) return textureSize(sampler2D(clearcoat_tex,view_nearest_sampler),0);
+    if (slot==2) return textureSize(sampler2D(clearcoat_roughness_tex,view_nearest_sampler),0);
+    if (slot==3) return textureSize(sampler2D(clearcoat_normal_tex,view_nearest_sampler),0);
 }
 @if(PBR_SPECULAR_TEXTURES_SUPPORTED)
-    if (slot==4) return textureSize(sampler2D(specular_color_tex,physical_light_sampler),0);
+    if (slot==4) return textureSize(sampler2D(specular_color_tex,view_nearest_sampler),0);
     return ivec2(1);
 }
 
@@ -50,14 +50,14 @@ vec4 material_extension_fetch(int slot, ivec2 coordinate) {
     ivec2 p = ivec2(material_address(coordinate.x,size.x,state.x),
         material_address(coordinate.y,size.y,state.y));
 @if(PBR_ANISOTROPY_TEXTURE_SUPPORTED)
-    if (slot==0) return texelFetch(sampler2D(anisotropy_tex,physical_light_sampler),p,0);
+    if (slot==0) return texelFetch(sampler2D(anisotropy_tex,view_nearest_sampler),p,0);
 @if(PBR_MULTI_LAYER_MATERIAL_TEXTURES_SUPPORTED) {
-    if (slot==1) return texelFetch(sampler2D(clearcoat_tex,physical_light_sampler),p,0);
-    if (slot==2) return texelFetch(sampler2D(clearcoat_roughness_tex,physical_light_sampler),p,0);
-    if (slot==3) return texelFetch(sampler2D(clearcoat_normal_tex,physical_light_sampler),p,0);
+    if (slot==1) return texelFetch(sampler2D(clearcoat_tex,view_nearest_sampler),p,0);
+    if (slot==2) return texelFetch(sampler2D(clearcoat_roughness_tex,view_nearest_sampler),p,0);
+    if (slot==3) return texelFetch(sampler2D(clearcoat_normal_tex,view_nearest_sampler),p,0);
 }
 @if(PBR_SPECULAR_TEXTURES_SUPPORTED)
-    if (slot==4) return texelFetch(sampler2D(specular_color_tex,physical_light_sampler),p,0);
+    if (slot==4) return texelFetch(sampler2D(specular_color_tex,view_nearest_sampler),p,0);
     return vec4(0.0);
 }
 

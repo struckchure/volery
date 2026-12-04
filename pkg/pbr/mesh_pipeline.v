@@ -60,6 +60,13 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 			defs << shader.def_bool('MORPH_TARGETS', true)
 		}
 	}
+	// The view's effects (Bevy's `DEPTH_PREPASS` and `CONTACT_SHADOWS`).
+	if k.has(mesh_key_depth_prepass) {
+		defs << shader.def_bool('DEPTH_PREPASS', true)
+	}
+	if k.has(mesh_key_contact_shadows) {
+		defs << shader.def_bool('CONTACT_SHADOWS', true)
+	}
 	if k.has(mesh_key_may_discard) {
 		defs << shader.def_bool('MAY_DISCARD', true)
 	}

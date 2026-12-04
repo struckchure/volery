@@ -57,6 +57,8 @@ Phase 5 material slots:
 | Combined directional/local shadow array | Fragment 4 | 1 / 1 |
 | Twelve-layer diffuse/specular environment | Fragment 6, bytes 64–127 | 2 / 2 |
 | Physical lights and CPU cluster masks | Fragment 6, bytes 0–63 | 0 / 0 |
+| Prepass depth, normals, motion vectors (`pbr::prepass::utils`; contact shadows read the depth) | — | 3, 4, 5 / 0 |
+| Contact-shadow settings (`ContactShadows`: steps, thickness, length) | Fragment 6, bytes 52–63 (`reserved.yzw`) | — |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 

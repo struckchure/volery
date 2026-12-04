@@ -12,7 +12,8 @@ pub const physical_light_uniform_slot = 6
 
 // PackedPhysicalLighting is CPU upload data, not GPU resource ownership.
 // uniform is four std140 vec4s: ambient/count, grid/enabled,
-// near/far/perspective/cell_count, reserved. Never a 256-light UBO.
+// near/far/perspective/cell_count, and ambient-affects-lightmapped with the
+// view's contact-shadow steps, thickness and length. Never a 256-light UBO.
 pub struct PackedPhysicalLighting {
 pub:
 	texture image.Image
@@ -25,7 +26,7 @@ pub fn (p &PackedPhysicalLighting) uniform_bytes() []u8 {
 }
 
 // pack_physical_lighting uses exactly one RGBA32F row for 256 four-texel light
-// records and zero or more mask rows starting at row1 on ALL backends. Four
+// records (texel 3: spot offset, contact-shadows flag, unused, radius) and zero or more mask rows starting at row1 on ALL backends. Four
 // texels/cell store sixteen numeric u16 masks. Every integer is exactly
 // representable as f32, including bit255 (word15 bit15).
 // Default/empty data produces a valid zero-filled 1024x1 texture and zero count.
@@ -38,13 +39,21 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		validate_physical_light(l)!
 		record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x, l.direction.y,
 			l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y, l.radiance.z,
-			l.spot_scale, l.spot_offset, f32(0), f32(0), l.radius]
+			l.spot_scale, l.spot_offset, if l.contact_shadows { f32(1) } else { f32(0) }, f32(0),
+			l.radius]
 		copy(mut values[i * 16..(i + 1) * 16], record)
 	}
 	mut uniform := [16]f32{}
 	uniform[0], uniform[1], uniform[2] = data.ambient.x, data.ambient.y, data.ambient.z
 	uniform[3] = f32(data.lights.len)
 	uniform[12] = if data.ambient_affects_lightmapped { f32(1) } else { f32(0) }
+	if cs := data.contact_shadows {
+		if !math.Vec2{cs.thickness, cs.length}.is_finite() || cs.thickness < 0 || cs.length < 0 {
+			return error('pbr: invalid ContactShadows settings')
+		}
+		// reserved.yzw: linear steps (0 is off), thickness, length.
+		uniform[13], uniform[14], uniform[15] = f32(cs.linear_steps), cs.thickness, cs.length
+	}
 	if clusters := data.clusters {
 		d := clusters.dimensions
 		// Validate dimensions before any multiplication or allocation.

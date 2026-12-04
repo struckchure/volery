@@ -6,3 +6,9 @@
 
 import render::view::View;
 import render::globals::Globals;
+
+// Group-0 sampler 0, nearest-clamp (spec §3.3): the light and cluster
+// table, prepass textures and other data textures read with texelFetch.
+// One declaration, so every forward input shares it.
+@sampler_type view_nearest_sampler nonfiltering
+layout(binding = 0) uniform sampler view_nearest_sampler;

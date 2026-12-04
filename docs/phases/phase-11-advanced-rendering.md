@@ -17,7 +17,7 @@ The rest of Bevy 0.20's 3D feature table that sokol can carry: `ExtendedMaterial
 | `ExtendedMaterial` | `ExtendedMaterial[B, E]` with Bevy's `MaterialExtension` hooks (vertex, fragment, prepass and deferred shaders, `alpha_mode`, `enable_prepass`, `enable_shadows`, `specialize`); shadow and prepass extraction for any registered material, not only `StandardMaterial`. `ExtendedMaterial2d[B, E]` over `Material2d` (`ColorMaterial`). |
 | Skinning and morphs | Skinned and morphed meshes in the depth/normal prepass, the shadow passes and the motion-vector prepass (previous-frame joints and weights). A no-storage path for GL 4.1: joints in a uniform array, morph deltas in a texture (Bevy's path where storage buffers are missing). |
 | Prepass and deferred | Motion-vector prepass (`MotionVectorPrepass`, previous view and transforms); `DeferredPrepass` with Bevy's G-buffer (`Rgba32Uint` packed `PbrInput`, `R8Uint` lighting pass id), the deferred lighting pass, `OpaqueRendererMethod` and `DefaultOpaqueRendererMethod`. |
-| Screen space | `ScreenSpaceAmbientOcclusion` (VBAO, compute, Bevy's quality levels and its temporal-denoise hook), `ScreenSpaceReflections` (deferred only), `ContactShadows` (inline raymarch in `apply_pbr_lighting`), the STBN blue-noise texture Bevy's `bluenoise_texture` feature loads. |
+| Screen space | `ScreenSpaceAmbientOcclusion` (VBAO, compute, Bevy's quality levels and its temporal-denoise hook), `ScreenSpaceReflections` (deferred only), `ContactShadows` (inline raymarch in `apply_pbr_lighting`), interleaved gradient noise where Bevy's optional `bluenoise_texture` feature loads NVIDIA's STBN texture (not shipped: non-commercial licence, plan decision 6). |
 | Lights | `RectLight` with the LTC lookup tables (`area_light_luts`), PCSS (`soft_shadow_size`, blocker search), light textures (`PointLightTexture`, `SpotLightTexture`, `DirectionalLightTexture`) in one array texture (D16). |
 | Materials | Specular and diffuse transmission with the blit-based transmissive phase (`ScreenSpaceTransmission` steps and quality); Bevy's examples for the material features already in the shader (anisotropy, clearcoat, specular tint, parallax). |
 | Light probes | `LightProbe` with `EnvironmentMapLight` reflection probes, parallax-corrected cubemaps (`pccm`), `IrradianceVolume`, blending of up to 8 probes per fragment through a probe array and a 3D atlas (D16), `GeneratedEnvironmentMapLight` (compute filtering), `rotate_environment_map`, mixed lighting with lightmaps. |
@@ -61,7 +61,7 @@ Every new input the forward shader reads takes one of the free views (3–13) an
 |---|---|---|---|
 | Prepass depth, normals, motion vectors (when the key asks) | 3, 4, 5 | 0 | T11h, T11k |
 | SSAO texture | 6 | 0 | T11l |
-| Blue noise (STBN array) | 7 | 0 | T11k |
+| Blue noise (STBN array): not shipped (plan decision 6, NVIDIA's licence is non-commercial); interleaved gradient noise instead, view 7 free | 7 | 0 | — |
 | LTC LUTs (2-layer array) | 8 | 2 | T11n |
 | Light textures (array) | 9 | 2 | T11p |
 | Transmission (view colour copy) | 10 | 2 | T11q |
@@ -135,7 +135,7 @@ The camera driver gains Bevy's 0.20 ordering: prepass → deferred → main opaq
 
 Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs), Phase 5 (blit, hooks, pipeline cache), Phase 6 (`Material2d` for `ExtendedMaterial2d`). **Phase 7 close-out C7** (GL image-target orientation) landed 2026-12-03 (`605afc3`, naga's y flip), so GL screenshots of features that sample a camera's own render targets (transmission, SSR, deferred, TAA history) no longer wait on it.
 
-**C dependencies:** none new. Assets Bevy ships as embedded data (LTC LUTs, STBN blue noise, SMAA area and search textures) are copied from `.ref/bevy` into `assets/` under their licences (Bevy's MIT/Apache; SMAA MIT; STBN from NVIDIA under its licence, checked in T11k), decoded once like the tonemapping LUTs (`tools/luts.vsh`).
+**C dependencies:** none new. Assets Bevy ships as embedded data (LTC LUTs, SMAA area and search textures) are copied from `.ref/bevy` into `assets/` under their licences (Bevy's MIT/Apache; SMAA MIT). STBN blue noise is not: NVIDIA's licence is non-commercial (checked in T11k, plan decision 6), so Volery takes Bevy's default interleaved gradient noise, decoded once like the tonemapping LUTs (`tools/luts.vsh`).
 
 ## 5. Tasks
 
