@@ -292,7 +292,7 @@ void main() {
     vec3 environment_specular = environment_lighting_full(N, V, base_color, metallic,
         perceptual_roughness, pbr_input.dielectric_f0, vec3(0.0), 0.0, pbr_input.clearcoat_N,
         pbr_input.material.clearcoat, pbr_input.material.clearcoat_perceptual_roughness,
-        vec3(0.0), specular_occlusion, false);
+        vec3(0.0), specular_occlusion, false, 1.0, world_position);
     indirect_light += (view.exposure * environment_specular) * (1.0 - (1.0 - ssr_specular.a) * fade);
 
     // Write the results.
