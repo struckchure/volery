@@ -16,6 +16,10 @@ struct PrepassVertexUniform {
 	// clip_from_world (skinned, with last frame's joints).
 	previous_clip_from_local [16]f32
 	previous_clip_from_world [16]f32
+	// unjittered_from_clip maps this frame's jittered clip positions to
+	// unjittered ones (identity without temporal jitter): Bevy's motion
+	// vectors use `view.unjittered_clip_from_world`.
+	unjittered_from_clip [16]f32
 }
 
 struct PrepassMaterialUniform {
@@ -58,8 +62,16 @@ fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView, previ
 		return error('prepass: finite invertible mesh transform required')
 	}
 	world := math.mat4_from_affine3a(transform)
-	clip := view.clip_from_view * view.world_from_view.inverse()
+	// Geometry is rasterised with the view's temporal jitter, as in the
+	// main pass, so their depths match.
+	jittered := view.jittered_clip_from_view()
+	clip := jittered * view.world_from_view.inverse()
 	if !clip.is_finite() { return error('prepass: finite view projection required') }
+	unjitter := if view.temporal_jitter == none {
+		math.mat4_identity
+	} else {
+		view.clip_from_view * jittered.inverse()
+	}
 	return PrepassVertexUniform{
 		clip_from_local:          (clip * world).to_cols_array()
 		world_from_local:         world.to_cols_array()
@@ -74,6 +86,7 @@ fn prepass_vertex_uniform(draw &AuxiliaryMesh, view &render.ExtractedView, previ
 		deform:                   deform_row(draw)
 		previous_clip_from_local: (previous_clip * math.mat4_from_affine3a(previous_world)).to_cols_array()
 		previous_clip_from_world: previous_clip.to_cols_array()
+		unjittered_from_clip:     unjitter.to_cols_array()
 	}
 }
 

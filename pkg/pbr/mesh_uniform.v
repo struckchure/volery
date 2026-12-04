@@ -111,20 +111,22 @@ pub fn (d &ViewUniformData) bytes() []u8 {
 }
 
 // view_uniform packs a view's uniform block (Bevy's `prepare_view_uniforms`):
-// matrices, position, exposure, viewport, neutral colour grading, and the
-// frame count modulo 2^24. Frustum planes are left zero (Phase 5 shaders
-// do not read them).
+// matrices (jittered by the view's temporal jitter, with the unjittered
+// clip_from_world beside), position, exposure, viewport, neutral colour
+// grading, the mip bias and the frame count modulo 2^24. Frustum planes are
+// left zero (Phase 5 shaders do not read them).
 pub fn view_uniform(v &render.ExtractedView, frame_count u32) ViewUniformData {
 	view_from_world := v.world_from_view.inverse()
-	clip_from_world := v.clip_from_view.mul_mat4(view_from_world)
+	clip_from_view := v.jittered_clip_from_view()
+	clip_from_world := clip_from_view.mul_mat4(view_from_world)
 	mut f := [196]f32{}
 	put_mat4(mut f, 0, clip_from_world)
-	put_mat4(mut f, 64, clip_from_world) // unjittered
+	put_mat4(mut f, 64, v.clip_from_view.mul_mat4(view_from_world)) // unjittered
 	put_mat4(mut f, 128, clip_from_world.inverse())
 	put_mat4(mut f, 192, v.world_from_view)
 	put_mat4(mut f, 256, view_from_world)
-	put_mat4(mut f, 320, v.clip_from_view)
-	put_mat4(mut f, 384, v.clip_from_view.inverse())
+	put_mat4(mut f, 320, clip_from_view)
+	put_mat4(mut f, 384, clip_from_view.inverse())
 	p := v.world_position
 	put_f32s(mut f, 448, [p.x, p.y, p.z, v.exposure])
 	vp := [f32(v.viewport[0]), v.viewport[1], v.viewport[2], v.viewport[3]]
@@ -138,7 +140,7 @@ pub fn view_uniform(v &render.ExtractedView, frame_count u32) ViewUniformData {
 		put_f32s(mut f, at, [f32(1), 1, 1])
 	}
 	put_f32s(mut f, 736, [f32(0.2), 0.7, 0, 0, 1])
-	put_f32s(mut f, 772, [f32(frame_count % (1 << 24))])
+	put_f32s(mut f, 768, [v.mip_bias, f32(frame_count % (1 << 24))])
 	return ViewUniformData{
 		floats: f
 	}

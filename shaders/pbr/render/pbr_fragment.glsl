@@ -71,7 +71,7 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
             standard_material.uv_rows[12].y,standard_material.uv_rows[13].y);
         if (abs(determinant(transform))>0.0000001) material_uv_shift = inverse(transform)*offset;
     }
-    vec4 color = standard_material.base_color*texture(sampler2D(base_tex,base_smp),material_uv(0));
+    vec4 color = standard_material.base_color*texture(sampler2D(base_tex,base_smp),material_uv(0),view.mip_bias);
 @if(VERTEX_COLORS)
     color *= mesh.color;
 
@@ -98,7 +98,7 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
 
     vec3 n = coat_n;
     if (standard_material.uv_rows[7].w>0.5) {
-        vec3 mapped = texture(sampler2D(normal_tex,normal_smp),material_uv(3)).xyz*2.0-1.0;
+        vec3 mapped = texture(sampler2D(normal_tex,normal_smp),material_uv(3),view.mip_bias).xyz*2.0-1.0;
         mapped.xy *= vec2(standard_material.normal_occlusion.x,
             standard_material.normal_occlusion.x*standard_material.normal_occlusion.y);
         mapped *= face_sign;
@@ -126,12 +126,12 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     }
     vec3 aniso_t = normalize(raw_t*aniso_direction.x+raw_b*aniso_direction.y);
     vec3 aniso_b = normalize(cross(raw_n,aniso_t));
-    vec4 mr = texture(sampler2D(metal_tex,metal_smp),material_uv(2));
+    vec4 mr = texture(sampler2D(metal_tex,metal_smp),material_uv(2),view.mip_bias);
     float pr = clamp(standard_material.surface.x*mr.g,0.089,1.0);
     float metallic = clamp(standard_material.surface.y*mr.b,0.0,1.0);
     vec3 reflectance = standard_material.surface.z*standard_material.specular.rgb;
     float specular_alpha = standard_material.uv_rows[11].w>0.5 ?
-        texture(sampler2D(specular_tex,specular_smp),material_uv(5)).a : 1.0;
+        texture(sampler2D(specular_tex,specular_smp),material_uv(5),view.mip_bias).a : 1.0;
     vec3 specular_color = standard_material.uv_rows[25].w>0.5 ?
         material_extension_sample(4,material_uv(12)).rgb : vec3(1.0);
     if (standard_material.specular.w<0.5) {
@@ -140,7 +140,7 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     }
     vec3 dielectric_f0 = 0.16*reflectance*reflectance;
     if (standard_material.specular.w>0.5) dielectric_f0 *= specular_alpha*specular_color;
-    float ao = mix(1.0,texture(sampler2D(occlusion_tex,occlusion_smp),material_uv(4)).r,
+    float ao = mix(1.0,texture(sampler2D(occlusion_tex,occlusion_smp),material_uv(4),view.mip_bias).r,
         standard_material.normal_occlusion.z);
 
     pbr_input.N = n;
@@ -190,6 +190,6 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     if ((flags&STANDARD_MATERIAL_FLAGS_LIGHTMAP_BIT)!=0u)
         pbr_input.lightmap_light = material_lightmap_sample(material_uv(7));
     pbr_input.material.emissive = vec4(standard_material.emissive.rgb*
-        texture(sampler2D(emissive_tex,emissive_smp),material_uv(1)).rgb,standard_material.emissive.a);
+        texture(sampler2D(emissive_tex,emissive_smp),material_uv(1),view.mip_bias).rgb,standard_material.emissive.a);
     return pbr_input;
 }

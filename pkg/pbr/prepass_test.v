@@ -121,8 +121,9 @@ fn test_prepass_material_and_vertex_uniform_contracts() ! {
 	}
 	u := prepass_material_uniform(&m, true)
 	assert sizeof(PrepassMaterialUniform) == 112
-	// 208 + clip_from_world and deform (T11f) + two previous clip matrices (T11h).
-	assert sizeof(PrepassVertexUniform) == 416
+	// 208 + clip_from_world and deform (T11f) + two previous clip matrices (T11h)
+	// + the unjitter matrix (T11af).
+	assert sizeof(PrepassVertexUniform) == 480
 	assert u.flags == [f32(6), 0.5, 1, 0]!
 	assert u.uv_rows[0] == [f32(2), 0, 5, 1]!
 	assert u.uv_rows[1] == [f32(0), 3, 7, 1]!
@@ -187,7 +188,34 @@ fn test_motion_vector_prepass_variant_targets_and_previous_transforms() ! {
 	assert vertex.previous_clip_from_local == clip.to_cols_array()
 	assert vertex.clip_from_local != vertex.previous_clip_from_local
 	assert vertex.previous_clip_from_world == clip.to_cols_array()
-	assert sizeof(PrepassVertexUniform) == 416
+	assert vertex.unjittered_from_clip == math.mat4_identity.to_cols_array()
+	assert sizeof(PrepassVertexUniform) == 480
+}
+
+// With temporal jitter (T11af) the geometry is rasterised jittered, while
+// the motion vectors' clip positions are unjittered.
+fn test_prepass_jitters_raster_but_not_motion_vectors() ! {
+	base := prepass_test_view()
+	view := render.ExtractedView{
+		clip_from_view:  base.clip_from_view
+		world_from_view: base.world_from_view
+		viewport:        [0, 0, 64, 48]!
+		temporal_jitter: math.Vec2{0.25, -0.375}
+	}
+	vertex := prepass_vertex_uniform(&AuxiliaryMesh{ world_from_local: math.affine3a_identity },
+		&view, math.mat4_identity, math.affine3a_identity)!
+	jittered := math.mat4_from_cols_array(vertex.clip_from_local)
+	unjittered := view.clip_from_view * view.world_from_view.inverse()
+	assert vertex.clip_from_local != unjittered.to_cols_array()
+	back := math.mat4_from_cols_array(vertex.unjittered_from_clip) * jittered
+	for i, v in back.to_cols_array() {
+		assert f32_close(v, unjittered.to_cols_array()[i])
+	}
+}
+
+fn f32_close(a f32, b f32) bool {
+	d := a - b
+	return d < 1e-4 && d > -1e-4
 }
 
 // The prepass and shadow programs compile with every deformation and output

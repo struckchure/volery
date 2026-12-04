@@ -10,6 +10,9 @@ layout(binding = 0) uniform PrepassVertex {
     vec4 deform; // x skin offset, y morph descriptor (uint bits; u32::MAX none)
     mat4 previous_clip_from_local; // motion vectors: last frame's
     mat4 previous_clip_from_world;
+    // This frame's jittered clip positions to unjittered ones (identity
+    // without temporal jitter), for Bevy's unjittered motion vectors.
+    mat4 unjittered_from_clip;
 } vertex;
 in vec3 position;
 @if(NORMAL_PREPASS)
@@ -51,9 +54,9 @@ void main() {
     }
 }
 @if(MOTION_VECTOR_PREPASS) {
-    // Bevy's prepass: this frame's and last frame's clip positions (no TAA
-    // jitter yet), divided per fragment in calculate_motion_vector.
-    motion_clip = gl_Position;
+    // Bevy's prepass: this frame's and last frame's unjittered clip
+    // positions, divided per fragment in calculate_motion_vector.
+    motion_clip = vertex.unjittered_from_clip * gl_Position;
     vec3 previous_local = position;
 @if(MORPH_TARGETS)
     previous_local = auxiliary_previous_morph_position(previous_local, uint(gl_VertexIndex), floatBitsToUint(vertex.deform.y));

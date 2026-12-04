@@ -602,7 +602,34 @@ The order of T11k–T11aj follows the plan's decision 2.
   of no AA's (FXAA 0.33, MSAA 4 0.57). Passes on Metal and GL 4.1; GL
   differs from Metal in at most 15 of 1,228,800 pixels for the perspective
   SMAA captures (31 orthographic).
-- [ ] **T11af — TAA.** Jitter, history, reprojection with motion vectors.
+- [x] **T11af — TAA.** Jitter, history, reprojection with motion vectors.
+  Done 2026-12-04: `anti_alias.TemporalAntiAliasing` (requires
+  `camera.TemporalJitter`, `camera.MipBias`, depth and motion-vector
+  prepasses), `TemporalAntiAliasPlugin` in `AntiAliasPlugin`, the
+  `early_post_process` hook, `shaders/anti_alias/taa.glsl` (Bevy's
+  `taa.wesl`). Jitter: `ExtractedView.temporal_jitter` / `mip_bias` from the
+  camera, `jittered_clip_from_view` (Bevy's `jitter_projection`) in the pbr
+  view uniform (with the unjittered `clip_from_world` and `mip_bias` now
+  filled), the tonemapping view block, the skybox and the prepass, whose
+  motion vectors stay unjittered (`unjittered_from_clip`, prepass vertex
+  block 480 bytes); StandardMaterial samples with `view.mip_bias` (Bevy's
+  `textureSampleBias`). The Halton offset is set in `create_views` (Bevy's
+  `prepare_taa_jitter`), not in the parallel extraction. Divergences
+  (README): `reset` honoured once per component change without writing the
+  main world; per-view history textures. Tests: `taa_test.v` (defaults,
+  required components, Halton, defs, reset semantics, Bevy's perspective
+  and orthographic jitter, every variant compiling on every dialect),
+  `prepass_test.v` (jittered raster, unjittered motion vectors).
+  `3d/anti_aliasing` adds TAA (key 5) and three shots: static (80 frames;
+  edge roughness 0.56 of no AA, no strong change away from edges),
+  orthographic (0.47) and a cube sliding 3 px a frame compared with the same
+  frame without AA (no ghosting: no pixel off the edges moves by more than
+  24 levels). Reprojection checked by zeroing the motion vectors once: near
+  the sliding cube the pixels more than 48 levels off no AA go from 1050
+  to 563 with them. Passes on Metal and GL 4.1 (GL within 48, 151 and 720
+  of 1.23 M pixels of Metal for the static, orthographic and sliding
+  shots). Metal gate after the view-uniform and mip-bias changes:
+  `3d_scene`, `3d_shapes`, `lighting` 0 pixels differ.
 - [ ] **T11ag — CAS**; `3d/anti_aliasing` with every mode but DLSS.
 
 ## T14 — GPU-driven within D14

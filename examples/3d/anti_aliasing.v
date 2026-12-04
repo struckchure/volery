@@ -2,10 +2,13 @@
 // anti-aliasing techniques, on an HDR camera with distance fog over a floor,
 // five textured cubes and a shadowed directional light. Keys as in Bevy:
 // 1 no AA, 2 MSAA (Q/W/E: 2, 4, 8 samples), 3 FXAA, 4 SMAA (Q/W/E/R: low,
-// medium, high, ultra), O toggles an orthographic projection.
+// medium, high, ultra), 5 TAA, O toggles an orthographic projection.
 // Without a window (the self-check) it captures the scene without
 // anti-aliasing, then with each technique, and checks each: the image
-// changes only along the edges, and the edges' steps soften.
+// changes only along the edges (TAA also filters texture and shadow
+// aliasing, softly), nothing changes strongly away from the edges, and the
+// edges' steps soften. For TAA's reprojection, one cube also slides across
+// the floor: a frame with TAA is compared with the same frame without.
 // Simplified from Bevy: a sphere, a torus and a thin post stand in for the
 // FlightHelmet glTF scene, a global ambient light for the environment map
 // (KTX2 waits for Phase 13), the menu prints to stdout instead of a text
@@ -40,6 +43,7 @@ enum AaMethod {
 	msaa
 	fxaa
 	smaa
+	taa
 }
 
 // AaState is the camera's anti-aliasing settings (Bevy's example keeps
@@ -54,7 +58,13 @@ mut:
 	// ortho_applied is the projection the camera has (Bevy's
 	// `modify_projection` replaces it only on O).
 	ortho_applied bool
-	changed       bool = true
+	// taa_applied: Bevy's `modify_aa` inserts `TemporalAntiAliasing` only
+	// when the camera has none, keeping its history.
+	taa_applied bool
+	// slide is the sliding cube's frame (-1 at rest): the self-check's
+	// moving shots set it, so two shots see the same positions.
+	slide   int  = -1
+	changed bool = true
 }
 
 // One self-check capture: a method with its settings.
@@ -64,6 +74,11 @@ struct Shot {
 	msaa   render.Msaa           = .sample4
 	smaa   anti_alias.SmaaPreset = .high
 	ortho  bool
+	// frames is how long the shot runs before its capture: TAA's history
+	// needs about 1 / MIN_HISTORY_BLEND_RATE frames to converge.
+	frames int = 8
+	// moving slides the first cube during the shot.
+	moving bool
 }
 
 const shots = [
@@ -100,6 +115,23 @@ const shots = [
 		smaa:   .ultra
 	},
 	Shot{
+		name:   'taa'
+		method: .taa
+		frames: 80
+	},
+	Shot{
+		name:   'off_moving'
+		method: .off
+		moving: true
+		frames: 40
+	},
+	Shot{
+		name:   'taa_moving'
+		method: .taa
+		moving: true
+		frames: 40
+	},
+	Shot{
 		name:   'ortho_off'
 		method: .off
 		ortho:  true
@@ -110,13 +142,16 @@ const shots = [
 		ortho:  true
 	},
 	Shot{
+		name:   'ortho_taa'
+		method: .taa
+		ortho:  true
+		frames: 80
+	},
+	Shot{
 		name:   'perspective_again'
 		method: .off
 	},
 ]!
-
-// Frames per shot: settle, then capture.
-const shot_frames = 8
 
 fn main() {
 	os.mkdir_all(capture_dir) or { panic(err) }
@@ -146,6 +181,7 @@ fn main() {
 		.add_systems(app.update, ecs.system(ModifyAa{}))
 		.add_systems(app.update, ecs.system(SelfCheck{}))
 		.add_systems(app.update, ecs.system(ApplyAa{}))
+		.add_systems(app.update, ecs.system(Slide{}))
 	if a.run().is_error() {
 		eprintln('anti_aliasing exited with an application error')
 		exit(1)
@@ -217,9 +253,12 @@ fn (mut s Setup) run() ! {
 		half_size: math.Vec3{0.125, 0.125, 0.125}
 	}))
 	for i in 0 .. 5 {
-		s.commands.spawn(mesh.Mesh3d{cube})
-			.insert(pbr.MeshMaterial3d[pbr.StandardMaterial]{cube_material})
-			.insert(transform.from_xyz(f32(i) * 0.25 - 1.0, 0.125, -f32(i) * 0.5))
+		c := s.commands.spawn(mesh.Mesh3d{cube})
+		c.insert(pbr.MeshMaterial3d[pbr.StandardMaterial]{cube_material})
+		c.insert(transform.from_xyz(f32(i) * 0.25 - 1.0, 0.125, -f32(i) * 0.5))
+		if i == 0 {
+			c.insert(Sliding{})
+		}
 	}
 	// Stand-ins for the Flight Helmet: a metal sphere, a torus and a thin post.
 	metal := materials.add(pbr.StandardMaterial{
@@ -298,6 +337,9 @@ fn (mut s ModifyAa) run() ! {
 	if k.just_pressed(.digit4) {
 		st.method = .smaa
 	}
+	if k.just_pressed(.digit5) {
+		st.method = .taa
+	}
 	match st.method {
 		.msaa {
 			if k.just_pressed(.key_q) {
@@ -348,26 +390,56 @@ fn (mut s SelfCheck) run() ! {
 	if sdl.interactive() || ci_recipe() {
 		return
 	}
-	n := int(s.frames.get().count)
-	i := n / shot_frames
+	// Find the shot of frame n: each runs its frames, then captures.
+	mut n := int(s.frames.get().count)
+	mut i := 0
+	for i < shots.len && n >= shots[i].frames {
+		n -= shots[i].frames
+		i++
+	}
 	if i >= shots.len {
 		s.exit.write(app.AppExit.success())
 		return
 	}
 	shot := shots[i]
-	match n % shot_frames {
-		0 {
-			mut st := s.state.get_mut()
-			st.method = shot.method
-			st.msaa = shot.msaa
-			st.smaa = shot.smaa
-			st.orthographic = shot.ortho
-			st.changed = true
+	mut st := s.state.get_mut()
+	if n == 0 {
+		st.method = shot.method
+		st.msaa = shot.msaa
+		st.smaa = shot.smaa
+		st.orthographic = shot.ortho
+		st.changed = true
+	}
+	st.slide = if shot.moving { n } else { -1 }
+	if n == shot.frames - 1 {
+		s.commands.spawn(render.Screenshot{ path: capture_path(shot.name) })
+	}
+}
+
+// Sliding marks the cube the moving shots slide.
+struct Sliding {}
+
+struct SlidingItem {
+	marker ecs.With[Sliding]
+mut:
+	tf &transform.Transform
+}
+
+// Slide places the sliding cube at its frame's position: 4 mm a frame
+// (about 3 pixels) along x.
+struct Slide {
+	state ecs.Res[AaState]
+mut:
+	q ecs.Query[SlidingItem]
+}
+
+fn (mut s Slide) run() ! {
+	slide := s.state.get().slide
+	x := if slide < 0 { f32(-1) } else { -1 + 0.004 * f32(slide) }
+	for mut item in s.q.iter_mut() {
+		if item.tf.translation.x != x {
+			item.tf.translation.x = x
 		}
-		shot_frames - 1 {
-			s.commands.spawn(render.Screenshot{ path: capture_path(shot.name) })
-		}
-		else {}
 	}
 }
 
@@ -389,10 +461,25 @@ fn (mut s ApplyAa) run() ! {
 	mut cam := s.commands.entity(st.camera)
 	cam.remove[anti_alias.Fxaa]()
 	cam.remove[anti_alias.Smaa]()
+	if st.method != .taa && st.taa_applied {
+		st.taa_applied = false
+		// Bevy's `TaaComponents`.
+		cam.remove[anti_alias.TemporalAntiAliasing]()
+		cam.remove[camera.TemporalJitter]()
+		cam.remove[camera.MipBias]()
+		cam.remove[environment.DepthPrepass]()
+		cam.remove[environment.MotionVectorPrepass]()
+	}
 	cam.insert(if st.method == .msaa { st.msaa } else { render.Msaa.off })
 	match st.method {
 		.fxaa { cam.insert(anti_alias.Fxaa{ enabled: true }) }
 		.smaa { cam.insert(anti_alias.Smaa{ preset: st.smaa }) }
+		.taa {
+			if !st.taa_applied {
+				st.taa_applied = true
+				cam.insert(anti_alias.TemporalAntiAliasing{})
+			}
+		}
 		else {}
 	}
 	if st.orthographic != st.ortho_applied {
@@ -424,6 +511,7 @@ fn print_menu(st &AaState) {
 	ui += item('MSAA', '2', st.method == .msaa)
 	ui += item('FXAA', '3', st.method == .fxaa)
 	ui += item('SMAA', '4', st.method == .smaa)
+	ui += item('TAA', '5', st.method == .taa)
 	if st.method == .msaa {
 		ui += '\n----------\n\nSample Count\n'
 		ui += item('2', 'Q', st.msaa == .sample2)
@@ -457,6 +545,9 @@ struct Stats {
 	// changed_off_edge is the fraction of changed pixels more than two
 	// pixels away from an edge of the reference (a luma step above 24).
 	changed_off_edge f64
+	// strong_off_edge is the fraction of pixels more than two pixels from
+	// an edge whose luma moved by more than 24: ghosts, not filtering.
+	strong_off_edge f64
 	// roughness is the mean squared luma step between neighbours over the
 	// reference's edge pixels, relative to the reference's: below 1 when
 	// the edges' staircase softens.
@@ -493,6 +584,7 @@ fn compare(off &image.Image, img &image.Image) Stats {
 	}
 	mut changed := 0
 	mut off_edge := 0
+	mut strong := 0
 	mut rough_off := 0.0
 	mut rough_img := 0.0
 	for y in 0 .. h - 1 {
@@ -503,6 +595,9 @@ fn compare(off &image.Image, img &image.Image) Stats {
 				changed++
 				if !near_edge[y * w + x] {
 					off_edge++
+					if stdmath.abs(a - b) > 24 {
+						strong++
+					}
 				}
 			}
 			if edge[y * w + x] {
@@ -518,6 +613,7 @@ fn compare(off &image.Image, img &image.Image) Stats {
 	return Stats{
 		changed:          f64(changed) / f64(w * h)
 		changed_off_edge: if changed == 0 { 0.0 } else { f64(off_edge) / f64(changed) }
+		strong_off_edge:  f64(strong) / f64(w * h)
 		roughness:        rough_img / rough_off
 	}
 }
@@ -530,19 +626,32 @@ fn check() ! {
 		return error('the perspective frame changed after the orthographic toggle')
 	}
 	ortho_off := load('ortho_off')!
+	off_moving := load('off_moving')!
 	for shot in shots[1..] {
-		if shot.name in ['ortho_off', 'perspective_again'] {
+		if shot.name in ['ortho_off', 'perspective_again', 'off_moving'] {
 			continue
 		}
-		reference := if shot.ortho { &ortho_off } else { &off }
+		reference := if shot.moving {
+			&off_moving
+		} else if shot.ortho {
+			&ortho_off
+		} else {
+			&off
+		}
 		img := load(shot.name)!
 		st := compare(reference, &img)
-		println('${shot.name}: ${st.changed * 100:.2f}% of pixels changed, ${st.changed_off_edge * 100:.2f}% of them off the edges, edge roughness ${st.roughness:.3f}')
+		println('${shot.name}: ${st.changed * 100:.2f}% of pixels changed, ${st.changed_off_edge * 100:.2f}% of them off the edges (${st.strong_off_edge * 100:.3f}% of all strongly), edge roughness ${st.roughness:.3f}')
 		if st.changed < 0.001 {
 			return error('${shot.name}: nothing changed')
 		}
-		if st.changed_off_edge > 0.1 {
+		// TAA also filters the textures' and shadows' aliasing, and
+		// resamples a moving surface's history (Catmull-Rom), softly.
+		off_edge_limit := if shot.method == .taa { 0.5 } else { 0.1 }
+		if st.changed_off_edge > off_edge_limit {
 			return error('${shot.name}: ${st.changed_off_edge * 100:.1f}% of the changes are off the edges')
+		}
+		if st.strong_off_edge > 0.001 {
+			return error('${shot.name}: ${st.strong_off_edge * 100:.2f}% of the pixels changed strongly off the edges (ghosting)')
 		}
 		if st.roughness > 0.9 {
 			return error('${shot.name}: the edges did not soften (${st.roughness:.3f})')

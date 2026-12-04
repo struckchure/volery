@@ -439,9 +439,10 @@ pub fn tonemapping_pass_defs(method Tonemapping, deband bool, grading &ColorGrad
 pub fn tonemapping_view_uniform(view &ExtractedView, grading &ColorGrading, size int) ![]u8 {
 	mut f := []f32{len: size / 4}
 	view_from_world := view.world_from_view.inverse()
-	clip_from_world := view.clip_from_view.mul_mat4(view_from_world)
-	mats := [clip_from_world, clip_from_world, clip_from_world.inverse(), view.world_from_view,
-		view_from_world, view.clip_from_view, view.clip_from_view.inverse()]
+	clip_from_view := view.jittered_clip_from_view()
+	clip_from_world := clip_from_view.mul_mat4(view_from_world)
+	mats := [clip_from_world, view.clip_from_view.mul_mat4(view_from_world), clip_from_world.inverse(),
+		view.world_from_view, view_from_world, clip_from_view, clip_from_view.inverse()]
 	for i, m in mats {
 		a := m.to_cols_array()
 		for j in 0 .. 16 {

@@ -58,6 +58,27 @@ pub mut:
 	// extraction (so queue systems can key pipelines on it); pipelines
 	// must match its formats and sample count.
 	format ViewTargetFormat
+	// temporal_jitter is the camera's `camera.TemporalJitter` offset, none
+	// without one; temporal anti-aliasing sets it each frame (Bevy's
+	// `prepare_taa_jitter`). `clip_from_view` stays unjittered, as Bevy's
+	// `ExtractedView`; `jittered_clip_from_view` applies it.
+	temporal_jitter ?math.Vec2
+	// mip_bias is the camera's `camera.MipBias` (0 without one).
+	mip_bias f32
+}
+
+// jittered_clip_from_view returns the projection with the view's temporal
+// jitter applied (Bevy's `prepare_view_uniforms`): the matrix the view's
+// geometry is rasterised with. Without jitter it is `clip_from_view`.
+pub fn (v &ExtractedView) jittered_clip_from_view() math.Mat4 {
+	offset := v.temporal_jitter or { return v.clip_from_view }
+	size := math.Vec2{f32(v.viewport[2]), f32(v.viewport[3])}
+	if size.x <= 0 || size.y <= 0 {
+		return v.clip_from_view
+	}
+	return camera.TemporalJitter{
+		offset: offset
+	}.jitter_projection(v.clip_from_view, size)
 }
 
 fn default_view_exposure() f32 {
@@ -90,9 +111,10 @@ pub mut:
 pub fn (v &ExtractedView) uniform() ViewUniform {
 	view_from_world := v.world_from_view.inverse()
 	p := v.world_position
+	clip_from_view := v.jittered_clip_from_view()
 	return ViewUniform{
-		clip_from_world: v.clip_from_view.mul_mat4(view_from_world)
-		clip_from_view:  v.clip_from_view
+		clip_from_world: clip_from_view.mul_mat4(view_from_world)
+		clip_from_view:  clip_from_view
 		view_from_world: view_from_world
 		world_from_view: v.world_from_view
 		world_position:  [p.x, p.y, p.z, 1]!
@@ -128,6 +150,8 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 	c2_id := main.register_component[camera.Camera2d]()
 	layers_id := main.register_component[camera.RenderLayers]()
 	exposure_id := main.register_component[camera.Exposure]()
+	jitter_id := main.register_component[camera.TemporalJitter]()
+	mip_bias_id := main.register_component[camera.MipBias]()
 	pw_id := main.register_component[window.PrimaryWindow]()
 	cc_id := main.register_component[camera.ClearColor]()
 	mut default_clear := camera.ClearColor{}.color
@@ -209,6 +233,14 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 		if lp := main.get_by_id(e, layers_id) {
 			layers = *unsafe { &camera.RenderLayers(lp) }
 		}
+		mut jitter := ?math.Vec2(none)
+		if jp := main.get_by_id(e, jitter_id) {
+			jitter = unsafe { &camera.TemporalJitter(jp) }.offset
+		}
+		mut mip_bias := f32(0)
+		if bp := main.get_by_id(e, mip_bias_id) {
+			mip_bias = unsafe { &camera.MipBias(bp) }.bias
+		}
 		mut msaa := 4
 		if mp := main.get_by_id(e, msaa_id) {
 			msaa = unsafe { &Msaa(mp) }.samples()
@@ -237,6 +269,8 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 			exposure:        exposure
 			viewport:        vp
 			clear:           clear
+			temporal_jitter: jitter
+			mip_bias:        mip_bias
 		}
 	}
 	views.sort(a.order < b.order)

@@ -47,3 +47,31 @@ only compute texture-coordinate offsets (linear in the coordinate); the
 fullscreen vertex stage passes the coordinate and the fragment stage computes
 the same offsets. Every backend runs SMAA, macOS GL 4.1 included (four
 images at most).
+
+# TAA
+
+`TemporalAntiAliasing{}` on a 3D camera (with `render.Msaa.off`; an MSAA
+camera logs once and skips it) runs Bevy's TAA (`taa/mod.rs`, `taa.wesl`;
+`shaders/anti_alias/taa.glsl`) in the `early_post_process` stage. It
+requires `camera.TemporalJitter`, `camera.MipBias` (-1),
+`environment.DepthPrepass` and `environment.MotionVectorPrepass`, as Bevy's
+`#[require]`. Each frame the camera's `TemporalJitter` takes the Halton
+(2, 3) offset of the frame (`taa_jitter`, set in `create_views`, Bevy's
+`prepare_taa_jitter`); `render.ExtractedView.jittered_clip_from_view` applies
+it to the view uniform, the skybox and the prepass, while
+`clip_from_view`, `unjittered_clip_from_world` and the motion vectors stay
+unjittered (the prepass maps its jittered clip positions back with
+`unjittered_from_clip`). The view's `mip_bias` biases StandardMaterial's
+texture samples. The pass reprojects the history through the motion vectors
+(the closest of five depth samples), filters it with five-tap Catmull-Rom,
+clips it to the 3x3 YCoCg variance box and blends by its confidence; HDR
+cameras blend tonemapped values (TONEMAP), the first frame resets (RESET).
+
+Divergences: Bevy's extraction sets the main world's `reset` back to false;
+Volery's extraction only reads the main world, so a `reset: true` is
+honoured once per change of the component (inserting or writing it) and the
+flag stays as written. The two history textures belong to the view (Bevy
+takes them from its texture cache, whose keys carry the label; Volery's do
+not) and are destroyed on the render thread when the camera loses TAA; a new
+or resized history starts with a reset frame. TAA is a raster effect: it runs
+on every backend, macOS GL 4.1 included.

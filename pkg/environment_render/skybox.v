@@ -9,7 +9,7 @@ struct SkyboxParams {
 }
 
 fn skybox_params(view &render.ExtractedView, env EnvironmentView) ![]u8 {
-	clip_from_world := view.clip_from_view.mul_mat4(view.world_from_view.inverse())
+	clip_from_world := view.jittered_clip_from_view().mul_mat4(view.world_from_view.inverse())
 	p := SkyboxParams{
 		inverse_clip: clip_from_world.inverse().to_cols_array()
 		rotation:     inverse_rotation(env.skybox_rotation)!
