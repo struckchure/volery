@@ -313,7 +313,11 @@ fn (mut s PreparePrepasses) run() ! {
 		st.current_world[mesh.entity.to_bits()] = mesh.world_from_local
 	}
 	for mesh in shared.auxiliary_meshes() {
-		if !mesh.prepass || mesh.material.alpha_mode.is_transparent() { continue }
+		// Bevy's prepass skips the transmissive and transparent phases.
+		if !mesh.prepass || mesh.material.alpha_mode.is_transparent()
+			|| mesh.material.uses_screen_space_specular_transmission() {
+			continue
+		}
 		gpu := meshes.get_by_key(mesh.mesh_key) or { continue }
 		for variant in 0 .. 4 {
 			normal := variant & 1 != 0

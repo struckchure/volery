@@ -9,17 +9,23 @@
 //
 // Lighting is Volery's physical path: CPU-clustered lights from the view's
 // light texture (rect lights among them, with `AREA_LIGHT_LUTS`), the shadow
-// array, the environment array and lightmaps.
+// array, the environment array and lightmaps. Transmission is Bevy's: a
+// second Lambertian lobe behind the surface for diffuse transmission
+// (`STANDARD_MATERIAL_DIFFUSE_TRANSMISSION`), and screen-space refraction of
+// the view transmission texture for specular transmission
+// (`STANDARD_MATERIAL_SPECULAR_TRANSMISSION`, `pbr::transmission`).
 // Tonemapping is the camera's post pass (scene-linear 3D views), so the
 // post-lighting step applies fog, the HDR clamp and alpha premultiplication.
 import pbr::render::pbr_types::{PbrInput, StandardMaterial};
 import render::view::View;
-import pbr::render::mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT;
+import pbr::render::mesh_types::{MESH_FLAGS_SHADOW_RECEIVER_BIT, MESH_FLAGS_TRANSMITTED_SHADOW_RECEIVER_BIT};
 import pbr::render::physical_lighting_bindings::PhysicalLightingParams;
 import pbr::render::material_brdf::material_direct_brdf;
 import pbr::render::lighting_functions::{lighting_f_ab, lighting_pow5, lighting_cluster_texel, lighting_mask_contains};
 import pbr::render::shadow_sampling::shadow_visibility;
-import pbr::render::environment::{environment_lighting_full, environment_apply_fog};
+import pbr::render::environment::{environment_lighting_full, environment_apply_fog, environment_transmitted_light};
+@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION)
+import pbr::transmission::{specular_transmissive_light, transmitted_diffuse_light};
 @if(CONTACT_SHADOWS && DEPTH_PREPASS) {
 import render::globals::Globals;
 import pbr::render::utils::interleaved_gradient_noise;
@@ -80,7 +86,23 @@ vec4 apply_pbr_lighting(PbrInput in_) {
     float coat_strength = in_.material.clearcoat;
     float coat_pr = in_.material.clearcoat_perceptual_roughness;
     vec3 coat_n = in_.clearcoat_N;
-    vec3 diffuse = color.rgb*(1.0-metallic);
+    float ior = in_.material.ior;
+    float thickness = in_.material.thickness;
+    float diffuse_transmission = in_.material.diffuse_transmission;
+    float specular_transmission = in_.material.specular_transmission;
+    vec3 specular_transmissive_color = specular_transmission*color.rgb;
+    // Bevy's `calculate_diffuse_color`: diffuse strength falls with
+    // metallicity and both transmissions.
+    float diffuse_scale = (1.0-specular_transmission)*(1.0-diffuse_transmission);
+    vec3 diffuse = color.rgb*(1.0-metallic)*diffuse_scale;
+    // Diffuse transmission grows with diffuse_transmission, falls with
+    // metallicity and specular transmission; its lobe sits `thickness`
+    // behind the surface.
+    vec3 diffuse_transmissive_color = color.rgb*(1.0-metallic)*(1.0-specular_transmission)*diffuse_transmission;
+    vec3 diffuse_transmissive_lobe_world_position = position-in_.world_normal*thickness;
+    vec3 transmitted_light = vec3(0.0);
+@if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION)
+    bool transmitted_shadows = (in_.flags&(MESH_FLAGS_SHADOW_RECEIVER_BIT|MESH_FLAGS_TRANSMITTED_SHADOW_RECEIVER_BIT))==(MESH_FLAGS_SHADOW_RECEIVER_BIT|MESH_FLAGS_TRANSMITTED_SHADOW_RECEIVER_BIT);
     vec3 dielectric_f0 = in_.dielectric_f0;
     vec3 f0 = mix(dielectric_f0,color.rgb,metallic);
     float nv = max(dot(n,v),0.0001);
@@ -114,6 +136,10 @@ vec4 apply_pbr_lighting(PbrInput in_) {
             // order of a sum does not matter). No shadows.
             @if(AREA_LIGHT_LUTS)
             radiance += rect_light(p,d,r,s,position,n,v,diffuse,f0,pr,coat_n,coat_strength,coat_pr);
+            // The transmitted lobe: inverted normal and view, F0 0,
+            // roughness 1.
+            @if(AREA_LIGHT_LUTS && STANDARD_MATERIAL_DIFFUSE_TRANSMISSION)
+            transmitted_light += rect_light(p,d,r,s,diffuse_transmissive_lobe_world_position,-n,-v,diffuse_transmissive_color,vec3(0.0),1.0,-n,0.0,0.0);
             continue;
         }
         vec3 delta = p.xyz-position, l = d.xyz;
@@ -136,12 +162,59 @@ vec4 apply_pbr_lighting(PbrInput in_) {
             visibility *= calculate_contact_shadow(position,in_.frag_coord.xy,l,contact_shadow_steps);
         radiance += material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
             in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*attenuation*visibility;
+@if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION) {
+        // The second Lambertian lobe (Bevy's transmissive lighting input):
+        // the light seen from the lobe's position through the back face.
+        vec3 t_delta = p.xyz-diffuse_transmissive_lobe_world_position, t_l = d.xyz;
+        float t_attenuation = 1.0;
+        if (p.w>0.5) {
+            float t_dist2 = max(dot(t_delta,t_delta),0.0001);
+            t_l = t_delta*inversesqrt(t_dist2);
+            float t_falloff = max(1.0-pow(t_dist2*d.w,2.0),0.0);
+            t_attenuation = t_falloff*t_falloff/t_dist2;
+            if (p.w>1.5) t_attenuation *= pow(clamp(dot(-t_l,d.xyz)*r.w+s.x,0.0,1.0),2.0);
+        }
+        @if(LIGHT_TEXTURES)
+        if (s.z>0.5) t_attenuation *= light_texture_mask(int(s.z)-1,int(p.w+0.5),diffuse_transmissive_lobe_world_position);
+        float transmitted_shadow = 1.0;
+        if (transmitted_shadows)
+            transmitted_shadow = shadow_visibility(i,int(p.w),p.xyz,d.xyz,diffuse_transmissive_lobe_world_position,-in_.world_normal,view_depth);
+        transmitted_light += transmitted_diffuse_light(-n,-v,t_l,diffuse_transmissive_color)*r.rgb*t_attenuation*transmitted_shadow;
+}
     }
+    // Transmitted ambient light (Bevy's `ambient_light` on the lobe: -N, -V,
+    // NdotV 1, F0 0, roughness 1, no occlusion).
+@if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION) {
+    vec2 tda = lighting_f_ab(1.0,1.0);
+    transmitted_light += (diffuse_transmissive_color*tda.x+tda.y)*physical_lighting.ambient_count.rgb;
+}
     radiance += environment_lighting_full(n,v,color.rgb,metallic,pr,dielectric_f0,in_.anisotropy_B,
-        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped);
+        anisotropy,coat_n,coat_strength,coat_pr,in_.diffuse_occlusion,in_.specular_occlusion,lightmapped,diffuse_scale);
+    // The environment seen through the material: the view vector bent
+    // through the thickness towards the exit point (Bevy's).
+    vec3 specular_transmitted_environment_light = vec3(0.0);
+@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION) {
+    vec3 transmitted_t = -normalize(v+refract(v,-n,1.0/ior)*thickness);
+    vec3 transmitted_environment_diffuse, transmitted_environment_specular;
+    environment_transmitted_light(n,transmitted_t,pr,transmitted_environment_diffuse,transmitted_environment_specular);
+    @if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION)
+    transmitted_light += transmitted_environment_diffuse*diffuse_transmissive_color;
+    @if(STANDARD_MATERIAL_SPECULAR_TRANSMISSION)
+    specular_transmitted_environment_light = transmitted_environment_specular*specular_transmissive_color;
+}
     vec3 emission = in_.material.emissive.rgb;
     if (coat_strength>0.0) emission *= 1.0-coat_strength*(0.04+0.96*lighting_pow5(1.0-max(dot(coat_n,v),0.0)));
     emission *= color.a;
+@if(STANDARD_MATERIAL_SPECULAR_TRANSMISSION) {
+    // Bevy passes the view-space z, negative in front of the camera, as the
+    // blur's depth.
+    transmitted_light += specular_transmissive_light(in_.world_position,in_.frag_coord.xyz,-view_depth,n,v,f0,ior,thickness,pr,specular_transmissive_color,specular_transmitted_environment_light);
+    if ((in_.material.flags&STANDARD_MATERIAL_FLAGS_ATTENUATION_ENABLED_BIT)!=0u && in_.material.attenuation_distance!=0.0) {
+        // Beer's law.
+        transmitted_light *= pow(in_.material.attenuation_color.rgb,vec3(thickness/in_.material.attenuation_distance));
+    }
+}
+    radiance += transmitted_light;
     color.rgb = radiance*view.exposure+emission*mix(1.0,view.exposure,clamp(in_.material.emissive.a,0.0,1.0));
     return color;
 }

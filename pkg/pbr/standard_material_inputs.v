@@ -103,6 +103,7 @@ fn validate_standard_inputs(m &StandardMaterial) ! {
 		math.Vec4{m.normal_map_scale, m.occlusion_strength, m.depth_bias, m.clearcoat_normal_scale},
 		math.Vec4{m.anisotropy_strength, m.anisotropy_rotation, m.clearcoat, m.clearcoat_perceptual_roughness},
 		math.Vec4{m.parallax_depth_scale, m.max_parallax_layer_count, m.lightmap_exposure, 0},
+		math.Vec4{m.diffuse_transmission, m.specular_transmission, m.thickness, m.ior},
 	] {
 		if !value.is_finite() {
 			return error('pbr: StandardMaterial inputs must be finite')
@@ -118,6 +119,13 @@ fn validate_standard_inputs(m &StandardMaterial) ! {
 	if m.reflectance < 0 || m.reflectance > 1 || m.emissive.red < 0 || m.emissive.green < 0
 		|| m.emissive.blue < 0 || m.occlusion_strength < 0 || m.occlusion_strength > 1 {
 		return error('pbr: reflectance/occlusion must be in 0..1 and emissive nonnegative')
+	}
+	if m.diffuse_transmission < 0 || m.diffuse_transmission > 1 || m.specular_transmission < 0
+		|| m.specular_transmission > 1 || m.thickness < 0 {
+		return error('pbr: transmissions must be in 0..1 and thickness nonnegative')
+	}
+	if stdmath.is_nan(m.attenuation_distance) {
+		return error('pbr: attenuation distance must not be NaN')
 	}
 	standard_uv_rows(m)!
 }

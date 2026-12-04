@@ -1,5 +1,6 @@
 module pbr
 
+import math as stdmath
 import volery.pkg.app
 import volery.pkg.anti_alias
 import volery.pkg.environment_render
@@ -52,10 +53,11 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 	})
 }
 
-// Full I4 UB3: 41 std140 vec4s/656B, first four retain the constant-slice offsets.
+// Full I4 UB3: 43 std140 vec4s/688B, first four retain the constant-slice offsets.
 // The rest are normal/occlusion/face controls, specular tint/encoding, thirteen
-// two-row UV transforms, extensions/parallax/lightmap/flags and five CURRENT
-// extended-image sampler descriptors. No view/light/shadow/environment data is
+// two-row UV transforms, extensions/parallax/lightmap/flags, five CURRENT
+// extended-image sampler descriptors and transmission (specular, diffuse,
+// thickness, IOR; attenuation colour and distance, 0 when infinite). No view/light/shadow/environment data is
 // duplicated here. Per-view/per-mesh patches never mutate the prepared asset.
 struct StandardMaterialUniform {
 mut:
@@ -71,11 +73,20 @@ mut:
 	lightmap_info    [4]f32
 	extension_flags  [4]f32
 	extra_samplers   [5][4]f32
+	transmission     [4]f32
+	attenuation      [4]f32
 }
 
 fn standard_material_uniform(m &StandardMaterial) !StandardMaterialUniform {
 	c := m.base_color.to_linear()
 	tint := m.specular_tint.to_linear()
+	attenuation := m.attenuation_color.to_linear()
+	// Bevy's ATTENUATION_ENABLED flag is a finite distance; 0 here.
+	distance := if stdmath.is_inf(m.attenuation_distance, 0) {
+		f32(0)
+	} else {
+		m.attenuation_distance
+	}
 	return StandardMaterialUniform{
 		base_color:       [c.red, c.green, c.blue, c.alpha]!
 		alpha:            [m.alpha_cutoff, f32(m.alpha_mode), if m.unlit { f32(1) } else { f32(0) },
@@ -93,6 +104,8 @@ fn standard_material_uniform(m &StandardMaterial) !StandardMaterialUniform {
 		lightmap_info:    [m.lightmap_exposure, f32(0), f32(0), f32(0)]!
 		extension_flags:  [m.clearcoat_normal_scale, if m.fog_enabled { f32(1) } else { f32(0) },
 			f32(0), f32(0)]!
+		transmission:     [m.specular_transmission, m.diffuse_transmission, m.thickness, m.ior]!
+		attenuation:      [attenuation.red, attenuation.green, attenuation.blue, distance]!
 	}
 }
 
@@ -115,16 +128,16 @@ fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !P
 	u := standard_material_uniform(m)!
 	bytes := unsafe { (&u8(&u)).vbytes(int(sizeof(StandardMaterialUniform))).clone() }
 	return PreparedMaterial{
-		uniforms:                   [
+		uniforms:                        [
 			material.UniformBlock{
 				binding: shader.ub_material_first
 				bytes:   bytes
 			},
 		]
-		bind_group:                 render.BindGroup.new([], [])
-		image_bindings:             bindings
-		required_vertex_attributes: standard_required_attributes(m)
-		raster_state:               MaterialRasterState{
+		bind_group:                      render.BindGroup.new([], [])
+		image_bindings:                  bindings
+		required_vertex_attributes:      standard_required_attributes(m)
+		raster_state:                    MaterialRasterState{
 			cull_mode:  match m.cull_mode {
 				.back { ?render.Face(.back) }
 				.front { ?render.Face(.front) }
@@ -134,9 +147,11 @@ fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !P
 		}
 		// Feature values are dynamic uniforms in one superset shader; only the
 		// extension images are declared per material (GL 4.1's image budget).
-		shader_defs:                standard_material_defs(m)
-		alpha_mode:                 standard_alpha_mode(m.alpha_mode)
-		opaque_method:              m.opaque_render_method
+		shader_defs:                     standard_material_defs(m)
+		alpha_mode:                      standard_alpha_mode(m.alpha_mode)
+		opaque_method:                   m.opaque_render_method
+		// Bevy's `reads_view_transmission_texture`: the transmissive phase.
+		reads_view_transmission_texture: m.uses_screen_space_specular_transmission()
 	}
 }
 
@@ -160,6 +175,18 @@ fn standard_material_defs(m &StandardMaterial) []shader.ShaderDefVal {
 	}
 	if _ := m.specular_color_texture {
 		defs << shader.def_bool('PBR_SPECULAR_TEXTURES_SUPPORTED', true)
+	}
+	// Bevy's transmission defs (`StandardMaterial::specialize`).
+	diffuse := m.diffuse_transmission > 0
+	specular := m.uses_screen_space_specular_transmission()
+	if diffuse {
+		defs << shader.def_bool('STANDARD_MATERIAL_DIFFUSE_TRANSMISSION', true)
+	}
+	if specular {
+		defs << shader.def_bool('STANDARD_MATERIAL_SPECULAR_TRANSMISSION', true)
+	}
+	if diffuse || specular {
+		defs << shader.def_bool('STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION', true)
 	}
 	return defs
 }

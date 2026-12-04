@@ -36,7 +36,7 @@ fn test_standard_material_uses_registered_canonical_preparation() ! {
 	assert prepared.phase() == .alpha_mask
 	assert prepared.uniforms.len == 1
 	assert prepared.uniforms[0].binding == shader.ub_material_first
-	assert prepared.uniforms[0].bytes.len == 656
+	assert prepared.uniforms[0].bytes.len == 688
 	assert standard_uniform_f32_at(prepared.uniforms[0].bytes, 0) == 0.25
 	assert standard_uniform_f32_at(prepared.uniforms[0].bytes, 12) == 0.4
 	assert standard_uniform_f32_at(prepared.uniforms[0].bytes, 16) == 0.3
@@ -97,7 +97,7 @@ fn test_standard_physical_uniform_and_emissive_exposure_weight() ! {
 	}
 	pm := prepare_standard_material(&m, mut ctx)!
 	bytes := pm.uniforms[0].bytes
-	assert bytes.len == 656
+	assert bytes.len == 688
 	assert standard_uniform_f32_at(bytes, 24) == 0
 	assert standard_uniform_f32_at(bytes, 32) == 0.3
 	assert standard_uniform_f32_at(bytes, 36) == 0.75
@@ -158,7 +158,7 @@ fn test_standard_generated_stage_view_mirror_and_lighting_abi() {
 		assert vertex_view.len == 1 && fragment_view.len == 1
 		assert vertex_view[0].stage == .vertex && fragment_view[0].stage == .fragment
 		assert vertex_view[0].size == 784 && fragment_view[0].size == vertex_view[0].size
-		assert variant.uniform_blocks.any(it.slot == shader.ub_material_first && it.size == 656)
+		assert variant.uniform_blocks.any(it.slot == shader.ub_material_first && it.size == 688)
 		assert variant.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 128)
 		assert !variant.uniform_blocks.any(it.slot == 5)
 		assert variant.views.any(it.slot == physical_light_view_slot && it.sample_type == .unfilterable_float)

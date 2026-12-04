@@ -258,9 +258,8 @@ pub fn render_target_window(e ecs.Entity) RenderTarget {
 // and a perspective `Projection`.
 pub struct Camera3d {
 pub mut:
-	depth_load_op_clear                      ?f32 = f32(0)
-	depth_texture_usage                      u32
-	screen_space_specular_transmission_steps int = 1
+	depth_load_op_clear ?f32 = f32(0)
+	depth_texture_usage u32
 }
 
 // required returns the components a 3D camera requires.

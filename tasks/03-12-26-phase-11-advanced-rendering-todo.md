@@ -317,9 +317,40 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T7 — materials
 
-- [ ] **T11q — transmission.** Transmissive phase, view colour copy by blit
+- [x] **T11q — transmission.** Transmissive phase, view colour copy by blit
   (view 10), specular and diffuse transmission, thickness, IOR, steps and quality;
   `3d/transmission`.
+  Done 2026-12-04: `StandardMaterial` `specular_transmission`,
+  `diffuse_transmission`, `thickness`, `ior`, `attenuation_distance`,
+  `attenuation_color` (key bits 29-30, Bevy's `STANDARD_MATERIAL_*_TRANSMISSION`
+  defs, material block 43 vec4s); Bevy's transmission maps (cargo feature
+  `pbr_transmission_textures`, off by default) not ported: no image unit.
+  `pbr.ScreenSpaceTransmission` (`steps`, `quality`; replaces the unused
+  `Camera3d.screen_space_specular_transmission_steps`), the `Transmissive3d`
+  sorted phase (fallback to the alpha mode without the component; skipped by
+  the prepass), `split_range`, view transmission texture from the texture
+  cache before the main pass; `render.copy_view_main_texture` ends the main
+  pass, blits its colour (resolved with MSAA) and resumes it (colour and depth
+  stored when a `ViewMainPassSplitQuery` asks). `pbr::transmission` (Bevy's
+  `transmission.wesl`; view 10, sampler 2; `VIEW_TRANSMISSION_TEXTURE` and the
+  quality on transmissive items only) and Bevy's diffuse-transmission lobe,
+  transmitted ambient and environment, Beer attenuation in
+  `apply_pbr_lighting`; `light.TransmittedShadowReceiver` (mesh flag bit 30).
+  GL 4.1 drops `VIEW_TRANSMISSION_TEXTURE` last when over 16 images. Tests:
+  `transmission_test.v` (Bevy's `split_range`, quality keys and taps, key bits,
+  defs, uniform rows, phase, validation; variants with and without the view
+  texture, with diffuse and depth prepass, on every dialect, GL 4.1 within 16
+  images), `standard_material_test.v`, `standard_material_render_test.v`,
+  `extended_material_test.v`, `lighting_test.v`, `prepass_test.v`,
+  `render/phase_test.v`, `render/view_hooks_test.v`. `examples/3d/transmission.v`
+  (simplified: no controls, TAA or flicker, generated environment) passes on
+  Metal and GL 4.1 (MSAA 4): glass luminance deviation 39.8 with
+  transmission against 1.9 without, 0 of 1 593 834 pixels outside the glass
+  change (pass split and resumed losslessly), the R/G/B spheres tinted,
+  diffuse transmission changes the candle by 7.9 and the paper by 14.1;
+  Metal against GL 4.1 1 pixel differs per capture (max delta 11); build
+  0.57 GB. `3d_scene`, `lighting` 0 pixels differ (K4), `testbed/3d` furnaces
+  pass. `examples/ci/pending/transmission.ron` awaits review.
 - [ ] **T11r — material examples.** `3d/anisotropy`, `3d/clearcoat`,
   `3d/specular_tint`, `3d/parallax_mapping` on the existing shader paths; fix what
   they show.

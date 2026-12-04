@@ -28,7 +28,9 @@ float environment_pow5(float x) {
 
 // Full archived environment path. Caller supplies textured dielectric F0 and
 // the anisotropy bitangent / coat normal in world space, after normal mapping.
-vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, vec3 diffuse_occlusion, float specular_occlusion, bool lightmapped) {
+// `diffuse_scale` is Bevy's `calculate_diffuse_color` factor for
+// transmission, (1 - specular_transmission) * (1 - diffuse_transmission).
+vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec3 dielectric_f0, vec3 aniso_b, float anisotropy, vec3 coat_n, float coat_strength, float coat_pr, vec3 diffuse_occlusion, float specular_occlusion, bool lightmapped, float diffuse_scale) {
     if (physical_lighting.environment_map_info.z < 0.5) return vec3(0.0);
     m = clamp(m,0.0,1.0);
     pr = clamp(pr,0.089,1.0);
@@ -46,7 +48,7 @@ vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec
     vec3 radiance = environment_sample(reflection,6.0,pr*physical_lighting.environment_map_info.y);
     // Diffuse authored irradiance already includes / PI.
     vec3 irradiance = environment_sample(env_n,0.0,0.0);
-    vec3 diffuse = base*(1.0-m);
+    vec3 diffuse = base*(1.0-m)*diffuse_scale;
     // Preserve archived pbr.glsl's split-sum multiscattering energy partition.
     // Do not reuse the ambient approximation or direct-light compensation here:
     // a white furnace needs ss + ms + (1 - ss - ms) = 1.
@@ -76,7 +78,23 @@ vec3 environment_lighting_full(vec3 n, vec3 v, vec3 base, float m, float pr, vec
 // Scalar compatibility path shares the same energy rule; no duplicate formulas.
 vec3 environment_lighting(vec3 n, vec3 v, vec3 base, float metallic, float perceptual_roughness, float reflectance) {
     return environment_lighting_full(n,v,base,metallic,perceptual_roughness,
-        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,vec3(1.0),1.0,false);
+        vec3(0.16*reflectance*reflectance),vec3(0.0),0.0,n,0.0,1.0,vec3(1.0),1.0,false,1.0);
+}
+
+// environment_transmitted_light is Bevy's `environment_map_light` with the
+// transmitted-environment input of `apply_pbr_lighting`: normal -N,
+// reflection T (the refracted exit direction), NdotV 1, F0 1, metallic 0,
+// diffuse colour 1 and F_ab (0.1, 0.1). Its split-sum terms then reduce to
+// constants: Ess = 0.2, FssEss = 0.2, Fms * Ems = 0.8 and kD = 0, so the
+// diffuse part is 0.8 * irradiance(-N) and the specular part
+// 0.2 * radiance(T); the caller weights them by its transmissive colours.
+void environment_transmitted_light(vec3 n, vec3 t, float pr, out vec3 diffuse, out vec3 specular) {
+    diffuse = vec3(0.0);
+    specular = vec3(0.0);
+    if (physical_lighting.environment_map_info.z < 0.5) return;
+    float intensity = physical_lighting.environment_map_info.x;
+    diffuse = 0.8*environment_sample(-n,0.0,0.0)*intensity;
+    specular = 0.2*environment_sample(t,6.0,pr*physical_lighting.environment_map_info.y)*intensity;
 }
 
 float environment_fog_visibility(float distance) {

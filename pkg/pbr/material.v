@@ -92,7 +92,11 @@ pub:
 	opaque_method OpaqueRendererMethod
 	key           u64
 	alpha_mode    material.AlphaMode
-	shader_defs   []shader.ShaderDefVal
+	// reads_view_transmission_texture puts the material's meshes in the
+	// transmissive phase (Bevy's `Material::reads_view_transmission_texture`):
+	// they sample what was drawn before them.
+	reads_view_transmission_texture bool
+	shader_defs                     []shader.ShaderDefVal
 	// vertex_attributes are the material's own vertex attributes (empty:
 	// the mesh pipeline's).
 	vertex_attributes []mesh.VertexAttributeDescriptor
@@ -103,6 +107,9 @@ pub:
 
 // phase returns the render phase the material's meshes go to.
 pub fn (p &PreparedMaterial) phase() material.RenderPhaseType {
+	if p.reads_view_transmission_texture {
+		return .transmissive
+	}
 	return p.alpha_mode.phase()
 }
 

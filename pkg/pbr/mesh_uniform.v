@@ -9,6 +9,9 @@ import volery.pkg.render
 
 // mesh_flags_shadow_receiver_bit is Bevy's `MeshFlags::SHADOW_RECEIVER`.
 pub const mesh_flags_shadow_receiver_bit = u32(1) << 29
+// mesh_flags_transmitted_shadow_receiver_bit is Bevy's
+// `MeshFlags::TRANSMITTED_SHADOW_RECEIVER` (`light.TransmittedShadowReceiver`).
+pub const mesh_flags_transmitted_shadow_receiver_bit = u32(1) << 30
 // mesh_flags_sign_determinant_model_3x3_bit is set when the model matrix's
 // 3x3 part has a positive determinant.
 pub const mesh_flags_sign_determinant_model_3x3_bit = u32(1) << 31

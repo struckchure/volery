@@ -17,6 +17,7 @@ const uint STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT = 1u << 4u;
 const uint STANDARD_MATERIAL_FLAGS_UNLIT_BIT = 1u << 5u;
 const uint STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT = 1u << 8u;
 const uint STANDARD_MATERIAL_FLAGS_DEPTH_MAP_BIT = 1u << 9u;
+const uint STANDARD_MATERIAL_FLAGS_ATTENUATION_ENABLED_BIT = 1u << 13u;
 // Volery: alpha-to-coverage with more than one sample (alpha from fwidth).
 const uint STANDARD_MATERIAL_FLAGS_A2C_MULTISAMPLE_BIT = 1u << 21u;
 // Volery: the mesh has a baked lightmap.
@@ -35,11 +36,17 @@ struct StandardMaterial {
     // rgb: emitted radiance after the emissive map; a: how much the camera's
     // exposure applies to it (Bevy's `emissive_exposure_weight`).
     vec4 emissive;
+    vec4 attenuation_color;
     float perceptual_roughness;
     float metallic;
     float clearcoat;
     float clearcoat_perceptual_roughness;
     float anisotropy_strength;
+    float diffuse_transmission;
+    float specular_transmission;
+    float thickness;
+    float ior;
+    float attenuation_distance;
     uint flags;
     float alpha_cutoff;
 };
@@ -53,6 +60,12 @@ StandardMaterial standard_material_new() {
     material.clearcoat = 0.0;
     material.clearcoat_perceptual_roughness = 0.0;
     material.anisotropy_strength = 0.0;
+    material.diffuse_transmission = 0.0;
+    material.specular_transmission = 0.0;
+    material.thickness = 0.0;
+    material.ior = 1.5;
+    material.attenuation_distance = 1.0;
+    material.attenuation_color = vec4(1.0);
     material.flags = STANDARD_MATERIAL_FLAGS_ALPHA_MODE_OPAQUE;
     material.alpha_cutoff = 0.5;
     return material;

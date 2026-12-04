@@ -57,7 +57,7 @@ fn test_extended_material_prepares_base_then_extension() ! {
 	prepared := props.prepare(voidptr(&source), mut ctx)!
 	assert prepared.uniforms.len == 2
 	assert prepared.uniforms[0].binding == shader.ub_material_first
-	assert prepared.uniforms[0].bytes.len == 656
+	assert prepared.uniforms[0].bytes.len == 688
 	ext := prepared.uniforms[1]
 	assert ext.binding == extension_uniform_slot
 	// std140: u32 at 0, vec4 at 16.

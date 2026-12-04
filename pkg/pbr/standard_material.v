@@ -100,13 +100,45 @@ pub mut:
 	clearcoat_roughness_texture    ?MaterialTexture
 	clearcoat_normal_texture       ?MaterialTexture
 	clearcoat_normal_scale         f32 = 1
-	depth_map                      ?MaterialTexture
-	parallax_mapping_method        ParallaxMappingMethod
-	parallax_depth_scale           f32          = 0.1
-	max_parallax_layer_count       f32          = 16
-	relief_mapping_search_steps    u32          = 5
-	lightmap_exposure              f32          = 1
-	uv_transform                   math.Affine2 = math.affine2_identity
+	// diffuse_transmission is the light transmitted diffusely through the
+	// material, "translucency" (Bevy's): 0 none, 1 all of the diffuse
+	// light; the base colour modulates it. With
+	// `light.TransmittedShadowReceiver` the back lobe receives shadows.
+	diffuse_transmission f32
+	// specular_transmission is the light transmitted specularly, refracted
+	// (Bevy's): 0 none, 1 all. It needs `ScreenSpaceTransmission` on the
+	// camera to show what is behind; such materials render in the
+	// transmissive phase. Bevy's transmission texture maps need its
+	// `pbr_transmission_textures` feature (off by default) and are not
+	// ported: no image unit is left for them (spec §3.3).
+	specular_transmission f32
+	// thickness of the volume beneath the surface, in local units scaled
+	// by the mesh's transform: 0 is a thin shell.
+	thickness f32
+	// ior is the index of refraction (1.5 glass, 1.33 water, 1 air).
+	ior f32 = 1.5
+	// attenuation_distance is how far light travels in the medium before
+	// becoming `attenuation_color` (Beer's law); infinite turns it off.
+	attenuation_distance        f32         = transmission_no_attenuation
+	attenuation_color           color.Color = color.color_white
+	depth_map                   ?MaterialTexture
+	parallax_mapping_method     ParallaxMappingMethod
+	parallax_depth_scale        f32          = 0.1
+	max_parallax_layer_count    f32          = 16
+	relief_mapping_search_steps u32          = 5
+	lightmap_exposure           f32          = 1
+	uv_transform                math.Affine2 = math.affine2_identity
+}
+
+// transmission_no_attenuation is Bevy's default `attenuation_distance`
+// (infinite: no absorption in the medium).
+pub const transmission_no_attenuation = f32(stdmath.inf(1))
+
+// uses_screen_space_specular_transmission reports whether the material
+// refracts what is behind it (Bevy's): such materials read the view
+// transmission texture and draw in the transmissive phase.
+pub fn (m &StandardMaterial) uses_screen_space_specular_transmission() bool {
+	return m.specular_transmission > 0
 }
 
 // StandardMaterial.from_color follows Bevy's conversion: translucent colors blend.
@@ -122,7 +154,9 @@ pub fn StandardMaterial.from_color(c color.Color) StandardMaterial {
 // texture presence 8..12 and UV1 13..17 (base, emissive, metallic-roughness,
 // normal, occlusion); anisotropy/clearcoat/specular-texture/depth-texture 18..21;
 // depth UV1 22, specular UV1 23, normal-Y flip 24, log2(samples) 25..27,
-// relief 28. High 32 bits store exact finite depth-bias f32 bits.
+// relief 28, diffuse transmission 29, specular transmission 30 (Bevy's
+// `DIFFUSE_TRANSMISSION`, `SPECULAR_TRANSMISSION`). High 32 bits store exact
+// finite depth-bias f32 bits.
 // Uniform values and texture identity do not specialize, except that nonzero
 // anisotropy/clearcoat enable their extension paths; absent UVs do not.
 // Double-sided lighting and culling are deliberately independent, as in Bevy.
@@ -165,6 +199,8 @@ pub fn (m StandardMaterial) pipeline_key(msaa_samples u32) !u64 {
 		key |= u64(m.flip_normal_map_y) << 24
 	}
 	key |= sample_bits << 25
+	key |= u64(m.diffuse_transmission > 0) << 29
+	key |= u64(m.uses_screen_space_specular_transmission()) << 30
 	// Canonicalize negative zero so equivalent biases share a key.
 	bias := if m.depth_bias == 0 { f32(0) } else { m.depth_bias }
 	return key | (u64(libm.f32_to_bits(bias)) << 32)

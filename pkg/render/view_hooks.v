@@ -1,5 +1,7 @@
 module render
 
+import volery.internal.sokol_gfx as sg
+
 // ViewTargetInfo describes the canonical target surrounding a view's pass.
 // The dimensions are the full target extent; the view carries its viewport.
 pub struct ViewTargetInfo {
@@ -36,6 +38,88 @@ fn (ctx &RenderContext) view_depth_texture_binding(view &ExtractedView) bool {
 		}
 	}
 	return false
+}
+
+// ViewMainPassSplitQuery reports whether a view's draw hooks copy its main
+// texture during its main pass (`copy_view_main_texture`), as Bevy's
+// transmissive steps copy the main texture between their render passes.
+// Such a view's main pass stores its colour and depth so that it can be
+// resumed.
+pub type ViewMainPassSplitQuery = fn (view &ExtractedView) bool
+
+// add_view_main_pass_split_query registers a query (see
+// `ViewMainPassSplitQuery`).
+pub fn (mut ctx RenderContext) add_view_main_pass_split_query(query ViewMainPassSplitQuery) {
+	ctx.split_queries << query
+}
+
+fn (ctx &RenderContext) view_main_pass_splits(view &ExtractedView) bool {
+	for query in ctx.split_queries {
+		if query(view) {
+			return true
+		}
+	}
+	return false
+}
+
+// OpenViewPass is the view main pass the draw hooks run in: its
+// attachments, the texture that holds its resolved colour after the pass,
+// and the view's viewport.
+pub struct OpenViewPass {
+	pass     sg.Pass
+	source   Texture
+	viewport [4]int
+	splits   bool
+}
+
+// copy_view_main_texture copies the open view main pass's colour so far into
+// `dst` (single-sampled, the view's colour format and the target's size)
+// and resumes the pass (Bevy's `copy_texture_to_texture` of the main texture
+// between transmissive steps; sokol copies by drawing, and not inside a
+// pass). Call it from a draw hook of a view that a
+// `ViewMainPassSplitQuery` asked for; the hook's pass state (pipeline,
+// bindings, uniforms) must be applied again afterwards.
+pub fn (mut ctx RenderContext) copy_view_main_texture(dst Texture) ! {
+	open := ctx.open_view_pass or { return error('render: copy_view_main_texture outside a view main pass') }
+	if !open.splits {
+		return error('render: the view main pass cannot be split; register a ViewMainPassSplitQuery')
+	}
+	d := dst.descriptor
+	if d.sample_count != 1 || d.format != open.source.descriptor.format
+		|| d.width != open.source.descriptor.width || d.height != open.source.descriptor.height
+		|| !d.usage.render_attachment {
+		return error('render: copy_view_main_texture needs a single-sampled ${open.source.descriptor.format} ${open.source.descriptor.width}x${open.source.descriptor.height} render attachment')
+	}
+	sg.end_pass()
+	pipeline := ctx.blit.get(mut ctx, d.format.pixel_format(), .none, none, false, 1, false,
+		false)!
+	sampler := ctx.default_sampler()!
+	mut copy := sg.Pass{}
+	copy.attachments.colors[0] = dst.attachment_view
+	copy.action.colors[0].load_action = .dontcare
+	sg.begin_pass(&copy)
+	sg.apply_pipeline(pipeline)
+	sg.apply_viewport(0, 0, d.width, d.height, offscreen_top_left())
+	sg.apply_scissor_rect(0, 0, d.width, d.height, offscreen_top_left())
+	mut bindings := sg.Bindings{}
+	bindings.views[0] = open.source.view
+	bindings.samplers[0] = sampler.handle
+	sg.apply_bindings(&bindings)
+	sg.draw(0, 3, 1)
+	sg.end_pass()
+	mut resumed := open.pass
+	resumed.action.colors[0] = C.sg_color_attachment_action{
+		load_action:  .load
+		store_action: .store
+	}
+	resumed.action.depth = C.sg_depth_attachment_action{
+		load_action:  .load
+		store_action: .store
+	}
+	sg.begin_pass(&resumed)
+	vp := open.viewport
+	sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
+	sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
 }
 
 // BeforeViewHook prepares a view outside its active color pass. It may render

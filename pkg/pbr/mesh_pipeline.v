@@ -83,6 +83,12 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 	if k.has(mesh_key_light_textures) {
 		defs << shader.def_bool('LIGHT_TEXTURES', true)
 	}
+	// Screen-space transmission (Bevy's `VIEW_TRANSMISSION_TEXTURE` and
+	// `SCREEN_SPACE_SPECULAR_TRANSMISSION_BLUR_TAPS`).
+	if k.has(mesh_key_view_transmission_texture) {
+		defs << shader.def_bool('VIEW_TRANSMISSION_TEXTURE', true)
+		defs << shader.def_int('SCREEN_SPACE_SPECULAR_TRANSMISSION_BLUR_TAPS', i32(k.specular_transmission_quality().blur_taps()))
+	}
 	// In-shader tonemapping: LDR views tonemap in their mesh shaders.
 	if m := k.tonemapping() {
 		defs << render.tonemap_in_shader_defs(false, m, k.has(mesh_key_deband_dither))

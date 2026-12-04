@@ -78,6 +78,11 @@ pub struct NotShadowCaster {}
 
 pub struct NotShadowReceiver {}
 
+// TransmittedShadowReceiver makes a mesh with diffuse transmission receive
+// shadows on its transmitted (back-side) lobe too (Bevy's
+// `TransmittedShadowReceiver`). Costs an extra shadow lookup per light.
+pub struct TransmittedShadowReceiver {}
+
 // lumens_to_candela converts isotropic (or Bevy spot-equivalent) flux to cd.
 pub fn lumens_to_candela(lumens f32) !f32 {
 	if !finite(lumens) || lumens < 0 {

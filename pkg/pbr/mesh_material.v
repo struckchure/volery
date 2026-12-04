@@ -47,7 +47,9 @@ pub:
 	material_type    u16
 	material_key     string
 	receives_shadows bool = true
-	lightmap         ?Lightmap
+	// transmitted_shadow_receiver is `light.TransmittedShadowReceiver`.
+	transmitted_shadow_receiver bool
+	lightmap                    ?Lightmap
 	// skin_index and morph_index locate the instance's joint matrices and
 	// morph weights this frame (`no_index` without).
 	skin_index  u32 = no_index
@@ -79,8 +81,10 @@ mut:
 	format       render.ViewTargetFormat
 	rangefinder  render.ViewRangefinder3d
 	// phase of each queued entity: 0 opaque, 1 mask, 2 transparent,
-	// 3 opaque deferred, 4 mask deferred.
+	// 3 opaque deferred, 4 mask deferred, 5 transmissive.
 	queued map[u64]u8
+	// transmission is the camera's `ScreenSpaceTransmission`.
+	transmission ?ScreenSpaceTransmission
 	// deferred is set for a camera with DeferredPrepass (and MSAA off).
 	deferred bool
 	// ready is set once the view was queued this frame.
@@ -137,6 +141,12 @@ pub mut:
 	// samples_light_textures marks pipelines whose shader samples the
 	// light-texture array (`LIGHT_TEXTURES`, view 9), by pipeline id.
 	samples_light_textures map[u32]bool
+	// samples_transmission marks pipelines whose shader samples the view
+	// transmission texture (`VIEW_TRANSMISSION_TEXTURE`, view 10).
+	samples_transmission map[u32]bool
+	// transmission_textures are this frame's view transmission textures,
+	// by view.
+	transmission_textures map[u64]render.Texture
 	// view_defs_dropped records the view inputs a material's GL 4.1 variant
 	// had no image unit for (warned once each).
 	view_defs_dropped map[string]bool
@@ -156,6 +166,7 @@ pub mut:
 	default_deferred  bool
 	mask_id           render.PhaseId
 	transparent_id    render.PhaseId
+	transmissive_id   render.PhaseId
 	opaque_2d_id      render.PhaseId
 	mask_2d_id        render.PhaseId
 	transparent_2d_id render.PhaseId
@@ -170,6 +181,8 @@ mut:
 	gt                  ecs.ComponentId
 	visible             ecs.ComponentId
 	not_shadow_receiver ecs.ComponentId
+	transmitted_shadow  ecs.ComponentId
+	transmission        ecs.ComponentId
 	lightmap            ecs.ComponentId
 	class               int
 	class_2d            int
@@ -237,6 +250,8 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	st.gt = w.register_component[transform.GlobalTransform]()
 	st.visible = w.register_component[camera.VisibleEntities]()
 	st.not_shadow_receiver = w.register_component[light.NotShadowReceiver]()
+	st.transmitted_shadow = w.register_component[light.TransmittedShadowReceiver]()
+	st.transmission = w.register_component[ScreenSpaceTransmission]()
 	st.lightmap = w.register_component[Lightmap]()
 	st.class = camera.visibility_class_id[mesh.Mesh3d]()
 	st.class_2d = camera.visibility_class_id[mesh.Mesh2d]()
@@ -244,6 +259,7 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	st.opaque_id = phases.register_binned_phase(opaque_3d)
 	st.mask_id = phases.register_binned_phase(alpha_mask_3d)
 	st.transparent_id = phases.register_sorted_phase(transparent_3d)
+	st.transmissive_id = phases.register_sorted_phase(transmissive_3d)
 	st.opaque_deferred_id = phases.register_binned_phase(opaque_3d_deferred)
 	st.mask_deferred_id = phases.register_binned_phase(alpha_mask_3d_deferred)
 	st.deferred_prepass = w.register_component[environment.DeferredPrepass]()
@@ -259,6 +275,8 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	mask.draw_functions.add('draw_material', draw_material, ptr)
 	mut tr := phases.sorted_phase(st.transparent_id)
 	tr.draw_functions.add('draw_material', draw_material, ptr)
+	mut tm := phases.sorted_phase(st.transmissive_id)
+	tm.draw_functions.add('draw_material', draw_material, ptr)
 	st.opaque_2d_id = phases.register_binned_phase(opaque_2d)
 	st.mask_2d_id = phases.register_binned_phase(alpha_mask_2d)
 	st.transparent_2d_id = phases.register_sorted_phase(transparent_2d)
@@ -276,6 +294,15 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	})
 	ctx.add_view_hook(fn [ptr] (view &render.ExtractedView, mut ctx render.RenderContext) {
 		draw_view(unsafe { &MeshMaterialState(ptr) }, view, mut ctx)
+	})
+	// Transmissive steps copy the main texture into the view's transmission
+	// texture, prepared before the main pass.
+	ctx.add_view_main_pass_split_query(fn [ptr] (view &render.ExtractedView) bool {
+		return unsafe { &MeshMaterialState(ptr) }.transmission_steps(view.entity.to_bits()) > 0
+	})
+	ctx.add_before_view_hook(fn [ptr] (view &render.ExtractedView, target &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
+		mut state := unsafe { &MeshMaterialState(ptr) }
+		state.prepare_transmission_texture(view, target, mut ctx)!
 	})
 	mut sub := a.sub_app_mut(render.render_app)
 	sub.add_systems(extract.extract_schedule, ecs.system(ExtractMeshMaterials{
@@ -333,11 +360,18 @@ fn (mut s ExtractMeshMaterials) run() ! {
 			phases.binned_phase(ids.opaque).views.delete(vk)
 			phases.binned_phase(ids.mask).views.delete(vk)
 			phases.sorted_phase(ids.transparent).views.delete(vk)
+			phases.sorted_phase(st.transmissive_id).views.delete(vk)
 			vd.queued.clear()
 		}
 		vd.core = v.core
 		vd.target_image = v.image_key
 		vd.deferred = v.core == .core_3d && main.get_by_id(v.entity, st.deferred_prepass) != none
+		vd.transmission = none
+		if v.core == .core_3d {
+			if tp := main.get_by_id(v.entity, st.transmission) {
+				vd.transmission = *unsafe { &ScreenSpaceTransmission(tp) }
+			}
+		}
 		vp := main.get_by_id(v.entity, st.visible) or { continue }
 		ve := unsafe { &camera.VisibleEntities(vp) }
 		class := if v.core == .core_2d { st.class_2d } else { st.class }
@@ -362,11 +396,12 @@ fn (mut s ExtractMeshMaterials) run() ! {
 			// material (Bevy's `RenderMeshInstances`): custom draw functions
 			// use the mesh uniforms too.
 			mut inst := RenderMeshInstance{
-				main_entity:      e
-				mesh_key:         mesh_key
-				transform:        gt.affine
-				material_type:    no_material_type
-				receives_shadows: main.get_by_id(e, st.not_shadow_receiver) == none
+				main_entity:                 e
+				mesh_key:                    mesh_key
+				transform:                   gt.affine
+				material_type:               no_material_type
+				receives_shadows:            main.get_by_id(e, st.not_shadow_receiver) == none
+				transmitted_shadow_receiver: main.get_by_id(e, st.transmitted_shadow) != none
 			}
 			if v.core != .core_2d {
 				inst = RenderMeshInstance{
@@ -470,10 +505,14 @@ fn (mut s QueueMeshMaterials) run() ! {
 		mut opaque := phases.binned_phase(ids.opaque)
 		mut mask := phases.binned_phase(ids.mask)
 		mut transparent := phases.sorted_phase(ids.transparent)
+		mut transmissive := phases.sorted_phase(st.transmissive_id)
 		view_key := render.ViewKey(vk)
 		opaque.prepare_for_new_frame(view_key)
 		mask.prepare_for_new_frame(view_key)
 		transparent.prepare_for_new_frame(view_key)
+		if vd.core == .core_3d {
+			transmissive.prepare_for_new_frame(view_key)
+		}
 		mut opaque_deferred := phases.binned_phase(st.opaque_deferred_id)
 		mut mask_deferred := phases.binned_phase(st.mask_deferred_id)
 		if vd.deferred {
@@ -483,6 +522,13 @@ fn (mut s QueueMeshMaterials) run() ! {
 		mut op := opaque.get(view_key) or { continue }
 		mut mp := mask.get(view_key) or { continue }
 		mut tp := transparent.get(view_key) or { continue }
+		// Bevy renders transmissive materials by their alpha mode when the
+		// camera has no `ScreenSpaceTransmission`.
+		transmission_key := if t := vd.transmission {
+			transmissive_view_key(t)
+		} else {
+			mesh_key_none
+		}
 		mut queued := map[u64]u8{}
 		for e in vd.visible {
 			k := e.to_bits()
@@ -493,16 +539,26 @@ fn (mut s QueueMeshMaterials) run() ! {
 			props := material_properties(inst.material_type)
 			pm := props.get_prepared(inst.material_key) or { continue }
 			gm := meshes.get_by_key(inst.mesh_key) or { continue }
-			deferred := renders_deferred(vd.deferred, pm.phase(), pm.opaque_method,
-				st.default_deferred)
-			pip := st.specialize(mut ctx, vd.core, vd.key, &inst, &gm, &pm, deferred) or { continue }
+			mut phase_type := pm.phase()
+			if phase_type == .transmissive && (vd.core != .core_3d || vd.transmission == none) {
+				phase_type = pm.alpha_mode.phase()
+			}
+			deferred := renders_deferred(vd.deferred, phase_type, pm.opaque_method, st.default_deferred)
+			item_key := if phase_type == .transmissive {
+				MeshPipelineKey(u64(vd.key) | u64(transmission_key))
+			} else {
+				vd.key
+			}
+			pip := st.specialize(mut ctx, vd.core, item_key, &inst, &gm, &pm, deferred) or {
+				continue
+			}
 			slot := st.material_slot(inst.material_type, inst.material_key, lightmap_binding_key(inst.lightmap), pm)
 			inst.material_slot = slot
 			st.store_instance(vd.core, k, inst)
 			if deferred {
 				bsk := render.pack_batch_set_key(pip, st.draw_fn, slot, 0, 0)
 				bin := fnv1a.sum64_string(inst.mesh_key)
-				phase := if pm.phase() == .opaque { u8(3) } else { u8(4) }
+				phase := if phase_type == .opaque { u8(3) } else { u8(4) }
 				mut dp := if phase == 3 {
 					opaque_deferred.get(render.ViewKey(vk)) or { continue }
 				} else {
@@ -512,17 +568,28 @@ fn (mut s QueueMeshMaterials) run() ! {
 				queued[k] = phase
 				continue
 			}
-			match pm.phase() {
+			match phase_type {
 				.opaque, .alpha_mask {
 					bsk := render.pack_batch_set_key(pip, st.draw_fn, slot, 0, 0)
 					bin := fnv1a.sum64_string(inst.mesh_key)
-					if pm.phase() == .opaque {
+					if phase_type == .opaque {
 						op.add(bsk, bin, e, e, 0, .batchable_mesh)
 						queued[k] = 0
 					} else {
 						mp.add(bsk, bin, e, e, 0, .batchable_mesh)
 						queued[k] = 1
 					}
+				}
+				.transmissive {
+					mut tm := transmissive.get(view_key) or { continue }
+					tm.add_transient(render.PhaseItem{
+						entity:      e
+						main_entity: e
+						pipeline:    pip
+						draw_fn:     st.draw_fn
+						sort_key:    vd.sort_key(&inst)
+					})
+					queued[k] = 5
 				}
 				else {
 					tp.add_transient(render.PhaseItem{
@@ -631,6 +698,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.samples_light_textures {
 		st.samples_light_textures[u32(id)] = true
 	}
+	if desc.samples_transmission {
+		st.samples_transmission[u32(id)] = true
+	}
 	if desc.samples_area_luts {
 		st.samples_area_luts[u32(id)] = true
 		if st.area_light_luts == none {
@@ -665,6 +735,7 @@ struct MaterialPipeline {
 	reads_ssao             bool
 	samples_area_luts      bool
 	samples_light_textures bool
+	samples_transmission   bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -747,6 +818,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	reads_ssao := variant.views.any(it.slot == ssao_view_slot && it.kind == .texture)
 	samples_area_luts := variant.views.any(it.slot == area_light_luts_view_slot)
 	samples_light_textures := variant.views.any(it.slot == light_textures_view_slot)
+	samples_transmission := variant.views.any(it.slot == view_transmission_texture_slot)
 	return MaterialPipeline{
 		uniform_blocks:         ubs
 		samples_lut:            samples_lut
@@ -754,6 +826,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		reads_ssao:             reads_ssao
 		samples_area_luts:      samples_area_luts
 		samples_light_textures: samples_light_textures
+		samples_transmission:   samples_transmission
 		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -798,6 +871,11 @@ fn (mut s PrepareMeshUniforms) run() ! {
 		if mut tp := phases.sorted_phase(ids.transparent).get(view_key) {
 			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, &provider)
 		}
+		if vd.core == .core_3d {
+			if mut tm := phases.sorted_phase(st.transmissive_id).get(view_key) {
+				render.batch_and_prepare_sorted_render_phase(mut tm, mut buf, &provider)
+			}
+		}
 		if vd.deferred {
 			for id in [st.opaque_deferred_id, st.mask_deferred_id] {
 				if mut dp := phases.binned_phase(id).get(view_key) {
@@ -830,6 +908,9 @@ fn (st &MeshMaterialState) write_uniform_for(core render.CorePipeline, main_enti
 	mut u := MeshUniform.new(inst.transform, inst.transform, inst.material_slot)
 	if !inst.receives_shadows {
 		u.flags &= ~mesh_flags_shadow_receiver_bit
+	}
+	if inst.transmitted_shadow_receiver {
+		u.flags |= mesh_flags_transmitted_shadow_receiver_bit
 	}
 	u.current_skin_index = inst.skin_index
 	u.morph_descriptor_index = inst.morph_index
@@ -903,6 +984,11 @@ fn draw_view(st &MeshMaterialState, view &render.ExtractedView, mut ctx render.R
 	if p := mb.get(view_key) {
 		p.render(mut pass, view_key, &mb.draw_functions) or { log.error(err.msg()) }
 	}
+	if vd.core == .core_3d {
+		// Bevy's `main_transmissive_pass_3d`, after the opaque pass.
+		st.render_transmissive_phase(view_key, mut ctx)
+		pass = render.TrackedRenderPass{}
+	}
 	ts := phases.sorted_phase(ids.transparent)
 	if p := ts.get(view_key) {
 		p.render(mut pass, view_key, &ts.draw_functions) or { log.error(err.msg()) }
@@ -963,6 +1049,11 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		lighting := physical_lighting_state() or { return .skip }
 		textures := lighting.light_textures or { return .skip }
 		pass.set_view(light_textures_view_slot, textures.view)
+	}
+	if st.samples_transmission[u32(item.pipeline)] {
+		if !st.bind_transmission_texture(view, mut pass) {
+			return .skip
+		}
 	}
 	if st.reads_prepass[u32(item.pipeline)] {
 		if !bind_prepass_textures(view, mut pass) {
@@ -1072,9 +1163,10 @@ pub fn render_deferred_phases(view &render.ExtractedView, mut ctx render.RenderC
 
 // Optional view inputs, dropped in this order when a GL 4.1 variant runs out
 // of its sixteen image units (Bevy's WebGL2 rule, spec §3.2): the light
-// textures, the LTC tables, then contact shadows (which read the depth
-// prepass).
-const optional_view_defs = ['LIGHT_TEXTURES', 'AREA_LIGHT_LUTS', 'CONTACT_SHADOWS']
+// textures, the LTC tables, contact shadows (which read the depth prepass),
+// then the view transmission texture (only the environment is refracted).
+const optional_view_defs = ['LIGHT_TEXTURES', 'AREA_LIGHT_LUTS', 'CONTACT_SHADOWS',
+	'VIEW_TRANSMISSION_TEXTURE']
 
 // variant_within_budget compiles the variant; on GL 4.1 a failing variant
 // drops optional view inputs until it compiles, with one warning per

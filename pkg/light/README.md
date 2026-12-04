@@ -24,6 +24,8 @@ of this module.
   local XY plane facing local -Z; white, 1,000,000 lumens over the whole area,
   20 m range, 1 x 1 m. No shadows. Clustered by its range sphere
   (`RectLight.cluster_bounds`); `pbr` shades it with the LTC tables.
+- `TransmittedShadowReceiver` (T11q): shadows on the transmitted lobe of
+  materials with diffuse transmission.
 - Light textures (T11p): `PointLightTexture` (a packed cubemap in a
   `camera.CubemapLayout`), `SpotLightTexture` and `DirectionalLightTexture`
   (`tiled` or one tile), Bevy's masks; only the image's R channel is read.

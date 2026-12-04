@@ -27,6 +27,12 @@ import pbr::render::standard_material_functions;
 @image_sample_type specular_color_tex unfilterable_float
 
 layout(location = 8) flat in uint standard_mesh_flags;
+// The mesh's linear transform (`standard_vertex`), for the thickness scale.
+@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION) {
+layout(location = 9) flat in vec3 standard_world_from_local_x;
+layout(location = 10) flat in vec3 standard_world_from_local_y;
+layout(location = 11) flat in vec3 standard_world_from_local_z;
+}
 
 // The camera's SSAO visibility (Bevy's `screen_space_ambient_occlusion_texture`,
 // group 0): view 6, sampler 0 (spec §3.3).
@@ -164,6 +170,23 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
 }
     pbr_input.diffuse_occlusion = diffuse_occlusion;
     pbr_input.specular_occlusion = specular_occlusion;
+    // Transmission (Bevy's): IOR and attenuation, the specular and diffuse
+    // transmission and the thickness, scaled by the mesh's transform along
+    // the normal (a squashed mesh is thinner). Bevy's transmission maps
+    // need its `pbr_transmission_textures` feature, off by default; Volery
+    // has no image unit for them (spec §3.3), so they are not sampled.
+    pbr_input.material.ior = standard_material.transmission.w;
+    pbr_input.material.attenuation_color = vec4(standard_material.attenuation.rgb, 1.0);
+    pbr_input.material.attenuation_distance = standard_material.attenuation.w;
+    if (standard_material.attenuation.w != 0.0)
+        pbr_input.material.flags |= STANDARD_MATERIAL_FLAGS_ATTENUATION_ENABLED_BIT;
+    pbr_input.material.specular_transmission = standard_material.transmission.x;
+    pbr_input.material.diffuse_transmission = standard_material.transmission.y;
+    float thickness = standard_material.transmission.z;
+@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION)
+    thickness *= length(transpose(mat3(standard_world_from_local_x, standard_world_from_local_y,
+        standard_world_from_local_z)) * geometric_n);
+    pbr_input.material.thickness = thickness;
     if ((flags&STANDARD_MATERIAL_FLAGS_LIGHTMAP_BIT)!=0u)
         pbr_input.lightmap_light = material_lightmap_sample(material_uv(7));
     pbr_input.material.emissive = vec4(standard_material.emissive.rgb*

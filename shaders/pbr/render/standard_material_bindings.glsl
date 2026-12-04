@@ -1,4 +1,6 @@
-// Full StandardMaterial UB3: 41 vec4s/656 bytes. No camera/light data clone.
+// Full StandardMaterial UB3: 43 vec4s/688 bytes. No camera/light data clone.
+// transmission: specular, diffuse, thickness, IOR; attenuation: colour rgb,
+// distance (0 when Bevy's ATTENUATION_ENABLED is off: infinite distance).
 layout(binding = 3) uniform StandardMaterialParams {
     vec4 base_color;
     vec4 alpha;
@@ -12,6 +14,8 @@ layout(binding = 3) uniform StandardMaterialParams {
     vec4 lightmap_info;
     vec4 extension_flags;
     vec4 extra_samplers[5];
+    vec4 transmission;
+    vec4 attenuation;
 } standard_material;
 
 // Up to twelve material images, plus per-entity lightmap14. Together with

@@ -267,6 +267,13 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 			clear_value:  0 // reverse-Z: far is 0
 			store_action: if t.depth.descriptor.usage.texture_binding { .store } else { .dontcare }
 		}
+		// A pass a draw hook splits (copy_view_main_texture) keeps its
+		// colour, multisampled too, and depth for the resumed part.
+		splits := ctx.view_main_pass_splits(&v)
+		if splits {
+			pass.action.colors[0].store_action = .store
+			pass.action.depth.store_action = .store
+		}
 		sg.begin_pass(&pass)
 		if source := previous {
 			// Carry the immediately preceding scene across a policy/format
@@ -280,7 +287,14 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 		vp := v.viewport
 		sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
 		sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
+		ctx.open_view_pass = OpenViewPass{
+			pass:     pass
+			source:   t.scene_color()
+			viewport: vp
+			splits:   splits
+		}
 		ctx.draw_view_hooks(&v)
+		ctx.open_view_pass = none
 		sg.end_pass()
 	}
 	// Tonemapping (Bevy's `tonemapping` node): HDR main textures are mapped

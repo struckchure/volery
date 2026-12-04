@@ -83,8 +83,16 @@ pub fn (p &BinnedRenderPhase) render(mut pass TrackedRenderPass, view ViewKey, f
 // render draws a sorted phase in `order`; an item whose batch covers the
 // next items draws them all (Bevy's `SortedRenderPhase::render_range`).
 pub fn (p &SortedRenderPhase) render(mut pass TrackedRenderPass, view ViewKey, fns &DrawFunctions) ! {
-	mut i := 0
-	for i < p.order.len {
+	p.render_range(mut pass, view, fns, 0, p.order.len)!
+}
+
+// render_range draws the items at draw-order positions `start` to `end`
+// (exclusive), as `render` does (Bevy's `SortedRenderPhase::render_range`);
+// a batch that starts in the range draws whole.
+pub fn (p &SortedRenderPhase) render_range(mut pass TrackedRenderPass, view ViewKey, fns &DrawFunctions, start int, end int) ! {
+	mut i := if start < 0 { 0 } else { start }
+	last := if end > p.order.len { p.order.len } else { end }
+	for i < last {
 		item := &p.items[int(p.order[i])]
 		n := int(item.batch_len())
 		if n == 0 {

@@ -66,6 +66,7 @@ Phase 5 material slots:
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 | Light-texture array (`LIGHT_TEXTURES`, views with a textured light) | — | 9 / 2 |
+| View transmission texture (`VIEW_TRANSMISSION_TEXTURE`, transmissive items of views with `ScreenSpaceTransmission`) | — | 10 / 2 |
 | Shadow array with PCSS (`PCSS_SAMPLERS_AVAILABLE`, views with a soft-shadowed light) | — | 1 / 0 (unfilterable, compared in the shader; no comparison sampler) |
 
 Uniform block 7 is a stage mirror of the **same view field source and packed

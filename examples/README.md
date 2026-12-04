@@ -101,6 +101,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`split_screen.v`](3d/split_screen.v) | Bevy's 3d/split_screen: four cameras, each in a quarter of the window following its size; checks each quarter's clear colour and scene. | window |
 | [`skybox.v`](3d/skybox.v) | A skybox with environment lighting, plus optional fog, prepass and blending checks (VOLERY_SKYBOX_FOG, VOLERY_PREPASS, VOLERY_PREPASS_DEBUG, VOLERY_ENV_LATE, VOLERY_SKYBOX_BLEND; examples/README.md). | window |
 | [`standard_material.v`](3d/standard_material.v) | One mesh switches material phase (opaque, mask, blend) without being respawned; centre pixels are checked against computed colours. | window |
+| [`transmission.v`](3d/transmission.v) | Bevy's 3d/transmission, simplified (no controls, TAA or flicker; a generated environment map): glass spheres refract the scene through `ScreenSpaceTransmission`, a candle and paper transmit light diffusely; checks the glass shows the scene only with transmission, nothing else changes, and diffuse transmission changes the candle and paper. | window |
 | [`tonemapping.v`](3d/tonemapping.v) | HDR colours through all ten tonemapping methods, with MSAA off and 4x. VOLERY_BLOOM=1 and VOLERY_FXAA=1 add bloom and FXAA comparisons. | window |
 | [`wireframe.v`](3d/wireframe.v) | 3D meshes drawn as wireframes. The captured images are for inspection; nothing is compared. | window |
 

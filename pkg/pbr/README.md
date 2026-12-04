@@ -140,3 +140,27 @@ angle) follow the cluster masks in the light table, from row
 lookups, under `LIGHT_TEXTURES` (`mesh_key_light_textures`, views with a
 textured light only). A mask whose image has no main-world pixels
 (render-only assets) leaves its light untextured, with one warning.
+
+## Transmission
+
+Bevy's specular and diffuse transmission (T11q). `StandardMaterial` has
+`specular_transmission`, `diffuse_transmission`, `thickness`, `ior`,
+`attenuation_distance` and `attenuation_color` (two more rows of the material
+block, 43 vec4s); Bevy's transmission texture maps need its
+`pbr_transmission_textures` feature, off by default, and are not ported (no
+image unit left). Materials with specular transmission draw in the
+`Transmissive3d` sorted phase when the camera has `ScreenSpaceTransmission`
+(otherwise by their alpha mode, as in Bevy), and never in the prepass. The
+phase draws after the opaque and alpha-mask phases in `steps` depth-sorted
+ranges; before each, `render.copy_view_main_texture` ends the camera's main
+pass, draws its colour so far (resolved, with MSAA) into the view
+transmission texture and resumes it (colour and depth are stored when a
+`ViewMainPassSplitQuery` asks; sokol has no texture copies).
+`pbr::transmission` is Bevy's `transmission.wesl` (refraction through the
+thickness, roughness blur with `ScreenSpaceTransmissionQuality` taps, depth
+prepass rejection); the view texture is view 10 with sampler 2, declared only
+for transmissive items (`VIEW_TRANSMISSION_TEXTURE` and the quality bits are
+set on those items, not the whole view). Diffuse transmission is Bevy's second
+Lambertian lobe `thickness` behind the surface in `apply_pbr_lighting`, for
+every light kind, the ambient light and the environment;
+`light.TransmittedShadowReceiver` adds shadows on that lobe.
