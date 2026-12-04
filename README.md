@@ -84,7 +84,7 @@ v -W test pkg/ecs                    # one module's tests
 v -W test pkg/render/phase_test.v    # one test file
 ```
 
-Run `tools/check.vsh` before every commit ([AGENTS.md](AGENTS.md)). It takes a while: it builds the examples related to your changes (not every one; examples are not run) and runs every test.
+Commits don't wait for `tools/check.vsh`. Run the focused tests and examples of what you changed ([AGENTS.md](AGENTS.md)). The full check takes a while: it builds the examples related to your changes (not every one; examples are not run) and runs every test.
 
 ## Layout
 

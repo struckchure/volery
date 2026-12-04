@@ -6,4 +6,4 @@ Name plan and task-list files in `tasks/` as `dd-mm-yy-<title>-plan.md` and `dd-
 
 ## Checks
 
-Run `v run tools/check.vsh` before every commit: it runs on the pinned, patched V that [vvm](https://github.com/struckchure/vvm) builds from `.v-version` and `.v-patches/` (`vvm which --strict`), and checks the layout (no root `v.mod`), formatting, vet, builds of the examples related to the changes (examples are not run as tests) and `v -W test`. Commit messages for planned work start with the task id (`T3a: …`).
+Commits don't wait for a full `v run tools/check.vsh`. Before committing, run `v fmt`, the focused tests of the modules you changed (`v -W test pkg/<module>` or one `_test.v` file) and the examples your change affects, all on the pinned V (`vvm which --strict`). `tools/check.vsh` (layout, imports, formatting, vet, related example builds and every test) stays as a tool: run it when you want the whole picture, or start the manual CI workflow, which runs it on Linux. Commit messages for planned work start with the task id (`T3a: …`).

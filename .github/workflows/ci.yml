@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  # Manual runs only for now (2026-11-30): work lands on a green macOS
-  # tools/check.vsh; Linux and Windows checks are owed separately
-  # (tasks/30-11-26-non-macos-verification-todo.md).
+  # Manual runs only for now (2026-11-30). Since 2026-12-05 commits land on
+  # focused tests, not a full tools/check.vsh; Linux and Windows checks are
+  # owed separately (tasks/30-11-26-non-macos-verification-todo.md).
   workflow_dispatch:
 
 concurrency:
