@@ -29,7 +29,7 @@ fn test_deferred_lighting_pipeline_writes_depth_into_the_view_target() {
 		color:        .rgba16_float
 		depth:        .depth32_float
 		sample_count: 1
-	}, false)
+	}, false, [])
 	depth := desc.depth_stencil?
 	assert depth.depth_compare == .always && depth.depth_write_enabled
 	assert depth.format == .depth32_float
@@ -39,9 +39,27 @@ fn test_deferred_lighting_pipeline_writes_depth_into_the_view_target() {
 	off := deferred_lighting_pipeline(render.ViewTargetFormat{
 		color: .rgba16_float
 		depth: .depth32_float
-	}, true)
+	}, true, [shader.def_bool('AREA_LIGHT_LUTS', true)])
 	assert off.depth_stencil == none
-	assert off.shader_defs.any(it.name == 'DEFERRED_LIGHTING_OFFSCREEN')
+	assert off.shader_defs.map(it.name) == ['AREA_LIGHT_LUTS', 'DEFERRED_LIGHTING_OFFSCREEN']
+}
+
+// The lighting pass takes the forward pass's view lighting bits as shader
+// defs; contact shadows read the G-buffer depth, so they bring DEPTH_PREPASS.
+fn test_deferred_lighting_defs_follow_the_view_key() {
+	assert deferred_lighting_defs(mesh_key_none).len == 0
+	all := MeshPipelineKey(deferred_lighting_view_bits)
+	assert deferred_lighting_defs(all).map(it.name) == [
+		'SCREEN_SPACE_AMBIENT_OCCLUSION',
+		'DEPTH_PREPASS',
+		'CONTACT_SHADOWS',
+		'AREA_LIGHT_LUTS',
+		'PCSS_SAMPLERS_AVAILABLE',
+		'LIGHT_TEXTURES',
+	]
+	// Bits the lighting pass does not use stay out of its key.
+	assert deferred_lighting_view_bits & u64(mesh_key_depth_prepass) == 0
+	assert deferred_lighting_view_bits & u64(mesh_key_may_discard) == 0
 }
 
 // The G-buffer output of StandardMaterial and the lighting program compile on
@@ -59,5 +77,25 @@ fn test_deferred_programs_compile_on_every_dialect() {
 			shader.def_bool('VERTEX_NORMALS', true),
 			shader.def_bool('DEFERRED_PREPASS', true),
 		]) or { panic('${d}: ${err}') }
+	}
+}
+
+// With every lighting input the program compiles on every dialect and
+// samples SSAO (view 6), the LTC tables (view 8) and the light textures
+// (view 9); GL 4.1 too, without dropping any.
+fn test_deferred_lighting_with_every_view_input_compiles_on_every_dialect() {
+	t := gen.table()
+	defs := deferred_lighting_defs(MeshPipelineKey(deferred_lighting_view_bits))
+	for d in [shader.Dialect.metal_macos, .glsl410, .glsl430, .hlsl5] {
+		for offscreen in [false, true] {
+			mut ds := defs.clone()
+			if offscreen {
+				ds << shader.def_bool('DEFERRED_LIGHTING_OFFSCREEN', true)
+			}
+			v := t.get(deferred_lighting_module, d, ds) or { panic('${d}: ${err}') }
+			for slot in [3, 4, 5, 6, area_light_luts_view_slot, light_textures_view_slot] {
+				assert v.views.any(it.slot == slot && it.stage == .fragment), 'view ${slot} on ${d}'
+			}
+		}
 	}
 }

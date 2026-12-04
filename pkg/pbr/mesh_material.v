@@ -651,6 +651,13 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if _ := gm.morph_targets {
 		key = MeshPipelineKey(u64(key) | u64(mesh_key_morph_targets))
 	}
+	if deferred {
+		// The G-buffer pass writes material inputs only; the view's lighting
+		// inputs (SSAO, contact shadows, rect lights, PCSS, light textures)
+		// belong to the lighting pass, which runs after SSAO (Bevy's
+		// deferred prepass pipeline has none of them either).
+		key = MeshPipelineKey(u64(key) & ~deferred_lighting_view_bits)
+	}
 	// Asset identity is not layout identity: a mesh hot-reload can replace its
 	// attributes while retaining the same asset key.
 	layout_ref := st.layouts.insert(gm.layout)

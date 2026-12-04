@@ -16,6 +16,7 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 | 4 | testbed/3d references | Volery-reviewed Metal references only (user, 2026-12-03); no Bevy build. |
 | 5 | GL 4.1 skinning and morphs (T11i) | Deferred to the end of the phase (user, 2026-12-04): no free uniform block or vertex sampler on GL 4.1's forward shader; GL 4.1 draws them undeformed meanwhile. |
 | 6 | Blue noise (T11k) | Bevy's default path (user, 2026-12-04): NVIDIA's STBN texture is under a non-commercial licence, so it is not shipped; contact shadows use interleaved gradient noise, as Bevy does without its `bluenoise_texture` feature. View 7 stays free. |
+| 7 | Linux and Windows | Implemented, not yet tested (user, 2026-12-04): deferring Linux and Windows means writing their GL 4.3 and D3D11 paths and compiling their shader variants in tests, with the runs listed in `30-11-26-non-macos-verification-todo.md`. |
 | — | Bindless, occlusion culling, meshlets | Out (D14, D16, Phase 14). |
 
 ## Approach

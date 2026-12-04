@@ -64,6 +64,23 @@ mut:
 	ready     map[u64]bool
 	warned    map[u64]bool
 	pipelines map[string]render.CachedRenderPipelineId
+	// lighting_keys holds each view's lighting variant bits this frame
+	// (deferred_lighting_view_key); lighting_views the optional views each
+	// lighting pipeline samples, by pipeline id.
+	lighting_keys  map[u64]MeshPipelineKey
+	lighting_views map[u32]DeferredLightingViews
+	// dropped records the view inputs the GL 4.1 lighting variant had no
+	// image unit for (warned once each).
+	dropped map[string]bool
+}
+
+// DeferredLightingViews are the optional views a lighting pipeline samples
+// besides the G-buffer's.
+struct DeferredLightingViews {
+	globals        bool
+	ssao           bool
+	area_luts      bool
+	light_textures bool
 }
 
 __global deferred_state_ptr = unsafe { nil }
@@ -159,6 +176,16 @@ fn (mut st DeferredState) render_gbuffer(view &render.ExtractedView, info &rende
 			}, [])!
 		}
 	}
+	lighting_key := deferred_lighting_view_key(key)
+	st.lighting_keys[key] = lighting_key
+	if lighting_key.has(mesh_key_area_light_luts) {
+		// The LTC tables, created here outside any pass when no forward
+		// pipeline has made them yet.
+		mut ms_mut := mesh_material_state()
+		if ms_mut.area_light_luts == none {
+			ms_mut.area_light_luts = create_area_light_luts_texture()!
+		}
+	}
 	targets := st.targets[key] or { return }
 	mut pass := render.begin_gbuffer_pass(targets.depth, targets.gbuffer, targets.pass_id)!
 	vp := view.viewport
@@ -177,13 +204,7 @@ fn (mut st DeferredState) draw_lighting(view &render.ExtractedView) {
 	if !(st.ready[key] or { false }) || ssr_draws_lighting(key) {
 		return
 	}
-	format_key := '${view.format.color}|${view.format.depth}|${view.format.sample_count}'
-	pipeline := st.pipelines[format_key] or {
-		id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(view.format,
-			false))
-		st.pipelines[format_key] = id
-		id
-	}
+	pipeline := st.lighting_pipeline(key, view.format, false)
 	mut pass := render.TrackedRenderPass{}
 	st.light(key, pipeline, mut pass)
 }
@@ -201,13 +222,7 @@ fn (mut st DeferredState) light_offscreen(view &render.ExtractedView, target ren
 		...view.format
 		color: target.descriptor.format
 	}
-	format_key := 'offscreen|${format.color}'
-	pipeline := st.pipelines[format_key] or {
-		id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(format,
-			true))
-		st.pipelines[format_key] = id
-		id
-	}
+	pipeline := st.lighting_pipeline(key, format, true)
 	if render.pipeline_cache().get_render_pipeline(pipeline) == none {
 		return false
 	}
@@ -235,18 +250,136 @@ fn (mut st DeferredState) light(key u64, pipeline render.CachedRenderPipelineId,
 	pass.set_view(3, targets.depth.view)
 	pass.set_view(4, targets.gbuffer.view)
 	pass.set_view(5, targets.pass_id.view)
+	views := st.lighting_views[u32(pipeline)] or { DeferredLightingViews{} }
+	if views.globals {
+		pass.set_uniforms(shader.ub_globals, render.context().globals.bytes())
+	}
+	if views.ssao && !bind_ssao_texture(render.ViewKey(key), mut pass) {
+		return false
+	}
+	if views.area_luts {
+		// Sampler 2, as in the forward pass.
+		luts := ms.area_light_luts or { return false }
+		pass.set_view(area_light_luts_view_slot, luts.view)
+	}
+	if views.light_textures {
+		lighting := physical_lighting_state() or { return false }
+		textures := lighting.light_textures or { return false }
+		pass.set_view(light_textures_view_slot, textures.view)
+	}
 	pass.draw(0, 3, 1)
 	return true
 }
 
+// lighting_pipeline returns the view's lighting pipeline for `format`,
+// queued with its lighting variant on first use.
+fn (mut st DeferredState) lighting_pipeline(key u64, format render.ViewTargetFormat, offscreen bool) render.CachedRenderPipelineId {
+	lighting_key := st.lighting_keys[key] or { mesh_key_none }
+	cache_key := '${offscreen}|${format.color}|${format.depth}|${format.sample_count}|${u64(lighting_key)}'
+	if id := st.pipelines[cache_key] {
+		return id
+	}
+	defs := st.within_budget(deferred_lighting_defs(lighting_key))
+	id := render.pipeline_cache().queue_render_pipeline(deferred_lighting_pipeline(format,
+		offscreen, defs))
+	st.pipelines[cache_key] = id
+	mut variant_defs := defs.clone()
+	if offscreen {
+		variant_defs << shader.def_bool('DEFERRED_LIGHTING_OFFSCREEN', true)
+	}
+	// Contact shadows read the globals (their noise frame).
+	globals := if v := render.context().shader_variant(deferred_lighting_module, variant_defs) {
+		v.uniform_blocks.any(it.slot == shader.ub_globals)
+	} else {
+		false
+	}
+	st.lighting_views[u32(id)] = DeferredLightingViews{
+		globals:        globals
+		ssao:           defs.any(it.name == 'SCREEN_SPACE_AMBIENT_OCCLUSION')
+		area_luts:      defs.any(it.name == 'AREA_LIGHT_LUTS')
+		light_textures: defs.any(it.name == 'LIGHT_TEXTURES')
+	}
+	return id
+}
+
+// deferred_lighting_view_key is the part of the forward pass's view key
+// that the lighting pass shares: SSAO, contact shadows, rect lights, PCSS
+// and light textures (Bevy's deferred lighting pipeline key carries the
+// same view bits).
+fn deferred_lighting_view_key(view u64) MeshPipelineKey {
+	k := u64(view_effects_key(view)) | u64(area_light_luts_view_key(view)) | u64(pcss_view_key(view)) | u64(light_textures_view_key(view))
+	return MeshPipelineKey(k & u64(deferred_lighting_view_bits))
+}
+
+const deferred_lighting_view_bits = u64(mesh_key_screen_space_ambient_occlusion) | u64(mesh_key_contact_shadows) | u64(mesh_key_area_light_luts) | u64(mesh_key_pcss) | u64(mesh_key_light_textures)
+
+// deferred_lighting_defs are the lighting pass's shader defs for a view key.
+// Contact shadows read the G-buffer pass's depth, which is always there.
+fn deferred_lighting_defs(k MeshPipelineKey) []shader.ShaderDefVal {
+	mut defs := []shader.ShaderDefVal{}
+	if k.has(mesh_key_screen_space_ambient_occlusion) {
+		defs << shader.def_bool('SCREEN_SPACE_AMBIENT_OCCLUSION', true)
+	}
+	if k.has(mesh_key_contact_shadows) {
+		defs << shader.def_bool('DEPTH_PREPASS', true)
+		defs << shader.def_bool('CONTACT_SHADOWS', true)
+	}
+	if k.has(mesh_key_area_light_luts) {
+		defs << shader.def_bool('AREA_LIGHT_LUTS', true)
+	}
+	if k.has(mesh_key_pcss) {
+		defs << shader.def_bool('PCSS_SAMPLERS_AVAILABLE', true)
+	}
+	if k.has(mesh_key_light_textures) {
+		defs << shader.def_bool('LIGHT_TEXTURES', true)
+	}
+	return defs
+}
+
+// within_budget drops optional view inputs, in the forward pass's order,
+// while the GL 4.1 lighting variant needs more than its sixteen image units
+// (Bevy's WebGL2 rule, spec §3.2), with one warning per input. Other
+// dialects, and other errors, keep the defs (the pipeline cache reports
+// them).
+fn (mut st DeferredState) within_budget(defs_in []shader.ShaderDefVal) []shader.ShaderDefVal {
+	ctx := render.context()
+	mut defs := defs_in.clone()
+	if _ := ctx.shader_variant(deferred_lighting_module, defs) {
+		return defs
+	} else {
+		dialect := ctx.shader_dialect() or { return defs }
+		if dialect != .glsl410 {
+			return defs
+		}
+		for name in optional_view_defs {
+			if !defs.any(it.name == name) {
+				continue
+			}
+			defs = defs.filter(it.name != name)
+			if !(st.dropped[name] or { false }) {
+				st.dropped[name] = true
+				log.warn('deferred lighting: no image unit left for ${name} on GL 4.1 (${err.msg()}); it is off for the lighting pass')
+			}
+			if _ := ctx.shader_variant(deferred_lighting_module, defs) {
+				return defs
+			}
+		}
+		return defs
+	}
+}
+
+const deferred_lighting_module = 'pbr::deferred::deferred_lighting'
+
 // deferred_lighting_pipeline is the lighting pass's pipeline: into the main
 // pass, writing the G-buffer depth, or off screen without depth.
-fn deferred_lighting_pipeline(format render.ViewTargetFormat, offscreen bool) render.RenderPipelineDescriptor {
+fn deferred_lighting_pipeline(format render.ViewTargetFormat, offscreen bool, defs []shader.ShaderDefVal) render.RenderPipelineDescriptor {
 	if offscreen {
+		mut offscreen_defs := defs.clone()
+		offscreen_defs << shader.def_bool('DEFERRED_LIGHTING_OFFSCREEN', true)
 		return render.RenderPipelineDescriptor{
 			label:         'deferred_lighting_offscreen'
-			shader_module: 'pbr::deferred::deferred_lighting'
-			shader_defs:   [shader.def_bool('DEFERRED_LIGHTING_OFFSCREEN', true)]
+			shader_module: deferred_lighting_module
+			shader_defs:   offscreen_defs
 			fragment:      render.FragmentState{
 				targets: [render.ColorTargetState{
 					format: format.color
@@ -256,7 +389,8 @@ fn deferred_lighting_pipeline(format render.ViewTargetFormat, offscreen bool) re
 	}
 	return render.RenderPipelineDescriptor{
 		label:         'deferred_lighting'
-		shader_module: 'pbr::deferred::deferred_lighting'
+		shader_module: deferred_lighting_module
+		shader_defs:   defs
 		depth_stencil: render.DepthStencilState{
 			format:              format.depth
 			depth_write_enabled: true
@@ -280,4 +414,6 @@ fn (mut st DeferredState) destroy() {
 	st.targets.clear()
 	st.ready.clear()
 	st.pipelines.clear()
+	st.lighting_keys.clear()
+	st.lighting_views.clear()
 }

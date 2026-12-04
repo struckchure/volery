@@ -165,6 +165,20 @@ The order of T11k–T11aj follows the plan's decision 2.
   Tests: `deferred_test.v` (routing, lighting pipeline, programs compiling on
   Metal, GL 4.1, GL 4.3, HLSL). `3d_scene`, `3d_shapes`, `lighting`: 0 pixels
   differ from before.
+  Follow-up 2026-12-04 (after T11k–T11p): the lighting pass takes the view's
+  lighting bits from the forward key (`deferred_lighting_view_key`: SSAO,
+  contact shadows, rect lights, PCSS, light textures) as shader defs, binds
+  views 6, 8 and 9 and the globals, and drops optional views on GL 4.1 in the
+  forward order. The G-buffer pipelines no longer take those bits: they read
+  SSAO before this frame's SSAO ran, and the lighting pass applied it again
+  (deferred SSAO was black in the shade). The depth is now
+  `prepass_depth_texture` at view 3, where contact shadows read it. Checked by
+  temporary deferred copies of each example against forward, all passing their
+  own checks: `rect_light` 0 pixels differ (Metal, GL 4.1; 45 % and a failing
+  check before), `light_textures` at most 57, `contact_shadows` 5, `pcss` at
+  most 3, `ssao` 0 (Metal; no compute on GL 4.1). `deferred_rendering` and
+  `ssr` pass. Tests: `deferred_test.v` (view key to defs, every input on
+  every dialect, GL 4.1 within its 16 images).
 
 ## T5 — screen space
 
@@ -269,7 +283,7 @@ The order of T11k–T11aj follows the plan's decision 2.
   against GL 4.1 0 pixels differ (max delta 1); build 0.7 GB.
   `3d_scene`, `lighting` 0 pixels differ from their references (K4).
   `examples/ci/pending/rect_light.ron` awaits review. The deferred lighting
-  pass (T11j) needs the def and view 8 when it lands.
+  pass got the def and view 8 in T11j's follow-up.
 - [x] **T11o — PCSS.** `soft_shadow_size`, blocker search for directional, point
   and spot; `3d/pcss`.
   Done 2026-12-04: `DirectionalLight.soft_shadow_size` (Bevy's `Option`,
