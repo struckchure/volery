@@ -37,6 +37,19 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 - [x] **T12l — Wayland.** Linux CI job with weston headless and `SDL_VIDEO_DRIVER=wayland`; first run with the user's go-ahead.
   Done 2026-12-05 (implemented, not yet run): `linux-wayland` in `.github/workflows/ci.yml`, manual dispatch only. SDL3 built with Wayland and X11 (its own cache key), weston `--backend=headless --renderer=gl` on Mesa llvmpipe, then `internal/sdl3` and `pkg/sdl` tests (real Wayland windows: the scripts only force the dummy driver when `SDL_VIDEO_DRIVER` is unset) and bounded GL runs of `multiple_windows`, `multi_window_text`, `monitor_info`, `transparent_window` and `3d/render_window_reopen`. Its first run waits for the user's go-ahead (listed in the non-macOS todo).
 - [ ] **T12m — D15 revisit.** After Phase 11 is Done: GLES3 gap table, then fragment-shader ports.
+  Gap table (2026-12-05, from the effects' capability checks in `pkg/pbr`, `pkg/post_process`, `pkg/environment_render` and the Phase 11 tier table). macOS GL 4.1 is the same tier as GLES3 / WebGL2 here, so ports can be checked locally with `-d volery_gl`.
+
+  | Effect | Volery GLES3 / GL 4.1 | Bevy WebGL2 | Bevy Android (Vulkan) | Why off | Port to fragment shaders |
+  |---|---|---|---|---|---|
+  | Auto exposure | off | off | on | compute histogram | **1st**: log-luminance mip reduction + adaptation in a 1×1 target; cheap, visible on every HDR scene |
+  | Atmosphere | off | off | on | compute LUTs, 3D storage image | **2nd**: transmittance, multiscattering and sky-view LUTs as fullscreen passes; aerial perspective as 2D slices |
+  | Generated environment maps | off | off | on | compute filtering | **3rd**: per-face, per-mip fragment filtering into the probe array |
+  | SSAO (VBAO) | off | off | on | compute, storage images | later: a fragment GTAO variant; medium cost |
+  | OIT (linked lists) | off | off | on | fragment storage writes, atomics | no: needs atomics |
+  | GPU mesh preprocessing | off | off | on | compute | no: the CPU path is the fallback already |
+  | Clustered decals, multi-probe blending, irradiance volumes | off | off | on | 16-image budget | no: a hardware limit, as Bevy |
+  | DoF / motion blur with MSAA | off with MSAA | off | on | MSAA texture bindings | no: works without MSAA |
+
 
 ## Close
 
