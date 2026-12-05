@@ -22,7 +22,7 @@ import pbr::render::mesh_types::{MESH_FLAGS_SHADOW_RECEIVER_BIT, MESH_FLAGS_TRAN
 import pbr::render::physical_lighting_bindings::PhysicalLightingParams;
 import pbr::render::material_brdf::material_direct_brdf;
 import pbr::render::lighting_functions::{lighting_f_ab, lighting_pow5, lighting_cluster_texel, lighting_mask_contains};
-import pbr::render::shadow_sampling::shadow_visibility;
+import pbr::render::shadow_sampling::{shadow_visibility, cascade_debug_visualization};
 import pbr::render::environment::{environment_lighting_full, environment_apply_fog, environment_transmitted_light};
 @if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION)
 import pbr::transmission::{specular_transmissive_light, transmitted_diffuse_light};
@@ -169,8 +169,13 @@ vec4 apply_pbr_lighting(PbrInput in_) {
 @if(CONTACT_SHADOWS && DEPTH_PREPASS)
         if (contact_shadow_enabled && (in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u && visibility>0.0 && mod(s.y,2.0)>0.5)
             visibility *= calculate_contact_shadow(position,in_.frag_coord.xy,l,contact_shadow_steps);
-        radiance += material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
-            in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*atmosphere_transmittance*attenuation*visibility;
+        vec3 light_contrib = material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
+            in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*atmosphere_transmittance*attenuation;
+        // Bevy's cascade debug view: directional lights only, before the
+        // shadow factor.
+        @if(DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES)
+        if (p.w<0.5) light_contrib = cascade_debug_visualization(light_contrib,i,view_depth);
+        radiance += light_contrib*visibility;
 @if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION) {
         // The second Lambertian lobe (Bevy's transmissive lighting input):
         // the light seen from the lobe's position through the back face.

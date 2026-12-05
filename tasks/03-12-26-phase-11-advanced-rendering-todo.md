@@ -913,6 +913,20 @@ The order of T11k–T11aj follows the plan's decision 2.
   normals: the floor shows linear (0.5, 1, 0.5); passes on Metal and GL 4.1,
   0 of 1,228,800 pixels differ between them. Its recipe shot (frame 9) is
   unchanged.
+  Cascades done 2026-12-05: Bevy has them only as the forward def
+  `DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES` (no Rust switch, no example);
+  `shadow_sampling.glsl` ports `get_cascade_index` and
+  `cascade_debug_visualization` over Volery's layer allocation, applied to
+  each directional light's contribution before its shadow, as Bevy does. A
+  material enables it from `specialize` (an `ExtendedMaterial` extension).
+  Test: `debug_views_test.v` (compiles on every dialect, same views and
+  blocks as the plain program). Checked with an uncommitted probe (12 cubes,
+  4 cascades to 60 m, the def from an extension's `specialize`): at EV100 0
+  with a 1 lx sun the floor shows Bevy's bands, red, yellow-green, green,
+  blue, then magenta past the last cascade; at the default exposure the lit
+  areas go dark, as in Bevy (its debug colour is not in physical units).
+  Metal and GL 4.1 within 1 level, 0 of 1,228,800 pixels over tolerance.
+  K4: `3d_scene`, `3d_shapes`, `lighting` match their references (0 pixels).
 
 ## T16 — close
 

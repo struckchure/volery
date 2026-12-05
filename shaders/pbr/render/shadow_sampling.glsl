@@ -9,6 +9,8 @@
 // pair a depth texture with a plain sampler (pkg/pbr/pcss.v).
 import pbr::render::physical_lighting_bindings::PhysicalLightingParams;
 import pbr::render::mesh_view_bindings::view_nearest_sampler;
+import render::maths::PI_2;
+import render::color_operations::hsv_to_rgb;
 
 layout(binding = 4) uniform ShadowParams {
     mat4 matrices[32];
@@ -180,4 +182,35 @@ float shadow_visibility(int light_index, int kind, vec3 light_position, vec3 dir
         }
     }
     return visibility;
+}
+
+// MAX_CASCADES_PER_LIGHT is Bevy's (4; `CascadeShadowConfig` allows no more).
+const int MAX_CASCADES_PER_LIGHT = 4;
+
+// get_cascade_index is Bevy's: the first of the directional light's
+// cascades whose far bound lies beyond `view_depth` (the positive view
+// distance, Bevy's -view_z), or the cascade count past the last one.
+int get_cascade_index(int light_index, float view_depth) {
+    if (light_index < 0 || light_index >= 256) return 0;
+    vec4 allocation = shadows.layers[light_index];
+    int first = int(allocation.x);
+    int count = int(allocation.y + 0.5);
+    for (int i = 0; i < count; i++) {
+        if (view_depth < shadows.meta[first + i].x) return i;
+    }
+    return count;
+}
+
+// cascade_debug_visualization tints a directional light's contribution with
+// its cascade's colour (Bevy's, under DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES).
+vec3 cascade_debug_visualization(vec3 output_color, int light_id, float view_depth) {
+    float overlay_alpha = 0.95;
+    int cascade_index = get_cascade_index(light_id, view_depth);
+    vec3 cascade_color_hsv = vec3(
+        float(cascade_index) / float(MAX_CASCADES_PER_LIGHT + 1) * PI_2,
+        1.0,
+        0.5
+    );
+    vec3 cascade_color = hsv_to_rgb(cascade_color_hsv);
+    return (1.0 - overlay_alpha) * output_color.rgb + overlay_alpha * cascade_color;
 }

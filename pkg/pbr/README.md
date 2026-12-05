@@ -200,3 +200,20 @@ records from texel 512 of the light texture's last row hold each volume's
 atlas column and grid, and block 6's `environment_map_info.w` adds 16 × the
 count. `IRRADIANCE_VOLUME` (`mesh_key_irradiance_volume`) is set for views
 with volumes, never on GL 4.1 (Bevy's WebGL2 rule).
+
+## Debug views
+
+Bevy 0.20 ships its cascade and cluster visualisers as shader defs of the
+forward program, with no component or resource to switch them: a material
+turns them on from its `specialize` (for StandardMaterial, an
+`ExtendedMaterial` extension), as in Bevy. Volery has the same defs:
+
+- `DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES` (`shadow_sampling.glsl`,
+  Bevy's `get_cascade_index` and `cascade_debug_visualization`): each
+  directional light's contribution is replaced, at 95 %, by its cascade's
+  colour before the shadow factor. As in Bevy, the colour is not in physical
+  units, so it is only visible with a high camera exposure (EV100 near 0) and
+  a dim light; at the default exposure the lit areas turn dark.
+
+Bevy's normals, depth, motion-vector and G-buffer views are the render debug
+overlay, `volery.pkg.dev_tools.render_debug`.
