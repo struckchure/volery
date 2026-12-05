@@ -66,7 +66,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 |---|---|---|---|
 | `dev` | off | `-d volery_dev` | Enable this feature during development to improve the development experience; Enables `debug`, `dev_tools`, `render_dev_tools`, `file_watcher` |
 | `audio` | on | `-d volery_no_audio` | Features used to build audio Bevy apps; Group flag: drops audio and its decoders |
-| `audio-all-formats` | off | `-d volery_audio_all_formats` | Enables audio features and all supported formats; Every decoder Volery has (D21); AAC/MP4 are a gap, see `aac` |
+| `audio-all-formats` | off | `-d volery_audio_all_formats` | Enables audio features and all supported formats; Every decoder Volery has (D21); turns on `aac` and `mp4` (Phase 14), not yet the WAV decoder (a file-suffix gate) |
 | `scene` | on | `-d volery_no_scene` | Features used to compose Bevy scenes; Drops world_serialization; BSN is out of scope |
 | `picking` | on | `-d volery_no_picking` | Enables picking with all backends; Drops picking and all picking backends |
 | `default_app` | on | always on | The core pieces that most apps need; The headless core: ecs, app, asset, log, state, tasks |
@@ -84,7 +84,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 
 | Bevy feature | Bevy default | Volery | Notes |
 |---|---|---|---|
-| `aac` | off | n/a | AAC audio format support (through `symphonia`); Gap: no AAC decoder chosen yet (Phase 10) |
+| `aac` | off | `-d volery_aac` | AAC audio format support (through `symphonia`); `volery.pkg.audio.aac` (AAC-LC, V; symphonia's tables under the MPL-2.0), `.aac` (ADTS) (Phase 14 T14d) |
 | `accesskit_unix` | off | `-d volery_accesskit_unix` | Enable AccessKit on Unix backends (currently only works with experimental screen readers and forks.) |
 | `android-game-activity` | off | n/a | Android GameActivity support; SDL3 owns the Android activity (Phase 12) |
 | `android-native-activity` | off | n/a | Android NativeActivity support; See `android-game-activity` |
@@ -185,7 +185,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `morph_animation` | on | `-d volery_no_morph_animation` | Enables bevy_mesh and bevy_animation morph weight support |
 | `mouse` | off | always on | Mouse support; Part of the `sdl` backend |
 | `mp3` | off | `-d volery_mp3` | MP3 audio format support (through `symphonia`) |
-| `mp4` | off | n/a | MP4 audio format support (through `symphonia`); Gap: needs AAC, see `aac` |
+| `mp4` | off | `-d volery_mp4` | MP4 audio format support (through `symphonia`); `.m4a` / `.mp4` AAC tracks, trimmed by the edit list or `iTunSMPB` (Phase 14 T14d) |
 | `multi_threaded` | on | `-d volery_single_threaded` | Enables multithreaded parallelism in the engine; Single-threaded task pool (D12) |
 | `pan_camera` | off | `-d volery_pan_camera` | Enables the pan camera from bevy_camera_controller |
 | `pan_orbit_camera` | off | `-d volery_pan_orbit_camera` | Enables the pan orbit camera from bevy_camera_controller |

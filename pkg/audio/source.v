@@ -83,14 +83,16 @@ pub fn decode_vorbis(bytes []u8) !AudioSource {
 pub struct AudioLoaderSettings {}
 
 // AudioLoader loads Ogg Vorbis clips (Bevy's `AudioLoader` with its default
-// `vorbis` feature) and, built with `-d volery_wav`, WAV clips (Bevy's
-// `wav` feature). FLAC and MP3 are deferred (D21).
+// `vorbis` feature), WAV clips with `-d volery_wav` (Bevy's `wav` feature)
+// and AAC clips with `-d volery_aac` / `-d volery_mp4` (Bevy's `aac` and
+// `mp4`; aac_formats.v). FLAC and MP3 are deferred (D21).
 pub struct AudioLoader {}
 
 // extensions lists the supported extensions.
 pub fn (l &AudioLoader) extensions() []string {
 	mut exts := ['ogg', 'oga']
 	exts << wav_extensions()
+	exts << aac_extensions()
 	return exts
 }
 
@@ -99,6 +101,11 @@ pub fn (l &AudioLoader) extensions() []string {
 pub fn (l &AudioLoader) load(bytes []u8, s &AudioLoaderSettings, mut ctx asset.LoadContext) !AudioSource {
 	if looks_like_wav(bytes) {
 		return decode_wav(bytes)!
+	}
+	match looks_like_aac(bytes) {
+		.mp4 { return decode_mp4(bytes)! }
+		.adts { return decode_aac(bytes)! }
+		.none {}
 	}
 	return decode_vorbis(bytes)!
 }

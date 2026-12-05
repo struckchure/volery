@@ -47,8 +47,17 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   `pkg/app` and the log-capturing and observer `ecs` tests pass; `ecs/observers` and
   `app/headless` run. Linux (`linux_bare`, no libc) runs in the CI `checks` job, not
   dispatched yet.
-- [ ] **T14d — AAC/MP4.** `pkg/audio` MP4 demuxer and AAC-LC decoder. Test: `afconvert`
+- [x] **T14d — AAC/MP4.** `pkg/audio` MP4 demuxer and AAC-LC decoder. Test: `afconvert`
   fixtures against `afconvert` decodes; malformed input.
+  Done 2026-12-05: `volery.pkg.audio.aac` (V; tables from symphonia under the MPL-2.0 in
+  `tables.v` only, user decision 2026-12-05), `pkg/audio/aac_formats.v` (`-d volery_aac`,
+  `-d volery_mp4`, `-d volery_audio_all_formats`; `aac`, `m4a`, `mp4`). MP4 trimmed by `elst`
+  or `iTunSMPB` (afconvert writes the latter). Fixed on the way: the DCT-IV post-twiddle
+  (`exp(-i pi k / m)`, found by checking against the definition). `aac_test.v`: DCT-IV vs
+  definition, ASC parsing (LC, HE-AAC core, rejected types), M4A 89.6 dB and ADTS 90.2 dB SNR
+  against afconvert (FFmpeg agrees with afconvert), truncated and corrupted streams fail with
+  `aac:` errors. `aac_formats_test.v` with and without the flags; `pkg/audio` (11 files)
+  passes; `audio/audio` builds. 60 s stereo decodes in 0.57 s (`-prod`).
 - [ ] **T14e — Mesh shaders.** Task/mesh GLSL → MSL, mesh pipelines, `mesh_shader_intro`.
 - [ ] **T14f — Ray-tracing scene.** BLAS/TLAS, ray queries in GLSL → MSL. Test: ray-query hits.
 - [ ] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.

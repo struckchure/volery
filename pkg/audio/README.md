@@ -18,6 +18,14 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
   the frames before the cut. `AudioSource.from_pcm` builds a clip from
   samples; **`Pitch`** (`Pitch.new(hz, duration).source()`) renders rodio's
   48 kHz sine.
+- **AAC** (Phase 14 T14d): ADTS `.aac` with `-d volery_aac` and MP4 / M4A
+  (`.m4a`, `.mp4`) with `-d volery_mp4` (Bevy's `aac` and `mp4` features;
+  `-d volery_audio_all_formats` turns both on), decoded by
+  `volery.pkg.audio.aac`: AAC-LC (symphonia's scope), mono and stereo,
+  every sample rate; HE-AAC files play their AAC-LC core. MP4 clips are
+  trimmed of encoder priming and padding (edit list or Apple's `iTunSMPB`);
+  ADTS has no such info and keeps the priming. The decoder is Volery's V
+  code; its data tables (`aac/tables.v`) are symphonia's, under the MPL-2.0.
 - **`AudioPlayer`** (requires `PlaybackSettings`) and **`PlaybackSettings`**
   with Bevy's fields: `mode` (`.once`, `.loop`, `.despawn`, `.remove`;
   constructors `once()`, `looping()`, `despawn()`, `remove()`), `volume`,
@@ -125,7 +133,9 @@ and settings, `GlobalVolume`, spatial audio and WAV behind `-d volery_wav`.
 - Clips are decoded once at load, not lazily at play time from encoded bytes.
 - `AudioLoader` takes `ogg` and `oga`; Bevy's `vorbis` feature also lists
   `spx` (Speex), which stb_vorbis cannot decode. With `-d volery_wav` it
-  takes `wav` (dr_wav instead of Bevy's hound).
+  takes `wav` (dr_wav instead of Bevy's hound). With `-d volery_aac` /
+  `-d volery_mp4` it takes `aac`, `m4a` and `mp4`; Bevy's loader lists no
+  extension for its `aac` and `mp4` features.
 - Removing only `AudioSink` stops the sound and, as in Bevy, the player plays
   again because its `AudioPlayer` remains; remove both or despawn.
 - Sink controls take `mut` receivers and apply at the end of the frame
@@ -144,7 +154,7 @@ Streaming music; FLAC and MP3 (off by default in Bevy too); custom
 
 ## Tests
 
-`v -nocache test pkg/audio`: kernel vectors (silence, mono/stereo, exact
+`pkg/audio/aac/aac_test.v` decodes M4A and ADTS fixtures from macOS `afconvert` and compares them with afconvert's own decodes (89.6 and 90.2 dB SNR, 16-bit clipping applied), checks the FFT DCT-IV against its definition and rejects truncated and corrupted streams; `aac_formats_test.v` covers the loader with and without `-d volery_aac -d volery_mp4`. `v -nocache test pkg/audio`: kernel vectors (silence, mono/stereo, exact
 end boundaries, gain, two-voice clamp, up/down/fractional resampling, speed),
 stop/stale ids, voice and queue saturation with ledgered stops, shutdown, an
 allocation check of the kernel (also with every control command), the SPSC

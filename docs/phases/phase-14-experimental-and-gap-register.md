@@ -140,13 +140,31 @@ runs both on Linux (`linux_bare`).
 
 ### 3.4 AAC/MP4
 
-New `pkg/audio` source: `mp4.v` (ftyp/moov/trak/mdia/minf/stbl/stsd/esds, stsz/stco/
-co64/stsc/stts; the first AAC track) and `aac.v` (AAC-LC: ADTS and raw access units,
-section/scalefactor/spectral Huffman decoding, inverse quantisation, M/S and intensity
-stereo, PNS, TNS, IMDCT with sine and KBD windows, window switching). Same scope as
-symphonia (LC only; no HE-AAC/SBR/PS). Written in V from ISO/IEC 14496-3, not
-ported from symphonia (MPL-2.0). Registered for `.aac`, `.m4a`, `.mp4` behind
-`AudioPlugin` like the other decoders.
+Built in T14d as `volery.pkg.audio.aac` (V), wired into `AudioLoader` by
+`pkg/audio/aac_formats.v`:
+
+| File | What |
+|---|---|
+| `bits.v`, `huffman.v` | MSB-first bit reader; binary Huffman trees from the ISO code tables; spectral values with signs and escapes |
+| `config.v` | AudioSpecificConfig (HE-AAC signalling falls back to the AAC-LC core), ADTS frames (one raw block per frame, ID3v2 skipped), band tables, TNS band limits |
+| `ics.v` | ics_info and grouping, sections, scalefactors (intensity positions, noise energies), pulses, TNS data, spectral data, dequantization, PNS, TNS filtering |
+| `filterbank.v` | IMDCT as a DCT-IV through a quarter-size complex FFT; sine and KBD windows; the four window sequences and overlap-add |
+| `decoder.v` | raw data blocks (SCE, CPE, LFE, DSE, FIL, END), M/S and intensity stereo, `decode_adts`, `decode_mp4` |
+| `mp4.v` | ISO BMFF boxes: the first `soun` track's `mp4a`/`esds`, `stsz`/`stsc`/`stco`/`co64` sample table, `elst` edit list, Apple's `iTunSMPB` gapless tag |
+| `tables.v` | Huffman codebooks and scalefactor band offsets copied from symphonia (commit 512451e5b6bd), the only MPL-2.0 file (decision 2026-12-05) |
+
+Loader flags as Bevy's features: `-d volery_aac` (`.aac`), `-d volery_mp4` (`.m4a`, `.mp4`),
+both with `-d volery_audio_all_formats`. Bevy's loader registers no extension for these
+features; Volery does and probes the bytes. Not supported (errors): AAC Main, SSR and LTP
+object types, 960-sample frames, coupling channel elements, program config elements, more
+than two channels, fragmented MP4. Correlated PNS noise between paired channels is not
+reproduced (rare).
+
+Checks: Apple's encoder (`afconvert`) fixtures with clicks, so short windows and order-7
+TNS occur, against afconvert's decodes: M4A 89.6 dB, ADTS 90.2 dB SNR (16-bit rounding).
+FFmpeg's decode of the same file matches afconvert's to 1e-9 relative, which settled the
+one apparent mismatch: the 16-bit references clip the click peaks. 60 s of stereo decodes
+in 0.57 s (`-prod`).
 
 ### 3.5 Mesh shaders
 
@@ -180,7 +198,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | T14a ✓ | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
 | T14b ✓ | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
 | T14c ✓ | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
-| T14d | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
+| T14d ✓ | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
 | T14e | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
 | T14f | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
 | T14g | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |

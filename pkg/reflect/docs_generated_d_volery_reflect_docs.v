@@ -948,7 +948,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'audio::AudioLoader' {
 			TypeDocs{
-				docs: "AudioLoader loads Ogg Vorbis clips (Bevy's `AudioLoader` with its default\n`vorbis` feature) and, built with `-d volery_wav`, WAV clips (Bevy's\n`wav` feature). FLAC and MP3 are deferred (D21)."
+				docs: "AudioLoader loads Ogg Vorbis clips (Bevy's `AudioLoader` with its default\n`vorbis` feature), WAV clips with `-d volery_wav` (Bevy's `wav` feature)\nand AAC clips with `-d volery_aac` / `-d volery_mp4` (Bevy's `aac` and\n`mp4`; aac_formats.v). FLAC and MP3 are deferred (D21)."
 			}
 		}
 		'audio::AudioLoaderSettings' {
@@ -1163,6 +1163,54 @@ fn type_docs(path string) ?TypeDocs {
 		'audio::Volume' {
 			TypeDocs{
 				docs: "Volume is a sound's level (Bevy's `Volume`): linear amplitude, 1 being\nunchanged."
+			}
+		}
+		'audio::aac::AdtsFrame' {
+			TypeDocs{
+				docs: "AdtsFrame is one ADTS frame's raw data block."
+			}
+		}
+		'audio::aac::BitReader' {
+			TypeDocs{
+				docs: 'BitReader reads big-endian bit fields (MSB first), as AAC bitstreams are\nwritten.'
+			}
+		}
+		'audio::aac::Channel' {
+			TypeDocs{
+				docs: "Channel holds a channel's state between frames."
+			}
+		}
+		'audio::aac::Config' {
+			TypeDocs{
+				docs: "Config is a stream's AudioSpecificConfig (or ADTS header) as far as an\nAAC-LC decoder needs it."
+			}
+		}
+		'audio::aac::Decoded' {
+			TypeDocs{
+				docs: 'Decoded is a whole decoded stream: interleaved f32 frames.'
+			}
+		}
+		'audio::aac::Decoder' {
+			TypeDocs{
+				docs: 'Decoder decodes AAC-LC raw data blocks, one 1024-sample frame each.'
+			}
+		}
+		'audio::aac::Huffman' {
+			TypeDocs{
+				docs: "Huffman is a binary decoding tree built from a table of codes and code\nlengths. nodes[2i] and nodes[2i + 1] are node i's children: a child\nbelow zero is the leaf of codeword index -(child + 1), zero is unused."
+			}
+		}
+		'audio::aac::Ics' {
+			TypeDocs{
+				docs: "Ics is one individual_channel_stream: what the bitstream says about a\nchannel's frame, and its spectrum once dequantized."
+			}
+		}
+		'audio::aac::Mp4Track' {
+			TypeDocs{
+				docs:   ''
+				fields: {
+					'smpb_priming': "Apple's gapless info (`iTunSMPB` in moov/udta/meta/ilst), used when\nthere is no edit list: priming frames and valid length; -1 without."
+				}
 			}
 		}
 		'camera::Aabb' {
