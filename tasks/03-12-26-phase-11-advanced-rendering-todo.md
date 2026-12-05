@@ -470,7 +470,7 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T9 — decals
 
-- [ ] **T11v — decals.** `ForwardDecal`; `ClusteredDecal` with map arrays (view
+- [x] **T11v — decals.** `ForwardDecal`; `ClusteredDecal` with map arrays (view
   12, D16); `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
   Forward decals done 2026-12-05: `pbr.ForwardDecal` (requires `Mesh3d`; its
   on-add hook fills a default one with the shared quad, Bevy's unit rectangle
@@ -516,6 +516,18 @@ The order of T11k–T11aj follows the plan's decision 2.
   edge pixels of neither, A right of B; GL 4.1 decals off, 0 pixels change,
   and its cube matches Metal's outside the 13 211 ring pixels. `3d_scene`,
   `lighting` 0 pixels differ (K4). Recipe in `examples/ci/pending/`.
+  Decal maps done 2026-12-05: `3d/clustered_decal_maps` (six seeded decals
+  with the four maps on a crimson plane with its own normal map, HDR camera;
+  captured with all maps, base colour only, emissive added and no decals).
+  Metal, at all six decal centres: the base colour changes the plane (e.g.
+  151/40/53 → 152/133/87), the normal and metallic-roughness maps change the
+  lit result (→ 71/60/34, shiny metallic domes), the emissive map brightens
+  it by 0.3–1.1 (Bevy adds it as radiance, scaled by the camera's physical
+  exposure), an uncovered corner never changes; GL 4.1 decals off, 0 pixels
+  change, its plain plane matches Metal's (0 pixels differ). The example
+  pins its maps in `Assets` (Bevy's strong handles in `AppTextures`): plain
+  Volery handles in a resource do not keep images alive, and unpinned maps
+  were collected while no decal used them. Recipe in `examples/ci/pending/`.
 
 ## T10 — fog and atmosphere
 

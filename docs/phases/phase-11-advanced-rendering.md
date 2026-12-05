@@ -153,7 +153,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.
 - [x] **T7 — materials**: transmission; anisotropy, clearcoat, specular tint, parallax examples [T11q, T11r]; `3d/transmission`, `3d/anisotropy`, `3d/clearcoat`, `3d/specular_tint`, `3d/parallax_mapping`.
 - [x] **T8 — light probes** [T11s–T11u]; `3d/reflection_probes`, `3d/pccm`, `3d/irradiance_volumes`, `3d/light_probe_blending`, `3d/rotate_environment_map`, `3d/mixed_lighting`.
-- [ ] **T9 — decals** [T11v]; `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
+- [x] **T9 — decals** [T11v]; `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
 - [ ] **T10 — fog and atmosphere** [T11w–T11y]; `3d/volumetric_fog`, `3d/fog_volumes`, `3d/scrolling_fog`, `3d/atmosphere`.
 - [x] **T11 — OIT** [T11z]; `3d/order_independent_transparency`.
 - [x] **T12 — post-processing** [T11aa–T11ad]; `3d/depth_of_field`, `3d/motion_blur`, `3d/auto_exposure`, `3d/color_grading`, `3d/post_processing`.

@@ -95,8 +95,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and its pending recipe (the main pass split and resumed around the copy,
   MSAA 4); `pkg/pbr/transmission_test.v` compiles the `glsl430` variants but
   they have not run.
-- [ ] **Clustered decals on GL 4.3 (Phase 11 T11v):** `3d/clustered_decals`
-  self-check and recipe (decal array at view 12, records in the light
+- [ ] **Clustered decals on GL 4.3 (Phase 11 T11v):** `3d/clustered_decals`,
+  `3d/clustered_decal_maps` self-checks and recipes (decal array at view 12, records in the light
   texture's last row); the `glsl430` variant compiles in
   `clustered_decal_test.v` but has not run.
 - [ ] **Forward decals on GL 4.3 (Phase 11 T11v):** `3d/decal` self-check
@@ -165,8 +165,8 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   jittered prepass).
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
-- [ ] **Clustered decals on D3D11 (Phase 11 T11v):** `3d/clustered_decals`
-  self-check and recipe; the `hlsl5` variant (Texture2DArray at t12)
+- [ ] **Clustered decals on D3D11 (Phase 11 T11v):** `3d/clustered_decals`,
+  `3d/clustered_decal_maps` self-checks and recipes; the `hlsl5` variant (Texture2DArray at t12)
   compiles in `clustered_decal_test.v` but has not run.
 - [ ] **Forward decals on D3D11 (Phase 11 T11v):** `3d/decal` self-check and
   recipe; the `hlsl5` variant compiles in `forward_decal_test.v` but has not
