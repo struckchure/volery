@@ -283,8 +283,17 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   only its importer, a broken edit keeps the last good variant. On Metal,
   `shader/array_texture` built with the flag logged one error for a broken
   edit, then turned magenta on the next edit (one pipeline rebuilt).
-- [ ] **T13t — function reflection.** `DynamicFunction`, `FunctionRegistry`,
+- [x] **T13t — function reflection.** `DynamicFunction`, `FunctionRegistry`,
   methods by comptime, arity helpers. Example `reflection/function_reflection`.
+  Done 2026-12-05: `volery.pkg.reflect.func` (`ArgList` of owned values,
+  references and mutable references with their types; `Return`;
+  `SignatureInfo`; `DynamicFunction` with overloads picked by argument count
+  and types; `DynamicFunctionMut`; arity helpers `function0`–`function3`,
+  `action1`, `method_mut1`, `method_ref0`; `FunctionRegistry` and
+  `AppFunctionRegistry` with `register_function`). Not comptime methods:
+  V cannot call a method with arguments taken from a list at compile time,
+  so methods are wrapped as closures (the arity helpers). Test and the
+  example port every call of Bevy's example.
 - [ ] **T13u — doc reflection.** `tools/reflect_docs.vsh`, `-d
   volery_reflect_docs`, docs in `TypeInfo` and `registry.schema`.
 - [ ] **T13v — hot patching.** `ecs/hotpatching_systems`, one switch for asset,

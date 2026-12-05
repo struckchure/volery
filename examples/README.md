@@ -282,6 +282,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`function_reflection.v`](reflection/function_reflection.v) | Bevy's function_reflection: functions, closures, overloads and methods called with reflected arguments through `DynamicFunction` and `ArgList`. | prints, exits |
 | [`custom_attributes.v`](reflection/custom_attributes.v) | Typed attribute schemas read at compile time. | prints, exits |
 | [`dynamic_types.v`](reflection/dynamic_types.v) | Dynamic values are built, patched and applied to typed values. | prints, exits |
 | [`generic_reflection.v`](reflection/generic_reflection.v) | Generic types get distinct registrations with composed type paths. | prints, exits |

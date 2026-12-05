@@ -116,6 +116,7 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 | Module | Holds |
 |---|---|
 | `volery.pkg.reflect` | registry, `Value` (RON data model), conversion, paths |
+| `volery.pkg.reflect.func` | `DynamicFunction`, `ArgList`, `FunctionRegistry` (Bevy's `bevy_reflect::func`) |
 | `volery.pkg.asset` | `Assets`, handles, `AssetServer`, loaders |
 | `volery.pkg.asset.web` | `http` and `https` asset sources |
 | `volery.pkg.image` | `Image`, loader, decoders (Wuffs for PNG, JPEG, BMP, TGA, QOI) |
