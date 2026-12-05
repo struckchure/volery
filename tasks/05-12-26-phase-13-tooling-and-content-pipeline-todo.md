@@ -80,8 +80,16 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   sources in the emptied `Children`'s removal hook). Tests pass for every new
   module, `pkg/render/diagnostic_test.v` and the hierarchy-related ECS tests.
 
-- [ ] **T13f — schedule data.** `SerializeSchedulesPlugin` with Bevy's output
+- [x] **T13f — schedule data.** `SerializeSchedulesPlugin` with Bevy's output
   shape. Example `dev_tools/schedule_data`.
+  Done 2026-12-05: `ecs.Schedule.snapshot` / `World.schedule_snapshot` /
+  `World.schedule_labels` (read-only graph view: systems with accesses and
+  conditions, sets, hierarchy and dependency edges, ambiguities with their
+  components; BRP's `schedule.graph` will reuse it); `dev_tools.schedule_data`
+  writes Bevy's `AppData` RON with ron's default four-space indent
+  (`reflect.Value.to_ron_with`). Tests: snapshot, Bevy's
+  `collects_all_schedules`, the plugin writing once; the example writes 558
+  lines for `DefaultPlugins`.
 
 ## T3 — remote (BRP)
 

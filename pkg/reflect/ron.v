@@ -508,14 +508,21 @@ fn (mut p Parser) raw_string() !string {
 // (`PrettyConfig::default().indentor("  ").new_line("\n")`): two-space
 // indent, trailing commas, struct names omitted, tuples inline.
 pub fn (v &Value) to_ron() string {
+	return v.to_ron_with('  ')
+}
+
+// to_ron_with writes a value like `to_ron` with `indentor` for each level
+// (ron's `PrettyConfig::default()` uses four spaces, which Bevy keeps for
+// files such as the schedule data).
+pub fn (v &Value) to_ron_with(indentor string) string {
 	mut sb := strings.new_builder(256)
-	write_value(mut sb, v, 0)
+	write_value(mut sb, v, 0, indentor)
 	return sb.str()
 }
 
-fn indent(mut sb strings.Builder, n int) {
+fn indent(mut sb strings.Builder, n int, ind string) {
 	for _ in 0 .. n {
-		sb.write_string('  ')
+		sb.write_string(ind)
 	}
 }
 
@@ -534,7 +541,7 @@ fn write_string_lit(mut sb strings.Builder, s string) {
 	sb.write_u8(`"`)
 }
 
-fn write_value(mut sb strings.Builder, v &Value, depth int) {
+fn write_value(mut sb strings.Builder, v &Value, depth int, ind string) {
 	match v.kind {
 		.unit {
 			sb.write_string('()')
@@ -561,13 +568,13 @@ fn write_value(mut sb strings.Builder, v &Value, depth int) {
 			}
 			sb.write_string('(\n')
 			for f in v.fields {
-				indent(mut sb, depth + 1)
+				indent(mut sb, depth + 1, ind)
 				sb.write_string(f.name)
 				sb.write_string(': ')
-				write_value(mut sb, f.value, depth + 1)
+				write_value(mut sb, f.value, depth + 1, ind)
 				sb.write_string(',\n')
 			}
-			indent(mut sb, depth)
+			indent(mut sb, depth, ind)
 			sb.write_u8(`)`)
 		}
 		.tuple {
@@ -577,7 +584,7 @@ fn write_value(mut sb strings.Builder, v &Value, depth int) {
 				if i > 0 {
 					sb.write_string(', ')
 				}
-				write_value(mut sb, it, depth)
+				write_value(mut sb, it, depth, ind)
 			}
 			sb.write_u8(`)`)
 		}
@@ -588,11 +595,11 @@ fn write_value(mut sb strings.Builder, v &Value, depth int) {
 			}
 			sb.write_string('[\n')
 			for it in v.items {
-				indent(mut sb, depth + 1)
-				write_value(mut sb, it, depth + 1)
+				indent(mut sb, depth + 1, ind)
+				write_value(mut sb, it, depth + 1, ind)
 				sb.write_string(',\n')
 			}
-			indent(mut sb, depth)
+			indent(mut sb, depth, ind)
 			sb.write_u8(`]`)
 		}
 		.map {
@@ -602,13 +609,13 @@ fn write_value(mut sb strings.Builder, v &Value, depth int) {
 			}
 			sb.write_string('{\n')
 			for e in v.entries {
-				indent(mut sb, depth + 1)
-				write_value(mut sb, e.key, depth + 1)
+				indent(mut sb, depth + 1, ind)
+				write_value(mut sb, e.key, depth + 1, ind)
 				sb.write_string(': ')
-				write_value(mut sb, e.value, depth + 1)
+				write_value(mut sb, e.value, depth + 1, ind)
 				sb.write_string(',\n')
 			}
-			indent(mut sb, depth)
+			indent(mut sb, depth, ind)
 			sb.write_u8(`}`)
 		}
 	}

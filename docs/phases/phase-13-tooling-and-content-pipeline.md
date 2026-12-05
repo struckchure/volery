@@ -131,7 +131,7 @@ vlib: `net` (TCP server), `net.http` (client for HTTP sources and `remote/client
 Ordered; ids are the todo's. Each slice lands with its focused tests and, where named, its example.
 
 - [x] **T1 — tracing and diagnostics** [T13a–T13c]: Chrome trace and ECS spans; Tracy; diagnostics parity and system information; `diagnostics/custom_diagnostic`, `diagnostics/enabling_disabling_diagnostic`, `app/log_layers`. Done 2026-12-05; CPU render diagnostics moved to T13e.
-- [ ] **T2 — dev_tools** [T13d–T13f]: FPS overlay and frame-time graph; diagnostics overlay, `log_transitions`, `picking_debug`, `easy_camera`, `easy_screenshot`; schedule data; `dev_tools/fps_overlay`, `dev_tools/schedule_data`.
+- [x] **T2 — dev_tools** [T13d–T13f]: FPS overlay and frame-time graph; diagnostics overlay, `log_transitions`, `picking_debug`, `easy_camera`, `easy_screenshot`; schedule data; `dev_tools/fps_overlay`, `dev_tools/schedule_data`. Done 2026-12-05.
 - [ ] **T3 — remote** [T13g–T13j]: transport and JSON-RPC; world and resource methods; watching over SSE; schema, schedules, discovery, render port; `remote/server`, `remote/client`.
 - [ ] **T4 — asset I/O and processor** [T13k–T13n]: readers, writers and sources; full `.meta` and hashes; savers and transformers; processor; HTTP sources; `asset/processing/asset_processing`, `asset/asset_saving`, `asset/extra_source`, `asset/custom_asset_reader`, `asset/asset_settings`, `asset/web_asset`.
 - [ ] **T5 — textures** [T13o–T13r]: mips, layers, views and compressed formats; KTX2 and DDS; Basis and EXR; `CompressedImageSaver`; `asset/compressed_image_saver`, `shader/array_texture`.

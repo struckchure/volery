@@ -188,6 +188,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`schedule_data.v`](dev_tools/schedule_data.v) | Writes every schedule's systems, sets, edges, accesses and ambiguities to `app_data.ron` in the temporary directory, after one headless frame. | prints, exits |
 | [`fps_overlay.v`](dev_tools/fps_overlay.v) | The FPS overlay with its frame time graph; keys 1–5 change its colour, size, text and graph. Screenshot recipe pending review in `examples/ci/pending/fps_overlay.ron`. | window |
 
 ### `diagnostics/`
