@@ -12,7 +12,7 @@ From the repository root, with the patched compiler that `v` is under vvm (see t
 v run demos/fps
 ```
 
-Building takes about 90 s and needs up to about 3.5 GB of memory (measured peak 3.4 GB). For macOS GL 4.1, build with `v -d volery_gl run demos/fps`.
+Building takes about 90 s and needs up to about 3.7 GB of memory (measured peaks 1.9–3.7 GB). For macOS GL 4.1, build with `v -d volery_gl run demos/fps`.
 
 Click to grab the mouse; while it is free (before the first click or after Esc) the game is paused. The controls are listed in the top right:
 
@@ -47,7 +47,7 @@ Frame times from the autopilot at 2560×1440 on an Apple-silicon Mac, measured b
 | | median | p95 |
 |---|---|---|
 | Metal, `low` | 11.0–11.5 ms | 15.2–15.4 ms |
-| Metal, `high` | 16.4–18.5 ms | 25.5–27.3 ms |
+| Metal, `high` | 13.5–18.5 ms | 20.9–27.3 ms |
 | Metal, `ultra` | about 5 ms more than `high` | |
 | GL 4.1, `low` and `high` | 16.7 ms (60 Hz vsync) | 18.6 / 25.8 ms |
 

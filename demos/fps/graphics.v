@@ -101,8 +101,6 @@ struct Look {
 	sun_dir math.Vec3 = math.Vec3{-0.55, -1, -0.35}
 }
 
-// raw_sunlight is Bevy's `lux::RAW_SUNLIGHT`, the sun before the atmosphere.
-const raw_sunlight = f32(130_000)
 const sunny_ev100 = f32(13)
 
 fn look_for(e Effects) Look {
@@ -113,7 +111,7 @@ fn look_for(e Effects) Look {
 	return Look{
 		atmosphere:  true
 		light_scale: scale
-		sun_lux:     raw_sunlight
+		sun_lux:     light.lux_raw_sunlight
 		// Bevy lights an atmosphere scene with `AtmosphereEnvironmentMapLight`;
 		// here it runs sokol's view pool dry (README), so a sky-blue ambient
 		// light stands in.
