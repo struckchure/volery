@@ -160,7 +160,7 @@ vec4 apply_pbr_lighting(PbrInput in_) {
         if ((in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u)
             visibility = shadow_visibility(i,int(p.w),p.xyz,d.xyz,position,in_.world_normal,view_depth);
 @if(CONTACT_SHADOWS && DEPTH_PREPASS)
-        if (contact_shadow_enabled && (in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u && visibility>0.0 && s.y>0.5)
+        if (contact_shadow_enabled && (in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u && visibility>0.0 && mod(s.y,2.0)>0.5)
             visibility *= calculate_contact_shadow(position,in_.frag_coord.xy,l,contact_shadow_steps);
         radiance += material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
             in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*attenuation*visibility;

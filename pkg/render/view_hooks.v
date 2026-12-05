@@ -91,22 +91,7 @@ pub fn (mut ctx RenderContext) copy_view_main_texture(dst Texture) ! {
 		return error('render: copy_view_main_texture needs a single-sampled ${open.source.descriptor.format} ${open.source.descriptor.width}x${open.source.descriptor.height} render attachment')
 	}
 	sg.end_pass()
-	pipeline := ctx.blit.get(mut ctx, d.format.pixel_format(), .none, none, false, 1, false,
-		false)!
-	sampler := ctx.default_sampler()!
-	mut copy := sg.Pass{}
-	copy.attachments.colors[0] = dst.attachment_view
-	copy.action.colors[0].load_action = .dontcare
-	sg.begin_pass(&copy)
-	sg.apply_pipeline(pipeline)
-	sg.apply_viewport(0, 0, d.width, d.height, offscreen_top_left())
-	sg.apply_scissor_rect(0, 0, d.width, d.height, offscreen_top_left())
-	mut bindings := sg.Bindings{}
-	bindings.views[0] = open.source.view
-	bindings.samplers[0] = sampler.handle
-	sg.apply_bindings(&bindings)
-	sg.draw(0, 3, 1)
-	sg.end_pass()
+	ctx.blit_into(open.source, dst)!
 	mut resumed := open.pass
 	resumed.action.colors[0] = C.sg_color_attachment_action{
 		load_action:  .load
@@ -120,6 +105,42 @@ pub fn (mut ctx RenderContext) copy_view_main_texture(dst Texture) ! {
 	vp := open.viewport
 	sg.apply_viewport(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
 	sg.apply_scissor_rect(vp[0], vp[1], vp[2], vp[3], offscreen_top_left())
+}
+
+// copy_texture copies `src` into `dst` (a single-sampled render attachment
+// of the same size and format) by drawing, outside any pass: sokol has no
+// texture copies, so this stands in for Bevy's `copy_texture_to_texture`
+// (volumetric fog draws onto a copy of a view's resolved colour).
+pub fn (mut ctx RenderContext) copy_texture(src Texture, dst Texture) ! {
+	if _ := ctx.open_view_pass {
+		return error('render: copy_texture inside a view main pass')
+	}
+	s, d := src.descriptor, dst.descriptor
+	if d.sample_count != 1 || s.sample_count != 1 || d.format != s.format || d.width != s.width
+		|| d.height != s.height || !d.usage.render_attachment {
+		return error('render: copy_texture needs a single-sampled ${s.format} ${s.width}x${s.height} render attachment')
+	}
+	ctx.blit_into(src, dst)!
+}
+
+fn (mut ctx RenderContext) blit_into(src Texture, dst Texture) ! {
+	d := dst.descriptor
+	pipeline := ctx.blit.get(mut ctx, d.format.pixel_format(), .none, none, false, 1, false,
+		false)!
+	sampler := ctx.default_sampler()!
+	mut copy := sg.Pass{}
+	copy.attachments.colors[0] = dst.attachment_view
+	copy.action.colors[0].load_action = .dontcare
+	sg.begin_pass(&copy)
+	sg.apply_pipeline(pipeline)
+	sg.apply_viewport(0, 0, d.width, d.height, offscreen_top_left())
+	sg.apply_scissor_rect(0, 0, d.width, d.height, offscreen_top_left())
+	mut bindings := sg.Bindings{}
+	bindings.views[0] = src.view
+	bindings.samplers[0] = sampler.handle
+	sg.apply_bindings(&bindings)
+	sg.draw(0, 3, 1)
+	sg.end_pass()
 }
 
 // BeforeViewHook prepares a view outside its active color pass. It may render
@@ -217,7 +238,8 @@ pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?StorageBuff
 }
 
 // PostProcessStage names the camera driver's post-processing slots, run in
-// declaration order (Bevy 0.20's Core3d schedule: `EarlyPostProcess`, then
+// declaration order (Bevy 0.20's Core3d schedule: volumetric fog after the
+// main pass, `EarlyPostProcess`, then
 // `motion_blur.before(bloom)`, `bloom.before(tonemapping)`,
 // `depth_of_field.after(bloom)`, `post_processing.after(depth_of_field)`,
 // `auto_exposure.before(tonemapping)`, tonemapping, `fxaa` / `smaa`
@@ -226,6 +248,9 @@ pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?StorageBuff
 // stage and returns the source unchanged in the others. Stages before
 // `after_tonemapping` see linear scene colour (HDR when the view is HDR).
 pub enum PostProcessStage {
+	// volumetric_fog draws fog volumes onto the scene colour (Bevy's
+	// `volumetric_fog.after(MainPass).before(EarlyPostProcess)`).
+	volumetric_fog
 	early_post_process // TAA
 	motion_blur
 	bloom
@@ -237,8 +262,8 @@ pub enum PostProcessStage {
 }
 
 // pre_tonemapping_stages are the stages before the tonemapping pass, in order.
-pub const pre_tonemapping_stages = [PostProcessStage.early_post_process, .motion_blur, .bloom,
-	.depth_of_field, .effect_stack, .auto_exposure]
+pub const pre_tonemapping_stages = [PostProcessStage.volumetric_fog, .early_post_process, .motion_blur,
+	.bloom, .depth_of_field, .effect_stack, .auto_exposure]
 
 // post_tonemapping_stages are the stages after the tonemapping pass, in order.
 pub const post_tonemapping_stages = [PostProcessStage.after_tonemapping, .contrast_adaptive_sharpening]

@@ -497,9 +497,47 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T10 — fog and atmosphere
 
-- [ ] **T11w — volumetric fog.** `VolumetricFog`, `VolumetricLight`, `FogVolume`
+- [x] **T11w — volumetric fog.** `VolumetricFog`, `VolumetricLight`, `FogVolume`
   (raster per volume, 3D density textures); `3d/volumetric_fog`,
   `3d/fog_volumes`, `3d/scrolling_fog`.
+  Done 2026-12-05: `light.VolumetricFog`, `light.VolumetricLight`,
+  `light.FogVolume` (Bevy's fields and defaults; requires transform and
+  visibility); `pbr.VolumetricFogPlugin` (added by `PbrPlugin`): Bevy's
+  extraction (nothing without a volumetric light), per-volume uniforms
+  (`get_far_planes`, `fog_volume_reaches_near_plane`, the interior
+  near-plane quad, bounding radius, `UVW_FROM_LOCAL`) and
+  `pbr::volumetric_fog::volumetric_fog` (Bevy's raymarch: Beer's law,
+  Henyey-Greenstein, jitter by interleaved gradient noise, directional
+  cascades with points outside them unlit, point and spot lights with their
+  shadows by one hardware 2x2 lookup, density texture with offset). Runs in
+  a new `PostProcessStage.volumetric_fog` before `early_post_process`
+  (Bevy: after the main pass, before `EarlyPostProcess`), on a copy of the
+  resolved colour (`RenderContext.copy_texture`; the resolve has no
+  attachment view), blended One / OneMinusSrcAlpha with alpha kept, hulls
+  culled back. Volumetric lights carry bit 2 of the light table's texel-3
+  flags (contact shadows bit 1; the forward test is now `mod(s.y, 2)`).
+  Divergence: every volumetric light is tested per step rather than
+  Bevy's clustered list (out of range attenuates to zero). Slots: vertex
+  block 2, fragment block 3, depth view 3 / sampler 0, density view 20 /
+  sampler 6 (the material range, like SSR); view 13 stays for the
+  atmosphere. GL 4.1: on without MSAA; with MSAA the multisampled depth
+  cannot be bound, so the fog is off with one warning (as depth of field).
+  Tests: `volumetric_fog_test.v` (Bevy's defaults, Bevy's
+  `orthographic_camera_outside_rotated_fog_volume`, interior quad and hull
+  transform, uniform packing, outward hulls, light flag packing, stage
+  order and blend, the program on Metal, GLSL 4.1/4.3 and HLSL 5 with and
+  without MSAA, density texture and PCSS, GL 4.1 within 16 images),
+  `lighting_test.v`, `render/view_hooks_test.v`. Examples: `fog_volumes`
+  (Metal: 89 443 pixels change inside the cube, 0 outside, the body +93,
+  the empty corners +0; GL 4.1 with MSAA: fog off, 0 pixels change);
+  `scrolling_fog` (Metal and GL 4.1, Msaa off: mean luminance 118.8 with
+  fog against 52.5 without, scrolling moves 0.67 a pixel in a second; Metal
+  against GL 4.1 870 of 1 228 800 pixels differ, max delta 15);
+  `volumetric_fog` (Metal: the point light adds red +5.62 / green -0.06,
+  the spot +4.16 / +5.65, the sun +12.05 with 5 band edges of slat shafts
+  down the middle; GL 4.1 not run, MSAA keeps it off as in `fog_volumes`).
+  `contact_shadows` unchanged (38 358 pixels darkened, as at T11k). Builds
+  1.35–2.9 GB. Recipes in `examples/ci/pending/` await review.
 - [ ] **T11x — atmosphere.** `Atmosphere` planet entity, `ScatteringMedium`,
   `AtmosphereSettings`, compute LUTs, sky with grey transmittance (D14);
   `3d/atmosphere`. Off without compute.

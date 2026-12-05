@@ -34,6 +34,8 @@ pub:
 	parallax          ecs.ComponentId
 	irradiance_volume ecs.ComponentId
 	generated_light   ecs.ComponentId
+	// Volumetric fog (T11w).
+	volumetric_light ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
@@ -59,6 +61,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		parallax:          world.register_component[light.ParallaxCorrection]()
 		irradiance_volume: world.register_component[light.IrradianceVolume]()
 		generated_light:   world.register_component[environment.GeneratedEnvironmentMapLight]()
+		volumetric_light:  world.register_component[light.VolumetricLight]()
 	}
 }
 
@@ -199,10 +202,15 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 				texture = textures.len
 				textures << record
 			}
+			mut volumetric := false
+			if _ := world.get_by_id(entity, ids.volumetric_light) {
+				volumetric = kind != 3
+			}
 			lights << PhysicalLight{
 				...extracted
-				entity:  entity
-				texture: texture
+				entity:     entity
+				texture:    texture
+				volumetric: volumetric
 			}
 			if lights.len > 256 {
 				return error('pbr: physical light table exceeds 256 lights')

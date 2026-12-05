@@ -25,8 +25,21 @@ pub fn (p &PackedPhysicalLighting) uniform_bytes() []u8 {
 	return mesh.float32(p.uniform[..]).data
 }
 
+// light_texel_flags is texel 3's y: bit 1 contact shadows, bit 2
+// volumetric (Bevy's light flags), as an exact float.
+fn light_texel_flags(l PhysicalLight) f32 {
+	mut flags := f32(0)
+	if l.contact_shadows {
+		flags += 1
+	}
+	if l.volumetric {
+		flags += 2
+	}
+	return flags
+}
+
 // pack_physical_lighting uses exactly one RGBA32F row for 256 four-texel light
-// records (texel 3: spot offset, contact-shadows flag, 1 + light-texture record, radius) and zero or more mask rows starting at row1 on ALL backends. Four
+// records (texel 3: spot offset, flags (`light_texel_flags`), 1 + light-texture record, radius) and zero or more mask rows starting at row1 on ALL backends. Four
 // texels/cell store sixteen numeric u16 masks. Every integer is exactly
 // representable as f32, including bit255 (word15 bit15).
 // Default/empty data produces a valid zero-filled 1024x1 texture and zero count.
@@ -48,11 +61,7 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		}
 		mut record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
 			l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
-			l.radiance.z, l.spot_scale, l.spot_offset, if l.contact_shadows {
-				f32(1)
-			} else {
-				f32(0)
-			}, f32(0), l.radius]
+			l.radiance.z, l.spot_scale, l.spot_offset, light_texel_flags(l), f32(0), l.radius]
 		// Texel 3's z: 1 + the light's texture record (T11p), 0 for none.
 		if l.texture >= 0 && l.texture < data.textures.len && data.textures[l.texture].layer >= 0 {
 			record[14] = f32(l.texture + 1)

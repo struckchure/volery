@@ -33,9 +33,12 @@ pub:
 	// contact_shadows is the light's `contact_shadows_enabled` (Bevy's
 	// `*_LIGHT_FLAGS_CONTACT_SHADOWS_ENABLED_BIT`).
 	contact_shadows bool
-	up              math.Vec3
-	width           f32
-	height          f32
+	// volumetric is whether the light has a `light.VolumetricLight`: it
+	// scatters into volumetric fog (Bevy's `*_LIGHT_FLAGS_VOLUMETRIC_BIT`).
+	volumetric bool
+	up         math.Vec3
+	width      f32
+	height     f32
 	// texture indexes PhysicalLighting.textures (T11p); -1 is none.
 	texture int = -1
 }

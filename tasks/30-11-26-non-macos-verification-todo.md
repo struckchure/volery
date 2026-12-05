@@ -67,6 +67,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **SSAO and compute on GL 4.3 (Phase 11 T11l):** the first compute
   passes run on GL: `3d/ssao` self-check and its pending recipe;
   `pkg/pbr/ssao_test.v` compiles the `glsl430` programs but they have not run.
+- [ ] **Volumetric fog on GL 4.3 (Phase 11 T11w):** `3d/fog_volumes`,
+  `3d/volumetric_fog` (MSAA 4: multisampled depth binds on GL 4.3, unlike
+  GL 4.1) and `3d/scrolling_fog` self-checks and recipes; the `glsl430`
+  variants compile in `pkg/pbr/volumetric_fog_test.v` but have not run.
 - [ ] **Phase 11 effect stack on GL 4.3 (T11aa):** `3d/post_processing` and
   `3d/color_grading` pass their own checks (Metal and macOS GL 4.1 do, 0 pixels
   differ between them).
@@ -175,6 +179,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `pkg/pbr/contact_shadows_test.v`, but the raymarch has not run on D3D11.
 - [ ] **SSAO and compute on D3D11 (Phase 11 T11l):** `3d/ssao` self-check
   and recipe; the `cs_5_0` programs compile but have not run.
+- [ ] **Volumetric fog on D3D11 (Phase 11 T11w):** `3d/fog_volumes`,
+  `3d/volumetric_fog`, `3d/scrolling_fog` self-checks and recipes (HLSL 5:
+  the density `Texture3D` in t20, multisampled depth in t3); the `hlsl5`
+  variants compile but have not run.
 - [ ] **SSR on D3D11 (Phase 11 T11m):** `3d/ssr` self-check and recipe; the
   HLSL program compiles in `pkg/pbr/ssr_test.v` but has not run.
 

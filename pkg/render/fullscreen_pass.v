@@ -15,6 +15,13 @@ pub fn begin_color_pass_cleared(target Texture, clear [4]f32) !TrackedRenderPass
 	return begin_color_pass_with([target], clear)
 }
 
+// begin_color_pass_loaded is begin_color_pass, keeping the target's
+// contents (a `LoadOp::Load` pass, for effects that blend onto a view's
+// colour, as Bevy's volumetric fog does).
+pub fn begin_color_pass_loaded(target Texture) !TrackedRenderPass {
+	return begin_color_pass_load([target], none, true)
+}
+
 // begin_color_pass_targets opens a full-extent pass over several same-size,
 // single-sampled colour targets (multiple render targets, as Bevy's
 // depth-of-field bokeh pass writes two), in attachment order. The targets'
@@ -24,6 +31,10 @@ pub fn begin_color_pass_targets(targets []Texture) !TrackedRenderPass {
 }
 
 fn begin_color_pass_with(targets []Texture, clear ?[4]f32) !TrackedRenderPass {
+	return begin_color_pass_load(targets, clear, false)
+}
+
+fn begin_color_pass_load(targets []Texture, clear ?[4]f32, load bool) !TrackedRenderPass {
 	if !sg.is_valid() {
 		return error('render: color pass requires a live device')
 	}
@@ -41,7 +52,7 @@ fn begin_color_pass_with(targets []Texture, clear ?[4]f32) !TrackedRenderPass {
 			return error('render: color pass requires valid single-sampled 2D color attachments of one size')
 		}
 		descriptor.attachments.colors[i] = target.attachment_view
-		descriptor.action.colors[i].load_action = .dontcare
+		descriptor.action.colors[i].load_action = if load { .load } else { .dontcare }
 		if c := clear {
 			descriptor.action.colors[i].load_action = .clear
 			descriptor.action.colors[i].clear_value = sg.Color{c[0], c[1], c[2], c[3]}
