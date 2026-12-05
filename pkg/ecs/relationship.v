@@ -147,6 +147,11 @@ fn relationship_hooks[R, T](_ T) (HookFn, HookFn) {
 			mut t := unsafe { &T(p) }
 			list := target_sources(t).filter(it != source)
 			if list.len == 0 {
+				// Store the empty list first: the target's removal hook must not
+				// see `source`, which may already relate to `target` again
+				// (removed and re-inserted in one batch of commands; Bevy's
+				// collection is empty when the target goes).
+				set_target_sources(mut t, list)
 				w.remove[T](target) or {}
 			} else {
 				set_target_sources(mut t, list)

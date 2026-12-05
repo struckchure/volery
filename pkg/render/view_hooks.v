@@ -223,8 +223,10 @@ pub fn (mut ctx RenderContext) add_overlay_view_hook(hook ViewDrawHook) {
 
 fn (mut ctx RenderContext) draw_view_hooks(view &ExtractedView) {
 	span := vlog.trace_span('main_pass', 'volery.render', '')
+	timing := ctx.time_span('main_pass')
 	defer {
 		span.end()
+		timing.end()
 	}
 	for hook in ctx.background_view_hooks {
 		hook(view, mut ctx)
@@ -250,8 +252,10 @@ fn (mut ctx RenderContext) prepare_view(view &ExtractedView, width int, height i
 		format: view.format
 	}
 	span := vlog.trace_span('prepare_view', 'volery.render', '')
+	timing := ctx.time_span('prepare_view')
 	defer {
 		span.end()
+		timing.end()
 	}
 	for hook in ctx.before_view_hooks {
 		hook(view, &info, mut ctx)!
@@ -368,8 +372,14 @@ fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, he
 	} else {
 		vlog.TraceSpan{}
 	}
+	timing := if ctx.view_batch_hooks.len > 0 {
+		ctx.time_span(stage.str())
+	} else {
+		RenderTimeSpan{}
+	}
 	defer {
 		span.end()
+		timing.end()
 	}
 	mut result := source
 	for hook in ctx.view_batch_hooks {

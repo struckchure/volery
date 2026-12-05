@@ -110,6 +110,9 @@ pub mut:
 	// window, by window entity bits.
 	pending_window_screenshots  map[u64][]string
 	pending_texture_screenshots []TextureScreenshot
+	// diagnostics records CPU time per render stage when
+	// `RenderDiagnosticsPlugin` is added (Bevy's `DiagnosticsRecorder`).
+	diagnostics &RenderDiagnosticsRecorder = unsafe { nil }
 mut:
 	sampler              ?Sampler
 	device_cleanup_hooks []DeviceCleanupHook

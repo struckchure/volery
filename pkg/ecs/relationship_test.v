@@ -104,3 +104,32 @@ fn test_commands_with_children() {
 	mut q := w.query[KidItem]()
 	assert q.count(w) == 2
 }
+
+// Removing an only child's ChildOf and inserting it again in one batch of
+// commands (moving it to the end of its parent's children, as the
+// diagnostics overlay's bring-to-front does) keeps it a child: the emptied
+// Children's removal must not detach the re-added child.
+struct ReparentAgain {
+	child  Entity
+	parent Entity
+mut:
+	commands Commands
+}
+
+fn (mut s ReparentAgain) run() ! {
+	s.commands.entity(s.child).remove[ChildOf]().insert(ChildOf{s.parent})
+}
+
+fn test_reparent_only_child_in_one_batch() {
+	mut w := World.new()
+	parent := w.spawn(Name{'parent'})
+	child := w.spawn(ChildOf{parent})
+	w.flush_commands()
+	w.run_system_once(ReparentAgain{
+		child:  child
+		parent: parent
+	}) or { panic(err) }
+	w.flush_commands()
+	assert (w.get[ChildOf](child) or { panic('detached') }).parent == parent
+	assert (w.get[Children](parent) or { panic('no children') }).entities == [child]
+}
