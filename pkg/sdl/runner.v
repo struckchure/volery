@@ -61,13 +61,14 @@ mut:
 }
 
 // Runner.new prepares a runner for `a`; `init` starts it.
-pub fn Runner.new(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput) &Runner {
+pub fn Runner.new(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput, gamepads &SdlGamepads) &Runner {
 	mut r := &Runner{
 		a:        unsafe { &a }
 		settings: settings
 		mode:     settings.focused_mode
 		st:       &SdlState{
 			surfaces: surfaces
+			gamepads: gamepads
 		}
 	}
 	if !interactive() {
@@ -104,6 +105,11 @@ pub fn (mut r Runner) init() ! {
 		}
 	}
 	r.sdl_up = true
+	if sdl3.init_sub_system(sdl3.init_gamepad) {
+		r.st.gamepads.ready = true
+	} else {
+		log.warn('no gamepads: ${sdl3.get_error()}')
+	}
 	r.prepare()
 }
 
@@ -117,6 +123,12 @@ pub fn (mut r Runner) event(ev &sdl3.Event) {
 		.window { r.window_event = true }
 		.device { r.device_event = true }
 		.user { r.user_event = true }
+	}
+	if r.st.gamepads.ready {
+		mut gw := r.a.world_mut()
+		if r.st.apply_gamepad_event(mut gw, ev) {
+			return
+		}
 	}
 	raw := r.st.translate(ev) or { return }
 	if raw is RawQuit {
@@ -235,7 +247,15 @@ fn (mut r Runner) prepare() {
 		wid := r.st.primary_id()
 		for step in r.script.steps {
 			if step.frame == r.frame {
-				r.st.shift = push_script_event(step.event, wid, r.st.shift)
+				match step.event {
+					ScriptGamepadAxis, ScriptGamepadButton, ScriptGamepadConnect,
+					ScriptGamepadDisconnect {
+						r.st.apply_gamepad_script(step.event)
+					}
+					else {
+						r.st.shift = push_script_event(step.event, wid, r.st.shift)
+					}
+				}
 			}
 		}
 	}
@@ -277,6 +297,7 @@ pub fn (mut r Runner) quit() {
 		nw.destroy()
 	}
 	r.st.release_gl()
+	r.st.close_gamepads()
 	sdl3.quit()
 }
 
@@ -294,8 +315,8 @@ fn same_mode(a UpdateMode, b UpdateMode) bool {
 
 // run is the desktop loop over the runner's callbacks: wait for an event
 // or the next scheduled update, apply the pending events, iterate.
-fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput) app.AppExit {
-	mut r := Runner.new(mut a, settings, surfaces, script)
+fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput, gamepads &SdlGamepads) app.AppExit {
+	mut r := Runner.new(mut a, settings, surfaces, script, gamepads)
 	defer {
 		r.quit()
 	}

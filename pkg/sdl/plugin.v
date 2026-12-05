@@ -114,6 +114,13 @@ pub fn (p EventLoopProxy) wake_up() bool {
 	return sdl3.push_user_event(0)
 }
 
+// GamepadBackend gives access to the SDL gamepad state (scripted virtual
+// gamepads and the rumble they received, for tests).
+pub struct GamepadBackend {
+pub:
+	state &SdlGamepads = unsafe { nil }
+}
+
 // SdlPlugin is the SDL3 window backend and app runner (Bevy's
 // `WinitPlugin`). Add it after `WindowPlugin` and `InputPlugin`, and after
 // a plugin group with `ScheduleRunnerPlugin`, whose runner it replaces.
@@ -131,11 +138,16 @@ pub:
 pub fn (p SdlPlugin) build(mut a app.App) {
 	a.insert_resource(p.settings)
 	a.insert_resource(EventLoopProxy{})
+	gamepads := &SdlGamepads{}
+	a.insert_resource(GamepadBackend{gamepads})
+	a.add_systems(app.post_update, ecs.system(PlayRumble{
+		gamepads: gamepads
+	}))
 	settings := p.settings
 	surfaces := p.surfaces
 	script := p.script
-	a.set_runner(fn [settings, surfaces, script] (mut a app.App) app.AppExit {
-		return run(mut a, settings, surfaces, script)
+	a.set_runner(fn [settings, surfaces, script, gamepads] (mut a app.App) app.AppExit {
+		return run(mut a, settings, surfaces, script, gamepads)
 	})
 }
 
@@ -158,6 +170,8 @@ mut:
 	monitors_dirty bool = true
 	// gl_context is the one GL context every window shares (GL builds).
 	gl_context voidptr
+	// gamepads is shared with the `PlayRumble` system.
+	gamepads &SdlGamepads = unsafe { nil }
 }
 
 struct WindowItem {

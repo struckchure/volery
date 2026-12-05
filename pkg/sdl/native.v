@@ -583,6 +583,10 @@ fn push_script_event(ev ScriptEvent, window_id u32, shift_held bool) bool {
 				e.type = sdl3.event_window_close_requested
 				e.window.windowID = window_id
 			}
+			else {
+				// Gamepads go through virtual gamepads (`apply_gamepad_script`).
+				return shift
+			}
 		}
 	}
 	sdl3.push_event(&e)

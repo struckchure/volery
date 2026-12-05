@@ -43,7 +43,7 @@ fn test_presets_match_bevy() {
 }
 
 fn idle_runner(mut a app.App, mode UpdateMode) &Runner {
-	mut r := Runner.new(mut a, SdlSettings{}, false, none)
+	mut r := Runner.new(mut a, SdlSettings{}, false, none, &SdlGamepads{})
 	r.mode = mode
 	r.redraw_requested = false
 	r.wait_elapsed = false

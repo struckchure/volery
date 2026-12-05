@@ -42,6 +42,26 @@ pub mut:
 }
 
 @[typedef]
+pub struct C.SDL_GamepadAxisEvent {
+pub mut:
+	type      u32
+	timestamp u64
+	which     u32
+	axis      u8
+	value     i16
+}
+
+@[typedef]
+pub struct C.SDL_GamepadButtonEvent {
+pub mut:
+	type      u32
+	timestamp u64
+	which     u32
+	button    u8
+	down      bool
+}
+
+@[typedef]
 pub union C.SDL_Event {
 pub mut:
 	type    u32
@@ -49,6 +69,8 @@ pub mut:
 	window  C.SDL_WindowEvent
 	key     C.SDL_KeyboardEvent
 	gdevice C.SDL_GamepadDeviceEvent
+	gaxis   C.SDL_GamepadAxisEvent
+	gbutton C.SDL_GamepadButtonEvent
 	motion  C.SDL_MouseMotionEvent
 	button  C.SDL_MouseButtonEvent
 	wheel   C.SDL_MouseWheelEvent
@@ -68,6 +90,9 @@ pub const event_key_down = u32(C.SDL_EVENT_KEY_DOWN)
 pub const event_key_up = u32(C.SDL_EVENT_KEY_UP)
 pub const event_gamepad_added = u32(C.SDL_EVENT_GAMEPAD_ADDED)
 pub const event_gamepad_removed = u32(C.SDL_EVENT_GAMEPAD_REMOVED)
+pub const event_gamepad_axis_motion = u32(C.SDL_EVENT_GAMEPAD_AXIS_MOTION)
+pub const event_gamepad_button_down = u32(C.SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+pub const event_gamepad_button_up = u32(C.SDL_EVENT_GAMEPAD_BUTTON_UP)
 
 // Event-type range starts, for sorting events into classes (display,
 // keyboard and mouse device changes, joysticks and gamepads, audio,
