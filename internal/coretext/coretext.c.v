@@ -7,6 +7,7 @@ module coretext
 #flag -I @DIR
 #flag @DIR/volery_coretext.o
 #flag darwin -framework CoreText -framework CoreFoundation
+#flag ios -framework CoreText -framework CoreFoundation
 
 #include "volery_coretext.h"
 

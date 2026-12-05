@@ -8,10 +8,11 @@ import volery.internal.sokol_gfx as sg
 // strings stay alive because the table embeds them for the whole program.
 
 // dialect_for returns the shader dialect a backend runs: GL on macOS stops
-// at 4.1.
+// at 4.1. iOS devices and the simulator run the Metal dialect too; its MSL
+// is generated for the iOS platform there (`volery.pkg.shader.compile`).
 pub fn dialect_for(b sg.Backend) !shader.Dialect {
 	return match b {
-		.metal_macos { .metal_macos }
+		.metal_macos, .metal_ios, .metal_simulator { .metal_macos }
 		.d3d11 { .hlsl5 }
 		.glcore {
 			$if macos {

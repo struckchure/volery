@@ -100,13 +100,44 @@ mut:
 // from the shaders in `dirs` with `compiler`, keeping them in the store in
 // `cache_dir`. Nothing is read until a variant is asked for.
 pub fn VariantTable.from_sources(dirs []SourceDir, cache_dir string, compiler VariantCompiler) VariantTable {
+	mut src_dirs := dirs.clone()
+	mut cache := cache_dir
+	$if ios {
+		// Generated tables name the checkout's directories (`@FILE`), which
+		// an iOS app cannot see: tools/platform.vsh copies them into the app
+		// bundle at the same place relative to the checkout, and the bundle
+		// is read-only, so the cache goes to the app's Library/Caches.
+		src_dirs = dirs.map(SourceDir{bundle_path(it.dir), it.prefix})
+		cache = os.join_path(os.home_dir(), 'Library', 'Caches', 'volery',
+			checkout_relative(cache_dir))
+	}
 	return VariantTable{
 		src: &SourceVariants{
-			dirs:     dirs
+			dirs:     src_dirs
 			compiler: compiler
-			store:    VariantStore.on_disk(cache_dir)
+			store:    VariantStore.on_disk(cache)
 		}
 	}
+}
+
+// checkout_root is the checkout this module was compiled from.
+const checkout_root = os.dir(os.dir(os.dir(@FILE)))
+
+// checkout_relative is `path` relative to the checkout, or `path` itself
+// (cleaned) when it lies outside.
+fn checkout_relative(path string) string {
+	p := os.norm_path(path)
+	return if p.starts_with(checkout_root + os.path_separator) {
+		p[checkout_root.len + 1..]
+	} else {
+		p.trim_left(os.path_separator)
+	}
+}
+
+// bundle_path maps a checkout path to the same place in the directory
+// holding the running executable (an iOS app bundle).
+fn bundle_path(path string) string {
+	return os.join_path(os.dir(os.executable()), checkout_relative(path))
 }
 
 // library loads the sources once and returns them; read-only afterwards.

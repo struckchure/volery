@@ -3,7 +3,7 @@
 //
 // The backend is chosen at compile time, as in sokol (not at run time, as
 // in wgpu). Tests and `-d volery_sokol_dummy` use sokol's dummy backend,
-// which needs no GPU or window. Otherwise: Metal on macOS (`glue_metal.m`),
+// which needs no GPU or window. Otherwise: Metal on macOS and iOS (`glue_metal.m`),
 // D3D11 on Windows (`glue_d3d11.c`), GL on Linux, and GL anywhere with
 // `-d volery_gl` (4.1 core on macOS, 4.3 core elsewhere; the window side
 // owns the context).
@@ -32,9 +32,11 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
-} $else $if macos {
+} $else $if macos || ios {
 	// Including a .m file makes V compile the C output as Objective-C,
-	// which sokol's Metal backend needs as well.
+	// which sokol's Metal backend needs as well. iOS (device and
+	// simulator) takes the same glue: SDL hands over a CAMetalLayer there
+	// too, and sokol picks its metal_ios / metal_simulator backend itself.
 	#flag -DSOKOL_METAL
 	#flag -fobjc-arc
 	#flag -framework Metal -framework QuartzCore -framework Foundation

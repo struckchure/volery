@@ -11,6 +11,8 @@
 // `sdl3_version` there.
 // - macOS: the official release's SDL3.framework, found at run time through
 //   an rpath.
+// - iOS: the release's xcframework slices (`deps.vsh --ios`), built and
+//   bundled by tools/platform.vsh.
 // - Windows: the official mingw build; SDL3.dll is in its bin/ and must be
 //   next to the program or on PATH.
 // - Linux: built from the vendor/SDL submodule, found through an rpath.
@@ -33,6 +35,12 @@ $if volery_system_sdl3 ? {
 	#flag darwin -F@DIR/../../vendor/bin/sdl3/3.4.20/macos
 	#flag darwin -framework SDL3
 	#flag darwin -Wl,-rpath,@DIR/../../vendor/bin/sdl3/3.4.20/macos
+} $else $if ios {
+	// The device slice of the release's xcframework; tools/platform.vsh
+	// points this at the simulator slice (ios-simulator/) for simulator
+	// builds, and embeds the framework in the app bundle.
+	#flag -F@DIR/../../vendor/bin/sdl3/3.4.20/ios
+	#flag -framework SDL3
 } $else $if windows {
 	#flag windows -I @DIR/../../vendor/bin/sdl3/3.4.20/windows/include
 	#flag windows -L @DIR/../../vendor/bin/sdl3/3.4.20/windows/lib

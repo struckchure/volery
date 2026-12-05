@@ -34,6 +34,14 @@
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
+//   v run tools/deps.vsh --ios       # macOS only: the iOS builds for tools/platform.vsh (below)
+//
+// `--ios` sets up the same libraries for iOS devices and the simulator
+// (arm64, iOS 15+), each in a `ios/` or `ios-simulator/` directory beside
+// the host build: SDL3.framework from the release dmg's xcframework slices,
+// and the C glue, text libraries and SPIR-V libraries cross-compiled with
+// Xcode's clang (`xcrun -sdk iphoneos|iphonesimulator`; CMake's iOS
+// toolchain for the SPIR-V libraries). tools/platform.vsh links them.
 //
 // What is already there with the right hash or commit is not fetched or
 // built again. On Linux, SDL3_CMAKE_ARGS adds CMake options (CI:
@@ -43,6 +51,58 @@ import crypto.sha256
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const vendor_bin = os.join_path(root, 'vendor', 'bin')
+
+// Target is what a library is built for: the host (empty name; the
+// default), or an iOS device or simulator (`--ios`), whose builds go in a
+// `<name>/` directory beside the host build.
+struct Target {
+	name string // directory: ios, ios-simulator
+	sdk  string // xcrun -sdk name, also CMAKE_OSX_SYSROOT
+	min  string // deployment target flag
+}
+
+const host_target = Target{}
+
+// ios_min_version is the oldest iOS the iOS builds run on (tools/platform.vsh
+// keeps the same).
+const ios_min_version = '15.0'
+
+const ios_targets = [
+	Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}'},
+	Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}'},
+]
+
+fn (t Target) is_host() bool {
+	return t.name == ''
+}
+
+// dir is the build directory of `t` for the host build directory `base`.
+fn (t Target) dir(base string) string {
+	return if t.is_host() { base } else { os.join_path(base, t.name) }
+}
+
+// compiler is the C (or C++) compiler command for `t`: $CC/$CXX or the
+// default on the host, Xcode's clang for arm64 iOS otherwise.
+fn (t Target) compiler(cxx bool) []string {
+	if t.is_host() {
+		default_cc := $if windows { 'gcc' } $else { 'cc' }
+		default_cxx := $if windows { 'g++' } $else { 'c++' }
+		return if cxx {
+			[os.getenv_opt('CXX') or { default_cxx }]
+		} else {
+			[os.getenv_opt('CC') or { default_cc }]
+		}
+	}
+	return ['xcrun', '-sdk', t.sdk, if cxx { 'clang++' } else { 'clang' }, '-arch', 'arm64', t.min]
+}
+
+// archiver is the `ar` command for `t`.
+fn (t Target) archiver() []string {
+	if t.is_host() {
+		return [os.getenv_opt('AR') or { 'ar' }]
+	}
+	return ['xcrun', '-sdk', t.sdk, 'ar']
+}
 
 // sokol-tools-bin commit: the last build before the sokol pin (f3a4229,
 // 2026-11-08). Each hash was checked against the git blob at this commit.
@@ -179,9 +239,9 @@ fn repo_or_vendor(src string, f string) string {
 }
 
 // build_clib compiles `l` into vendor/bin/<name>/<commit>/lib<archive>.a
-// unless the archive there was built from the same commit, commands and glue
-// (`.stamp`).
-fn build_clib(l CLib) !string {
+// (`t`'s directory there) unless the archive there was built from the same
+// commit, commands and glue (`.stamp`).
+fn build_clib(l CLib, t Target) !string {
 	src := os.join_path(root, 'vendor', l.name)
 	if !os.exists(os.join_path(src, l.sources.filter(!it.starts_with('@'))[0])) {
 		return error('vendor/${l.name} is not checked out; run `git submodule update --init --depth 1 vendor/${l.name}`')
@@ -190,17 +250,9 @@ fn build_clib(l CLib) !string {
 	if head != l.commit {
 		return error('vendor/${l.name} is at ${head}, want ${l.commit}; run `git submodule update vendor/${l.name}`')
 	}
-	dest := os.join_path(vendor_bin, l.name, l.commit[..8])
+	dest := t.dir(os.join_path(vendor_bin, l.name, l.commit[..8]))
 	archive := os.join_path(dest, 'lib${l.archive}.a')
-	default_cc := $if windows { 'gcc' } $else { 'cc' }
-	default_cxx := $if windows { 'g++' } $else { 'c++' }
-	cc := if l.cxx {
-		os.getenv_opt('CXX') or { default_cxx }
-	} else {
-		os.getenv_opt('CC') or {
-			default_cc
-		}
-	}
+	cc := t.compiler(l.cxx)
 	mut flags := ['-O2']
 	$if !windows {
 		flags << '-fPIC'
@@ -218,7 +270,8 @@ fn build_clib(l CLib) !string {
 	for d in l.defines {
 		flags << '-D${d}'
 	}
-	inputs := [l.commit, cc, flags.join(' ').replace(root, ''), l.sources.join(' '), glue_inputs(l)!]
+	inputs := [l.commit, cc.join(' '), flags.join(' ').replace(root, ''), l.sources.join(' '),
+		glue_inputs(l)!]
 	stamp := sha256.hexhash(inputs.join('\n'))
 	stamp_file := os.join_path(dest, '.stamp')
 	if os.exists(archive) && (os.read_file(stamp_file) or { '' }) == stamp {
@@ -230,7 +283,7 @@ fn build_clib(l CLib) !string {
 	mut objs := []string{}
 	for i, f in l.sources {
 		obj := os.join_path(work, '${i}_${os.file_name(f).all_before_last('.')}.o')
-		mut args := [cc]
+		mut args := cc.clone()
 		args << flags
 		args << ['-c', repo_or_vendor(src, f), '-o', obj]
 		run(args)!
@@ -239,7 +292,8 @@ fn build_clib(l CLib) !string {
 	os.mkdir_all(dest)!
 	os.rm(stamp_file) or {}
 	os.rm(archive) or {}
-	mut ar_args := [os.getenv_opt('AR') or { 'ar' }, 'rcs', archive]
+	mut ar_args := t.archiver()
+	ar_args << ['rcs', archive]
 	ar_args << objs
 	run(ar_args)!
 	os.rmdir_all(work) or {}
@@ -266,11 +320,11 @@ fn glue_inputs(l CLib) !string {
 	return out.join('\n')
 }
 
-// build_text builds the text libraries and returns their archives.
-fn build_text() ![]string {
+// build_text builds the text libraries for `t` and returns their archives.
+fn build_text(t Target) ![]string {
 	mut out := []string{}
 	for l in text_libs {
-		out << build_clib(l)!
+		out << build_clib(l, t)!
 	}
 	return out
 }
@@ -452,9 +506,10 @@ fn fetch_sdl3() !string {
 }
 
 // build_glue compiles internal/<name>/volery_<name>.c into
-// vendor/bin/<lib>/<commit>/, unless the object there was built from the
-// same glue, library commit and compiler command (its `.stamp`).
-fn build_glue(g Glue) !string {
+// vendor/bin/<lib>/<commit>/ (`t`'s directory there), unless the object
+// there was built from the same glue, library commit and compiler command
+// (its `.stamp`).
+fn build_glue(g Glue, t Target) !string {
 	glue := os.join_path(root, 'internal', g.name)
 	src := os.join_path(root, 'vendor', g.lib)
 	if !os.exists(os.join_path(src, g.marker)) {
@@ -464,14 +519,13 @@ fn build_glue(g Glue) !string {
 	if head != g.commit {
 		return error('vendor/${g.lib} is at ${head}, want ${g.commit}; run `git submodule update vendor/${g.lib}`')
 	}
-	dest := os.join_path(vendor_bin, g.lib, g.commit[..8])
+	dest := t.dir(os.join_path(vendor_bin, g.lib, g.commit[..8]))
 	c_file := 'volery_${g.name}.c'
 	h_file := 'volery_${g.name}.h'
 	obj := os.join_path(dest, 'volery_${g.name}.o')
-	default_cc := $if windows { 'gcc' } $else { 'cc' }
-	cc := os.getenv_opt('CC') or { default_cc }
-	cc_args := [cc, '-O2', '-std=c99', '-fPIC', '-I', glue, '-I', src, '-c',
-		os.join_path(glue, c_file), '-o', obj]
+	mut cc_args := t.compiler(false)
+	cc_args << ['-O2', '-std=c99', '-fPIC', '-I', glue, '-I', src, '-c', os.join_path(glue, c_file),
+		'-o', obj]
 	stamp := sha256.hexhash(os.read_file(os.join_path(glue, c_file))! +
 		os.read_file(os.join_path(glue, h_file))! + g.commit + cc_args.join(' ').replace(root, ''))
 	stamp_file := os.join_path(dest, '.stamp')
@@ -517,8 +571,9 @@ fn spirv_id() string {
 	return sha256.hexhash(spirv_libs.map(it.commit).join('\n'))[..8]
 }
 
-// spirv_cmake configures, builds and installs one CMake project into prefix.
-fn spirv_cmake(name string, work string, prefix string, opts []string) ! {
+// spirv_cmake configures, builds and installs one CMake project into prefix,
+// for `t` (CMake's iOS toolchain for an iOS target).
+fn spirv_cmake(name string, work string, prefix string, opts []string, t Target) ! {
 	build := os.join_path(work, name)
 	mut cfg := ['cmake', '-S', os.join_path(root, 'vendor', name), '-B', build,
 		'-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_PREFIX=${prefix}', '-DCMAKE_INSTALL_LIBDIR=lib',
@@ -526,19 +581,28 @@ fn spirv_cmake(name string, work string, prefix string, opts []string) ! {
 	if os.exists_in_system_path('ninja') {
 		cfg << ['-G', 'Ninja']
 	}
+	if !t.is_host() {
+		cfg << ['-DCMAKE_SYSTEM_NAME=iOS', '-DCMAKE_OSX_SYSROOT=${t.sdk}',
+			'-DCMAKE_OSX_ARCHITECTURES=arm64', '-DCMAKE_OSX_DEPLOYMENT_TARGET=${ios_min_version}']
+	}
 	cfg << opts
 	run(cfg)!
-	run(['cmake', '--build', build, '--parallel'])!
+	if t.is_host() {
+		run(['cmake', '--build', build, '--parallel'])!
+	} else {
+		// Two jobs: the iOS builds come in pairs and are not urgent.
+		run(['cmake', '--build', build, '--parallel', '2'])!
+	}
 	run(['cmake', '--install', build])!
 }
 
 // build_spirv builds the four libraries (build_spirv_libs) and the C++ glue
-// of internal/glslang and internal/spirv_cross against them, and returns
-// vendor/bin/spirv/<spirv_id()>/.
-fn build_spirv() !string {
-	dest := build_spirv_libs()!
+// of internal/glslang and internal/spirv_cross against them for `t`, and
+// returns vendor/bin/spirv/<spirv_id()>/ (`t`'s directory there).
+fn build_spirv(t Target) !string {
+	dest := build_spirv_libs(t)!
 	for name in ['glslang', 'spirv_cross'] {
-		build_cpp_glue(name, dest)!
+		build_cpp_glue(name, dest, t)!
 	}
 	return dest
 }
@@ -546,15 +610,14 @@ fn build_spirv() !string {
 // build_cpp_glue compiles internal/<name>/volery_<name>.cc into
 // <dest>/volery_<name>.o, unless the object there was built from the same
 // glue and compiler command (its `.stamp`).
-fn build_cpp_glue(name string, dest string) ! {
+fn build_cpp_glue(name string, dest string, t Target) ! {
 	glue := os.join_path(root, 'internal', name)
 	cc_file := 'volery_${name}.cc'
 	h_file := 'volery_${name}.h'
 	obj := os.join_path(dest, 'volery_${name}.o')
-	default_cxx := $if windows { 'g++' } $else { 'c++' }
-	cxx := os.getenv_opt('CXX') or { default_cxx }
-	mut args := [cxx, '-O2', '-std=c++17', '-fPIC', '-I', glue, '-I', os.join_path(dest, 'include'),
-		'-c', os.join_path(glue, cc_file), '-o', obj]
+	mut args := t.compiler(true)
+	args << ['-O2', '-std=c++17', '-fPIC', '-I', glue, '-I', os.join_path(dest, 'include'), '-c',
+		os.join_path(glue, cc_file), '-o', obj]
 	if name == 'glslang' {
 		// glslang's install leaves out the TType headers the glue reads
 		// reflection types from; take them from the submodule.
@@ -575,11 +638,12 @@ fn build_cpp_glue(name string, dest string) ! {
 }
 
 // build_spirv_libs builds the four libraries into vendor/bin/spirv/<spirv_id()>/
-// (include/, lib/ with static libraries) unless that directory is complete:
-// it is built beside its final place and moved in last, with the commits in
-// `.commit`.
-fn build_spirv_libs() !string {
-	dest := os.join_path(vendor_bin, 'spirv', spirv_id())
+// (`t`'s directory there; include/, lib/ with static libraries) unless that
+// directory is complete: it is built beside its final place and moved in
+// last, with the commits in `.commit`. A new host build replaces the
+// directory, iOS builds in it included.
+fn build_spirv_libs(t Target) !string {
+	dest := t.dir(os.join_path(vendor_bin, 'spirv', spirv_id()))
 	want := spirv_libs.map('${it.name} ${it.commit}').join('\n') + '\n'
 	marker := os.join_path(dest, '.commit')
 	if os.exists(marker) && os.read_file(marker)! == want {
@@ -601,19 +665,19 @@ fn build_spirv_libs() !string {
 	os.rmdir_all(out) or {}
 	headers := os.join_path(root, 'vendor', 'SPIRV-Headers')
 	spirv_cmake('SPIRV-Headers', work, out, ['-DSPIRV_HEADERS_ENABLE_TESTS=OFF',
-		'-DSPIRV_HEADERS_ENABLE_INSTALL=ON'])!
+		'-DSPIRV_HEADERS_ENABLE_INSTALL=ON'], t)!
 	spirv_cmake('SPIRV-Tools', work, out, ['-DSPIRV-Headers_SOURCE_DIR=${headers}',
 		'-DSPIRV_SKIP_TESTS=ON', '-DSPIRV_SKIP_EXECUTABLES=ON', '-DSPIRV_WERROR=OFF',
-		'-DSPIRV_TOOLS_BUILD_STATIC=ON'])!
+		'-DSPIRV_TOOLS_BUILD_STATIC=ON'], t)!
 	// glslang without its own optimizer hook: sokol-shdc runs SPIRV-Tools'
 	// passes itself, and so will we (S4).
 	spirv_cmake('glslang', work, out, ['-DENABLE_OPT=OFF', '-DGLSLANG_TESTS=OFF',
 		'-DENABLE_GLSLANG_BINARIES=OFF', '-DENABLE_HLSL=OFF', '-DBUILD_EXTERNAL=OFF',
-		'-DGLSLANG_ENABLE_INSTALL=ON'])!
+		'-DGLSLANG_ENABLE_INSTALL=ON'], t)!
 	spirv_cmake('SPIRV-Cross', work, out, ['-DSPIRV_CROSS_STATIC=ON', '-DSPIRV_CROSS_SHARED=OFF',
 		'-DSPIRV_CROSS_CLI=OFF', '-DSPIRV_CROSS_ENABLE_TESTS=OFF', '-DSPIRV_CROSS_ENABLE_C_API=ON',
 		'-DSPIRV_CROSS_ENABLE_CPP=OFF', '-DSPIRV_CROSS_ENABLE_REFLECT=OFF',
-		'-DSPIRV_CROSS_ENABLE_UTIL=OFF'])!
+		'-DSPIRV_CROSS_ENABLE_UTIL=OFF'], t)!
 	os.write_file(os.join_path(out, '.commit'), want)!
 	os.rmdir_all(dest) or {}
 	os.mkdir_all(os.dir(dest))!
@@ -638,31 +702,104 @@ const dr_wav_glue = Glue{'dr_wav', 'dr_libs', dr_libs_commit, 'dr_wav.h'}
 
 // build_wuffs compiles internal/wuffs/volery_wuffs.c (see build_glue).
 fn build_wuffs() !string {
-	return build_glue(wuffs_glue)
+	return build_glue(wuffs_glue, host_target)
 }
 
 // build_stb_vorbis compiles internal/stb_vorbis/volery_stb_vorbis.c (see
 // build_glue).
 fn build_stb_vorbis() !string {
-	return build_glue(stb_vorbis_glue)
+	return build_glue(stb_vorbis_glue, host_target)
 }
 
 // build_dr_wav compiles internal/dr_wav/volery_dr_wav.c (see build_glue).
 fn build_dr_wav() !string {
-	return build_glue(dr_wav_glue)
+	return build_glue(dr_wav_glue, host_target)
+}
+
+// build_ios sets up everything tools/platform.vsh links for iOS, for the
+// device and the simulator: the SDL3.framework slices, the C glue, the text
+// libraries and the SPIR-V libraries with their glue. Returns what it built.
+fn build_ios() ![]string {
+	$if !macos {
+		return error('--ios needs macOS with Xcode')
+	}
+	mut out := fetch_sdl3_ios()!
+	for t in ios_targets {
+		for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
+			out << build_glue(g, t)!
+		}
+		out << build_text(t)!
+		out << build_spirv(t)!
+	}
+	return out
+}
+
+// fetch_sdl3_ios unpacks the iOS slices of the release dmg's xcframework
+// (the same dmg as macOS): `ios-arm64` into vendor/bin/sdl3/<version>/ios/
+// and `ios-arm64_x86_64-simulator` into .../ios-simulator/, each as
+// SDL3.framework, with the dmg's hash in `.sha256` (as fetch_sdl3).
+fn fetch_sdl3_ios() ![]string {
+	slices := {
+		'ios':           'ios-arm64'
+		'ios-simulator': 'ios-arm64_x86_64-simulator'
+	}
+	sdl3_base := os.join_path(vendor_bin, 'sdl3', sdl3_version)
+	mut missing := false
+	for name, _ in slices {
+		marker := os.join_path(sdl3_base, name, '.sha256')
+		if !os.exists(marker) || os.read_file(marker)!.trim_space() != sdl3_dmg_sha256 {
+			missing = true
+		}
+	}
+	dirs := slices.keys().map(os.join_path(sdl3_base, it))
+	if !missing {
+		return dirs
+	}
+	work := os.join_path(sdl3_base, 'ios.part')
+	os.rmdir_all(work) or {}
+	os.mkdir_all(work)!
+	archive := os.join_path(work, 'SDL3-${sdl3_version}.dmg')
+	download('https://github.com/libsdl-org/SDL/releases/download/release-${sdl3_version}/SDL3-${sdl3_version}.dmg',
+		archive, sdl3_dmg_sha256)!
+	mnt := os.join_path(work, 'mnt')
+	os.mkdir(mnt)!
+	run(['hdiutil', 'attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mnt, archive])!
+	mut copy_err := ''
+	for name, slice in slices {
+		out := os.join_path(work, name)
+		os.mkdir(out) or {}
+		// ditto keeps the framework's code signature.
+		run(['ditto', os.join_path(mnt, 'SDL3.xcframework', slice, 'SDL3.framework'),
+			os.join_path(out, 'SDL3.framework')]) or {
+			copy_err = err.msg()
+			break
+		}
+		os.write_file(os.join_path(out, '.sha256'), sdl3_dmg_sha256 + '\n')!
+	}
+	run(['hdiutil', 'detach', mnt]) or {}
+	if copy_err != '' {
+		return error(copy_err)
+	}
+	for name, _ in slices {
+		dest := os.join_path(sdl3_base, name)
+		os.rmdir_all(dest) or {}
+		os.mv(os.join_path(work, name), dest)!
+	}
+	os.rmdir_all(work) or {}
+	return dirs
 }
 
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
 		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args {
 		if '--tracy' in os.args {
-			println(build_clib(tracy_lib) or {
+			println(build_clib(tracy_lib, host_target) or {
 				eprintln('deps: ${err}')
 				exit(1)
 			})
 		}
 		if '--text' in os.args {
-			for a in build_text() or {
+			for a in build_text(host_target) or {
 				eprintln('deps: ${err}')
 				exit(1)
 			} {
@@ -670,7 +807,7 @@ fn main() {
 			}
 		}
 		if '--spirv' in os.args {
-			println(build_spirv() or {
+			println(build_spirv(host_target) or {
 				eprintln('deps: ${err}')
 				exit(1)
 			})
@@ -692,6 +829,15 @@ fn main() {
 				eprintln('deps: ${err}')
 				exit(1)
 			})
+		}
+		return
+	}
+	if '--ios' in os.args {
+		for p in build_ios() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		} {
+			println('ok   ios: ${p.replace(root + '/', '')}')
 		}
 		return
 	}
@@ -760,12 +906,12 @@ fn main() {
 		exit(1)
 	}
 	println('ok   dr_wav: ${wav_obj.replace(root + '/', '')}')
-	spirv_dir := build_spirv() or {
+	spirv_dir := build_spirv(host_target) or {
 		eprintln('deps: ${err}')
 		exit(1)
 	}
 	println('ok   SPIR-V compiler: ${spirv_dir.replace(root + '/', '')}')
-	for a in build_text() or {
+	for a in build_text(host_target) or {
 		eprintln('deps: ${err}')
 		exit(1)
 	} {

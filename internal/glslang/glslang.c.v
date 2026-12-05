@@ -25,6 +25,7 @@ module glslang
 #flag @DIR/../../vendor/bin/spirv/144a88fb/lib/libSPIRV-Tools-opt.a
 #flag @DIR/../../vendor/bin/spirv/144a88fb/lib/libSPIRV-Tools.a
 #flag darwin -lc++
+#flag ios -lc++
 #flag linux -lstdc++ -lpthread -lm
 #flag windows -lstdc++
 

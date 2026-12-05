@@ -3,7 +3,9 @@
 // already pressed (Bevy's `Window::start_drag_move` / `start_drag_resize`),
 // and making a window's CAMetalLayer non-opaque for transparent windows.
 // macOS goes through the Objective-C runtime from plain C; Linux X11 loads
-// libX11 at run time (SDL does the same), so nothing new is linked.
+// libX11 at run time (SDL does the same), so nothing new is linked. iOS
+// (no AppKit) takes the stubs at the end: no window drags there, and
+// CAMetalLayer opacity is left to SDL's view.
 // Directions are Bevy's `CompassOctant` indices: 0 north, 1 north-east,
 // 2 east, 3 south-east, 4 south, 5 south-west, 6 west, 7 north-west.
 #include <stdbool.h>
@@ -43,6 +45,10 @@ bool volery_sdl_take_gesture(int* kind, float* x, float* y) {
 }
 
 #if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
+#if defined(__APPLE__) && TARGET_OS_OSX
 #include <objc/runtime.h>
 #include <objc/message.h>
 

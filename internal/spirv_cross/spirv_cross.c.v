@@ -23,6 +23,7 @@ module spirv_cross
 #flag @DIR/../../vendor/bin/spirv/144a88fb/lib/libspirv-cross-glsl.a
 #flag @DIR/../../vendor/bin/spirv/144a88fb/lib/libspirv-cross-core.a
 #flag darwin -lc++
+#flag ios -lc++
 #flag linux -lstdc++ -lm
 #flag windows -lstdc++
 

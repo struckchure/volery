@@ -15,6 +15,7 @@ module harfbuzz
 #flag -I @DIR/../../vendor/harfbuzz/src
 #flag @DIR/../../vendor/bin/harfbuzz/ed51d202/libharfbuzz.a
 #flag darwin -lc++
+#flag ios -lc++
 #flag linux -lstdc++ -lpthread -lm
 #flag windows -lstdc++
 

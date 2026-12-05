@@ -263,7 +263,13 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 			c := x.compiler(b.words, .msl)!
 			c.set_options([
 				bool_opt(spvc.option_emit_line_directives, false),
-				uint_opt(spvc.option_msl_platform, spvc.msl_platform_macos),
+				// Variants are compiled where they run, so an iOS build asks
+				// SPIRV-Cross for iOS MSL (sokol-shdc's `metal_ios`).
+				uint_opt(spvc.option_msl_platform, $if ios {
+					spvc.msl_platform_ios
+				} $else {
+					spvc.msl_platform_macos
+				}),
 				bool_opt(spvc.option_msl_enable_decoration_binding, true),
 			])!
 			fix_bind_slots(c, &b.slots, dialect)!

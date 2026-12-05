@@ -10,7 +10,7 @@ import log
 // creating, updating and destroying OS windows, cursors and surfaces.
 
 // use_gl mirrors the render side's backend choice: GL on Linux and with
-// `-d volery_gl`, Metal on macOS, D3D11 on Windows.
+// `-d volery_gl`, Metal on macOS and iOS, D3D11 on Windows.
 const use_gl = $if volery_gl ?|| linux { true } $else { false }
 
 // NativeWindow is an OS window owned by the runner (Bevy's `WinitWindows`
@@ -214,7 +214,7 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 			sdl3.gl_set_attribute(.stencil_size, 8)
 			flags |= sdl3.window_opengl
 		} else {
-			$if macos {
+			$if macos || ios {
 				flags |= sdl3.window_metal
 			}
 		}
@@ -281,7 +281,7 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 				})
 			}
 		} else {
-			$if macos {
+			$if macos || ios {
 				nw.metal_view = sdl3.metal_create_view(handle)
 				if win.transparent && win.composite_alpha_mode != .opaque {
 					sdl3.set_layer_opaque(sdl3.metal_get_layer(nw.metal_view), false)

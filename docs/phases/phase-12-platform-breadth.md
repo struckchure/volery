@@ -153,6 +153,29 @@ Bevy's 0.20 design is kept: a gamepad is an entity; `Gamepad` holds digital and 
 
 `tools/deps.vsh` gains `--web`, `--ios`, `--android` to fetch or build SDL3, the SPIR-V libraries and the text and image libraries for each target into `vendor/bin/<lib>/<id>/<target>/`. `tools/platform.vsh` builds an example for a target, bundles `assets/` and launches it (browser, simulator, emulator) with a watchdog, then exits.
 
+#### iOS
+
+Build only: `tools/platform.vsh` makes the `.app`; installing and running it are printed for the user (no simulator or device is started by the tools).
+
+```sh
+v run tools/deps.vsh --ios                                  # once (macOS + Xcode; ~6 min, the SPIR-V libraries twice)
+VJOBS=1 v run tools/platform.vsh ios examples/input/touch_input.v           # simulator: build/ios/touch_input/TouchInput.app
+VJOBS=1 v run tools/platform.vsh ios examples/window/clear_color.v --device # device: build/ios/clear_color-device/ClearColor.app
+xcrun simctl install booted build/ios/touch_input/TouchInput.app
+xcrun simctl launch --console-pty booted org.volery.examples.touch-input
+```
+
+Options: `--device` (iphoneos arm64; default the arm64 simulator), `--debug` (`-O0 -g`), `--bundle-id <id>` (default `org.volery.examples.<name>` with `_` → `-`). The minimum iOS is 15.0.
+
+How it works:
+
+- **Libraries.** `deps.vsh --ios` unpacks the release dmg's `ios-arm64` and `ios-arm64_x86_64-simulator` xcframework slices into `vendor/bin/sdl3/3.4.20/ios/` and `.../ios-simulator/` (same dmg and sha256 as macOS), and cross-compiles the C glue (Wuffs, stb_vorbis, dr_wav), the text libraries and the SPIR-V libraries with their C++ glue with `xcrun -sdk iphoneos|iphonesimulator clang -arch arm64` (CMake's iOS toolchain for the SPIR-V libraries) into `vendor/bin/<lib>/<id>/ios/` and `.../ios-simulator/`, beside the host builds.
+- **Bindings.** They keep naming the host builds; `platform.vsh` swaps every `vendor/bin/<lib>/<id>/<file>` in V's flags for `vendor/bin/<lib>/<id>/<target>/<file>`. Only what has no host counterpart is in the bindings: `internal/sdl3` links the device slice under `$if ios` (switched to the simulator slice for simulator builds), the C++ bindings add `#flag ios -lc++` and `internal/coretext` its frameworks (`#flag darwin` does not cover iOS), `internal/sokol_gfx` takes the Metal glue on iOS too (sokol picks `metal_ios`/`metal_simulator` itself), `pkg/sdl` creates the Metal view on iOS, and `volery_sdl_platform.c` keeps its AppKit code to `TARGET_OS_OSX` (iOS gets the stubs: no window drags or trackpad gestures).
+- **Program.** `v -os ios -o app.c -dump-c-flags flags.txt` writes the C and its flags (V then fails building its helper objects for the host, after the dump; ignored). V's helper objects (Boehm GC helpers, segfault handler, threads, NSLog) are compiled again from their sources, `-lgc` becomes V's bundled `thirdparty/libgc/gc.c`, and `tools/ios/include/` stands in for the two headers V includes that the iOS SDK lacks or refuses (`sys/ptrace.h`, `mach/mach_vm.h`) and declares `WrappedNSLog` (`volery_ios_prelude.h`).
+- **Entry point.** UIKit owns `main`: the program's `main` is renamed `volery_app_main` and `tools/ios/main.c` starts it with `SDL_RunApp`. The runner's polling loop is unchanged (SDL pumps the UIKit run loop in `SDL_PollEvent`). Before that it sets `VOLERY_ASSET_ROOT` to the bundle and changes to the app's writable `tmp/` (the bundle is read-only on a device; examples write `build/` relative to the working directory).
+- **Bundle.** `<Name>.app/` holds the executable (rpath `@executable_path/Frameworks`), `Info.plist` (`UILaunchScreen`, iPhone and iPad, arm64), `Frameworks/SDL3.framework`, and the checkout's `assets/` and `shaders/` (without `gen/`) at the same relative places. Shader tables name checkout paths (`@FILE`), so on iOS `VariantTable.from_sources` maps them into the bundle and keeps the variant cache in `Library/Caches/volery/`; variants compile on first use on the device, as on desktop, with SPIRV-Cross's iOS MSL platform.
+- **Signing.** Simulator builds are signed ad hoc. Device builds are signed when `VOLERY_IOS_SIGN_IDENTITY` names a code-signing identity (`security find-identity -v -p codesigning`); with `VOLERY_IOS_PROFILE` (a `.mobileprovision` for the bundle id, a wildcard one works) the profile is embedded and its entitlements used, a wildcard app id narrowed to the bundle id. Otherwise the app is left unsigned and the commands to sign it are printed. Install on a device with `xcrun devicectl device install app --device <id> <app>`.
+
 ## 4. Dependencies
 
 | Library | Version | Binding | Licence |
@@ -177,7 +200,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [x] **T12g — Gestures**: pinch from SDL, rotation / double tap / pan recognisers; scripted test.
 - [ ] **T12h — Web spike**: `hello_world` and a headless app under `-os wasm32_emscripten` (GC, single-threaded pool), then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded before T12i.
 - [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
-- [ ] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples build for simulator and device.
+- [x] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples build for simulator and device.
 - [ ] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
 - [x] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
 - [ ] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
