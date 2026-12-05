@@ -4,7 +4,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 
 ## Status
 
-**Overall: 96%** (13 of 15 roadmap phases done, Phase 12 at 93%, Phase 14 at 50%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
+**Overall: 97%** (14 of 15 roadmap phases done, Phase 14 at 50%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
 
 | Platform | Backend | Status |
 |---|---|---|
@@ -12,9 +12,9 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 | macOS | GL 4.1 | Supported: verified, used as the GLES3 / WebGL2 tier |
 | Linux (X11, Wayland) | GL | Implemented, not yet verified (runs owed in CI) |
 | Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
-| iOS | Metal | Builds (simulator and device), not yet run |
-| Android | GLES3 | Builds (signed APKs), not yet run |
-| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v>`, optional `--precompiled-shaders`); builds use 1024 closures per type until T12n |
+| iOS | Metal | Runs on the iOS simulator (user-tested); physical devices not yet run |
+| Android | GLES3 | Runs on the Android emulator (user-tested); physical devices not yet run |
+| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v>`, optional `--precompiled-shaders`); builds use 1024 closures per type until the closure-free systems thread lands |
 
 The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
 

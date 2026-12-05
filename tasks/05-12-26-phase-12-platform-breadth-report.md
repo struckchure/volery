@@ -1,11 +1,12 @@
 # Phase 12 — Platform breadth: report
 
 Spec: [docs/phases/phase-12-platform-breadth.md](../docs/phases/phase-12-platform-breadth.md).
-Plan and todo (archived): [plan](05-12-26-phase-12-platform-breadth-plan.md),
-[todo](05-12-26-phase-12-platform-breadth-todo.md). Done 2026-12-05 on macOS
-(Metal, and macOS GL 4.1 as the GLES3 / WebGL2 tier). iOS and Android are built, not
-run (decision 2: the user tests them). The web build (T12h, T12i) is parked, waiting
-on upstream V (see the gap register in the roadmap), and does not block closing.
+Plan and todo (archived): [plan](archive/05-12-26-phase-12-platform-breadth-plan.md),
+[todo](archive/05-12-26-phase-12-platform-breadth-todo.md). Done 2026-12-05 on macOS
+(Metal, and macOS GL 4.1 as the GLES3 / WebGL2 tier), with the web build: first closed
+with the web parked, then reopened the same day once compiler patches F, G and H had
+landed. The user ran iOS on the simulator, Android on the emulator and the web in
+their browser; physical phones are still owed.
 
 ## What landed
 
@@ -41,6 +42,22 @@ Every todo entry lists its commits, divergences and evidence; this is the summar
   bundles for simulator and device, Metal, iOS MSL. Android: APKs without Gradle,
   GLES3 with the new `glsl300es` dialect, assets copied from the APK on first start.
   `input/touch_input`, `window/clear_color`, `3d/3d_scene` build for each.
+- **Web (T12h, T12i)**: `tools/deps.vsh --web` and `tools/platform.vsh web <prog.v>`
+  (V's C output, emcc, WebGL2, `assets/` and `shaders/` preloaded). The browser owns
+  the loop (`emscripten_set_main_loop_arg`); Boehm collects only between frames, with
+  the static data registered as a root (bdwgc's emscripten config scans none).
+  Run-time shaders in `glsl300es`, or `--precompiled-shaders`: the shader compiler
+  left out, the variants the program uses recorded on a GL 4.1 run
+  (`VOLERY_SHADER_KEYS`) and shipped compiled (`3d_scene`: wasm 11 → 6.1 MB).
+  `clear_color`, `touch_input`, `3d_scene`, `move_sprite` and `sprites` run in
+  headless Chrome and in the user's browser.
+- **Closures off desktop**: `ecs.ComponentClaim` and `ecs.Required` no longer make
+  closures (an asset claim leaked one per insert, on desktop too). Web builds take
+  1024 closures per function type for the systems' closures; the "Closure-free ECS
+  systems (web pool 256)" thread, started by Root at the user's request, removes
+  those and goes back to 256.
+- **Lifecycle**: `AppLifecycle` from the SDL runner: startup as Bevy's winit runner,
+  iOS / Android background events, the web page's visibility.
 - **Wayland (T12l)**: a `linux-wayland` CI job (weston headless, SDL's Wayland
   driver), not yet dispatched.
 - **D15 revisit (T12m)**: the GLES3 gap table, and fragment-shader ports of auto
@@ -56,9 +73,9 @@ Every todo entry lists its commits, divergences and evidence; this is the summar
 |---|---|
 | P1 — window and input parity | `gamepad.rs` 25 and `rumble.rs` 2 pass as V tests; the runner, monitor, window-extra, gamepad and gesture tests in `pkg/sdl` pass. |
 | P2 — desktop examples | All eleven of spec §6's desktop examples run on macOS (Metal) scripted or with self-checking captures; `multiple_windows` also on GL 4.1. GL and D3D11 paths compile; their runs are in the non-macOS todo. |
-| P3 — web | **Parked**: V closures have no wasm32 thunk and V's `vmemcpy` treats low addresses as nil (patch F, by another thread, fixes the latter). Waiting on upstream V; recorded in the gap register. |
-| P4 — iOS | Built for simulator and device; runs owed by the user. |
-| P5 — Android | Built (signed, aligned APKs); runs owed by the user. |
+| P3 — web | `clear_color` (colour matches macOS; Space turns it purple), `touch_input`, `3d_scene` (matches its Metal reference), `move_sprite` and `sprites` run in headless Chrome 158 on WebGL2; the user confirmed all five in their browser. |
+| P4 — iOS | `touch_input`, `clear_color`, `3d_scene`, `touch_draw` run on the iOS 26 simulator (user); device builds signed, device runs owed. |
+| P5 — Android | The same four run on the Android emulator (touch checked with adb and by the user); physical-device runs owed. |
 | P6 — Linux Wayland, Windows | Implemented; runs listed in `tasks/30-11-26-non-macos-verification-todo.md`. |
 
 ## Found along the way
@@ -71,9 +88,17 @@ Every todo entry lists its commits, divergences and evidence; this is the summar
 - `sprite_render`'s mesh materials pass no `PER_OBJECT_BUFFER_BATCH_SIZE` on dialects
   without storage, so 2D meshes fail on GL 4.1 and GLES3 (T12k; open).
 
+- On the web, V's C output passes `&int` for a u8 enum pointer in a generic
+  `World` instance (`Visibility` bundle info); emcc builds with
+  `-Wno-incompatible-pointer-types` meanwhile. A V codegen bug to report.
+- bdwgc under emscripten does not scan static data; `tools/web/main.c` adds it.
+
 ## Open
 
-- Web (T12h, T12i): parked, see P3.
+- Closure-free systems: the "Closure-free ECS systems (web pool 256)" thread.
+- Web: canvas resize and device-pixel ratio beyond SDL's own handling; ANSI colour
+  codes in the web log (the page strips them).
+- Physical iPhone and Android phone runs (tasks/30-11-26-non-macos-verification-todo.md).
 - Android: lifecycle, back button, safe area, AssetManager reads, bundled fonts.
 - iOS: gesture recognizers for `recognize_*`, safe area.
 - D15: SSAO in fragment shaders (listed as "later" in the gap table).

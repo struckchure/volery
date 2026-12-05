@@ -32,11 +32,11 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | **In progress** | 93% (14/15) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 12 | Platform breadth | **Done** | 100% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **In progress** | 50% (6/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 96%** (13 of 15 phases done, Phase 12 at 93%, Phase 14 at 50%; 2026-12-05).
+**Overall: 97%** (14 of 15 phases done, Phase 14 at 50%; 2026-12-05).
 
 ### Dependency graph
 
@@ -338,7 +338,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
 
-**Status: In progress** (reopened 2026-12-05 for the web build, T12h and T12i, now that compiler patches F, G and H are on main; everything else done on macOS). Spec and report: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-report.md](tasks/05-12-26-phase-12-platform-breadth-report.md); plan and todo: [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Runner in SDL's main-callback shape and Bevy 0.20's update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3 (Bevy's 25 gamepad tests); gestures; iOS `.app`s and Android APKs built with `tools/platform.vsh` (runs owed by the user); a Wayland CI job (not yet dispatched); D15 ports of auto exposure, the atmosphere and generated environment maps to fragment shaders; compiler patch E. The web build (WebGL2) is being finished: compiler patches F (wasm low addresses), G (closures on wasm32) and H (direct emscripten builds) landed in their own threads. Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
+**Status: Done** on macOS (2026-12-05), web build included. Report: [tasks/05-12-26-phase-12-platform-breadth-report.md](tasks/05-12-26-phase-12-platform-breadth-report.md); spec [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md); plan and todo in [tasks/archive/](tasks/archive/05-12-26-phase-12-platform-breadth-todo.md). Runner in SDL's main-callback shape and Bevy 0.20's update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3 (Bevy's 25 gamepad tests); gestures; `AppLifecycle`; iOS `.app`s and Android APKs built with `tools/platform.vsh` (run by the user on the iOS simulator and the Android emulator; physical devices owed); the web on WebGL2 through emscripten (`tools/platform.vsh web`, Boehm between frames, run-time or `--precompiled-shaders`; five examples verified in headless Chrome and by the user); a Wayland CI job (not yet dispatched); D15 ports of auto exposure, the atmosphere and generated environment maps to fragment shaders; compiler patches E (Boehm off desktop), with F, G and H from their own threads. Web builds use 1024 closures per function type until the "Closure-free ECS systems (web pool 256)" thread lands. Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled.
 
 ## Phase 13 — Tooling and content pipeline · M6
 
