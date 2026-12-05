@@ -57,3 +57,7 @@ assets/shaders/gen/
 # Written by examples/scene/world_serialization.v
 /assets/serialized_worlds/
 .web-asset-cache/
+
+# Downloaded by examples/asset/compressed_image_saver.v, and processed assets
+assets/textures/GroundSand005/
+imported_assets/

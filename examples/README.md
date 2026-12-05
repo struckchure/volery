@@ -155,6 +155,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`compressed_image_saver.v`](asset/compressed_image_saver.v) | Bevy's GroundSand005 textures downloaded with their `.meta` files and processed by `CompressedImageSaver` (BC7/BC5/BC4 with mipmaps in KTX2 + zstd) onto a parallax-mapped sphere; needs `v run tools/deps.vsh --texcomp` and `-d volery_compressed_image_saver`. Pending screenshot recipe (run once to process first). | window |
 | [`asset_saving.v`](asset/asset_saving.v) | Draw on a 100×100 image with the mouse and a palette; F5 saves it with `ImageSaver` (to `volery_saved_assets/` in the temporary directory) and the next run loads it back. Pending screenshot recipe. | window |
 | [`asset_settings.v`](asset/asset_settings.v) | One pixel-art image three times: default (linear) sampler, nearest from its `.meta` file, nearest from `load_with_settings`. Pending screenshot recipe. | window |
 | [`custom_asset_reader.v`](asset/custom_asset_reader.v) | The default asset source replaced by a reader that logs each read before the file reader. Pending screenshot recipe. | window |

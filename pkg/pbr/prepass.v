@@ -432,7 +432,7 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 					image := images.get_by_key(render.asset_key(t.handle.id)) or {
 						return error('prepass: material image not prepared')
 					}
-					if i == 1 && image.texture.descriptor.format == .rgba8_unorm_srgb {
+					if i == 1 && image.texture.descriptor.is_srgb() {
 						return error('prepass: normal map requires a linear image format')
 					}
 					texture = image.texture

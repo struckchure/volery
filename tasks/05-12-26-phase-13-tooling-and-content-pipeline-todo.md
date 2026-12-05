@@ -246,8 +246,25 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   `kodim01_mipmapped.basis` at each target, UASTC/ETC1S DFD files, EXR round
   trip and tinyexr's sample. All 20 KTX2 files in Bevy's assets load with
   the expected sizes (checked once, not a committed test).
-- [ ] **T13r — CompressedImageSaver.** Encoders per decision 1, mipmaps, KTX2 +
+- [x] **T13r — CompressedImageSaver.** Encoders per decision 1, mipmaps, KTX2 +
   zstd output. Example `asset/compressed_image_saver`.
+  Done 2026-12-05: vendor/bc7enc_rdo and vendor/astc-encoder 5.7.1 (no
+  SIMD) built on request by `tools/deps.vsh --texcomp`, bound in
+  `internal/texcomp` behind `-d volery_compressed_image_saver`.
+  `image`: `CompressedImageSaver` with Bevy's settings (normal map, alpha
+  modes, mipmaps) and format choice (BC7, BC4, BC5 for normal maps; ASTC
+  4×4 with `VOLERY_COMPRESSED_IMAGE_SAVER_ASTC`), Lanczos3/triangle mips in
+  linear space (`mipmaps.v`), a KTX2 writer with zstd and a DFD
+  (`ktx2_write.v`), `ImageLoaderSettings.texture_format` (wgpu names) and
+  `ImagePlugin` registering Bevy's `LoadTransformAndSave<ImageLoader,
+  IdentityAssetTransformer<Image>, CompressedImageSaver>` processor
+  (`asset.IdentityAssetTransformer`, `asset.has_processor`; short type
+  paths now shorten generic arguments). Gaps: BC6H and HDR ASTC (HDR is
+  written uncompressed), ASTC sizes other than 4×4, signed 8-bit formats.
+  Fixed on the way: image textures reported sRGB to StandardMaterial's
+  linear check (`TextureDescriptor.is_srgb`). `asset/compressed_image_saver`
+  downloads Bevy's GroundSand005 textures and `.meta` files, processes them
+  in 21 s and draws the parallax-mapped sphere on Metal.
 
 ## T6 — shaders, reflection, hot patching
 

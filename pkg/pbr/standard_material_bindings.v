@@ -24,7 +24,7 @@ fn validate_standard_image(index int, gpu &render.GpuImage) ! {
 	if gpu.texture.descriptor.dimension != .d2 {
 		return error('pbr: StandardMaterial textures must be two-dimensional')
 	}
-	if index in [2, 3, 4, 6, 7, 8, 9, 10, 11] && gpu.texture.descriptor.format == .rgba8_unorm_srgb {
+	if index in [2, 3, 4, 6, 7, 8, 9, 10, 11] && gpu.texture.descriptor.is_srgb() {
 		return error('pbr: StandardMaterial data textures must use linear encoding')
 	}
 	if index >= 8 {

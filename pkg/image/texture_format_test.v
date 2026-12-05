@@ -1,5 +1,7 @@
 module image
 
+import volery.pkg.reflect
+
 fn test_block_sizes() {
 	assert TextureFormat.rgba8_unorm.surface_size(3, 5) == 60
 	assert TextureFormat.rgba16_float.block_copy_size() == 8
@@ -123,4 +125,21 @@ fn test_array_layouts() {
 	l := back.array_layout?
 	assert l.kind == .row_count && l.rows == 4
 	assert ImageLoaderSettings{}.to_ron().to_ron_with('    ').contains('array_layout: None')
+}
+
+fn test_texture_format_setting() {
+	assert TextureFormat.r8_unorm.wgpu_name() == 'r8unorm'
+	assert TextureFormat.rgba8_unorm_srgb.wgpu_name() == 'rgba8unorm-srgb'
+	assert TextureFormat.from_wgpu_name('bc7-rgba-unorm-srgb')! == .bc7_rgba_unorm_srgb
+	assert TextureFormat.from_wgpu_name('r8unorm')! == .r8_unorm
+	mut s := ImageLoaderSettings{}
+	s.from_ron(reflect.parse_ron('(texture_format: Some("r8unorm"))')!)!
+	assert s.texture_format? == .r8_unorm
+	img := Image.new_fill(2, 1, [u8(9), 8, 7, 255], .rgba8_unorm)
+	r8 := img.with_texture_format(.r8_unorm)!
+	assert r8.data == [u8(9), 9] && r8.format == .r8_unorm
+	assert img.with_texture_format(.rgba8_unorm_srgb)!.data == img.data
+	if _ := img.with_texture_format(.rgba32_float) {
+		assert false
+	}
 }

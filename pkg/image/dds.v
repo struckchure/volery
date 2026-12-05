@@ -60,7 +60,7 @@ pub fn dds_buffer_to_image(buf []u8, supported CompressedImageFormats, is_srgb b
 	height := u(12)
 	width := u(16)
 	depth := u(24)
-	mip_count := u(28)
+	mips := u(28)
 	pf := DdsPixelFormat{
 		flags:     u(80)
 		fourcc:    u(84)
@@ -101,7 +101,7 @@ pub fn dds_buffer_to_image(buf []u8, supported CompressedImageFormats, is_srgb b
 		} else {
 			fmt.format
 		}
-		mip_level_count: if mip_count > 0 { mip_count } else { u32(1) }
+		mip_level_count: if mips > 0 { mips } else { u32(1) }
 		data_order:      .layer_major
 	}
 	if depth > 1 && caps2 & dds_caps2_volume != 0 {

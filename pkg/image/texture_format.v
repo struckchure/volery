@@ -241,3 +241,24 @@ pub fn supported_compressed_formats() CompressedImageFormats {
 		CompressedImageFormats.all()
 	}
 }
+
+// wgpu_name returns wgpu's serialised name (`r8unorm`, `rgba8unorm-srgb`,
+// `bc7-rgba-unorm-srgb`), as Bevy's `.meta` files write formats.
+pub fn (f TextureFormat) wgpu_name() string {
+	n := f.str()
+	if f.is_compressed() {
+		return n.replace('_', '-')
+	}
+	base := n.replace('_srgb', '').replace('_', '')
+	return if f.is_srgb() { base + '-srgb' } else { base }
+}
+
+// TextureFormat.from_wgpu_name reads a wgpu name (also Volery's own).
+pub fn TextureFormat.from_wgpu_name(name string) !TextureFormat {
+	$for v in TextureFormat.values {
+		if v.value.wgpu_name() == name || v.name == name {
+			return v.value
+		}
+	}
+	return error('unknown texture format `${name}`')
+}

@@ -282,6 +282,12 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `v -d volery_basis_universal -W test internal/basisu`,
   `v -d volery_exr -W test internal/tinyexr` and the same flags on
   `pkg/image/basis_test.v`, `pkg/image/exr_test.v`, `pkg/image/container_test.v`.
+- [ ] **Compressed image saver on Linux and Windows (Phase 13 T13r):**
+  `v run tools/deps.vsh --texcomp`, then
+  `v -d volery_compressed_image_saver -W test internal/texcomp` and
+  `pkg/image/compressed_image_saver_test.v`; a processed run of
+  `examples/asset/compressed_image_saver.v` (BC textures on D3D11 and GL with
+  S3TC/BPTC).
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

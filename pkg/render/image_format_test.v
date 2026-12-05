@@ -67,3 +67,16 @@ fn test_image_textures_on_dummy_device() {
 		assert false, 'data of the wrong size must fail'
 	}
 }
+
+fn test_image_descriptor_srgb() {
+	srgb := image.Image.new(4, 4, .rgba8_unorm_srgb)
+	assert image_texture_descriptor(&srgb)!.is_srgb()
+	mut bc7 := image.Image{
+		width:  4
+		height: 4
+		format: .bc7_rgba_unorm
+	}
+	bc7.data = []u8{len: 16}
+	d := image_texture_descriptor(&bc7)!
+	assert !d.is_srgb() && d.format == .rgba8_unorm
+}

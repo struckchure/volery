@@ -188,6 +188,38 @@ pub fn (img &Image) mip_major_data() ![]u8 {
 	return out
 }
 
+// with_texture_format returns the image in format `f`: RGBA8 to R8 or RG8
+// keeps the first channels (Bevy decodes grayscale without expanding it
+// then), other formats of the same texel size are reinterpreted.
+pub fn (img &Image) with_texture_format(f TextureFormat) !Image {
+	if f == img.format {
+		return *img
+	}
+	rgba8 := img.format in [.rgba8_unorm, .rgba8_unorm_srgb]
+	if rgba8 && f in [.r8_unorm, .rg8_unorm] {
+		keep := f.block_copy_size()
+		mut data := []u8{cap: img.data.len / 4 * keep}
+		for i := 0; i < img.data.len; i += 4 {
+			for k in 0 .. keep {
+				data << img.data[i + k]
+			}
+		}
+		return Image{
+			...img
+			format: f
+			data:   data
+		}
+	}
+	if !f.is_compressed() && !img.format.is_compressed()
+		&& f.block_copy_size() == img.format.block_copy_size() {
+		return Image{
+			...img
+			format: f
+		}
+	}
+	return error('cannot convert a ${img.format} image to ${f}')
+}
+
 // create_stacked_array_from_2d_grid returns the tiles of a `rows` ×
 // `columns` grid as an array, row by row (Bevy's method).
 pub fn (img &Image) create_stacked_array_from_2d_grid(rows u32, columns u32) !Image {
@@ -371,6 +403,10 @@ pub mut:
 	asset_usage RenderAssetUsages
 	// array_layout reads the image as an array of images.
 	array_layout ?ImageArrayLayout
+	// texture_format replaces the decoded format (Bevy's setting): RGBA8
+	// keeps its first channels for R8/RG8, formats of the same texel size are
+	// reinterpreted.
+	texture_format ?TextureFormat
 }
 
 // ImageLoader loads images (Bevy's `ImageLoader`).
@@ -406,6 +442,9 @@ pub fn (l &ImageLoader) load(bytes []u8, s &ImageLoaderSettings, mut ctx asset.L
 	mut img := decode(bytes, fmt, s.is_srgb)!
 	img.sampler = s.sampler
 	img.asset_usage = s.asset_usage
+	if f := s.texture_format {
+		img = img.with_texture_format(f)!
+	}
 	if layout := s.array_layout {
 		img = layout.apply(img)!
 	}
@@ -461,7 +500,14 @@ pub fn decode(bytes []u8, fmt ImageFormat, is_srgb bool) !Image {
 pub struct ImagePlugin {
 pub:
 	default_sampler ImageSamplerDescriptor
+	// default_compressed_image_processor_extensions are the extensions the
+	// compressed image processor handles without a `.meta` (with
+	// `-d volery_compressed_image_saver` in processed mode).
+	default_compressed_image_processor_extensions []string
 }
+
+// compressed_image_processor is the name of Bevy's image processor.
+pub const compressed_image_processor = 'LoadTransformAndSave<ImageLoader, IdentityAssetTransformer<Image>, CompressedImageSaver>'
 
 // build registers the asset type and loader.
 pub fn (p ImagePlugin) build(mut a app.App) {
@@ -470,6 +516,15 @@ pub fn (p ImagePlugin) build(mut a app.App) {
 	$if volery_exr ? {
 		asset.register_loader[ExrTextureLoader, Image, ExrTextureLoaderSettings](mut a,
 			ExrTextureLoader{})
+	}
+	$if volery_compressed_image_saver ? {
+		if asset.has_processor(mut a) {
+			asset.register_load_transform_and_save[ImageLoader, ImageLoaderSettings, Image, asset.IdentityAssetTransformer[Image], asset.IdentitySettings, Image, CompressedImageSaver, CompressedImageSaverSettings](mut a,
+				ImageLoader{}, asset.IdentityAssetTransformer[Image]{}, CompressedImageSaver{})
+			for ext in p.default_compressed_image_processor_extensions {
+				asset.set_default_processor(mut a, compressed_image_processor, ext)
+			}
+		}
 	}
 }
 

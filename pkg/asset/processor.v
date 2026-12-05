@@ -211,6 +211,12 @@ pub fn set_default_processor(mut a app.App, processor string, ext string) {
 	p.mu.unlock()
 }
 
+// has_processor reports whether the app processes assets (`AssetPlugin`
+// in processed mode), so plugins register processors only then.
+pub fn has_processor(mut a app.App) bool {
+	return processor_of(mut a) != none
+}
+
 fn processor_of(mut a app.App) ?&AssetProcessor {
 	w := a.world()
 	if !w.contains_resource[AssetProcessorHandle]() {

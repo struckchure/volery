@@ -118,6 +118,7 @@ pub fn image_texture_descriptor(img &image.Image) !TextureDescriptor {
 		layers:       int(img.depth)
 		mip_levels:   int(img.mip_level_count)
 		dimension:    dim
+		format:       TextureFormat.from_image(img.format) or { TextureFormat.rgba8_unorm }
 		image_format: img.format
 	}
 }

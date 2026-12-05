@@ -195,6 +195,11 @@ pub fn (s ImageLoaderSettings) to_ron() reflect.Value {
 		reflect.Field{'is_srgb', reflect.boolean(s.is_srgb)},
 		reflect.Field{'sampler', s.sampler.to_ron()},
 		reflect.Field{'asset_usage', s.asset_usage.to_ron()},
+		reflect.Field{'texture_format', if f := s.texture_format {
+			reflect.tuple_value('Some', [reflect.str_value(f.wgpu_name())])
+		} else {
+			reflect.ident('None')
+		}},
 		reflect.Field{'array_layout', if l := s.array_layout {
 			reflect.tuple_value('Some', [l.to_ron()])
 		} else {
@@ -294,6 +299,18 @@ pub fn (mut s ImageLoaderSettings) from_ron(v reflect.Value) ! {
 			}
 			'asset_usage' {
 				s.asset_usage.from_ron(f.value)!
+			}
+			'texture_format' {
+				inner := if f.value.kind == .tuple && f.value.name == 'Some' && f.value.items.len == 1 {
+					f.value.items[0]
+				} else {
+					f.value
+				}
+				if inner.kind == .str {
+					s.texture_format = TextureFormat.from_wgpu_name(inner.text)!
+				} else {
+					s.texture_format = none
+				}
 			}
 			'array_layout' {
 				if f.value.kind == .tuple && f.value.name == 'Some' && f.value.items.len == 1 {

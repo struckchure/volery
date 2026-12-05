@@ -264,6 +264,15 @@ pub:
 	image_format ?image.TextureFormat
 }
 
+// is_srgb reports whether the texture decodes sRGB (its image format when
+// it has one).
+pub fn (d &TextureDescriptor) is_srgb() bool {
+	if f := d.image_format {
+		return f.is_srgb()
+	}
+	return d.format == .rgba8_unorm_srgb
+}
+
 // key identifies descriptors that can share a texture.
 pub fn (d &TextureDescriptor) key() string {
 	u := d.usage
