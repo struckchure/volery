@@ -1,0 +1,6 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.03),
+    ),
+    events: [],
+)

@@ -867,5 +867,15 @@ The order of T11k–T11aj follows the plan's decision 2.
 - [ ] **T11ak — testbed/3d.** Light, Bloom, Gltf, Animation, Gizmos,
   GltfCoordinateConversion and RenderLayers scenes; references per plan
   decision 4.
+  Progress 2026-12-05: `examples/testbed/3d.v` is Bevy's scene switcher
+  (state scenes, `DespawnOnExit`, Space) with Bevy's `switch_scene_in_ci`
+  as its bounded run: each scene is screenshot 30 frames after the switch
+  and checked. Light, Bloom, RenderLayers and the Phase 7 white furnaces
+  (one scene, the same 704x192 band centred in Bevy's 1280x720 window)
+  pass on Metal and GL 4.1; GL 4.1 against Metal at most 2 pixels differ per
+  scene. Added `light` lux/lumen constants (Bevy's `light_consts`) and a
+  scene mode in `tools/screenshots.vsh` (a config without events: each
+  `screenshot-<Scene>.png` against `reference/<name>/<Scene>.png`);
+  `examples/ci/pending/3d.ron` awaits review.
 - [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
   ticked, non-macOS todo updated, plan and todo archived.

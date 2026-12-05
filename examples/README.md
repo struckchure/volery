@@ -55,6 +55,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | `VOLERY_BLOOM=1`, `VOLERY_FXAA=1` | `3d/tonemapping`: add bloom and FXAA comparisons |
 | `VOLERY_GIZMOS_3D=1` | `gizmos/instanced_gizmos`: 3D camera |
 | `VOLERY_GLTF_FIXTURE=Triangle\|SimpleTexture` | `gltf/load_gltf`: which Khronos sample to load |
+| `VOLERY_TESTBED_SCENE=<Scene>` | `testbed/3d`: start at (and in a bounded run, check only) that scene, e.g. `WhiteFurnaces` |
 | `VOLERY_MATERIAL_FEATURE`, `VOLERY_PHYSICAL_CASE` | `3d/material_features`, `3d/physical_material`: which case to run |
 
 ## Screenshot tests
@@ -308,7 +309,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`ui.v`](testbed/ui.v) | Bevy's testbed/ui, a subset: Grid, Borders, BoxShadow, TextWrap, Overflow and EditableText scenes, switched with Space (`VOLERY_UI_SCENE` picks the first). | window, interactive |
-| [`3d.v`](testbed/3d.v) | 3d testbed: two white-furnace tests in HDR, a solid cube and a four-mip cube-array environment; a lit object should vanish into the background. | window |
+| [`3d.v`](testbed/3d.v) | Bevy's testbed/3d: Light, Bloom, the two white furnaces (one scene) and RenderLayers, switched with Space; a bounded run screenshots and checks every scene (`VOLERY_TESTBED_SCENE` picks one). | window |
 
 ### `timing/`
 

@@ -130,6 +130,12 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   Metal and macOS GL 4.1 pass, 0 pixels differ); every overlay mode's
   `glsl430` program compiles in `render_debug_test.v`.
 
+- [ ] **testbed/3d scenes on GL 4.3 (Phase 11 T11ak):** `testbed/3d`
+  bounded run (every scene's self-check) and the per-scene comparison of
+  `examples/ci/pending/3d.ron` once its references are reviewed
+  (`tools/screenshots.vsh` compares each `screenshot-<Scene>.png` with
+  `reference/3d/<Scene>.png`).
+
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
 - [ ] **SSR on GL 4.3 (Phase 11 T11m):** `3d/ssr` self-check (the floor
@@ -218,6 +224,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   transmittance LUT in t13 of the forward shader); compiles, not run.
 - [ ] **SSR on D3D11 (Phase 11 T11m):** `3d/ssr` self-check and recipe; the
   HLSL program compiles in `pkg/pbr/ssr_test.v` but has not run.
+
+- [ ] **testbed/3d scenes on D3D11 (Phase 11 T11ak):** `testbed/3d`
+  bounded run and per-scene comparison, as on GL 4.3.
 
 ## Still owed on macOS (needs a person, not another OS)
 

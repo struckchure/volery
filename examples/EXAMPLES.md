@@ -84,7 +84,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 | `gizmos/instanced_gizmos.v` | 4.7 | 2D camera (default). |
 | `gizmos/light_gizmos.v` | 4.3 | |
 | `gltf/load_gltf.v` | 7.5 | `Triangle` fixture (default). |
-| `testbed/3d.v` | 5.4 | |
+| `testbed/3d.v` | 5.4 | Every scene; `VOLERY_TESTBED_SCENE=WhiteFurnaces` checks the furnaces alone. |
 | `app/skeleton.v` | 2.3 | Layout check; prints. |
 | `asset/hot_asset_reloading.v` | 1.4 | Edits a file and prints the reload. |
 | `camera/free_camera_controller.v` | 4.6 | Exits on its own; driving the camera with a real mouse and keyboard still needs a person (non-macOS todo, "Still owed on macOS"). |
