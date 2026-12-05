@@ -32,11 +32,11 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | **In progress** | 71% (10/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 12 | Platform breadth | **Done** | 100% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **In progress** | 74% (17/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 90%** (12 of 15 phases done, Phase 12 at 71%, Phase 13 at 74%; 2026-12-05).
+**Overall: 92%** (13 of 15 phases done, Phase 13 at 74%; 2026-12-05).
 
 ### Dependency graph
 
@@ -338,7 +338,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
 
-**Status: In progress** (started 2026-12-05; T12a–g and T12j–l done: runner in SDL's main-callback shape, Bevy 0.20 update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3; gestures; a Wayland CI job awaiting its first run; iOS builds, simulator and device, with `tools/platform.vsh ios`; Android APKs with `tools/platform.vsh android`). Compiler patch E (Boehm for web, iOS and Android output) is in; the web build is blocked by the pinned V's emscripten output (maps computed wrong; tasks/05-12-26-phase-12-platform-breadth-todo.md T12h). Spec, plan and todo: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
+**Status: Done** on macOS (2026-12-05). Spec and report: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-report.md](tasks/05-12-26-phase-12-platform-breadth-report.md); plan and todo: [archive/05-12-26-phase-12-platform-breadth-plan.md](tasks/archive/05-12-26-phase-12-platform-breadth-plan.md), [archive/05-12-26-phase-12-platform-breadth-todo.md](tasks/archive/05-12-26-phase-12-platform-breadth-todo.md). Runner in SDL's main-callback shape and Bevy 0.20's update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3 (Bevy's 25 gamepad tests); gestures; iOS `.app`s and Android APKs built with `tools/platform.vsh` (runs owed by the user); a Wayland CI job (not yet dispatched); D15 ports of auto exposure, the atmosphere and generated environment maps to fragment shaders; compiler patch E. The web build (WebGL2) is parked in the gap register, waiting on upstream V (closures on wasm32; patches F and G in their own threads). Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
 
 ## Phase 13 — Tooling and content pipeline · M6
 

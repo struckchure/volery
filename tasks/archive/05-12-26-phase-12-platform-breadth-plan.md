@@ -1,7 +1,7 @@
 # Plan: Phase 12 — Platform breadth
 
 Written 2026-12-05. Todo: [05-12-26-phase-12-platform-breadth-todo.md](05-12-26-phase-12-platform-breadth-todo.md).
-Spec: [docs/phases/phase-12-platform-breadth.md](../docs/phases/phase-12-platform-breadth.md).
+Spec: [docs/phases/phase-12-platform-breadth.md](../../docs/phases/phase-12-platform-breadth.md).
 Start: `main` at `cd8cd33` (Phase 11 in progress in other threads; Phase 13 starting in parallel).
 Bevy 0.20.1 source: `.ref/bevy/` (in the main checkout).
 
