@@ -72,7 +72,7 @@ index b5844f6b..0210267a 100644
  	}
  	unsafe {
 diff --git a/vlib/builtin/closure/closure.c.v b/vlib/builtin/closure/closure.c.v
-index 2cf39c94..9daac538 100644
+index 2cf39c94..320961c5 100644
 --- a/vlib/builtin/closure/closure.c.v
 +++ b/vlib/builtin/closure/closure.c.v
 @@ -86,6 +86,8 @@ mut:
@@ -104,7 +104,19 @@ index 2cf39c94..9daac538 100644
  	exec_addr := unsafe { uint(exec_ptr) }
  	mut page := g_closure.pages
  	for page != unsafe { nil } {
-@@ -543,6 +551,10 @@ fn closure_release_no_lock(exec_ptr voidptr, generation u64) bool {
+@@ -514,6 +522,11 @@ fn closure_lifetime_track_no_lock(exec_ptr voidptr) {
+ fn closure_slot_data(exec_ptr voidptr) voidptr {
+ 	unsafe {
+ 		mut p := closure_slot_meta(exec_ptr)
++		$if wasm32 {
++			if isnil(p) {
++				return nil
++			}
++		}
+ 		if is_ppc64() {
+ 			return p[2]
+ 		}
+@@ -543,6 +556,10 @@ fn closure_release_no_lock(exec_ptr voidptr, generation u64) bool {
  		}
  		unsafe { free(data) }
  	}
@@ -115,7 +127,7 @@ index 2cf39c94..9daac538 100644
  	unsafe {
  		mut p := closure_slot_meta(exec_ptr)
  		// Rewind a released top slot so sequential capacity is reusable immediately.
-@@ -827,6 +839,13 @@ fn closure_init_body() {
+@@ -827,6 +844,13 @@ fn closure_init_body() {
  	// Initialize thread-safety lock
  	closure_mtx_lock_init_platform()
  
@@ -129,7 +141,7 @@ index 2cf39c94..9daac538 100644
  	// Initial memory allocation
  	closure_alloc()
  
-@@ -872,6 +891,10 @@ fn closure_create_with_data(func voidptr, data voidptr, owns_data bool) voidptr
+@@ -872,6 +896,10 @@ fn closure_create_with_data(func voidptr, data voidptr, owns_data bool) voidptr
  // closure_create_with_data_and_drop creates an owned closure context with type-aware cleanup(INTERNAL COMPILER USE ONLY).
  @[direct_array_access]
  fn closure_create_with_data_and_drop(func voidptr, data voidptr, owns_data bool, drop_data voidptr) voidptr {
@@ -142,10 +154,10 @@ index 2cf39c94..9daac538 100644
  
 diff --git a/vlib/builtin/closure/closure_wasm32.c.v b/vlib/builtin/closure/closure_wasm32.c.v
 new file mode 100644
-index 00000000..6dc9590a
+index 00000000..5ed81907
 --- /dev/null
 +++ b/vlib/builtin/closure/closure_wasm32.c.v
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,92 @@
 +@[has_globals]
 +module closure
 +
@@ -228,6 +240,9 @@ index 00000000..6dc9590a
 +fn closure_wasm_release_slot(exec_ptr voidptr) {
 +	slot_ptr := g_closure.wasm_slots[exec_ptr] or { return }
 +	g_closure.wasm_slots.delete(exec_ptr)
++	if isnil(slot_ptr) {
++		return
++	}
 +	mut slot := unsafe { &ClosureWasmSlot(slot_ptr) }
 +	mut p := slot.pool
 +	slot.data = unsafe { nil }
@@ -678,10 +693,10 @@ index 00000000..bd302804
 +}
 diff --git a/vlib/v/gen/c/closure_wasm_test.v b/vlib/v/gen/c/closure_wasm_test.v
 new file mode 100644
-index 00000000..07503e56
+index 00000000..d31b6339
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm_test.v
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,146 @@
 +module c
 +
 +import os
@@ -817,7 +832,10 @@ index 00000000..07503e56
 +	}
 +	js := os.join_path(root, 'probe.js')
 +	vroot := os.dir(@VEXE)
-+	build := cmdexec.run(emcc, ['-sALLOW_MEMORY_GROWTH', '-I' +
++	// `-sGLOBAL_BASE=65536` keeps static data and the stack above the low addresses that
++	// builtin's memory wrappers treat as nil on wasm32 (vlang/v#33307); the closure
++	// runtime's maps need it until that is fixed.
++	build := cmdexec.run(emcc, ['-sALLOW_MEMORY_GROWTH', '-sGLOBAL_BASE=65536', '-I' +
 +		os.join_path(vroot, 'thirdparty', 'stdatomic', 'nix'), os.join_path(root, 'probe.c'), stub,
 +		'-o', js])
 +	assert build.exit_code == 0, build.output
