@@ -32,7 +32,7 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **In progress** | 92% (35/38) | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | **Pending** | 0% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 12 | Platform breadth | **In progress** | 0% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **Pending** | 0% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
@@ -338,7 +338,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
 
-**Status: Pending.**
+**Status: In progress** (prep 2026-12-05; 0 of 14 todo items). Spec, plan and todo: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Scope decisions (web API, mobile depth, gamepad backend, D15, web assets, shaders off desktop) are open with the user.
 
 ## Phase 13 — Tooling and content pipeline · M6
 
