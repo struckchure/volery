@@ -7,7 +7,7 @@ module ecs
 
 import volery.pkg.log as vlog
 
-const log = vlog.target('volery.ecs')
+const logger = vlog.target('volery.ecs')
 
 // Generic parameter names. A V bug (pinned in spikes/v_capabilities)
 // miscompiles a type argument named like its generic parameter (a user type

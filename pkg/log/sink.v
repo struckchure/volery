@@ -31,8 +31,13 @@ pub:
 // stderr_sink creates the default sink. Colour is on when stderr is a
 // terminal and `NO_COLOR` is unset or empty (https://no-color.org).
 pub fn stderr_sink() &StderrSink {
-	return &StderrSink{
-		color: os.getenv('NO_COLOR') == '' && os.is_atty(2) > 0
+	$if freestanding {
+		// No terminal or environment: plain text through V's bare eprint.
+		return &StderrSink{}
+	} $else {
+		return &StderrSink{
+			color: os.getenv('NO_COLOR') == '' && os.is_atty(2) > 0
+		}
 	}
 }
 

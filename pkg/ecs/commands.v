@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Commands: deferred world changes (Bevy's system/commands, D10). A system
 // queues spawns, inserts, removals and despawns; they are applied at the
 // next sync point (T10b), or by `CommandQueue.apply`. Consecutive inserts on
@@ -123,7 +121,7 @@ fn (mut w World) command_bundle(cmd Command) &BundleInfo {
 // default_command_error_handler is the default handler for commands (D8).
 pub fn default_command_error_handler(err IError, command string) {
 	if err is EcsError && err.severity != .panic {
-		log.warn('Encountered an error in command `${command}`: ${err.msg()}')
+		logger.warn('Encountered an error in command `${command}`: ${err.msg()}')
 		return
 	}
 	panic('Encountered an error in command `${command}`: ${err.msg()}')

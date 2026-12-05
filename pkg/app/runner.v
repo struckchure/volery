@@ -70,7 +70,10 @@ pub fn (p ScheduleRunnerPlugin) build(mut a App) {
 					if wait := mode.wait {
 						spent := platform.instant_now().duration_since(start)
 						if spent < wait {
-							time.sleep(wait - spent)
+							$if !freestanding {
+								// No OS to sleep on: a freestanding loop runs flat out.
+								time.sleep(wait - spent)
+							}
 						}
 					}
 				}

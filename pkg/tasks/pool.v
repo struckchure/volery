@@ -31,11 +31,12 @@ mut:
 }
 
 // TaskPool.new creates a pool with `threads` workers. With
-// `-d volery_single_threaded` the pool has no workers and jobs run on the
-// thread that waits for them, in spawn order.
+// `-d volery_single_threaded` or `-freestanding` (no OS threads, Bevy's
+// `no_std` task pools) the pool has no workers and jobs run on the thread
+// that waits for them, in spawn order.
 pub fn TaskPool.new(threads int, name string) &TaskPool {
 	mut n := if threads < 0 { 0 } else { threads }
-	$if volery_single_threaded ? {
+	$if volery_single_threaded ?|| freestanding {
 		n = 0
 	}
 	mut p := &TaskPool{

@@ -1,7 +1,6 @@
 module ecs
 
 import volery.pkg.reflect
-import log
 import sync
 
 // World holds every entity, component and resource (Bevy's world/mod.rs).
@@ -563,7 +562,7 @@ pub fn (mut w World) get_mut_by_id(e Entity, id ComponentId) ?voidptr {
 // warning, as Bevy) when `e` is not spawned.
 pub fn (mut w World) despawn(e Entity) bool {
 	w.try_despawn(e) or {
-		log.warn(err.msg())
+		logger.warn(err.msg())
 		return false
 	}
 	return true
@@ -596,7 +595,7 @@ pub fn (mut w World) try_despawn_no_free(e Entity) ! {
 	loc := w.entities.get_spawned(e)!
 	w.release_component_claims(e, w.archetypes.get(loc.archetype_id).components.clone())
 	if marker := w.resource_marker(e, [w.is_resource]) {
-		log.warn('Resource entities are not supposed to be despawned.')
+		logger.warn('Resource entities are not supposed to be despawned.')
 		if w.resource_entities[marker.component_id] or { entity_placeholder } == e {
 			w.resource_entities.delete(marker.component_id)
 		}

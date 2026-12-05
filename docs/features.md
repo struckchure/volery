@@ -78,7 +78,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `3d_bevy_render` | on | n/a | Bevy's built-in 3D renderer, built on top of `bevy_render`; See `common_api` |
 | `ui_api` | on | n/a | Features used to build UI Bevy apps (does not include a render backend); See `common_api` |
 | `ui_bevy_render` | on | n/a | Bevy's built-in UI renderer, built on top of `bevy_render`; See `common_api` |
-| `default_no_std` | off | n/a | Recommended defaults for `no_std` applications; `no_std` is in the Phase 14 gap register |
+| `default_no_std` | off | `-freestanding` | Recommended defaults for `no_std` applications; V's `-freestanding` builds `ecs`, `math` and `app` without OS threads, environment, files or clock (Phase 14 T14c; `examples/no_std/library.v`) |
 
 ### Features
 
@@ -145,7 +145,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `complex_script_segmentation` | off | `-d volery_complex_script_segmentation` | Enables dictionary-based segmentation for complex scripts (CJK, Thai, Khmer, Lao, Myanmar), at the cost of a larger binary |
 | `compressed_image_saver` | off | `-d volery_compressed_image_saver` | Texture compression asset processor (BCn for desktop, ASTC for mobile via env var) |
 | `compressed_image_saver_universal` | off | `-d volery_compressed_image_saver_universal` | Texture compression asset processor (cross-platform, transcodes to any GPU format at load time) |
-| `critical-section` | off | n/a | `critical-section` provides the building blocks for synchronization primitives on all platforms, including `no_std`; `no_std` support, Phase 14 gap register |
+| `critical-section` | off | n/a | `critical-section` provides the building blocks for synchronization primitives on all platforms, including `no_std`; V's `sync` serves `-freestanding` builds, which are single-threaded (Phase 14 T14c) |
 | `custom_cursor` | on | always on | Enable winit custom cursor support; SDL3 supports custom cursors everywhere |
 | `dds` | off | `-d volery_dds` | DDS compressed texture support |
 | `debug` | off | `-d volery_debug` | Enable collecting debug information about systems and components to help with diagnostics |

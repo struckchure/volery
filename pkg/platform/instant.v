@@ -9,11 +9,39 @@ pub struct Instant {
 	ns u64
 }
 
-// instant_now returns the current monotonic time (`Instant::now()`), from
-// vlib's `time.sys_mono_now()`: `clock_gettime(CLOCK_MONOTONIC)` on Linux,
-// `mach_absolute_time` on macOS, `QueryPerformanceCounter` on Windows.
+// ElapsedFn returns the nanoseconds elapsed since an arbitrary start,
+// monotonically increasing (Bevy's `Instant::set_elapsed` getter).
+pub type ElapsedFn = fn () u64
+
+struct ElapsedGetter {
+mut:
+	f ?ElapsedFn
+}
+
+const elapsed_getter = &ElapsedGetter{}
+
+// set_elapsed makes `instant_now` read `getter` instead of the OS clock
+// (Bevy's `Instant::set_elapsed` in `no_std` builds). `-freestanding`
+// programs have no OS clock and must call it before the first frame.
+pub fn set_elapsed(getter ElapsedFn) {
+	mut g := unsafe { elapsed_getter }
+	g.f = getter
+}
+
+// instant_now returns the current monotonic time (`Instant::now()`): the
+// `set_elapsed` getter when there is one, else vlib's `time.sys_mono_now()`
+// (`clock_gettime(CLOCK_MONOTONIC)` on Linux, `mach_absolute_time` on macOS,
+// `QueryPerformanceCounter` on Windows). `-freestanding` builds have only
+// the getter.
 pub fn instant_now() Instant {
-	return Instant{time.sys_mono_now()}
+	if f := elapsed_getter.f {
+		return Instant{f()}
+	}
+	$if freestanding {
+		panic('An elapsed time getter has not been provided to `Instant`. Please use `platform.set_elapsed(...)` before calling `platform.instant_now()`')
+	} $else {
+		return Instant{time.sys_mono_now()}
+	}
 }
 
 // instant_from_nanos makes an Instant from a raw monotonic reading; for

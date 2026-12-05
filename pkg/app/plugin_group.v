@@ -1,7 +1,5 @@
 module app
 
-import log
-
 // PluginGroup is Bevy's `PluginGroup`: a type whose `build()` returns the
 // plugins to add, in order. `add_plugins` accepts a group, or a
 // `PluginGroupBuilder` directly.
@@ -70,7 +68,7 @@ fn (mut b PluginGroupBuilder) upsert(plugin PluginEntry, added_at int) {
 	key := plugin.key
 	if old := b.plugins[key] {
 		if old.enabled {
-			log.warn("You are replacing plugin '${old.plugin.name}' that was not disabled.")
+			logger.warn("You are replacing plugin '${old.plugin.name}' that was not disabled.")
 		}
 		for i, k in b.order {
 			if i != added_at && k == key {
@@ -239,7 +237,7 @@ pub fn (b PluginGroupBuilder) finish(mut a App) {
 		if !e.enabled {
 			continue
 		}
-		log.debug('added plugin: ${e.plugin.name}')
+		logger.debug('added plugin: ${e.plugin.name}')
 		a.add_entry(e.plugin) or {
 			panic('Error adding plugin ${e.plugin.name} in group ${b.group_name}: plugin was already added in application')
 		}

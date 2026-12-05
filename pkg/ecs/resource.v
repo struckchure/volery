@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Resources are singleton values stored as components on their own entity
 // (Bevy 0.19+, resource.rs). Any struct can be a resource. The entity also
 // holds `IsResource`, and the world keeps a cache from the resource's
@@ -203,7 +201,7 @@ fn (mut w World) apply_is_resource_rules(e Entity, inserted bool, marker IsResou
 			if existing != e {
 				name := w.components.info(id).name
 				w.remove_ids(e, [id, w.is_resource]) or {}
-				log.warn('Tried inserting the resource ${name} while one already exists. Resources are unique components stored on a single entity. Inserting on a different entity, when one already exists, causes the new value to be removed.')
+				logger.warn('Tried inserting the resource ${name} while one already exists. Resources are unique components stored on a single entity. Inserting on a different entity, when one already exists, causes the new value to be removed.')
 			}
 			return
 		}

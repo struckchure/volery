@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Severity says how serious an `EcsError` is; the default handler panics on
 // `.panic` (D8). Bevy's default severity is `panic`.
 pub enum Severity {
@@ -140,10 +138,10 @@ fn log_handler(err IError, ctx ErrorContext, level Severity) {
 	msg := handler_message(err, ctx.name)
 	match level {
 		.panic { panic(msg) }
-		.error { log.error(msg) }
-		.warning { log.warn(msg) }
-		.info { log.info(msg) }
-		.debug, .trace { log.debug(msg) }
+		.error { logger.error(msg) }
+		.warning { logger.warn(msg) }
+		.info { logger.info(msg) }
+		.debug, .trace { logger.debug(msg) }
 		.ignore {}
 	}
 }

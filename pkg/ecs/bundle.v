@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Bundles (D10). A bundle is a struct marked `@[volery.ecs.Bundle]`; its fields
 // are components or nested bundles (named or embedded), flattened by
 // comptime recursion into a list of (component id, byte offset, size). A
@@ -191,7 +189,7 @@ fn (mut w World) warn_unmarked_bundle[K](v &K) {
 		if fields >= 2 && registered == fields {
 			msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[volery.ecs.Bundle]?'
 			w.warnings << msg
-			log.warn(msg)
+			logger.warn(msg)
 		}
 	}
 }

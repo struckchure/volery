@@ -152,6 +152,37 @@ index 2cf39c94..320961c5 100644
  	closure_ensure_initialized()
  	closure_mtx_lock_platform()
  
+diff --git a/vlib/builtin/closure/closure_nix.c.v b/vlib/builtin/closure/closure_nix.c.v
+index 7a4138d3..4f38ffcf 100644
+--- a/vlib/builtin/closure/closure_nix.c.v
++++ b/vlib/builtin/closure/closure_nix.c.v
+@@ -27,7 +27,14 @@ fn closure_mtx_ptr_platform() voidptr {
+ @[inline]
+ fn closure_alloc_platform() &u8 {
+ 	mut p := &u8(unsafe { nil })
+-	$if freestanding {
++	$if freestanding && !vinix && (macos || (linux && (amd64 || arm64))) {
++		// Freestanding programs on a hosted kernel: heap memory is not
++		// executable, so map pages with the bare runtime's own syscalls.
++		p = bare_closure_pages(g_closure.v_page_size * 2)
++		if isnil(p) {
++			return unsafe { nil }
++		}
++	} $else $if freestanding {
+ 		// Freestanding environments (no OS) use simple malloc
+ 		p = unsafe { malloc(g_closure.v_page_size * 2) }
+ 		if isnil(p) {
+@@ -48,7 +55,9 @@ fn closure_alloc_platform() &u8 {
+ 
+ @[inline]
+ fn closure_memory_protect_platform(ptr voidptr, size int, attr MemoryProtectAtrr) {
+-	$if freestanding {
++	$if freestanding && !vinix && (macos || (linux && (amd64 || arm64))) {
++		bare_closure_protect(ptr, size, attr == .read_exec)
++	} $else $if freestanding {
+ 		// No memory protection in freestanding mode
+ 	} $else {
+ 		match attr {
 diff --git a/vlib/builtin/closure/closure_wasm32.c.v b/vlib/builtin/closure/closure_wasm32.c.v
 new file mode 100644
 index 00000000..5ed81907
@@ -249,6 +280,154 @@ index 00000000..5ed81907
 +	slot.func = unsafe { nil }
 +	slot.next_free = p.free_head
 +	p.free_head = slot.index
++}
+diff --git a/vlib/builtin/linux_bare/closure_pages.v b/vlib/builtin/linux_bare/closure_pages.v
+new file mode 100644
+index 00000000..9dcd08e3
+--- /dev/null
++++ b/vlib/builtin/linux_bare/closure_pages.v
+@@ -0,0 +1,23 @@
++module builtin
++
++// Closure pages for -freestanding on Linux amd64 and arm64: heap memory is
++// not executable under NX, so malloc'd closure thunks would fault.
++$if amd64 || arm64 {
++	const bare_nr_mprotect = $if arm64 { u64(226) } $else { u64(10) }
++
++	// bare_closure_pages maps `size` bytes of anonymous read-write memory for
++	// closure thunks (builtin/closure/closure_nix.c.v); nil on failure.
++	pub fn bare_closure_pages(size int) &u8 {
++		p, e := sys_mmap(unsafe { nil }, u64(size), unsafe { MemProt(0x3) }, unsafe { MapFlags(0x22) },
++			-1, 0)
++		if e != .enoerror {
++			return unsafe { nil }
++		}
++		return p
++	}
++
++	// bare_closure_protect makes closure pages read-exec, or read-write again.
++	pub fn bare_closure_protect(ptr voidptr, size int, exec bool) {
++		sys_call3(bare_nr_mprotect, u64(ptr), u64(size), if exec { u64(0x5) } else { u64(0x3) })
++	}
++}
+diff --git a/vlib/builtin/linux_bare/libc_impl.v b/vlib/builtin/linux_bare/libc_impl.v
+index 6a303bb1..047c9dbb 100644
+--- a/vlib/builtin/linux_bare/libc_impl.v
++++ b/vlib/builtin/linux_bare/libc_impl.v
+@@ -171,10 +171,10 @@ fn __exit(code int) {
+ 	sys_exit(code)
+ }
+ 
+-// __qsort takes the C callback type: a V `FnSortCB` returns a 64-bit `int`.
++// __qsort sorts with bare_qsort (qsort_d_freestanding.v).
+ @[export: 'qsort']
+ fn __qsort(base voidptr, nmemb uint, size uint, sort_cb C.qsort_callback_func) {
+-	panic('qsort() is not yet implemented in `-freestanding`')
++	bare_qsort(base, nmemb, size, bare_qsort_cb(&sort_cb))
+ }
+ 
+ fn init_global_allocator() {
+diff --git a/vlib/builtin/macos_bare/libc.v b/vlib/builtin/macos_bare/libc.v
+index 9d696fdc..33e5700f 100644
+--- a/vlib/builtin/macos_bare/libc.v
++++ b/vlib/builtin/macos_bare/libc.v
+@@ -171,7 +171,7 @@ fn __exit(code int) {
+ 
+ @[export: 'qsort']
+ fn __qsort(base voidptr, nmemb uint, size uint, sort_cb C.qsort_callback_func) {
+-	panic('qsort() is not yet implemented in `-freestanding`')
++	bare_qsort(base, nmemb, size, bare_qsort_cb(&sort_cb))
+ }
+ 
+ fn sys_read(fd i64, buf &u8, count u64) (i64, VlibcErrno) {
+@@ -255,3 +255,19 @@ fn init_global_allocator() {
+ 	global_allocator = dlmalloc.new(get_bsd_allocator())
+ 	global_allocator_ready = true
+ }
++
++// bare_closure_pages maps `size` bytes of anonymous read-write memory for
++// closure thunks (builtin/closure/closure_nix.c.v); nil on failure. Heap
++// memory is not executable on macOS, so malloc'd thunks would fault.
++pub fn bare_closure_pages(size int) &u8 {
++	p, e := sys_mmap(unsafe { nil }, u64(size), 0x3, 0x1002, -1, 0) // RW, MAP_ANON | MAP_PRIVATE
++	if e != .enoerror {
++		return unsafe { nil }
++	}
++	return unsafe { &u8(p) }
++}
++
++// bare_closure_protect makes closure pages read-exec, or read-write again.
++pub fn bare_closure_protect(ptr voidptr, size int, exec bool) {
++	_, _ := sys_call3(mac_nr_mprotect, u64(ptr), u64(size), if exec { u64(0x5) } else { u64(0x3) })
++}
+diff --git a/vlib/builtin/qsort_d_freestanding.v b/vlib/builtin/qsort_d_freestanding.v
+new file mode 100644
+index 00000000..9cf64948
+--- /dev/null
++++ b/vlib/builtin/qsort_d_freestanding.v
+@@ -0,0 +1,63 @@
++module builtin
++
++// BareQsortCmp is C's `qsort` comparator: it returns a C `int` (32 bits).
++// V comparators return a 64-bit `int`; libc's qsort reads the low 32 bits
++// of their result too, so this matches hosted builds.
++type BareQsortCmp = fn (const_a voidptr, const_b voidptr) i32
++
++// bare_qsort sorts `nmemb` elements of `size` bytes at `base` in place with
++// `cmp`, for the `-freestanding` runtimes' exported `qsort` (array.sort and
++// sort_with_compare call it). Heapsort: no allocation, no recursion,
++// O(n log n); like C's qsort it is not stable.
++fn bare_qsort(base voidptr, nmemb uint, size uint, cmp BareQsortCmp) {
++	n := int(nmemb)
++	sz := int(size)
++	if n < 2 || sz == 0 {
++		return
++	}
++	b := unsafe { &u8(base) }
++	for start := n / 2 - 1; start >= 0; start-- {
++		bare_qsort_sift_down(b, start, n, sz, cmp)
++	}
++	for end := n - 1; end > 0; end-- {
++		unsafe { bare_qsort_swap(b, b + end * sz, sz) }
++		bare_qsort_sift_down(b, 0, end, sz, cmp)
++	}
++}
++
++fn bare_qsort_sift_down(b &u8, start int, n int, sz int, cmp BareQsortCmp) {
++	mut root := start
++	for {
++		mut child := 2 * root + 1
++		if child >= n {
++			return
++		}
++		unsafe {
++			if child + 1 < n && cmp(b + child * sz, b + (child + 1) * sz) < 0 {
++				child++
++			}
++			if cmp(b + root * sz, b + child * sz) >= 0 {
++				return
++			}
++			bare_qsort_swap(b + root * sz, b + child * sz, sz)
++		}
++		root = child
++	}
++}
++
++@[unsafe]
++fn bare_qsort_swap(a &u8, c &u8, sz int) {
++	for i in 0 .. sz {
++		unsafe {
++			t := a[i]
++			a[i] = c[i]
++			c[i] = t
++		}
++	}
++}
++
++// bare_qsort_cb turns the C callback the exported `qsort` receives into a
++// callable comparator.
++fn bare_qsort_cb(sort_cb &C.qsort_callback_func) BareQsortCmp {
++	return unsafe { BareQsortCmp(*(&voidptr(sort_cb))) }
 +}
 diff --git a/vlib/builtin/segfault_handler_nix.c.v b/vlib/builtin/segfault_handler_nix.c.v
 index 36fe1dab..81d9f036 100644
@@ -1002,6 +1181,59 @@ index b9ea7770..b7d889b3 100644
  	call := c.a.node(call_id)
  	if call.kind != .call || call.children_count == 0 {
  		return u32(0)
+diff --git a/vlib/v/tests/freestanding_regressions_test.v b/vlib/v/tests/freestanding_regressions_test.v
+index 956e3e12..834595f1 100644
+--- a/vlib/v/tests/freestanding_regressions_test.v
++++ b/vlib/v/tests/freestanding_regressions_test.v
+@@ -416,3 +416,48 @@ fn test_macos_arm64_freestanding_builds_and_runs() {
+ 		assert run.output == 'abc\nprobe\n2\n1\n15\nline\n', run.output
+ 	}
+ }
++
++const sort_and_closures_program = "struct P {
++	k int
++	s string
++}
++
++fn main() {
++	mut a := [5, 3, 9, 1, 7, 2]
++	a.sort()
++	println(a)
++	mut ps := [P{3, 'c'}, P{1, 'a'}, P{2, 'b'}]
++	ps.sort_with_compare(fn (x &P, y &P) int {
++		return x.k - y.k
++	})
++	println(ps.map(it.s).join(''))
++	n := 40
++	add := fn [n] (x int) int {
++		return x + n
++	}
++	println(add(2))
++}
++"
++
++// test_freestanding_sort_and_closures checks the C backend's `-freestanding`
++// runtime on a hosted kernel: `qsort` sorts (array.sort and sort_with_compare;
++// it used to panic), and a capturing closure runs (its thunk page must be
++// mapped and made executable; malloc'd memory is not executable under NX).
++fn test_freestanding_sort_and_closures() {
++	$if !(macos || (linux && (amd64 || arm64))) {
++		return
++	}
++	root := os.join_path(os.vtmp_dir(), 'freestanding_sort_closures_${os.getpid()}')
++	os.mkdir_all(root)!
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	source := os.join_path(root, 'main.v')
++	os.write_file(source, sort_and_closures_program)!
++	exe := os.join_path(root, 'main')
++	build := os.exec([vexe, '-nocache', '-freestanding', '-o', exe, source])
++	assert build.exit_code == 0, build.output
++	run := os.exec([exe])
++	assert run.exit_code == 0, run.output
++	assert run.output == '[1, 2, 3, 5, 7, 9]\nabc\n42\n', run.output
++}
 diff --git a/vlib/v/tests/wasm32_emscripten_direct_build_test.v b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
 new file mode 100644
 index 00000000..20ac8b29

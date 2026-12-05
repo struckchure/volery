@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // InsertMode says what an insert does with components the entity already
 // has (Bevy's `InsertMode`).
 pub enum InsertMode {
@@ -111,7 +109,7 @@ pub fn (mut w World) spawn_empty_at(e Entity) !Entity {
 // is not spawned.
 pub fn (mut w World) despawn_no_free(e Entity) ?Entity {
 	w.try_despawn_no_free(e) or {
-		log.warn(err.msg())
+		logger.warn(err.msg())
 		return none
 	}
 	return e

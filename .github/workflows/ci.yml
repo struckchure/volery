@@ -84,6 +84,16 @@ jobs:
           v version
           v run tools/check.vsh
 
+      # Phase 14 T14c: `ecs`, `math` and `app` built with -freestanding. On
+      # Linux this is V's linux_bare runtime (raw syscalls, no libc), the
+      # true no-`std` case; macOS only covers macos_bare.
+      - name: Freestanding build (ecs, math, app)
+        env:
+          VOLERY_FREESTANDING_TEST: '1'
+        run: |
+          v -W test pkg/app/freestanding_test.v
+          v -freestanding run examples/no_std/library.v
+
   # Graphics on Linux: the SDL3 binding's tests and the SDL3 + sokol spike
   # on GL 4.3 core, under Xvfb with Mesa's llvmpipe (no GPU on the runner).
   # Replaces the local Docker container of Phase 0 (T13b). SDL3 has no

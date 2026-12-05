@@ -18,6 +18,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream in vlang/v#33308 (open) |
 | G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR vlang/v#33310 |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
+| I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -160,6 +161,22 @@ Local only: the user decided on 2026-12-05 not to send it upstream for now. (G i
 **Checked** (2026-12-05, emscripten 6.0.13, node 26). `-o h.js`, `-o web/h.html` and `-o h` run under node, also with the default GC. Driver tests `gc_test`, `produced_binary_test`, `program_executable_test`, `c_compiler_flags_test`, `literal_output_gc_test`, and `vlib/v/tests/program_executable_cache_test.v` pass. Native output still installs the handler.
 
 **Not fixed.** V's own `vlib/v/tests/project_compiling_to_wasm` test (failing on V master too) now gets past the missing `.js`/`.wasm`, but still fails its last assertion: the emscripten build picks `abc_notd_wasm32_emscripten.c.v` over `abc_d_wasm32_emscripten.c.v`. That is `_d_`/`_notd_` file selection, a separate issue.
+## I. `-freestanding` on a hosted kernel: qsort and closures
+
+Local only so far; an upstream PR needs the user's go-ahead.
+
+**Problems.** Phase 14 builds `ecs`, `math` and `app` with `-freestanding` (Bevy's `no_std`). On the C backend:
+- **`qsort` panics.** `macos_bare` and `linux_bare` export a `qsort` that panics ("not yet implemented"), so every `array.sort()` and `sort_with_compare` does. `ecs` sorts component ids when it spawns.
+- **Closures crash.** Under `-freestanding`, `closure_nix.c.v` takes closure pages from `malloc` and skips `mprotect` ("no OS"). macOS and Linux do not execute heap memory, so the first call through a closure thunk faults (EXC_BAD_ACCESS on the thunk's first instruction; `ecs` has 79 closures).
+
+**What the patch does.**
+- `builtin/qsort_d_freestanding.v`: `bare_qsort`, an in-place heapsort (no allocation or recursion). Its comparator type returns a C `int` (32 bits), as libc's `qsort` reads it: the generated `v3_array_sort_*_cmp` functions return C `int`, and calling them as V's 64-bit `FnSortCB` read garbage upper bits (the first version sorted wrongly). Both bare runtimes' `qsort` call it.
+- `macos_bare/libc.v` and `linux_bare/closure_pages.v` (amd64, arm64): `bare_closure_pages` maps anonymous read-write pages with the runtime's own `mmap` syscall, and `bare_closure_protect` switches them between read-write and read-exec with `mprotect`, as hosted builds do through libc. `closure_nix.c.v` uses them under `-freestanding` on macOS and Linux amd64/arm64 (not vinix); other freestanding targets keep `malloc`.
+
+**Test.** `test_freestanding_sort_and_closures` in `vlib/v/tests/freestanding_regressions_test.v`: a `-freestanding` program sorts ints, sorts structs with a comparator and calls a capturing closure. The file passes on macOS arm64 (with its existing macOS arm64 test). Linux amd64/arm64 are untested (CI).
+
+**Checked** (2026-12-05, macOS 26.5, M4). Volery's `examples/no_std/library.v` and the `pkg/app` freestanding test program run with `-freestanding`.
+
 ## Verification
 
 - On `8f7ab54` (2026-12-03): `v run tools/check.vsh` with the patched compiler; see `tasks/03-12-26-v-version-bump-todo.md`.

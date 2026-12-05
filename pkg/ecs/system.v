@@ -1,6 +1,5 @@
 module ecs
 
-import log
 import volery.pkg.log as vlog
 
 // Type-erased systems. `ecs.system(S{})` keeps a heap copy of the system
@@ -168,19 +167,19 @@ pub fn default_error_handler(err IError, system string) {
 		match err.severity {
 			.panic {}
 			.error {
-				log.error(msg)
+				logger.error(msg)
 				return
 			}
 			.warning {
-				log.warn(msg)
+				logger.warn(msg)
 				return
 			}
 			.info {
-				log.info(msg)
+				logger.info(msg)
 				return
 			}
 			.debug, .trace {
-				log.debug(msg)
+				logger.debug(msg)
 				return
 			}
 			.ignore {

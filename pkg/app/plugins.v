@@ -4,7 +4,6 @@ module app
 import os
 import sync.stdatomic
 import volery.pkg.ecs
-import log
 
 // FrameCount counts the updates since the app started, wrapping at
 // `max_u32` (Bevy's `FrameCount`). It lives in `app` until Phase 3 adds
@@ -60,9 +59,12 @@ pub struct TerminalCtrlCHandlerPlugin {}
 // build installs the signal handler and adds the system that writes the
 // exit.
 pub fn (p TerminalCtrlCHandlerPlugin) build(mut a App) {
-	os.signal_opt(.int, fn (_ os.Signal) {
-		TerminalCtrlCHandlerPlugin.gracefully_exit()
-	}) or { log.warn('Failed to set `Ctrl+C` handler: ${err}') }
+	$if !freestanding {
+		// No signals without an OS (Bevy adds the plugin only with `std`).
+		os.signal_opt(.int, fn (_ os.Signal) {
+			TerminalCtrlCHandlerPlugin.gracefully_exit()
+		}) or { logger.warn('Failed to set `Ctrl+C` handler: ${err}') }
+	}
 	a.add_systems(update, ecs.system(ExitOnCtrlC{}))
 }
 
@@ -71,7 +73,7 @@ pub fn (p TerminalCtrlCHandlerPlugin) build(mut a App) {
 // A custom Ctrl-C handler can call it.
 pub fn TerminalCtrlCHandlerPlugin.gracefully_exit() {
 	if stdatomic.add_u64(&volery_app_ctrl_c_count, 1) > 1 {
-		log.error('Received more than one ctrl+c. Skipping graceful shutdown.')
+		logger.error('Received more than one ctrl+c. Skipping graceful shutdown.')
 		exit(int(ctrl_c_exit_code))
 	}
 }

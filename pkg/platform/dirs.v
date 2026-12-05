@@ -10,7 +10,10 @@ import os
 // - Windows: the LocalAppData folder (`%LOCALAPPDATA%`).
 // - Elsewhere: none.
 pub fn preferences_dir() ?string {
-	$if linux {
+	$if freestanding {
+		// No OS, no file system (Bevy's `no_std` builds have no settings files).
+		return none
+	} $else $if linux {
 		if xdg := is_absolute_path(os.getenv('XDG_CONFIG_HOME')) {
 			return xdg
 		}

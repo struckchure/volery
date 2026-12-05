@@ -3,7 +3,6 @@ module ecs
 import sync
 import time
 import volery.pkg.tasks
-import log
 
 // Multi-threaded executor (Bevy's `MultiThreadedExecutor`). At build time
 // each system gets a bitset of the systems it conflicts with, from its
@@ -116,7 +115,7 @@ fn (mut s Schedule) build_exec_plan() ! {
 					message: msg
 				}
 			}
-			log.warn(msg)
+			logger.warn(msg)
 		}
 	}
 }

@@ -108,13 +108,35 @@ Tracy context.
 
 ### 3.3 Freestanding builds
 
-Bevy's `no_std` means no OS (no threads, file system or clock) but with `alloc`. V
-equivalent: `-freestanding` plus `$if freestanding` gates. `math` already builds;
-`ecs` passes the checker and fails in C on a clashing `write` declaration. `ecs` runs
-single-threaded (the D12 task pool's inline executor), `app` takes the time source from
-the host (Bevy's `TimeUpdateStrategy::ManualInstant` shape), and logging goes to a
-user sink. Ported example: `no_std/library` as `examples/no_std/library` with a host
-program that drives it.
+Bevy's `no_std` means no OS (no threads, file system, environment or clock) but with
+`alloc`. The V equivalent is `-freestanding`: on the C backend V swaps libc for a bare
+runtime (`macos_bare` keeps libSystem's process start; `linux_bare` is raw syscalls, no
+libc at all). Built in T14c:
+
+| Bevy (`no_std`) | Volery (`-freestanding`) |
+|---|---|
+| `#![no_std]` + an `std` feature per crate | `$if freestanding` / `$if !freestanding` around the OS calls |
+| Task pools without threads | `TaskPool.new` has no workers (as `-d volery_single_threaded`); `available_parallelism` is 1 |
+| `Instant::set_elapsed(getter)` (`bevy_platform` fallback) | `platform.set_elapsed(getter)`; `instant_now` panics with Bevy's message without one |
+| No `TerminalCtrlCHandlerPlugin` | The plugin installs no signal handler |
+| No env filter, no ANSI | `log` reads no `RUST_LOG`/`VOLERY_LOG`, prints plain text through V's bare `eprint` |
+| No settings files | `platform.preferences_dir()` is none |
+| `bevy::platform::*` collections and sync | V's own maps, arrays and `sync` (no change) |
+
+Found on the way:
+- `ecs` and `app` imported vlib's `log` through `v fmt`'s auto-import (their logger const
+  was named `log`), which pulls in `os`; `os` declares libc's `write`, which clashes with
+  `macos_bare`'s own `write`. The consts are now `logger` (the memory note on this `fmt` trap
+  already recommended it).
+- V's bare runtimes had a panicking `qsort` and put closure thunks in non-executable
+  `malloc` memory. Both fixed in compiler patch I (PATCHES.md), local only.
+- The runner loop does not sleep under `-freestanding` (no OS to sleep on).
+
+Checks: `pkg/app/testdata/freestanding_app.v` (built and run by `freestanding_test.v` with
+`VOLERY_FREESTANDING_TEST=1`: clock, single-threaded pools, `math`, an observer, queries and
+sorting) and `examples/no_std/library.v` (Bevy's example: delayed components through a
+timer, an entity event and a generic entity observer) pass on macOS; the CI `checks` job
+runs both on Linux (`linux_bare`).
 
 ### 3.4 AAC/MP4
 
@@ -157,7 +179,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 |---|---|---|---|
 | T14a ✓ | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
 | T14b ✓ | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
-| T14c | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
+| T14c ✓ | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
 | T14d | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
 | T14e | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
 | T14f | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
@@ -200,7 +222,7 @@ no GPU risk; then the GPU-heavy ones in increasing size.
 
 ## 9. Risks and open questions
 
-- V `-freestanding` may need a compiler patch (`.v-patches`, user's go for upstream).
+- V `-freestanding` needed compiler patch I (qsort, closure pages); upstream only with the user's go.
 - SPIRV-Cross's MSL output for ray queries and mesh shaders is less used than its
   other paths; a shader-compiler bug would be worked around in GLSL, not patched.
 - Raw Metal work inside sokol's encoder depends on `sg_reset_state_cache` covering

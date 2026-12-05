@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Relationships (Bevy's `relationship/` and `hierarchy.rs`).
 //
 // A relationship is a component on the source entity holding the target
@@ -110,7 +108,7 @@ fn relationship_hooks[R, T](_ T) (HookFn, HookFn) {
 			} else {
 				'${R.name} relationship on entity ${source} targets ${target}, which does not exist; the relationship is removed'
 			}
-			log.warn(msg)
+			logger.warn(msg)
 			c.entity(source).try_remove[R]()
 			return
 		}

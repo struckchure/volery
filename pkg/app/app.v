@@ -8,7 +8,7 @@ module app
 import volery.pkg.ecs
 import volery.pkg.log as vlog
 
-const log = vlog.target('volery.app')
+const logger = vlog.target('volery.app')
 
 // Generic parameter names: `P` for a plugin, `X` for a target plugin, `G`
 // for a plugin group, `H` for a resource, `M` for a message (see ecs.v for
@@ -284,7 +284,7 @@ pub fn (mut a App) try_add_plugins[P](plugin P) ! {
 // The plugin's place in the registry is reserved first, so plugins it adds
 // come after it; it counts as added only once its `build` has returned.
 fn (mut a App) add_entry(e PluginEntry) ! {
-	log.debug('added plugin: ${e.name}')
+	logger.debug('added plugin: ${e.name}')
 	if e.unique && e.key in a.s.plugin_names {
 		return error('duplicate plugin ${e.name}')
 	}

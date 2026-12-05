@@ -272,6 +272,12 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 |---|---|---|
 | [`render_primitives.v`](math/render_primitives.v) | After Bevy's math/render_primitives (2D): ten 2D primitives as meshes with `ColorMaterial`; checks each one's colour. The 3D ones are in `3d/3d_shapes.v`. | window |
 
+### `no_std/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`library.v`](no_std/library.v) | Bevy's no_std/library: a plugin that inserts a component after a delay (timer system, entity event, generic entity observer), with a host `main`. Build it with `v -freestanding run` (no OS threads, environment or clock; the host steps time). Checks that the bomb explodes after its fuse. | prints, exits |
+
 ### `picking/`
 
 | Example | What it does | Runs as |

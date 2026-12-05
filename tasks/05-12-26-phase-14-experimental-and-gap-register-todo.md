@@ -33,8 +33,20 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   (no profiler attached); on macOS GL the timer is off (0 counter bits), CPU times only.
   `diagnostic_test`, `lifecycle_test`, `native_test`, `log/trace_test` (plain and Tracy) and
   `internal/sokol_gfx` pass. GL 4.3 and D3D11 runs listed in the non-macOS todo.
-- [ ] **T14c — Freestanding builds.** `ecs`, `math`, `app` with `-freestanding`;
+- [x] **T14c — Freestanding builds.** `ecs`, `math`, `app` with `-freestanding`;
   `examples/no_std/library`. Test: focused freestanding build script and host run.
+  Done 2026-12-05: `$if freestanding` gates in `tasks` (no workers, parallelism 1), `app`
+  (no Ctrl-C handler, no sleep in the run loop), `log` (no env, no colour), `platform`
+  (`set_elapsed` clock getter, no preferences dir); `ecs`/`app` logger consts renamed to
+  `logger` so `v fmt` stops importing vlib `log` (and `os`). Compiler patch I (PATCHES.md):
+  a real `qsort` in V's bare runtimes and executable closure pages under `-freestanding`
+  on macOS and Linux amd64/arm64, with a V regression test; local only. Checks:
+  `VOLERY_FREESTANDING_TEST=1 v -W test pkg/app/freestanding_test.v` (5 checks),
+  `v -freestanding run examples/no_std/library.v` (self-check), both on macOS; V's
+  `freestanding_regressions_test.v` passes; `pkg/platform`, `pkg/tasks`, `pkg/log`,
+  `pkg/app` and the log-capturing and observer `ecs` tests pass; `ecs/observers` and
+  `app/headless` run. Linux (`linux_bare`, no libc) runs in the CI `checks` job, not
+  dispatched yet.
 - [ ] **T14d — AAC/MP4.** `pkg/audio` MP4 demuxer and AAC-LC decoder. Test: `afconvert`
   fixtures against `afconvert` decodes; malformed input.
 - [ ] **T14e — Mesh shaders.** Task/mesh GLSL → MSL, mesh pipelines, `mesh_shader_intro`.

@@ -108,8 +108,15 @@ pub fn install(cfg LogConfig) ! {
 			message: 'a global logger is already installed; this one is ignored'
 		}
 	}
-	rust_log := if cfg.read_env { os.getenv('RUST_LOG') } else { '' }
-	volery_log := if cfg.read_env { os.getenv('VOLERY_LOG') } else { '' }
+	mut rust_log := ''
+	mut volery_log := ''
+	$if !freestanding {
+		// No environment without an OS.
+		if cfg.read_env {
+			rust_log = os.getenv('RUST_LOG')
+			volery_log = os.getenv('VOLERY_LOG')
+		}
+	}
 	res := build_filter(cfg.level, cfg.filter, rust_log, volery_log)
 	mut sinks := cfg.sinks.clone()
 	if sinks.len == 0 {

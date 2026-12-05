@@ -6640,6 +6640,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'FilterResult is a built filter and the problems found on the way, which\n`install` prints on stderr.'
 			}
 		}
+		'log::GpuApi' {
+			TypeDocs{
+				docs: 'GpuApi names the GPU API of `gpu_context`.'
+			}
+		}
 		'log::Level' {
 			TypeDocs{
 				docs: "Level is a record's severity, most severe first (tracing's order)."
@@ -8525,6 +8530,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: "UpdateWindowHits makes each window a hit target behind everything else,\nfor every pointer over it (Bevy's `window::update_window_hits`)."
 			}
 		}
+		'platform::ElapsedFn' {
+			TypeDocs{
+				docs: "ElapsedFn returns the nanoseconds elapsed since an arbitrary start,\nmonotonically increasing (Bevy's `Instant::set_elapsed` getter)."
+			}
+		}
 		'platform::Hashed' {
 			TypeDocs{
 				docs: "Hashed is a value with its precomputed fixed hash (Bevy's `Hashed<V>`,\nhash.rs:44), so maps and caches keyed by large values hash them once.\nThe value is read through `.value` (Bevy's `Deref`); change it with\n`mutate`, which recomputes the hash."
@@ -8989,6 +8999,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'BeforeViewHook prepares a view outside its active color pass. It may render\nshadow/prepass targets through the shared device and pipeline cache, but\nmust not commit, present, or replace the canonical main attachments.'
 			}
 		}
+		'render::BeginGpuFrame' {
+			TypeDocs{
+				docs: "BeginGpuFrame marks the GPU frame's start at the start of the render\nschedule, before any pass (on Metal, before sokol enqueues the frame)."
+			}
+		}
 		'render::BindGroup' {
 			TypeDocs{
 				docs: "BindGroup is a cached partial set of views and samplers in its group's\nslot range (sokol has one flat `sg.Bindings` per draw). Its `id` is a\nhash of the contents, so equal groups compare equal."
@@ -9334,6 +9349,19 @@ fn type_docs(path string) ?TypeDocs {
 				}
 			}
 		}
+		'render::GpuSpan' {
+			TypeDocs{
+				docs: 'GpuSpan is one finished mark pair in GPU clock nanoseconds (for Tracy).'
+			}
+		}
+		'render::GpuTimer' {
+			TypeDocs{
+				docs:   'GpuTimer pairs timestamp marks per frame and turns finished frames into\nGPU times.'
+				fields: {
+					'keep_spans': 'spans_out holds every finished span when `keep_spans` is set (Tracy).'
+				}
+			}
+		}
 		'render::Hdr' {
 			TypeDocs{
 				docs: "Hdr marks a camera that renders into a float main texture (Bevy's `Hdr`\ncomponent)."
@@ -9367,6 +9395,31 @@ fn type_docs(path string) ?TypeDocs {
 		'render::MultisampleState' {
 			TypeDocs{
 				docs: "MultisampleState is the sample count (wgpu's `MultisampleState`)."
+			}
+		}
+		'render::NativeBuffer' {
+			TypeDocs{
+				docs: "NativeBuffer is a CPU-visible buffer outside sokol (id<MTLBuffer>,\nshared storage), for data the hatch's own pipelines read and write."
+			}
+		}
+		'render::NativeCommandsFn' {
+			TypeDocs{
+				docs: 'NativeCommandsFn records native commands on `cmd` (an id<MTLCommandBuffer>).'
+			}
+		}
+		'render::NativeComputePipeline' {
+			TypeDocs{
+				docs: 'NativeComputePipeline is a compute pipeline outside sokol\n(id<MTLComputePipelineState>).'
+			}
+		}
+		'render::NativeFeature' {
+			TypeDocs{
+				docs: 'NativeFeature is a native feature behind the hatch.'
+			}
+		}
+		'render::NativeLibrary' {
+			TypeDocs{
+				docs: 'NativeLibrary is a compiled native shader stage (id<MTLLibrary>).'
 			}
 		}
 		'render::OpenViewPass' {
@@ -9522,7 +9575,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'render::RenderDiagnosticsPlugin' {
 			TypeDocs{
-				docs: "RenderDiagnosticsPlugin records CPU time per render stage (Bevy's\n`RenderDiagnosticsPlugin`, without GPU timings). Add it after\n`RenderPlugin`."
+				docs: "RenderDiagnosticsPlugin records CPU time per render stage and GPU times\nwhere the backend has timestamp queries (Bevy's `RenderDiagnosticsPlugin`).\nAdd it after `RenderPlugin`."
 			}
 		}
 		'render::RenderDiagnosticsRecorder' {
@@ -10444,6 +10497,16 @@ fn type_docs(path string) ?TypeDocs {
 				fields: {
 					'glsl_binding_n': 'backend slots, -1 when not allocated'
 				}
+			}
+		}
+		'shader::compile::NativeShader' {
+			TypeDocs{
+				docs: 'NativeShader is one stage as Metal Shading Language.'
+			}
+		}
+		'shader::compile::NativeStage' {
+			TypeDocs{
+				docs: "NativeStage is a shader stage compiled for the native-API escape hatch\n(`render.native_*`), which sokol's pipelines cannot take: ray queries in\ncompute shaders, task and mesh shaders."
 			}
 		}
 		'shader::compile::StageRefl' {

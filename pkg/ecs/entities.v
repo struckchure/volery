@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // invalid_id marks an unset archetype, table or row id.
 pub const invalid_id = max_u32
 
@@ -146,7 +144,7 @@ pub fn (mut es Entities) mark_free(index EntityIndex, generations u32) Entity {
 	next, aliased := es.meta[i].generation.after_versions_and_could_alias(generations)
 	es.meta[i].generation = next
 	if aliased {
-		log.warn('EntityIndex(${index}) generation wrapped on Entities::free, aliasing may occur')
+		logger.warn('EntityIndex(${index}) generation wrapped on Entities::free, aliasing may occur')
 	}
 	return Entity.from_index_and_generation(index, next)
 }

@@ -1,7 +1,5 @@
 module ecs
 
-import log
-
 // Messages (Bevy's message/): double-buffered queues of plain values,
 // written by one system and read by others. `Messages[M]` is a resource
 // with two buffers; `message_update_system` swaps them once per frame (in
@@ -175,7 +173,7 @@ pub fn (mut w World) add_message[M]() {
 // none (with Bevy's error log) when `M` was never added.
 pub fn (mut w World) write_message[M](message M) ?int {
 	mut m := w.get_resource_mut[Messages[M]]() or {
-		log.error('Unable to send message `${M.name}`\n\tMessages must be added to the app with `add_message()`\n\thttps://docs.rs/bevy/*/bevy/app/struct.App.html#method.add_message ')
+		logger.error('Unable to send message `${M.name}`\n\tMessages must be added to the app with `add_message()`\n\thttps://docs.rs/bevy/*/bevy/app/struct.App.html#method.add_message ')
 		return none
 	}
 	mut msgs := m.get_mut()

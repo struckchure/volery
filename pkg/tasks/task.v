@@ -109,8 +109,12 @@ pub fn (mut q MainThreadQueue) len() int {
 
 // available_parallelism is the number of hardware threads.
 pub fn available_parallelism() int {
-	n := runtime.nr_cpus()
-	return if n < 1 { 1 } else { n }
+	$if freestanding {
+		return 1
+	} $else {
+		n := runtime.nr_cpus()
+		return if n < 1 { 1 } else { n }
+	}
 }
 
 __global volery_compute_pool = &TaskPool(unsafe { nil })
@@ -236,8 +240,10 @@ pub fn init_pools(o TaskPoolOptions) {
 	// `-d volery_single_threaded`: pools without workers, so every
 	// schedule runs on the single-threaded executor (deterministic output,
 	// used by `tools/check.vsh` for example output).
-	if os.getenv('VOLERY_SINGLE_THREADED') == '1' {
-		io, ac, c = 0, 0, 0
+	$if !freestanding {
+		if os.getenv('VOLERY_SINGLE_THREADED') == '1' {
+			io, ac, c = 0, 0, 0
+		}
 	}
 	if isnil(volery_io_pool) {
 		volery_io_pool = TaskPool.new(io, 'IO Task Pool')
