@@ -892,7 +892,7 @@ fn build_dr_wav() !string {
 
 // build_ios sets up everything tools/platform.vsh links for iOS, for the
 // device and the simulator: the SDL3.framework slices, the C glue, the text
-// libraries and the SPIR-V libraries with their glue. Returns what it built.
+// libraries, zstd and the SPIR-V libraries with their glue. Returns what it built.
 fn build_ios() ![]string {
 	$if !macos {
 		return error('--ios needs macOS with Xcode')
@@ -903,6 +903,7 @@ fn build_ios() ![]string {
 			out << build_glue(g, t)!
 		}
 		out << build_text(t)!
+		out << build_clib(zstd_lib, t)!
 		out << build_spirv(t)!
 	}
 	return out
@@ -918,6 +919,7 @@ fn build_android() ![]string {
 		out << build_glue(g, t)!
 	}
 	out << build_text(t)!
+	out << build_clib(zstd_lib, t)!
 	out << build_spirv(t)!
 	return out
 }
