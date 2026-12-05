@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (41, NamedScreenshot("motion_blur")),
+        (51, AppExit),
+    ],
+)

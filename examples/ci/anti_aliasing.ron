@@ -1,0 +1,11 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (2, Custom("taa")),
+        (2, Custom("cas")),
+        (90, NamedScreenshot("anti_aliasing")),
+        (100, AppExit),
+    ],
+)

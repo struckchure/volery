@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (8, NamedScreenshot("specular_tint")),
+        (18, AppExit),
+    ],
+)

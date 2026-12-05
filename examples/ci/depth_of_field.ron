@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (21, NamedScreenshot("depth_of_field")),
+        (31, AppExit),
+    ],
+)

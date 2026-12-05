@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (30, NamedScreenshot("automatic_instancing")),
+        (40, AppExit),
+    ],
+)
