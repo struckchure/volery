@@ -1,6 +1,6 @@
 # Phase 14 — Experimental and gap register
 
-> **Status:** in progress · approved 2026-12-05 · Mohammed. The four decisions in §8 were taken as recommended (plan decisions 1–4).
+> **Status:** done on macOS 2026-12-05 ([report](../../tasks/05-12-26-phase-14-experimental-and-gap-register-report.md); Metal references of two pending recipes owed) · approved 2026-12-05 · Mohammed. The four decisions in §8 were taken as recommended (plan decisions 1–4).
 > **Roadmap:** [Phase 14](../../roadmap.md#phase-14--experimental-and-gap-register) · **Decisions exercised:** D14 (sokol gaps), D15 (GLES3/compute tiers), D16 (binding arrays), D21 (audio)
 > **Bevy reference:** `docs/bevy/05-render-core.md` (§ sokol gaps, timestamp queries, mesh shaders, ray tracing), `06-pbr-lighting-effects.md` (meshlets, Solari), `08-math-media-platform.md` (audio decoders)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_render/src/diagnostic/{internal.rs,tracy_gpu.rs}`, `crates/bevy_solari`, `crates/bevy_pbr/src/meshlet`, `crates/bevy_anti_alias/src/dlss`, `examples/{3d/solari.rs,3d/meshlet.rs,shader_advanced/mesh_shader_intro.rs,no_std/library}`, `crates/bevy_audio/Cargo.toml` (`aac`, `mp4` through symphonia))
@@ -240,11 +240,11 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | T14e ✓ | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
 | T14f ✓ | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
 | T14g ✓ | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
-| T14h | Solari realtime | — | Deferred: ~6–10 h, 50–80 cycles |
+| T14h | Solari realtime | — | Deferred (decision 1): ~6–10 h, 50–80 cycles |
 | T14i | Meshlets | — | Deferred: ~8–14 h, 80–120 cycles |
 | T14j | DLSS / DLSS-RR | — | Dropped |
 | T14k | WebGPU on the web | — | Deferred: ~4–8 h, 20–40 cycles after Phase 12 web |
-| T14z | Phase report, roadmap and gap register updated | — | ~20 min |
+| T14z ✓ | Phase report, roadmap and gap register updated | — | ~20 min |
 
 Proposed order: T14a → T14b → T14c → T14d → T14e → T14f → T14g → T14z. The hatch
 first because timestamps, mesh shaders and ray tracing all sit on it; timestamps

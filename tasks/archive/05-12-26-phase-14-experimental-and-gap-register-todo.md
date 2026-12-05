@@ -1,7 +1,7 @@
 # Todo: Phase 14 — Experimental and gap register
 
-Written 2026-12-05. [Plan and decisions](05-12-26-phase-14-experimental-and-gap-register-plan.md).
-Spec: [phase-14-experimental-and-gap-register.md](../docs/phases/phase-14-experimental-and-gap-register.md).
+Written 2026-12-05. [Plan and decisions](05-12-26-phase-14-experimental-and-gap-register-plan.md) (archived with this todo).
+Spec: [phase-14-experimental-and-gap-register.md](../../docs/phases/phase-14-experimental-and-gap-register.md).
 Tick each item here, in the spec's task list (§5) and in the roadmap's Progress in the same commit.
 Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T14j dropped.
 
@@ -84,8 +84,9 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   (`SOLARI_PASS`); recipe in `examples/ci/pending/solari.ron`. `pkg/solari/scene_test.v`: mesh
   packing, rejected topologies, texture layers, byte packing. Found on the way: the scene
   build must wait for the device (the first frames run before `PresentWindows` sets it up).
-- [ ] **T14h — Solari realtime** (deferred, decision 1).
-- [ ] **T14i — Meshlets** (deferred, decision 1).
-- [ ] **T14j — DLSS / DLSS-RR** (dropped, decision 1).
-- [ ] **T14k — WebGPU on the web** (deferred until Phase 12's web build lands, decision 1).
-- [ ] **T14z — Report.** Phase report, gap register and roadmap updated; plan and todo archived.
+- [x] **T14h — Solari realtime** (deferred, decision 1). Recorded in the gap register (report, roadmap).
+- [x] **T14i — Meshlets** (deferred, decision 1). Recorded in the gap register (report, roadmap).
+- [x] **T14j — DLSS / DLSS-RR** (dropped, decision 1). Recorded in the gap register (report, roadmap).
+- [x] **T14k — WebGPU on the web** (deferred until Phase 12's web build lands, decision 1). Phase 12 finished 2026-12-05; still deferred, in the gap register.
+- [x] **T14z — Report.** Phase report, gap register and roadmap updated; plan and todo archived.
+  Done 2026-12-05: [report](../05-12-26-phase-14-experimental-and-gap-register-report.md).

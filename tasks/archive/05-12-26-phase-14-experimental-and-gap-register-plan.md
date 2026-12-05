@@ -1,7 +1,7 @@
 # Plan: Phase 14 — Experimental and gap register
 
 Written 2026-12-05. Todo: [05-12-26-phase-14-experimental-and-gap-register-todo.md](05-12-26-phase-14-experimental-and-gap-register-todo.md).
-Spec: [docs/phases/phase-14-experimental-and-gap-register.md](../docs/phases/phase-14-experimental-and-gap-register.md).
+Spec: [docs/phases/phase-14-experimental-and-gap-register.md](../../docs/phases/phase-14-experimental-and-gap-register.md). Report: [../05-12-26-phase-14-experimental-and-gap-register-report.md](../05-12-26-phase-14-experimental-and-gap-register-report.md).
 Start: `main` at `f66cf08`. Runs beside Phase 12 (web build, another thread); this phase
 touches its own modules and files, its roadmap section and row, and rebases on shared
 files (`docs/modules.md`, `examples/README.md`, `docs/features.md`).

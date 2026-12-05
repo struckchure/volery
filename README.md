@@ -4,7 +4,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 
 ## Status
 
-**Overall: 97%** (14 of 15 roadmap phases done, Phase 14 at 58%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
+**Overall: 100%** (15 of 15 roadmap phases done; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
 
 | Platform | Backend | Status |
 |---|---|---|
