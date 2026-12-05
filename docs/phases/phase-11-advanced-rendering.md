@@ -159,7 +159,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T11 — OIT** [T11z]; `3d/order_independent_transparency`.
 - [x] **T12 — post-processing** [T11aa–T11ad]; `3d/depth_of_field`, `3d/motion_blur`, `3d/auto_exposure`, `3d/color_grading`, `3d/post_processing`.
 - [x] **T13 — anti-aliasing** [T11ae–T11ag]; `3d/anti_aliasing` (all modes but DLSS).
-- [ ] **T14 — GPU-driven within D14** [T11ah, T11ai]; `3d/visibility_range`, `shader/automatic_instancing`.
+- [x] **T14 — GPU-driven within D14** [T11ah, T11ai]; `3d/visibility_range`, `shader/automatic_instancing`.
 - [x] **T15 — debug views** [T11aj]; `3d/deferred_rendering` (the overlay's G-buffer normals).
 - [ ] **T16 — testbed/3d scenes, report** [T11ak, T11al].
 

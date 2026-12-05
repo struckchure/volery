@@ -281,6 +281,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`animate_shader.v`](shader/animate_shader.v) | A shader that uses dynamic data like the time since startup. | window |
+| [`automatic_instancing.v`](shader/automatic_instancing.v) | Bevy's shader/automatic_instancing, simplified (a generated 128 x 128 image instead of the 256 x 256 icon, so 16 384 cubes): one mesh and one material drawn as one instanced draw, each cube coloured by the texel its `MeshTag` names in the vertex stage; the instance data is built by compute where the backend has it (`--cpu-instancing` for the CPU path); checks the quadrant colours reach the cubes and which path built them. | window, self-check |
 | [`fallback_image.v`](shader/fallback_image.v) | It tests that `FallbackImage` covers every texture dimension. | window |
 | [`shader_defs.v`](shader/shader_defs.v) | One material shader, two variants. | window |
 | [`extended_material.v`](shader/extended_material.v) | A red StandardMaterial sphere extended by a custom shader (assets/shaders/extended_material.glsl) that copies red into blue, quantizes the lit colour and doubles it, under a rotating light. | window, self-check |

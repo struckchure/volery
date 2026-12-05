@@ -99,7 +99,13 @@ pub fn (mut u MeshUniform) set_visibility_range(r camera.VisibilityRange) {
 	if r.use_aabb {
 		u.flags |= mesh_flags_aabb_based_visibility_range_bit
 	}
-	u.visibility_range = [
+	u.visibility_range = pack_visibility_range(r)
+}
+
+// pack_visibility_range packs the margins as four halves: start margin in
+// the first word, end margin in the second, low half first.
+fn pack_visibility_range(r camera.VisibilityRange) [2]u32 {
+	return [
 		u32(f32_to_f16_bits(r.start_margin.start)) | u32(f32_to_f16_bits(r.start_margin.end)) << 16,
 		u32(f32_to_f16_bits(r.end_margin.start)) | u32(f32_to_f16_bits(r.end_margin.end)) << 16,
 	]!

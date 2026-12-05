@@ -231,6 +231,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Atmosphere on D3D11 (Phase 11 T11x, T11y):** `3d/atmosphere` self-check, with the environment light,
   and recipe (HLSL 5: groupshared reduction in the multiscattering LUT, the
   transmittance LUT in t13 of the forward shader); compiles, not run.
+- [ ] **GPU mesh preprocessing on GL 4.3 and D3D11 (Phase 11 T11ai):**
+  `shader/automatic_instancing` self-check with and without
+  `--cpu-instancing`, the two captures compared (Metal: identical); the
+  `glsl430` and `hlsl5` compute programs compile in
+  `pkg/pbr/mesh_preprocess_test.v` but have not run.
 - [ ] **Visibility ranges on GL 4.3 and D3D11 (Phase 11 T11ah):**
   `3d/visibility_range` self-check and recipe (the range as halves in the
   mesh storage buffer, decoded by `half_to_float`); the `glsl430` and

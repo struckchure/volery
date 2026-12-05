@@ -56,6 +56,8 @@ pub:
 	morph_index u32 = no_index
 	// visibility_range is the entity's `camera.VisibilityRange`.
 	visibility_range ?camera.VisibilityRange
+	// tag is the entity's `mesh.MeshTag`.
+	tag u32
 pub mut:
 	material_slot u16
 }
@@ -176,9 +178,11 @@ pub mut:
 	layouts           mesh.MeshVertexBufferLayouts
 	// Last observed refs remain available to existing diagnostic/custom code.
 	// Always refreshed from GpuMesh.layout; asset identity is not layout identity.
-	layout_refs        map[string]mesh.MeshVertexBufferLayoutRef
-	instance_buffer    &render.GpuArrayBuffer = unsafe { nil }
-	skin_morph         &SkinMorphData         = &SkinMorphData{}
+	layout_refs     map[string]mesh.MeshVertexBufferLayoutRef
+	instance_buffer &render.GpuArrayBuffer = unsafe { nil }
+	// preprocess builds the instance buffer with compute (T11ai).
+	preprocess         &MeshPreprocessState = &MeshPreprocessState{}
+	skin_morph         &SkinMorphData       = &SkinMorphData{}
 	opaque_id          render.PhaseId
 	opaque_deferred_id render.PhaseId
 	mask_deferred_id   render.PhaseId
@@ -207,6 +211,7 @@ mut:
 	transmission        ecs.ComponentId
 	lightmap            ecs.ComponentId
 	visibility_range    ecs.ComponentId
+	mesh_tag            ecs.ComponentId
 	class               int
 	class_2d            int
 }
@@ -255,7 +260,13 @@ __global mesh_material_state_ptr = unsafe { nil }
 
 // MeshMaterialPlugin adds the mesh material pipeline (Bevy's
 // `MeshRenderPlugin` and `MaterialsPlugin`); `MaterialPlugin[M]` adds it.
-pub struct MeshMaterialPlugin {}
+pub struct MeshMaterialPlugin {
+pub:
+	// use_gpu_instance_buffer_builder builds the mesh instance data with
+	// compute where the backend has it (Bevy's `MeshRenderPlugin` field of
+	// the same name, T11ai); off, the CPU builds it everywhere.
+	use_gpu_instance_buffer_builder bool = true
+}
 
 // build adds mesh and image render assets, the phases, the extract,
 // queue and prepare systems and the draw hook.
@@ -277,6 +288,8 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	st.transmission = w.register_component[ScreenSpaceTransmission]()
 	st.lightmap = w.register_component[Lightmap]()
 	st.visibility_range = w.register_component[camera.VisibilityRange]()
+	st.mesh_tag = w.register_component[mesh.MeshTag]()
+	st.preprocess.enabled = p.use_gpu_instance_buffer_builder
 	st.class = camera.visibility_class_id[mesh.Mesh3d]()
 	st.class_2d = camera.visibility_class_id[mesh.Mesh2d]()
 	mut phases := render.render_phases()
@@ -326,6 +339,8 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	})
 	ctx.add_before_view_hook(fn [ptr] (view &render.ExtractedView, target &render.ViewTargetInfo, mut ctx render.RenderContext) ! {
 		mut state := unsafe { &MeshMaterialState(ptr) }
+		// The frame's mesh preprocessing, before the first view draws.
+		state.preprocess.dispatch()
 		state.prepare_transmission_texture(view, target, mut ctx)!
 	})
 	mut sub := a.sub_app_mut(render.render_app)
@@ -438,6 +453,12 @@ fn (mut s ExtractMeshMaterials) run() ! {
 				inst = RenderMeshInstance{
 					...inst
 					visibility_range: *unsafe { &camera.VisibilityRange(rp) }
+				}
+			}
+			if tp := main.get_by_id(e, st.mesh_tag) {
+				inst = RenderMeshInstance{
+					...inst
+					tag: unsafe { &mesh.MeshTag(tp) }.value
 				}
 			}
 			if lp := main.get_by_id(e, st.lightmap) {
@@ -958,36 +979,51 @@ fn (mut s PrepareMeshUniforms) run() ! {
 	}
 	mut buf := st.instance_buffer
 	buf.clear()
-	phases := render.render_phases()
+	gpu := st.preprocess.begin_frame(mut buf)
 	for vk, vd in st.views {
+		if gpu {
+			st.batch_view_phases(vk, vd, mut buf, &MeshMaterialGpuBatchData{st, vd.core, buf})
+		} else {
+			st.batch_view_phases(vk, vd, mut buf, &MeshMaterialBatchData{st, vd.core})
+		}
+	}
+	if gpu {
+		st.preprocess.upload(mut buf)!
+	}
+	render.write_batched_instance_buffer(mut buf)!
+	mut sm := st.skin_morph
+	sm.upload()!
+}
+
+// batch_view_phases batches a view's phases into the instance buffer with
+// `provider`'s instance data (mesh uniforms, or GPU work items).
+fn (st &MeshMaterialState) batch_view_phases[S](vk u64, vd &ViewData, mut buf render.GpuArrayBuffer, provider &S) {
+	phases := render.render_phases()
+	{
 		view_key := render.ViewKey(vk)
 		ids := st.phase_ids(vd.core)
-		provider := MeshMaterialBatchData{st, vd.core}
 		if mut op := phases.binned_phase(ids.opaque).get(view_key) {
-			render.batch_and_prepare_binned_render_phase(mut op, mut buf, &provider)
+			render.batch_and_prepare_binned_render_phase(mut op, mut buf, provider)
 		}
 		if mut mp := phases.binned_phase(ids.mask).get(view_key) {
-			render.batch_and_prepare_binned_render_phase(mut mp, mut buf, &provider)
+			render.batch_and_prepare_binned_render_phase(mut mp, mut buf, provider)
 		}
 		if mut tp := phases.sorted_phase(ids.transparent).get(view_key) {
-			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, &provider)
+			render.batch_and_prepare_sorted_render_phase(mut tp, mut buf, provider)
 		}
 		if vd.core == .core_3d {
 			if mut tm := phases.sorted_phase(st.transmissive_id).get(view_key) {
-				render.batch_and_prepare_sorted_render_phase(mut tm, mut buf, &provider)
+				render.batch_and_prepare_sorted_render_phase(mut tm, mut buf, provider)
 			}
 		}
 		if vd.deferred {
 			for id in [st.opaque_deferred_id, st.mask_deferred_id] {
 				if mut dp := phases.binned_phase(id).get(view_key) {
-					render.batch_and_prepare_binned_render_phase(mut dp, mut buf, &provider)
+					render.batch_and_prepare_binned_render_phase(mut dp, mut buf, provider)
 				}
 			}
 		}
 	}
-	render.write_batched_instance_buffer(mut buf)!
-	mut sm := st.skin_morph
-	sm.upload()!
 }
 
 // new_mesh_uniform_buffer makes the mesh uniform buffer on the backend's
@@ -1015,6 +1051,7 @@ fn (st &MeshMaterialState) write_uniform_for(core render.CorePipeline, main_enti
 	}
 	u.current_skin_index = inst.skin_index
 	u.morph_descriptor_index = inst.morph_index
+	u.tag = inst.tag
 	if r := inst.visibility_range {
 		u.set_visibility_range(r)
 	}

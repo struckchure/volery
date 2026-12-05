@@ -72,6 +72,11 @@ pub mut:
 	// fixes both for the mesh bindings.
 	uniform_slot int = 2
 	view_slot    int = 16
+	// gpu_built marks a storage-path frame whose elements a compute shader
+	// writes (Bevy's GPU preprocessing): `push` only counts, `write` uploads
+	// nothing and `bind` binds `gpu_output`.
+	gpu_built  bool
+	gpu_output sg.View
 mut:
 	// data holds the elements; on the uniform path each batch is a whole
 	// block, header first.
@@ -131,6 +136,11 @@ pub fn (mut b GpuArrayBuffer) push(data voidptr) GpuArrayBufferIndex {
 	n := b.count
 	b.count++
 	if b.path == .storage {
+		if b.gpu_built {
+			return GpuArrayBufferIndex{
+				index: u32(n)
+			}
+		}
 		off := b.data.len
 		unsafe { b.data.grow_len(b.element_size) }
 		unsafe { vmemcpy(&u8(b.data.data) + off, data, b.element_size) }
@@ -179,7 +189,7 @@ pub fn (b &GpuArrayBuffer) batch_count() int {
 // write uploads this frame's elements (storage path; uniform batches are
 // applied per draw). The buffer grows by recreation.
 pub fn (mut b GpuArrayBuffer) write() ! {
-	if b.path != .storage || b.data.len == 0 {
+	if b.path != .storage || b.gpu_built || b.data.len == 0 {
 		return
 	}
 	mut buf := b.gpu or { GpuBuffer{} }
@@ -219,7 +229,7 @@ pub fn (mut b GpuArrayBuffer) bind(mut pass TrackedRenderPass, first u32, batch 
 	if b.path == .storage {
 		b.header = [i32(first), 0, 0, 0]!
 		pass.set_uniforms(b.uniform_slot, unsafe { (&u8(&b.header[0])).vbytes(first_instance_header) })
-		pass.set_view(b.view_slot, b.view)
+		pass.set_view(b.view_slot, if b.gpu_built { b.gpu_output } else { b.view })
 		return
 	}
 	bi := if batch == no_extra_index { 0 } else { int(batch) }

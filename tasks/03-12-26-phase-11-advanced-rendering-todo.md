@@ -887,10 +887,41 @@ The order of T11k–T11aj follows the plan's decision 2.
   capture matches Metal (0 of 1 228 800 pixels over tolerance 2, max
   delta 1). Recipe `examples/ci/pending/visibility_range.ron` awaits
   review.
-- [ ] **T11ai — GPU mesh preprocessing.** Per-instance data built by compute on
+- [x] **T11ai — GPU mesh preprocessing.** Per-instance data built by compute on
   compute backends (`PreprocessingOnly`); `shader/automatic_instancing`. CPU path
   unchanged elsewhere.
-
+  Done 2026-12-05: `render.GpuPreprocessingMode` (`none`,
+  `preprocessing_only`; Bevy's `Culling` needs indirect draws, D14) from
+  the backend (compute and the storage instance path; Bevy also turns it
+  off on GL, Volery keeps it on GL 4.3), `render.PreprocessWorkItem`,
+  `render.create_compute_storage_buffer` and a GPU-built mode of
+  `GpuArrayBuffer` (slots counted, no CPU upload, the compute output bound
+  at view 16). `pbr.MeshInputUniform` (Bevy's 112 bytes; the visibility
+  range halves in its padding) built once per entity per frame from the
+  render instance, and `MeshMaterialGpuBatchData`, which records a work
+  item where the CPU provider writes a `MeshUniform`, so binning, batching
+  and draws are unchanged. `pbr::render::mesh_preprocess` is Bevy's
+  `mesh_preprocess.wesl` in direct mode (64 per workgroup, the inverse
+  transpose on the GPU), dispatched once before the first view's draws.
+  Divergences: no previous-input buffer (the CPU path also writes the
+  current transform as the previous one; the prepass carries motion), the
+  work-item count in uniform block 0 (no `arrayLength`: sokol gives Metal
+  no buffer sizes). Frames before the pipeline is ready, GL 4.1 and
+  `MeshMaterialPlugin{ use_gpu_instance_buffer_builder: false }` (Bevy's
+  field) build on the CPU. `mesh.MeshTag` (Bevy's) reaches
+  `Mesh.tag` on both paths. Tests: `pbr/mesh_preprocess_test.v` (input
+  layout and offsets, input fields against the CPU `MeshUniform`, one
+  input per entity and core, GPU-built buffer, the program on Metal, GLSL
+  4.3 and HLSL 5 with views 3, 5, 6 and block 0). Example
+  `shader/automatic_instancing` (a generated 128 x 128 image for Bevy's
+  icon, 16 384 cubes; `--cpu-instancing` for the CPU path): Metal passes
+  on the GPU path and the CPU path, and the two captures are identical
+  (0 of 1 228 800 pixels, max delta 0); macOS GL 4.1 passes on the CPU
+  path (against Metal 12.3 % of pixels differ at the 5-pixel cubes'
+  multisampled edges, max delta 47; the colours inside match).
+  `3d/visibility_range` rerun on Metal through the GPU path: all six
+  captures identical to the CPU-built ones of T11ah (max delta 0). Recipe
+  `examples/ci/pending/automatic_instancing.ron` awaits review.
 ## T15 — debug views
 
 - [x] **T11aj — debug views.** Normals, cascades, clusters.

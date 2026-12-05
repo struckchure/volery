@@ -68,6 +68,7 @@ Phase 5 material slots:
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap (read with `texelFetch`) | Material metadata | 14 / 0 |
 | Joints, morph weights, morph targets (`SKINNED`, `MORPH_TARGETS`): storage buffers; on GL 4.1 (`SKINS_USE_UNIFORM_BUFFERS`, T11i) `Rgba32Float` data textures of the same bytes, 1024 texels wide, read in the vertex stage (`pbr::render::deform_textures`); the prepass adds last frame's joints and weights | — | 17, 18, 19 (prepass 16, 15) / GL 4.1: 3 (vertex stage) |
+| Mesh preprocessing pass only (`pbr::render::mesh_preprocess`, T11ai, compute backends): work-item count; current input, work items, output mesh array (bound at view 16 in the draws) | 0 | 3, 5, 6 (storage) |
 | Visibility range (`VISIBILITY_RANGE_DITHER`, meshes with a crossfading `VisibilityRange`, T11ah): the margins as four halves in the mesh uniform's two padding words; Bevy's ranges table (mesh view binding 14) has no free view or uniform slot | Mesh instance data (block 2 / view 16) | — |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 | Light-texture array (`LIGHT_TEXTURES`, views with a textured light) | — | 9 / 2 |

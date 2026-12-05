@@ -33,6 +33,13 @@ pub fn (m Mesh3d) required() []ecs.Required {
 	return [ecs.require(transform.Transform{})]
 }
 
+// MeshTag is a user index for a mesh instance, which shaders read with
+// `get_tag` (Bevy's `MeshTag`), e.g. to look up external per-instance data.
+pub struct MeshTag {
+pub:
+	value u32
+}
+
 // MeshPlugin registers the `Mesh` asset and the layout interner (Bevy's
 // `MeshPlugin`).
 pub struct MeshPlugin {}
