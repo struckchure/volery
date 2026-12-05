@@ -81,3 +81,46 @@ fn test_reinterpret_stacked_2d_as_array() {
 		assert false, 'a height that is not a multiple of the layers must fail'
 	}
 }
+
+fn test_array_layouts() {
+	// A 4×2 grid of 1×1 RGBA8 tiles, numbered row by row.
+	mut grid := Image.new(4, 2, .rgba8_unorm)
+	for i in 0 .. 8 {
+		grid.data[i * 4] = u8(i)
+	}
+	arr := ImageArrayLayout{
+		kind:    .grid_count
+		columns: 4
+		rows:    2
+	}.apply(grid)!
+	assert arr.width == 1 && arr.height == 1 && arr.depth == 8
+	for i in 0 .. 8 {
+		assert arr.data[i * 4] == u8(i)
+	}
+	sized := ImageArrayLayout{
+		kind:        .grid_size
+		tile_width:  2
+		tile_height: 1
+	}.apply(grid)!
+	assert sized.width == 2 && sized.depth == 4 && sized.data[4] == 1 && sized.data[8] == 2
+	stacked := ImageArrayLayout{
+		kind:   .row_height
+		pixels: 1
+	}.apply(grid)!
+	assert stacked.depth == 2 && stacked.width == 4
+
+	// Bevy's `.meta` form round-trips.
+	s := ImageLoaderSettings{
+		array_layout: ImageArrayLayout{
+			kind: .row_count
+			rows: 4
+		}
+	}
+	text := s.to_ron().to_ron_with('    ')
+	assert text.contains('array_layout: Some(RowCount(')
+	mut back := ImageLoaderSettings{}
+	back.from_ron(s.to_ron())!
+	l := back.array_layout?
+	assert l.kind == .row_count && l.rows == 4
+	assert ImageLoaderSettings{}.to_ron().to_ron_with('    ').contains('array_layout: None')
+}

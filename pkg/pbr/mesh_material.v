@@ -145,6 +145,10 @@ pub mut:
 	reads_prepass map[u32]bool
 	// reads_ssao marks pipelines whose shader reads the SSAO texture.
 	reads_ssao map[u32]bool
+	// samples_view_lighting marks pipelines whose shader reads the view's
+	// lights, shadows and environment (Bevy's mesh view bind group, which
+	// every material gets).
+	samples_view_lighting map[u32]bool
 	// writes_oit marks pipelines whose shader adds fragments to the view's
 	// OIT lists (`MATERIAL_OIT_ENABLED`, view 7), by pipeline id.
 	writes_oit map[u32]bool
@@ -761,6 +765,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.reads_ssao {
 		st.reads_ssao[u32(id)] = true
 	}
+	if desc.samples_view_lighting {
+		st.samples_view_lighting[u32(id)] = true
+	}
 	if desc.writes_oit {
 		st.writes_oit[u32(id)] = true
 	}
@@ -811,6 +818,7 @@ struct MaterialPipeline {
 	samples_lut            bool
 	reads_prepass          bool
 	reads_ssao             bool
+	samples_view_lighting  bool
 	samples_area_luts      bool
 	samples_light_textures bool
 	samples_transmission   bool
@@ -930,6 +938,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_lut := variant.views.any(it.slot == render.tonemapping_lut_view_slot)
 	reads_prepass := variant.views.any(it.slot in prepass_view_slots)
 	reads_ssao := variant.views.any(it.slot == ssao_view_slot && it.kind == .texture)
+	samples_view_lighting := variant.views.any(it.slot == physical_light_view_slot)
 	samples_area_luts := variant.views.any(it.slot == area_light_luts_view_slot)
 	samples_light_textures := variant.views.any(it.slot == light_textures_view_slot)
 	samples_transmission := variant.views.any(it.slot == view_transmission_texture_slot)
@@ -942,6 +951,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		samples_lut:            samples_lut
 		reads_prepass:          reads_prepass
 		reads_ssao:             reads_ssao
+		samples_view_lighting:  samples_view_lighting
 		samples_area_luts:      samples_area_luts
 		samples_light_textures: samples_light_textures
 		samples_transmission:   samples_transmission
@@ -1244,6 +1254,13 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 	props := material_properties(pm.material_type)
 	if bind_view := props.bind_view {
 		result := bind_view(view, pm, mut pass)
+		if result != .success {
+			return result
+		}
+	} else if st.samples_view_lighting[u32(item.pipeline)] {
+		// A custom material whose shader lights itself (`apply_pbr_lighting`)
+		// gets the view's lighting inputs as StandardMaterial does.
+		result := bind_standard_view(view, pm, mut pass)
 		if result != .success {
 			return result
 		}

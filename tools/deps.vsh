@@ -31,6 +31,7 @@
 //   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
 //   v run tools/deps.vsh --text      # the text libraries only (combines with --wuffs)
 //   v run tools/deps.vsh --tracy     # the Tracy client only, for -d volery_trace_tracy
+//   v run tools/deps.vsh --zstd      # zstd only
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -289,6 +290,29 @@ const tracy_lib = CLib{
 	includes:  ['public']
 	defines:   ['TRACY_ENABLE']
 	cxx_flags: ['-std=c++17']
+}
+
+// zstd 1.5.7 (facebook/zstd, BSD): the decoder for KTX2's Zstandard
+// supercompression (Phase 13 T13p) and the encoder for the compressed image
+// saver (T13r); single-threaded, no assembly (the x86-64 Huffman decoder is
+// assembly; the C one is used everywhere). internal/zstd links
+// vendor/bin/zstd/<first 8>/libzstd.a.
+const zstd_lib = CLib{
+	name:     'zstd'
+	archive:  'zstd'
+	commit:   'f8745da6ff1ad1e7bab384bd1f9d742439278e99'
+	sources:  ['lib/common/debug.c', 'lib/common/entropy_common.c', 'lib/common/error_private.c',
+		'lib/common/fse_decompress.c', 'lib/common/pool.c', 'lib/common/threading.c',
+		'lib/common/xxhash.c', 'lib/common/zstd_common.c', 'lib/compress/fse_compress.c',
+		'lib/compress/hist.c', 'lib/compress/huf_compress.c', 'lib/compress/zstd_compress.c',
+		'lib/compress/zstd_compress_literals.c', 'lib/compress/zstd_compress_sequences.c',
+		'lib/compress/zstd_compress_superblock.c', 'lib/compress/zstd_double_fast.c',
+		'lib/compress/zstd_fast.c', 'lib/compress/zstd_lazy.c', 'lib/compress/zstd_ldm.c',
+		'lib/compress/zstd_opt.c', 'lib/compress/zstd_preSplit.c', 'lib/compress/zstdmt_compress.c',
+		'lib/decompress/huf_decompress.c', 'lib/decompress/zstd_ddict.c',
+		'lib/decompress/zstd_decompress.c', 'lib/decompress/zstd_decompress_block.c']
+	includes: ['lib', 'lib/common']
+	defines:  ['ZSTD_DISABLE_ASM', 'NDEBUG']
 }
 
 // repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
@@ -919,7 +943,14 @@ fn fetch_sdl3_ios() ![]string {
 
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
-		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args {
+		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args
+		|| '--zstd' in os.args {
+		if '--zstd' in os.args {
+			println(build_clib(zstd_lib) or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		if '--tracy' in os.args {
 			println(build_clib(tracy_lib, host_target) or {
 				eprintln('deps: ${err}')
@@ -1054,4 +1085,9 @@ fn main() {
 	} {
 		println('ok   text: ${a.replace(root + '/', '')}')
 	}
+	zstd_a := build_clib(zstd_lib) or {
+		eprintln('deps: ${err}')
+		exit(1)
+	}
+	println('ok   zstd: ${zstd_a.replace(root + '/', '')}')
 }

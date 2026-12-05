@@ -212,8 +212,26 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   sRGB BC1/BC2/ETC2 RGB8A1, ASTC sizes other than 4×4 and HDR ASTC, cube
   arrays, 1D views. Tests: sizes, families, reordering, stacking, uploads on
   the dummy device; a hand-built 64×64 BC1 image with 7 mips draws on Metal.
-- [ ] **T13p — KTX2 and DDS.** Pure-V containers, zstd and zlib
+- [x] **T13p — KTX2 and DDS.** Pure-V containers, zstd and zlib
   supercompression. Example `shader/array_texture`.
+  Done 2026-12-05: `pkg/image/ktx2.v` (header, level index, Zstandard via
+  `volery.internal.zstd` (vendor/zstd v1.5.7, built by `tools/deps.vsh`) and
+  zlib via vlib, Bevy's Vulkan format table and its R8/RG8 sRGB and RGB8
+  transcodes, layers, cube faces and 3D), `pkg/image/dds.v` (legacy D3D and
+  DX10 DXGI headers, cube maps and arrays, RGB8 expansion), sRGB BC1/BC2
+  decoded to sRGB RGBA8 on the CPU (`bc_decode.v`; sokol has no format),
+  Bevy's "Format not supported by this GPU" check against the device's
+  formats (set by `render` once the device is up); `ImageFormat` and
+  `ImageFormatSetting` `ktx2`/`dds`; `ImageLoaderSettings.array_layout`
+  (`ImageArrayLayout`: row count/height, grid count/size) with Bevy's `.meta`
+  form. `pbr`: custom materials whose shader reads the view's lighting get
+  the lights, shadows and environment bound (Bevy's mesh view bind group).
+  Tests: KTX2 (BC7 mips with zstd, zlib array, RGB8 cube, R8 sRGB, Basis
+  rejected), Bevy's `dds_skybox`, DX10 array, DXT1 sRGB decode, BC2 alpha,
+  layouts. `shader/array_texture` draws the four layers lit on Metal; the
+  tag is read in the vertex stage (sokol binds the mesh buffer to one
+  stage). Pinned-V pitfall: an anonymous fn in the example's `Setup` made
+  its `Mesh3d` spawns vanish; it uses a named settings function.
 - [ ] **T13q — Basis and EXR.** Transcoder and tinyexr bindings, loaders.
 - [ ] **T13r — CompressedImageSaver.** Encoders per decision 1, mipmaps, KTX2 +
   zstd output. Example `asset/compressed_image_saver`.

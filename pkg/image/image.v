@@ -19,6 +19,8 @@ pub enum ImageFormat {
 	tga
 	qoi
 	hdr
+	ktx2
+	dds
 }
 
 // ImageFormat.from_extension maps an extension to a format.
@@ -30,6 +32,8 @@ pub fn ImageFormat.from_extension(ext string) ?ImageFormat {
 		'tga' { .tga }
 		'qoi' { .qoi }
 		'hdr' { .hdr }
+		'ktx2' { .ktx2 }
+		'dds' { .dds }
 		else { none }
 	}
 }
@@ -182,6 +186,92 @@ pub fn (img &Image) mip_major_data() ![]u8 {
 	return out
 }
 
+// create_stacked_array_from_2d_grid returns the tiles of a `rows` ×
+// `columns` grid as an array, row by row (Bevy's method).
+pub fn (img &Image) create_stacked_array_from_2d_grid(rows u32, columns u32) !Image {
+	if rows * columns < 2 {
+		return error('NotEnoughLayers')
+	}
+	if img.dimension != .d2 || img.depth != 1 {
+		return error('create_stacked_array_from_2d_grid needs a single-layer 2D image')
+	}
+	if img.format.is_compressed() {
+		return error('create_stacked_array_from_2d_grid needs an uncompressed image')
+	}
+	if img.height % rows != 0 || img.width % columns != 0 {
+		return error('a ${img.width}×${img.height} image does not split into ${columns}×${rows} tiles')
+	}
+	tw := int(img.width / columns)
+	th := int(img.height / rows)
+	px := img.format.block_copy_size()
+	mut data := []u8{cap: img.data.len}
+	for ty in 0 .. int(rows) {
+		for tx in 0 .. int(columns) {
+			for y in 0 .. th {
+				row := (ty * th + y) * int(img.width) + tx * tw
+				data << img.data[row * px..(row + tw) * px]
+			}
+		}
+	}
+	return Image{
+		...img
+		width:                   u32(tw)
+		height:                  u32(th)
+		depth:                   rows * columns
+		data:                    data
+		texture_view_descriptor: TextureViewDescriptor{
+			dimension: .d2_array
+		}
+	}
+}
+
+// ImageArrayLayoutKind names Bevy's `ImageArrayLayout` variants.
+pub enum ImageArrayLayoutKind {
+	row_count
+	row_height
+	grid_count
+	grid_size
+}
+
+// ImageArrayLayout is Bevy's `ImageArrayLayout`: `row_count` uses `rows`,
+// `row_height` `pixels`, `grid_count` `columns` and `rows`, `grid_size`
+// `tile_width` and `tile_height`.
+pub struct ImageArrayLayout {
+pub:
+	kind        ImageArrayLayoutKind
+	rows        u32
+	pixels      u32
+	columns     u32
+	tile_width  u32
+	tile_height u32
+}
+
+// apply returns `img` laid out as an array.
+pub fn (l ImageArrayLayout) apply(img Image) !Image {
+	mut out := img
+	match l.kind {
+		.row_count {
+			out.reinterpret_stacked_2d_as_array(l.rows)!
+		}
+		.row_height {
+			if l.pixels == 0 {
+				return error('row_height needs pixels')
+			}
+			out.reinterpret_stacked_2d_as_array(img.height / l.pixels)!
+		}
+		.grid_count {
+			out = img.create_stacked_array_from_2d_grid(l.rows, l.columns)!
+		}
+		.grid_size {
+			if l.tile_width == 0 || l.tile_height == 0 {
+				return error('grid_size needs a tile size')
+			}
+			out = img.create_stacked_array_from_2d_grid(img.height / l.tile_height, img.width / l.tile_width)!
+		}
+	}
+	return out
+}
+
 // reinterpret_stacked_2d_as_array turns a 2D image of `layers` images
 // stacked vertically into an array of them (Bevy's method).
 pub fn (mut img Image) reinterpret_stacked_2d_as_array(layers u32) ! {
@@ -265,6 +355,8 @@ pub enum ImageFormatSetting {
 	tga
 	qoi
 	hdr
+	ktx2
+	dds
 }
 
 // ImageLoaderSettings is the `.meta` settings shape of `ImageLoader`.
@@ -274,6 +366,8 @@ pub mut:
 	is_srgb     bool               = true
 	sampler     ImageSampler
 	asset_usage RenderAssetUsages
+	// array_layout reads the image as an array of images.
+	array_layout ?ImageArrayLayout
 }
 
 // ImageLoader loads images (Bevy's `ImageLoader`).
@@ -281,7 +375,7 @@ pub struct ImageLoader {}
 
 // extensions lists the supported extensions.
 pub fn (l &ImageLoader) extensions() []string {
-	return ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi', 'hdr']
+	return ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi', 'hdr', 'ktx2', 'dds']
 }
 
 // load decodes an image.
@@ -298,10 +392,15 @@ pub fn (l &ImageLoader) load(bytes []u8, s &ImageLoaderSettings, mut ctx asset.L
 		.tga { ImageFormat.tga }
 		.qoi { ImageFormat.qoi }
 		.hdr { ImageFormat.hdr }
+		.ktx2 { ImageFormat.ktx2 }
+		.dds { ImageFormat.dds }
 	}
 	mut img := decode(bytes, fmt, s.is_srgb)!
 	img.sampler = s.sampler
 	img.asset_usage = s.asset_usage
+	if layout := s.array_layout {
+		img = layout.apply(img)!
+	}
 	return img
 }
 
@@ -336,6 +435,12 @@ pub fn decode(bytes []u8, fmt ImageFormat, is_srgb bool) !Image {
 		}
 		.hdr {
 			return decode_hdr(bytes)!
+		}
+		.ktx2 {
+			return ktx2_buffer_to_image(bytes, supported_compressed_formats(), is_srgb)!
+		}
+		.dds {
+			return dds_buffer_to_image(bytes, supported_compressed_formats(), is_srgb)!
 		}
 	}
 }

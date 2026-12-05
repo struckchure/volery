@@ -162,6 +162,8 @@ fn format_setting_name(f ImageFormatSetting) string {
 		.tga { 'Tga' }
 		.qoi { 'Qoi' }
 		.hdr { 'Hdr' }
+		.ktx2 { 'Ktx2' }
+		.dds { 'Dds' }
 	}
 }
 
@@ -173,6 +175,8 @@ fn format_setting_from(name string) !ImageFormatSetting {
 		'tga' { .tga }
 		'qoi' { .qoi }
 		'hdr' { .hdr }
+		'ktx2' { .ktx2 }
+		'dds' { .dds }
 		else { error('unknown image format `${name}`') }
 	}
 }
@@ -189,7 +193,74 @@ pub fn (s ImageLoaderSettings) to_ron() reflect.Value {
 		reflect.Field{'is_srgb', reflect.boolean(s.is_srgb)},
 		reflect.Field{'sampler', s.sampler.to_ron()},
 		reflect.Field{'asset_usage', s.asset_usage.to_ron()},
+		reflect.Field{'array_layout', if l := s.array_layout {
+			reflect.tuple_value('Some', [l.to_ron()])
+		} else {
+			reflect.ident('None')
+		}},
 	])
+}
+
+// to_ron writes Bevy's `RowCount(rows: 4)` and the other variants.
+pub fn (l ImageArrayLayout) to_ron() reflect.Value {
+	n := fn (v u32) reflect.Value {
+		return reflect.number(v.str())
+	}
+	return match l.kind {
+		.row_count {
+			reflect.struct_value('RowCount', [reflect.Field{'rows', n(l.rows)}])
+		}
+		.row_height {
+			reflect.struct_value('RowHeight', [reflect.Field{'pixels', n(l.pixels)}])
+		}
+		.grid_count {
+			reflect.struct_value('GridCount', [reflect.Field{'columns', n(l.columns)},
+				reflect.Field{'rows', n(l.rows)}])
+		}
+		.grid_size {
+			reflect.struct_value('GridSize', [
+				reflect.Field{'tile_width_pixels', n(l.tile_width)},
+				reflect.Field{'tile_height_pixels', n(l.tile_height)},
+			])
+		}
+	}
+}
+
+// ImageArrayLayout.from_ron reads Bevy's variants.
+pub fn ImageArrayLayout.from_ron(v reflect.Value) !ImageArrayLayout {
+	u := fn [v] (name string) !u32 {
+		f := v.field(name) or { return error('missing field `${name}`') }
+		return u32(f.as_i64()!)
+	}
+	return match v.name {
+		'RowCount' {
+			ImageArrayLayout{
+				kind: .row_count
+				rows: u('rows')!
+			}
+		}
+		'RowHeight' {
+			ImageArrayLayout{
+				kind:   .row_height
+				pixels: u('pixels')!
+			}
+		}
+		'GridCount' {
+			ImageArrayLayout{
+				kind:    .grid_count
+				columns: u('columns')!
+				rows:    u('rows')!
+			}
+		}
+		'GridSize' {
+			ImageArrayLayout{
+				kind:        .grid_size
+				tile_width:  u('tile_width_pixels')!
+				tile_height: u('tile_height_pixels')!
+			}
+		}
+		else { error('unknown variant `${v.name}` of ImageArrayLayout') }
+	}
 }
 
 // from_ron reads Bevy's `.meta` settings; missing fields keep their
@@ -221,6 +292,15 @@ pub fn (mut s ImageLoaderSettings) from_ron(v reflect.Value) ! {
 			}
 			'asset_usage' {
 				s.asset_usage.from_ron(f.value)!
+			}
+			'array_layout' {
+				if f.value.kind == .tuple && f.value.name == 'Some' && f.value.items.len == 1 {
+					s.array_layout = ImageArrayLayout.from_ron(f.value.items[0])!
+				} else if f.value.kind == .struct_ {
+					s.array_layout = ImageArrayLayout.from_ron(f.value)!
+				} else {
+					s.array_layout = none
+				}
 			}
 			else {}
 		}

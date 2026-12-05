@@ -212,3 +212,32 @@ pub struct TextureViewDescriptor {
 pub:
 	dimension TextureViewDimension = .d2
 }
+
+// The compressed formats loaders may keep, set by `render` once the device
+// is up (Bevy hands them to `ImageLoader` from `ImagePlugin::finish`, which
+// has the render device; Volery's device starts later, with the window).
+// Until then, and without a renderer, every family is assumed.
+struct SupportedFormats {
+mut:
+	set     bool
+	formats CompressedImageFormats
+}
+
+const supported_formats = &SupportedFormats{}
+
+// set_supported_compressed_formats records the device's formats.
+pub fn set_supported_compressed_formats(f CompressedImageFormats) {
+	mut s := unsafe { supported_formats }
+	s.formats = f
+	s.set = true
+}
+
+// supported_compressed_formats returns the device's formats, or all of them
+// before a device exists.
+pub fn supported_compressed_formats() CompressedImageFormats {
+	return if supported_formats.set {
+		supported_formats.formats
+	} else {
+		CompressedImageFormats.all()
+	}
+}
