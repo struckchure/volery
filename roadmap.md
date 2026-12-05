@@ -33,10 +33,10 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 21% (3/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
-| 13 | Tooling and content pipeline | **In progress** | 26% (6/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
+| 13 | Tooling and content pipeline | **In progress** | 30% (7/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 83%** (12 of 15 phases done, Phase 12 at 21%, Phase 13 at 26%; 2026-12-05).
+**Overall: 83%** (12 of 15 phases done, Phase 12 at 21%, Phase 13 at 30%; 2026-12-05).
 
 ### Dependency graph
 

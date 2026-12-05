@@ -93,9 +93,18 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T3 — remote (BRP)
 
-- [ ] **T13g — transport.** `pkg/remote`: HTTP/1.1 server thread, JSON-RPC 2.0
+- [x] **T13g — transport.** `pkg/remote`: HTTP/1.1 server thread, JSON-RPC 2.0
   (single, batch, errors), `RemotePlugin`, `RemoteHttpPlugin`, `RemoteLast`,
   method table, `reflect.Value ⇄ JSON`, `rpc.discover`.
+  Done 2026-12-05: `remote.v` (error codes, `BrpError`, method table with
+  instant and watching handlers, mailbox channel, `RemoteLast` after `Last`,
+  Bevy's three request systems), `http.v` (accept thread with a 200 ms stop
+  check, keep-alive connections, batches, `+watch` as chunked SSE, extra
+  headers, `HostAddress`/`HostPort`), `json.v` (own reader keeping integers
+  exact, since vlib's turns them into f64; writer with serde_json's float
+  format; Bevy's value shapes), `rpc.discover` (OpenRPC 1.3.2). `reflect`
+  gained `Value.is_f32` (to widen f32 as Bevy does), enum variants from strings
+  and `null` for unit structs. 7 tests incl. an HTTP round trip on a real socket.
 - [ ] **T13h — world methods.** Components, resources, query, spawn, despawn,
   reparent, mutate, list, `trigger_event`, `write_message`, error codes.
 - [ ] **T13i — watching.** `+watch` methods and `world.observe+watch` over SSE.

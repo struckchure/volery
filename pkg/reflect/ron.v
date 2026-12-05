@@ -29,6 +29,9 @@ pub mut:
 	fields  []Field // struct fields, in order
 	items   []Value // tuple and list items
 	entries []Entry // map entries, in order
+	// is_f32 marks a number written from an `f32` (by `to_value`), so JSON
+	// output can widen it to f64 as Bevy's remote protocol does.
+	is_f32 bool
 }
 
 // Field is one named struct field.
@@ -57,6 +60,15 @@ pub fn boolean(b bool) Value {
 	return Value{
 		kind: .boolean
 		b:    b
+	}
+}
+
+// number_f32 returns a number written from an `f32`.
+pub fn number_f32(text string) Value {
+	return Value{
+		kind:   .number
+		text:   text
+		is_f32: true
 	}
 }
 

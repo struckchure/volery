@@ -25,7 +25,7 @@ pub fn to_value[T](v &T) Value {
 	$if T is bool {
 		return boolean(*v)
 	} $else $if T is f32 {
-		return number(float32_text(*v))
+		return number_f32(float32_text(*v))
 	} $else $if T is f64 {
 		return number(float_text(*v))
 	} $else $if T is $int {
@@ -33,16 +33,16 @@ pub fn to_value[T](v &T) Value {
 	} $else $if T is string {
 		return str_value(*v)
 	} $else $if T is math.Vec2 {
-		return tuple_value('', [number(float32_text(v.x)), number(float32_text(v.y))])
+		return tuple_value('', [number_f32(float32_text(v.x)), number_f32(float32_text(v.y))])
 	} $else $if T is math.Vec3 {
-		return tuple_value('', [number(float32_text(v.x)), number(float32_text(v.y)),
-			number(float32_text(v.z))])
+		return tuple_value('', [number_f32(float32_text(v.x)), number_f32(float32_text(v.y)),
+			number_f32(float32_text(v.z))])
 	} $else $if T is math.Vec4 {
-		return tuple_value('', [number(float32_text(v.x)), number(float32_text(v.y)),
-			number(float32_text(v.z)), number(float32_text(v.w))])
+		return tuple_value('', [number_f32(float32_text(v.x)), number_f32(float32_text(v.y)),
+			number_f32(float32_text(v.z)), number_f32(float32_text(v.w))])
 	} $else $if T is math.Quat {
-		return tuple_value('', [number(float32_text(v.x)), number(float32_text(v.y)),
-			number(float32_text(v.z)), number(float32_text(v.w))])
+		return tuple_value('', [number_f32(float32_text(v.x)), number_f32(float32_text(v.y)),
+			number_f32(float32_text(v.z)), number_f32(float32_text(v.w))])
 	} $else $if T is $enum {
 		return ident(enum_name(*v))
 	} $else $if T is $array {
@@ -157,7 +157,8 @@ pub fn apply_value[T](mut t T, v Value) ! {
 		xs := float_items(v, 4)!
 		t = math.quat_from_xyzw(f32(xs[0]), f32(xs[1]), f32(xs[2]), f32(xs[3]))
 	} $else $if T is $enum {
-		name := if v.kind == .ident { v.text } else { v.name }
+		// A bare identifier in RON, a string in JSON (the remote protocol).
+		name := if v.kind in [.ident, .str] { v.text } else { v.name }
 		$for e in T.values {
 			if e.name == name {
 				t = e.value
@@ -176,7 +177,8 @@ pub fn apply_value[T](mut t T, v Value) ! {
 		}
 		apply_map(mut t, v.entries)!
 	} $else $if T is $struct {
-		if v.kind == .unit {
+		// `()` in RON; `null` in JSON reaches here as `None`.
+		if v.kind == .unit || (v.kind == .ident && v.text == 'None') {
 			return
 		}
 		if v.kind == .tuple {

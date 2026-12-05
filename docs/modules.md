@@ -100,6 +100,7 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.pkg.tasks` | D12 task pools (`tasks/` also holds the plan files) |
 | `volery.pkg.state` | `bevy_state` |
 | `volery.pkg.transform` | `bevy_transform` |
+| `volery.pkg.remote` | `bevy_remote`: JSON-RPC 2.0 methods answered in `RemoteLast`, an HTTP/1.1 transport on `net` with server-sent events for `+watch`, its own JSON reader and writer (exact integers, serde_json float format, f32 widened to f64) |
 | `volery.pkg.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`); `SystemInfo` and `SystemInformationDiagnosticsPlugin` read the OS through `volery.internal.sysinfo` (Bevy's `sysinfo` crate) |
 
 Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.
