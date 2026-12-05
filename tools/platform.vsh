@@ -23,7 +23,7 @@
 //   v run tools/deps.vsh --web                            # once: the web libraries
 //   v run tools/platform.vsh web examples/window/clear_color.v
 //   --debug                 # -O0 -g instead of -O2, with emscripten's assertions
-//   --closure-pool <n>      # closures per function type (default 1024, see build_web)
+//   --closure-pool <n>      # closures per function type (V's default 256, see build_web)
 //
 // Web output: build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}
 // (see build_web below); serve the directory over HTTP to open it.
@@ -874,11 +874,12 @@ fn android_manifest(pkg string, label string) string {
 // and the collector runs only between frames (`web_frame`).
 // default_closure_pool is the web's closures per function type. wasm32
 // cannot write code at run time, so V gives each closure type a fixed pool
-// of trampolines (`-d closure_pool_size`, V's default 256). The engine's
-// systems hold four closures each for the program's life: 3d_scene, with
-// 178 systems, needs 277 of one type before its first frame. Each slot
-// costs about 1.9 KB of wasm over all closure types.
-const default_closure_pool = 1024
+// of trampolines (`-d closure_pool_size`). The engine's systems hold four
+// closures each for the program's life: 3d_scene, with 178 systems, needs
+// 277 of one type before its first frame, so it needs `--closure-pool 512`
+// or more for now (the default is with the user). Each slot costs about
+// 1.9 KB of wasm over all closure types.
+const default_closure_pool = 256
 
 fn build_web(program string, debug bool, closure_pool int) ! {
 	if !os.is_file(program) {
