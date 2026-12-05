@@ -17,6 +17,15 @@ enum {
 	VOLERY_GLSLANG_VERTEX = 0,
 	VOLERY_GLSLANG_FRAGMENT = 1,
 	VOLERY_GLSLANG_COMPUTE = 2,
+	VOLERY_GLSLANG_TASK = 3,
+	VOLERY_GLSLANG_MESH = 4,
+};
+
+// Or-ed into the stage: compile for the native-API escape hatch (Vulkan 1.3
+// rules, SPIR-V 1.4) instead of sokol-shdc's Vulkan 1.0 / SPIR-V 1.0.
+// Ray queries and mesh shaders need it.
+enum {
+	VOLERY_GLSLANG_NATIVE = 0x100,
 };
 
 // Binding kinds, as sokol-shdc's BindSlot::Type.

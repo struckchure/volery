@@ -157,7 +157,13 @@ pub fn (mut c RenderContext) init_headless() ! {
 	if c.device.ready {
 		return
 	}
-	desc := sg.default_desc()
+	mut desc := sg.default_desc()
+	$if macos || ios {
+		$if !test && !volery_sokol_dummy ?&& !volery_gl ? {
+			// sokol's Metal backend needs the device even without a window.
+			desc.environment.metal.device = sg.metal_device()
+		}
+	}
 	sg.setup(&desc)
 	c.device.backend = sg.query_backend()
 	c.device.ready = true

@@ -1,6 +1,6 @@
 # Phase 14 — Experimental and gap register
 
-> **Status:** draft 2026-12-05, scope decisions in §8 waiting for Mohammed.
+> **Status:** in progress · approved 2026-12-05 · Mohammed. The four decisions in §8 were taken as recommended (plan decisions 1–4).
 > **Roadmap:** [Phase 14](../../roadmap.md#phase-14--experimental-and-gap-register) · **Decisions exercised:** D14 (sokol gaps), D15 (GLES3/compute tiers), D16 (binding arrays), D21 (audio)
 > **Bevy reference:** `docs/bevy/05-render-core.md` (§ sokol gaps, timestamp queries, mesh shaders, ray tracing), `06-pbr-lighting-effects.md` (meshlets, Solari), `08-math-media-platform.md` (audio decoders)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_render/src/diagnostic/{internal.rs,tracy_gpu.rs}`, `crates/bevy_solari`, `crates/bevy_pbr/src/meshlet`, `crates/bevy_anti_alias/src/dlss`, `examples/{3d/solari.rs,3d/meshlet.rs,shader_advanced/mesh_shader_intro.rs,no_std/library}`, `crates/bevy_audio/Cargo.toml` (`aac`, `mp4` through symphonia))
@@ -36,31 +36,43 @@ patching sokol for any of the above (D14).
 
 ## 3. Design
 
-### 3.1 Native-API escape hatch (`pkg/render/native`)
+### 3.1 Native-API escape hatch (`render.native_*`)
 
 Bevy reaches the backend through wgpu's `as_hal`. sokol exposes the same handles:
 `sg_mtl_device`, `sg_mtl_command_queue`, `sg_mtl_render_command_encoder`,
-`sg_mtl_compute_command_encoder`, `sg_mtl_query_{buffer,image,shader,pipeline}_info`
-(and `sg_d3d11_*`, `sg_wgpu_*`, GL ids). The hatch is Objective-C glue beside
-`internal/sokol_gfx/glue_metal.m` with a small V API:
+`sg_mtl_compute_command_encoder`, `sg_mtl_query_{buffer,image}_info` and
+`sg_reset_state_cache` (and `sg_d3d11_*`, `sg_wgpu_*`, GL ids). Built in T14a:
+
+| Layer | File | What |
+|---|---|---|
+| Objective-C glue | `internal/sokol_gfx/native_metal.m` (`native_stub.c` elsewhere) | feature probe, command buffers on sokol's queue, raw handles, MSL libraries, compute pipelines, shared buffers, dispatch and copy |
+| V binding | `internal/sokol_gfx/native.c.v` | `native_*` wrappers |
+| Shaders | `pkg/shader/compile/native.v` | `native_msl(source, stage, name)`: GLSL (`#version 460`, Vulkan rules) → glslang with Vulkan 1.3 / SPIR-V 1.4 (`glslang.compile_native`; task and mesh stages added) → SPIRV-Cross MSL 3.1, bindings kept |
+| Engine API | `pkg/render/native.v` | `NativeFeature`, `native_supports`, `native_submit`, `native_render_encoder`, `native_compute_encoder`, `native_reset_state`, `GpuBuffer.native_handle`, `Texture.native_handle`, `NativeLibrary`, `NativeComputePipeline`, `NativeBuffer`, `native_dispatch`, `native_copy_buffer` |
+
+It lives in `render` rather than a submodule because `render`'s own diagnostics
+(timestamps) use it, and only `render` may import `internal.sokol_gfx`.
 
 ```v
-// volery.pkg.render.native
-pub fn backend() render.Backend
-pub fn supports(f NativeFeature) bool        // .timestamps, .ray_query, .mesh_shader, .atomic64
-pub fn pre_frame_commands(f fn (cmd voidptr))   // own command buffer, committed before sokol's frame
-pub fn in_render_pass(f fn (encoder voidptr))   // inside an open sokol pass; resets sokol's state cache after
-pub fn in_compute_pass(f fn (encoder voidptr))
-pub fn mtl_buffer(b render.Buffer) voidptr      // raw id<MTLBuffer>
-pub fn mtl_texture(i render.GpuImage) voidptr
-pub fn compile_msl(src string, stage ShaderStage, defs []string) !voidptr  // id<MTLLibrary>
+lib := render.NativeLibrary.compile(src, .compute, 'trace')!   // GLSL with GL_EXT_ray_query
+pipeline := render.NativeComputePipeline.new(&lib)!
+render.native_submit(fn (cmd voidptr, user voidptr) {
+	j := unsafe { &Job(user) }
+	render.native_dispatch(cmd, &j.pipeline, [j.out.handle], [1, 1, 1]!, [64, 1, 1]!)
+}, job, true)!
 ```
 
-Ordering rule: work submitted through `pre_frame_commands` (acceleration-structure
-builds, timestamp markers) runs before the frame, because sokol enqueues its frame
-command buffer only at `sg_commit`. Work inside a pass uses sokol's open encoder and
-leaves sokol's caches reset. Other backends: D3D11 and GL get the same entry points
-where the API allows (timestamps); ray queries and mesh shaders report unsupported.
+Ordering rule (from sokol's source): sokol creates and **enqueues** the frame's command
+buffer at the frame's first pass (`_sg_mtl_acquire_cmd_buffer`). A `native_submit` before
+that runs before the frame (acceleration-structure builds, a start timestamp); one after it
+runs after the whole frame. Work inside a sokol pass uses sokol's open encoder and ends with
+`native_reset_state`. sokol's frame buffer holds unretained references, so native objects
+must outlive the frame that uses them. Other backends report no features (D3D11 and GL
+timestamps come in T14b).
+
+The glslang glue takes the native target as a flag bit on the existing entry point, so
+checkouts whose `volery_glslang.o` predates T14a still link; native compiles then fail
+with glslang's message until `v run tools/deps.vsh` rebuilds the object.
 
 ### 3.2 GPU timestamps
 
@@ -126,7 +138,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 
 | Id | Task | Test | Estimate (agent) |
 |---|---|---|---|
-| T14a | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
+| T14a ✓ | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
 | T14b | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
 | T14c | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
 | T14d | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
@@ -160,9 +172,9 @@ no GPU risk; then the GPU-heavy ones in increasing size.
 | `#![no_std]` + `std` feature on every crate | Rust's crate-level `core`/`alloc`/`std` split | V `-freestanding` and `$if freestanding` gates in the three modules |
 | wgpu `as_hal` closures with backend generics | Type-safe access to the HAL behind one API | Plain functions over sokol's native getters; backend picked at compile time as everywhere else |
 
-## 8. Decisions for Mohammed
+## 8. Decisions
 
-| # | Question | Recommendation |
+| # | Question | Decision (2026-12-05, as recommended) |
 |---|---|---|
 | 1 | Keep, defer or drop each item | Keep T14a–T14g; defer realtime Solari, meshlets, WebGPU; drop DLSS |
 | 2 | Order | §5 order |

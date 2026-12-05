@@ -33,8 +33,8 @@ void append_log(std::string &log, const char *text) {
 }
 
 // spirv_optimize is sokol-shdc's pass list, in its order.
-void spirv_optimize(std::vector<uint32_t> &spirv) {
-	spvtools::Optimizer optimizer(SPV_ENV_UNIVERSAL_1_2);
+void spirv_optimize(std::vector<uint32_t> &spirv, bool native) {
+	spvtools::Optimizer optimizer(native ? SPV_ENV_UNIVERSAL_1_4 : SPV_ENV_UNIVERSAL_1_2);
 	optimizer.SetMessageConsumer(
 		[](spv_message_level_t, const char *, const spv_position_t &, const char *) {});
 	optimizer.RegisterPass(spvtools::CreateDeadBranchElimPass());
@@ -75,10 +75,13 @@ extern "C" volery_glslang_result volery_glslang_compile(int stage, const char *s
 	std::call_once(init_once, [] { glslang::InitializeProcess(); });
 	volery_glslang_result res;
 	std::memset(&res, 0, sizeof(res));
+	const bool native = (stage & VOLERY_GLSLANG_NATIVE) != 0;
 	EShLanguage lang = EShLangVertex;
-	switch (stage) {
+	switch (stage & 0xff) {
 	case VOLERY_GLSLANG_FRAGMENT: lang = EShLangFragment; break;
 	case VOLERY_GLSLANG_COMPUTE: lang = EShLangCompute; break;
+	case VOLERY_GLSLANG_TASK: lang = EShLangTask; break;
+	case VOLERY_GLSLANG_MESH: lang = EShLangMesh; break;
 	default: break;
 	}
 	std::string log;
@@ -93,8 +96,10 @@ extern "C" volery_glslang_result volery_glslang_compile(int stage, const char *s
 		glslang::TShader shader(lang);
 		shader.setStringsWithLengthsAndNames(sources, lengths, names, 1);
 		shader.setEnvInput(glslang::EShSourceGlsl, lang, glslang::EShClientVulkan, 100);
-		shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_0);
-		shader.setEnvTarget(glslang::EshTargetSpv, glslang::EShTargetSpv_1_0);
+		shader.setEnvClient(glslang::EShClientVulkan,
+			native ? glslang::EShTargetVulkan_1_3 : glslang::EShTargetVulkan_1_0);
+		shader.setEnvTarget(glslang::EshTargetSpv,
+			native ? glslang::EShTargetSpv_1_4 : glslang::EShTargetSpv_1_0);
 		shader.setAutoMapLocations(true);
 		bool parsed = shader.parse(GetDefaultResources(), 100, false, EShMsgDefault);
 		append_log(log, shader.getInfoLog());
@@ -161,7 +166,7 @@ extern "C" volery_glslang_result volery_glslang_compile(int stage, const char *s
 				spv_options.emitNonSemanticShaderDebugSource = false;
 				glslang::GlslangToSpv(*im, spirv, &spv_logger, &spv_options);
 				log += spv_logger.getAllMessages();
-				spirv_optimize(spirv);
+				spirv_optimize(spirv, native);
 				ok = true;
 			}
 		}

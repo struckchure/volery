@@ -22,6 +22,7 @@ $if test || volery_sokol_dummy ? {
 	#flag -DSOKOL_DUMMY_BACKEND
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/native_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 } $else $if volery_gl ?|| linux {
 	#flag -DSOKOL_GLCORE
@@ -30,6 +31,7 @@ $if test || volery_sokol_dummy ? {
 	#flag windows -lopengl32 -lgdi32
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/native_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
 } $else $if android {
@@ -39,6 +41,7 @@ $if test || volery_sokol_dummy ? {
 	#flag -lGLESv3 -lEGL
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/native_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
 } $else $if macos || ios {
@@ -52,6 +55,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal.m"
 	#include "@DIR/readback_metal.m"
+	#include "@DIR/native_metal.m"
 	#include "@DIR/glue_d3d11_stub.c"
 } $else $if windows {
 	#flag -DSOKOL_D3D11
@@ -60,6 +64,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/glue_d3d11.c"
 	#include "@DIR/readback_d3d11.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/native_stub.c"
 } $else {
 	$compile_error('volery.internal.sokol_gfx: no backend for this platform; build with -d volery_gl')
 }

@@ -17,6 +17,7 @@ Bevy 0.20.1 source: `.ref/bevy/` in the main checkout.
   command buffers on sokol's queue.
 - sokol exposes `sg_mtl_device`, `sg_mtl_command_queue`, the open render and compute
   encoders, raw resource info and `sg_reset_state_cache`; no command-buffer getter.
+- sokol enqueues its frame command buffer at the frame's first pass, not at `sg_commit`.
 - Vendored SPIRV-Cross MSL: ray-query and mesh-shader paths present.
 - V `-freestanding` on macOS: a `math` program builds; an `ecs` program passes the
   checker and fails in C (`conflicting types for 'write'`).
@@ -27,9 +28,9 @@ Bevy 0.20.1 source: `.ref/bevy/` in the main checkout.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Keep / defer / drop | Pending (recommended: keep T14a–T14g; defer realtime Solari, meshlets, WebGPU; drop DLSS) |
-| 2 | Order | Pending (recommended: spec §5) |
-| 3 | Metal timestamps | Pending (recommended: whole frame, no sokol patch) |
+| 1 | Keep / defer / drop | Keep T14a–T14g; defer realtime Solari (T14h), meshlets (T14i), WebGPU (T14k, after Phase 12's web build); drop DLSS (T14j) (user, 2026-12-05) |
+| 2 | Order | Spec §5: T14a → T14b → T14c → T14d → T14e → T14f → T14g → T14z (user, 2026-12-05) |
+| 3 | Metal timestamps | Whole frame, no sokol patch; per span on GL 4.3 and D3D11 (user, 2026-12-05) |
 | 4 | Linux and Windows | Standing rule: GL/D3D11 paths implemented and compiled, runs listed in `30-11-26-non-macos-verification-todo.md` |
 
 ## Approach

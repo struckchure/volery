@@ -58,7 +58,12 @@ pub enum Stage {
 	vertex   = 0
 	fragment = 1
 	compute  = 2
+	task     = 3
+	mesh     = 4
 }
+
+// native_flag is or-ed into the stage for `compile_native`.
+const native_flag = 0x100
 
 // BindingKind is what a binding holds (sokol-shdc's BindSlot::Type).
 pub enum BindingKind {
@@ -94,8 +99,19 @@ pub:
 // `name` names the source in glslang's messages. On failure the error is
 // glslang's info log.
 pub fn compile(stage Stage, source string, name string) !Result {
-	mut r := C.volery_glslang_compile(int(stage), &char(source.str), uint(source.len),
-		&char(name.str))
+	return compile_stage(int(stage), source, name)
+}
+
+// compile_native compiles one GLSL stage for the native-API escape hatch:
+// Vulkan 1.3 rules and SPIR-V 1.4, which ray queries and mesh shaders need.
+// Glue objects built before Phase 14 ignore the flag, so these extensions
+// then fail with glslang's message; `tools/deps.vsh` rebuilds the glue.
+pub fn compile_native(stage Stage, source string, name string) !Result {
+	return compile_stage(int(stage) | native_flag, source, name)
+}
+
+fn compile_stage(stage int, source string, name string) !Result {
+	mut r := C.volery_glslang_compile(stage, &char(source.str), uint(source.len), &char(name.str))
 	defer {
 		C.volery_glslang_free(&r)
 	}

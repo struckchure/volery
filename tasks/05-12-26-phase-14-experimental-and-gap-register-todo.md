@@ -3,11 +3,22 @@
 Written 2026-12-05. [Plan and decisions](05-12-26-phase-14-experimental-and-gap-register-plan.md).
 Spec: [phase-14-experimental-and-gap-register.md](../docs/phases/phase-14-experimental-and-gap-register.md).
 Tick each item here, in the spec's task list (§5) and in the roadmap's Progress in the same commit.
-Items still waiting on scope decisions are marked (proposed).
+Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T14j dropped.
 
-- [ ] **T14a — Native-API escape hatch.** `pkg/render/native` over sokol's Metal getters;
-  pre-frame command buffer, in-pass encoder access with state-cache reset, raw handles,
-  MSL compilation with extensions. Tests: feature probe, handle round-trip, pre-frame ordering.
+- [x] **T14a — Native-API escape hatch.** `render.native_*` over sokol's Metal getters;
+  command buffers on sokol's queue, in-pass encoder access with state-cache reset, raw handles,
+  MSL compilation with extensions. Tests: feature probe, handle round-trip, a native dispatch.
+  Done 2026-12-05: `internal/sokol_gfx/native_metal.m` (+ `native_stub.c`, `native.c.v`),
+  `pkg/shader/compile/native.v` (`native_msl`: glslang Vulkan 1.3 / SPIR-V 1.4 as a flag bit
+  on the existing glue entry point, task and mesh stages; SPIRV-Cross MSL 3.1),
+  `pkg/render/native.v`. `init_headless` passes the Metal device so offscreen Metal works.
+  `native_test.v` (shader.compile): compute, `GL_EXT_ray_query` (→ `intersection_query`,
+  `acceleration_structure<instancing>`) and `GL_EXT_mesh_shader` (→ `[[mesh]]`) reach MSL.
+  `render/native_test.v`: dummy backend reports nothing; with `VOLERY_NATIVE_PROBE=1` it runs
+  `testdata/native_probe.v` on Metal: features `[timestamps, ray_query, mesh_shader,
+  atomic64, argument_buffers]` on the M4, a native compute dispatch, and a copy out of a
+  sokol storage buffer through its native handle all pass. The ordering rule (sokol enqueues
+  at the first pass) is from sokol's source; T14b exercises it.
 - [ ] **T14b — GPU timestamps.** Whole-frame on Metal (marker command buffers), per span on
   GL 4.3 and D3D11; `elapsed_gpu` diagnostics; Tracy GPU zones. Test: frame GPU time recorded.
 - [ ] **T14c — Freestanding builds.** `ecs`, `math`, `app` with `-freestanding`;
@@ -17,8 +28,8 @@ Items still waiting on scope decisions are marked (proposed).
 - [ ] **T14e — Mesh shaders.** Task/mesh GLSL → MSL, mesh pipelines, `mesh_shader_intro`.
 - [ ] **T14f — Ray-tracing scene.** BLAS/TLAS, ray queries in GLSL → MSL. Test: ray-query hits.
 - [ ] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.
-- [ ] **T14h — Solari realtime** (proposed: defer).
-- [ ] **T14i — Meshlets** (proposed: defer).
-- [ ] **T14j — DLSS / DLSS-RR** (proposed: drop).
-- [ ] **T14k — WebGPU on the web** (proposed: defer until Phase 12's web build lands).
+- [ ] **T14h — Solari realtime** (deferred, decision 1).
+- [ ] **T14i — Meshlets** (deferred, decision 1).
+- [ ] **T14j — DLSS / DLSS-RR** (dropped, decision 1).
+- [ ] **T14k — WebGPU on the web** (deferred until Phase 12's web build lands, decision 1).
 - [ ] **T14z — Report.** Phase report, gap register and roadmap updated; plan and todo archived.

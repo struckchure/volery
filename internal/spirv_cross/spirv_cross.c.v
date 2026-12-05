@@ -179,7 +179,13 @@ pub const option_hlsl_point_size_compat = 14 | 0x4000000
 
 pub const option_hlsl_support_nonzero_base = 16 | 0x4000000
 
+pub const option_msl_version = 17 | 0x8000000
+
 pub const option_msl_platform = 31 | 0x8000000
+
+pub const option_msl_argument_buffers = 32 | 0x8000000
+
+pub const option_msl_argument_buffers_tier = 84 | 0x8000000
 
 pub const option_msl_enable_decoration_binding = 49 | 0x8000000
 

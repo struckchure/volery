@@ -1,0 +1,105 @@
+// Native-API escape hatch probe on the real backend (T14a). Built and run by
+// `native_test.v` with VOLERY_NATIVE_PROBE=1; `v test` itself always uses
+// sokol's dummy backend. Prints one `ok <check>` or `fail <check>: <why>`
+// line per check and exits within 60 s.
+module main
+
+import os
+import time
+import encoding.binary
+import volery.pkg.render
+
+const compute_src = '#version 460
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) buffer Data {
+	uint v[];
+};
+void main() {
+	v[gl_GlobalInvocationID.x] = gl_GlobalInvocationID.x * 3u + 1u;
+}
+'
+
+struct Job {
+	pipeline render.NativeComputePipeline
+	data     render.NativeBuffer
+	src      voidptr
+	copy     render.NativeBuffer
+}
+
+fn record(cmd voidptr, user voidptr) {
+	j := unsafe { &Job(user) }
+	render.native_dispatch(cmd, &j.pipeline, [j.data.handle], [1, 1, 1]!, [64, 1, 1]!)
+	if j.src != unsafe { nil } {
+		render.native_copy_buffer(cmd, j.src, j.copy.handle, j.copy.size)
+	}
+}
+
+fn check(name string, ok bool, why string) {
+	if ok {
+		println('ok ${name}')
+	} else {
+		println('fail ${name}: ${why}')
+	}
+}
+
+fn main() {
+	spawn fn () {
+		time.sleep(60 * time.second)
+		eprintln('native_probe: watchdog')
+		exit(2)
+	}()
+	mut ctx := render.RenderContext{}
+	ctx.init_headless() or {
+		println('fail setup: ${err}')
+		exit(1)
+	}
+	features := render.native_supported()
+	println('features ${features}')
+	check('features', features.len > 0, 'no native features')
+	lib := render.NativeLibrary.compile(compute_src, .compute, 'probe') or {
+		println('fail library: ${err}')
+		exit(1)
+	}
+	pipeline := render.NativeComputePipeline.new(&lib) or {
+		println('fail pipeline: ${err}')
+		exit(1)
+	}
+	mut sokol_data := []u8{len: 256}
+	for i in 0 .. 64 {
+		binary.little_endian_put_u32_at(mut sokol_data, u32(1000 + i), i * 4)
+	}
+	sokol_buf := render.create_buffer_with_data(.storage, sokol_data, 'probe') or {
+		println('fail sokol buffer: ${err}')
+		exit(1)
+	}
+	j := &Job{
+		pipeline: pipeline
+		data:     render.NativeBuffer.new(256, []) or { panic(err) }
+		src:      sokol_buf.native_handle()
+		copy:     render.NativeBuffer.new(256, []) or { panic(err) }
+	}
+	check('sokol handle', j.src != unsafe { nil }, 'nil MTLBuffer')
+	render.native_submit(record, j, true) or {
+		println('fail submit: ${err}')
+		exit(1)
+	}
+	out := j.data.bytes()
+	mut dispatch_ok := true
+	for i in 0 .. 64 {
+		if binary.little_endian_u32_at(out, i * 4) != u32(i * 3 + 1) {
+			dispatch_ok = false
+		}
+	}
+	check('dispatch', dispatch_ok, 'unexpected values ${out[..16]}')
+	copied := j.copy.bytes()
+	check('copy from sokol buffer', copied == sokol_data, 'got ${copied[..16]}')
+	check('encoders outside passes', render.native_render_encoder() == unsafe { nil }
+		&& render.native_compute_encoder() == unsafe { nil }, 'an encoder is open')
+	j.data.release()
+	j.copy.release()
+	pipeline.release()
+	lib.release()
+	sokol_buf.destroy()
+	render.shutdown()
+	os.flush()
+}
