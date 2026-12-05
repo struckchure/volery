@@ -141,9 +141,16 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T4 — asset I/O and processor
 
-- [ ] **T13k — readers, writers and sources.** `AssetReader`, `AssetWriter`,
+- [x] **T13k — readers, writers and sources.** `AssetReader`, `AssetWriter`,
   sources and builders, extra sources, custom readers. Examples
   `asset/extra_source`, `asset/custom_asset_reader`.
+  Done 2026-12-05: `pkg/asset/io.v` (blocking reader/writer interfaces; file,
+  memory and embedded implementations; `AssetSource` with processed
+  reader/writer slots; `AssetSourceBuilder.platform_default`,
+  `default_reader`; `register_asset_source` before or after `AssetPlugin`);
+  the server reads assets and `.meta` files through the path's source.
+  4 io tests and every `pkg/asset` test pass; both examples run on Metal with
+  pending screenshot recipes.
 - [ ] **T13l — meta, hashes, savers, transformers.** Full `AssetMeta`, two-pass
   parse, blake3 hashes as Bevy's, `AssetSaver`, `AssetTransformer`,
   `save_using_saver`. Examples `asset/asset_saving`, `asset/asset_settings`.

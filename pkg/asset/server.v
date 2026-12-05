@@ -221,6 +221,7 @@ mut:
 	mu                   &sync.Mutex = sync.new_mutex()
 	root                 string
 	embedded             map[string][]u8
+	sources              map[string]AssetSource
 	loaders              []LoaderEntry
 	types                map[int]AssetType
 	paths                map[string]PathInfo
@@ -379,22 +380,15 @@ fn (st &ServerState) file_path(p AssetPath) string {
 }
 
 fn (st &ServerState) read_bytes(p AssetPath) ![]u8 {
-	if p.source == 'embedded' {
-		mut m := st.mu
-		m.lock()
-		b := st.embedded[p.path] or {
-			m.unlock()
-			return error('Path not found: embedded://${p.path}')
-		}
-		m.unlock()
-		return b
-	}
-	if p.source != '' {
-		return error('Asset source `${p.source}` does not exist')
-	}
-	return os.read_bytes(st.file_path(p)) or {
-		return error('Path not found: ${st.file_path(p)}')
-	}
+	src := st.source(p.source)!
+	return src.reader.read(p.path)!
+}
+
+// read_meta returns the parsed `.meta` of `p`, if it has one.
+fn (st &ServerState) read_meta(p AssetPath) ?reflect.Value {
+	src := st.source(p.source) or { return none }
+	bytes := src.reader.read_meta(p.path) or { return none }
+	return reflect.parse_ron(bytes.bytestr()) or { return none }
 }
 
 fn (st &ServerState) find_loader(path AssetPath, type_idx int, meta ?reflect.Value) ?LoaderEntry {
@@ -467,17 +461,7 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, requ
 			err:      err.msg()
 		}
 	}
-	mut meta := ?reflect.Value(none)
-	if ap.source == '' {
-		mp := st.file_path(ap) + '.meta'
-		if os.exists(mp) {
-			if text := os.read_file(mp) {
-				if v := reflect.parse_ron(text) {
-					meta = v
-				}
-			}
-		}
-	}
+	meta := st.read_meta(ap)
 	loader := st.find_loader(ap, type_idx, meta) or {
 		return LoadResult{
 			path:     path
@@ -642,11 +626,32 @@ pub fn (p AssetPlugin) build(mut a app.App) {
 	$if volery_hot_reload ? {
 		watch = true
 	}
-	server := AssetServer{
-		state: &ServerState{
-			root:  root
-			watch: watch
+	mut state := &ServerState{
+		root:  root
+		watch: watch
+	}
+	// The default source reads `file_path`, `embedded://` the embedded
+	// assets; registered builders add or replace sources (Bevy builds them
+	// from `AssetSourceBuilders` here).
+	state.sources[''] = AssetSource{
+		id:     ''
+		reader: FileAssetReader{root}
+		writer: FileAssetWriter{root}
+		watch:  watch
+	}
+	state.sources['embedded'] = AssetSource{
+		id:     'embedded'
+		reader: EmbeddedAssetReader{state}
+	}
+	mut w := a.world_mut()
+	if w.contains_resource[AssetSourceBuilders]() {
+		bs := w.resource[AssetSourceBuilders]()
+		for id in bs.order {
+			state.sources[id] = bs.builders[id].build(id, id == '' && watch)
 		}
+	}
+	server := AssetServer{
+		state: state
 	}
 	a.insert_resource(server)
 	a.add_systems(app.pre_update, ecs.system(HandleInternalAssetEvents{}))
