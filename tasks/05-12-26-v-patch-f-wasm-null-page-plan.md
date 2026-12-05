@@ -27,7 +27,10 @@ Test: `vlib/v/tests/wasm32_emscripten_low_address_memory_test.v` runs one probe 
 2. Volery: add the change to `.v-patches/49692e6f-generic-fixes.patch` as section F, after a "go" from the roadmap thread. Document it in PATCHES.md and update T12h.
 3. Upstream: a branch on the user's fork of vlang/v, rebased on today's master. Show the diff and PR text; the user opens it.
 
-## Out of scope unless the user agrees
+## Patch H: emscripten builds (G is the wasm closures patch, another thread) (local only, user 2026-12-05: "do local patch for it first, don't upstream it")
 
-- The emscripten `.js` loader looking for a missing `out.wasm`.
-- `v_install_segfault_handler` missing from emscripten C output.
+- **Loader looks for `out.wasm`.** V runs emcc with `-o out` in a build directory and moves only `out` to the requested name; emcc writes the `-o` stem into the loader, which then looks for `out.wasm`. Fix: the emscripten C compiler output is named after the final file, and the files emcc writes beside it (`.wasm`, `.wasm.map`, `.data`, `.js` of an `.html` output, workers) are moved next to the output. Such builds skip the program-executable cache, which keeps a single file.
+- **`v_install_segfault_handler` missing.** `segfault_handler_nix.c.v` declares and calls it and links the host-built `segfault_handler_nix.o` (a macOS object, into a wasm link) on every non-native C target. wasm32 has no signals: both `$if`s now exclude `wasm32`, so C output needs no stub and direct builds no host object.
+- **Patch E narrowed to C output.** E kept Boehm for every C build for emscripten, iOS and Android, so a direct build (`-o x.js`, `-o x.html`) without `-gc none` failed on `gc.h`. Boehm is now kept only when the output is C (`-o x.c` / `-o -`), as E's own documentation says.
+- Test: `vlib/v/tests/wasm32_emscripten_direct_build_test.v` (`.js` and `.html` outputs run or are complete; C output links without a stub). Fails without the fix (3/3), passes with it.
+- Not fixed: V's `project_compiling_to_wasm` test now gets past both earlier failures, but its last assertion fails because the emscripten build picks `abc_notd_wasm32_emscripten.c.v` (`_d_`/`_notd_` file selection), a separate issue.

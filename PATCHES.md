@@ -16,6 +16,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2‚Åø too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
 | F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream PR prepared |
+| H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -99,6 +100,8 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)‚Ä
 
 **Upstream.** Not sent (Volery sends nothing upstream for now).
 
+**Narrowed by H** (2026-12-05): E's condition did not check for C output, so direct `-os wasm32_emscripten|ios|android` builds without `-gc none` kept Boehm and failed on `gc.h`. H keeps Boehm for them only when the output is C (`-o x.c` or `-o -`), as described above.
+
 ## F. wasm32 low addresses treated as nil (vlang/v#33307)
 
 **Problem.** `vlib/builtin` treats any pointer at or below `0xFFFF` as nil and skips the work: `vmemcpy`, `vmemmove`, `vmemcmp`, `vmemset` and `string_content_equal` in `cfns_wrapper.c.v`, and `string.index_`, `starts_with` and `ends_with` in `string.v`. On wasm32, linear memory starts at 0 and emscripten keeps static data and the stack in the first 64 KiB. So copies from the stack are dropped (map stores are lost: `m[42] = 7; println(m[42])` printed 0), `vmemcmp` reports different buffers as equal, and string searches on stack data fail. Before the patch the workaround was linking with `-sGLOBAL_BASE=65536`.
@@ -112,6 +115,27 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)‚Ä
 **Checked** (2026-12-05, emscripten 6.0.13, node 26). Without `GLOBAL_BASE` the map repro prints `7` and `5` on wasm. `v test vlib/builtin`: 81 passed, 10 skipped, the same as without the patch.
 
 **Upstream.** A branch on the user's fork of vlang/v, against master, with the same change and test; the PR is not opened yet. Drop F when a pin includes it.
+
+## H. Direct emscripten builds (loader, segfault handler, E's scope)
+
+Local only: the user decided on 2026-12-05 not to send it upstream for now. (G is the wasm closures patch, vlang/v#33306, owned by another thread.)
+
+**Problems.**
+- **The loader looks for `out.wasm`.** `v -os wasm32_emscripten -o x.js` (or `x.html`) runs emcc with `-o out` in a build directory and moves only `out` to `x.js`. emcc writes its `-o` stem into the loader, so it loads `out.wasm`, which was never moved: `ENOENT ‚Ä¶ out.wasm`.
+- **The segfault handler.** `vlib/builtin/segfault_handler_nix.c.v` calls `C.v_install_segfault_handler` and adds `#flag ‚Ä¶/segfault_handler_nix.o` on every C target except native, freestanding and vinix. For emscripten that links a host (macOS) object into the wasm link, and V's C output (`-o x.c`) references a function it does not define, so every emscripten build of it needed a stub.
+- **E reached beyond C output.** See E: a direct build without `-gc none` failed on `gc.h`.
+
+**What the patch does.**
+- The C compiler output of a `wasm32_emscripten` program is named after the final file (`emscripten_output_name`). After the output is moved into place, the files emcc wrote beside it (`<stem>.wasm`, `.wasm.map`, `.data`, the `.js` of an `.html` output, `.worker.js`, `.ww.js`, `.mjs`) are moved next to it (`publish_emscripten_companions`).
+- Emscripten builds skip the program-executable cache (`program_executable_enabled`), which keeps one file per program; per its own comment, builds that leave more than an executable behind run in full.
+- Both `$if`s in `segfault_handler_nix.c.v` also require `!wasm32`: wasm has no signals, so there is nothing to install, no host object and no reference to define.
+- `disable_gc` drops Boehm for a direct emscripten, iOS or Android build (output not `.c` or `-`), so E applies only to C output.
+
+**Test.** `vlib/v/tests/wasm32_emscripten_direct_build_test.v`, skipped without emcc or node: `-o app.js` leaves `app.wasm` beside it and runs under node; `-o index.html` leaves `index.html`, `index.js` and `index.wasm`; the C output does not mention `v_install_segfault_handler` and links with emcc without a stub. 3/3 with the patch, 0/3 without.
+
+**Checked** (2026-12-05, emscripten 6.0.13, node 26). `-o h.js`, `-o web/h.html` and `-o h` run under node, also with the default GC. Driver tests `gc_test`, `produced_binary_test`, `program_executable_test`, `c_compiler_flags_test`, `literal_output_gc_test`, and `vlib/v/tests/program_executable_cache_test.v` pass. Native output still installs the handler.
+
+**Not fixed.** V's own `vlib/v/tests/project_compiling_to_wasm` test (failing on V master too) now gets past the missing `.js`/`.wasm`, but still fails its last assertion: the emscripten build picks `abc_notd_wasm32_emscripten.c.v` over `abc_d_wasm32_emscripten.c.v`. That is `_d_`/`_notd_` file selection, a separate issue.
 
 ## Verification
 

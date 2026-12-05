@@ -71,6 +71,30 @@ index b5844f6b..0210267a 100644
  		return s
  	}
  	unsafe {
+diff --git a/vlib/builtin/segfault_handler_nix.c.v b/vlib/builtin/segfault_handler_nix.c.v
+index 36fe1dab..81d9f036 100644
+--- a/vlib/builtin/segfault_handler_nix.c.v
++++ b/vlib/builtin/segfault_handler_nix.c.v
+@@ -2,8 +2,8 @@ module builtin
+ 
+ // The handler runs on an alternate signal stack, so that it can still report a stack
+ // overflow, instead of the process dying silently. See segfault_handler_nix.h.
+-// Native startup does not install this C runtime handler.
+-$if !native && !no_segfault_handler ?&& !freestanding && !vinix {
++// Native startup does not install this C runtime handler. wasm32 has no signals.
++$if !native && !no_segfault_handler ?&& !freestanding && !vinix && !wasm32 {
+ 	#flag @VEXEROOT/vlib/builtin/segfault_handler_nix.o
+ 	$if no_backtrace ? {
+ 		#flag -DCUSTOM_DEFINE_no_backtrace
+@@ -23,7 +23,7 @@ fn C.v_thread_signal_stack_leave(alt_stack voidptr)
+ // stored argv, installs it: a shared library must not take over the signals of its
+ // host process.
+ fn install_segfault_handler() {
+-	$if !native && !no_segfault_handler ?&& !freestanding && !vinix {
++	$if !native && !no_segfault_handler ?&& !freestanding && !vinix && !wasm32 {
+ 		if g_main_argv != unsafe { nil } {
+ 			C.v_install_segfault_handler(voidptr(v_segmentation_fault_handler), g_main_argv)
+ 		}
 diff --git a/vlib/builtin/string.v b/vlib/builtin/string.v
 index 64e361a8..9b3b94a6 100644
 --- a/vlib/builtin/string.v
@@ -102,6 +126,97 @@ index 64e361a8..9b3b94a6 100644
  		return false
  	}
  	return string_content_equal(unsafe { s.str + s.len - p.len }, p.str, p.len)
+diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
+index 89207828..41ca43b4 100644
+--- a/vlib/v/driver/driver.v
++++ b/vlib/v/driver/driver.v
+@@ -5016,6 +5016,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
+ 	return 'out'
+ }
+ 
++// emscripten_companion_suffixes are the files emcc writes beside its `-o` output:
++// the module, its source map, preloaded data and the loader of an `.html` output.
++const emscripten_companion_suffixes = ['.wasm', '.wasm.map', '.data', '.js', '.mjs', '.worker.js',
++	'.ww.js']
++
++// emscripten_output_name names the C compiler output of a wasm32_emscripten
++// program after the final file: emcc writes the name of its `-o` output into the
++// loader, which then looks for `<stem>.wasm` beside it.
++fn emscripten_output_name(bin_file string) string {
++	return os.file_name(bin_file)
++}
++
++// publish_emscripten_companions moves the files emcc wrote beside the program
++// (`<stem>.wasm`, `<stem>.data`, ...) from the build directory to the output's
++// directory, where the loader looks for them.
++fn publish_emscripten_companions(cc_dir string, bin_file string) ! {
++	name := os.file_name(bin_file)
++	stem := name.all_before_last('.')
++	for suffix in emscripten_companion_suffixes {
++		companion := stem + suffix
++		if companion == name {
++			continue
++		}
++		staged := os.join_path_single(cc_dir, companion)
++		if os.is_file(staged) {
++			os.mv(staged, os.join_path_single(os.dir(bin_file), companion))!
++		}
++	}
++}
++
+ // should_scope_prealloc_stages reports whether compiler stages can use disposable arenas.
+ // Every stage that publishes data into the compilation state promotes that data before its
+ // scratch arena is released, so this is safe for both self-host and user-program builds.
+@@ -11283,8 +11313,12 @@ pub fn run(args []string) {
+ 		gc_mode = 'none'
+ 	}
+ 	// Freestanding programs have no libc collector. Native builds also omit it.
++	// Boehm is kept for emscripten, iOS and Android only in C output, whose build
++	// compiles thirdparty/libgc/gc.c; V's own link step for them does not.
++	writes_c_output := output_file == '-' || output_file.ends_with('.c')
+ 	disable_gc := 'freestanding' in user_defines
+ 		|| v3_gc_is_disabled(building_v, cross_output, target_os, target_arch, backend, gc_mode)
++		|| (!writes_c_output && v3_gc_target_toolchain_builds_boehm(target_os, backend, gc_mode))
+ 	apply_v3_gc_mode(gc_mode, disable_gc, mut user_defines, mut compile_values) or {
+ 		eprintln(err.msg())
+ 		exit(1)
+@@ -13264,6 +13298,7 @@ pub fn run(args []string) {
+ 		&& !is_trace_calls && coverage_dir.len == 0 && dump_c_flags.len == 0 && !show_cc
+ 		&& !show_c_output && icon_path.len == 0 && vls_line_info == '' && !served.from_server
+ 		&& target.os != 'windows' && effective_c_compiler != 'msvc'
++		&& target.os != 'wasm32_emscripten' // emcc leaves the module beside the loader
+ 		&& os.getenv('V3_CACHE_DISABLE_PROGRAM_EXECUTABLE') != '1'
+ 	mut program_compile_values := []string{cap: compile_values.len}
+ 	for name, value in compile_values {
+@@ -15619,8 +15654,12 @@ pub fn run(args []string) {
+ 		mut cc_dir_moved := false
+ 		mut cc_src := output_file
+ 		mut cc_out := ''
+-		cc_output_name := c_compiler_output_name_for_target(prefs.normalized_target_os(), is_shared,
+-			is_o)
++		cc_output_name := if prefs.normalized_target_os() == 'wasm32_emscripten' && !is_shared
++			&& !is_o {
++			emscripten_output_name(bin_file)
++		} else {
++			c_compiler_output_name_for_target(prefs.normalized_target_os(), is_shared, is_o)
++		}
+ 		if !c_only {
+ 			cc_dir = os.join_path_single(v3_output_dir(bin_file), '.${os.base(bin_file)}.v3cc.${tempname.unique_token()}')
+ 			// tcc.exe is not long-path aware, so a build dir near MAX_PATH cannot hold its files.
+@@ -17327,6 +17366,13 @@ Please install the corresponding development package/libraries and make sure the
+ 			cleanup_c_build_dir(cc_dir)
+ 			exit(1)
+ 		}
++		if prefs.normalized_target_os() == 'wasm32_emscripten' && !is_shared && !is_o {
++			publish_emscripten_companions(cc_dir, bin_file) or {
++				eprintln('failed to finalize ${bin_file}: ${err}')
++				cleanup_c_build_dir(cc_dir)
++				exit(1)
++			}
++		}
+ 		$if windows {
+ 			// MSVC's startup dbghelp.dll hangs with a long TMP in a longPathAware
+ 			// process, before V can shorten it, so leave its manifest unchanged.
 diff --git a/vlib/v/driver/gc.v b/vlib/v/driver/gc.v
 index 4678bb15..8ac60322 100644
 --- a/vlib/v/driver/gc.v
@@ -199,6 +314,101 @@ index b9ea7770..40a7273a 100644
  	call := c.a.node(call_id)
  	if call.kind != .call || call.children_count == 0 {
  		return u32(0)
+diff --git a/vlib/v/tests/wasm32_emscripten_direct_build_test.v b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
+new file mode 100644
+index 00000000..20ac8b29
+--- /dev/null
++++ b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
+@@ -0,0 +1,89 @@
++// `v -os wasm32_emscripten -o x.js` must leave the module that the loader
++// loads (`x.wasm`) beside it, and V's C output for emscripten must not
++// reference the signal-based segfault handler, which wasm32 has no use for.
++import os
++
++const vexe = @VEXE
++
++const vroot = os.dir(vexe)
++
++const work_dir = os.join_path(os.vtmp_dir(), 'wasm32_emscripten_direct_build_${os.getpid()}')
++
++// A map makes builtin's init, and with it the segfault handler, part of the program.
++const probe_source = 'fn main() {
++	mut m := map[string]string{}
++	m["greeting"] = "hello from wasm"
++	println(m["greeting"])
++}
++'
++
++fn testsuite_begin() {
++	os.mkdir_all(work_dir) or { panic(err) }
++	os.write_file(os.join_path(work_dir, 'probe.v'), probe_source) or { panic(err) }
++}
++
++fn testsuite_end() {
++	os.rmdir_all(work_dir) or {}
++}
++
++fn run(args []string) os.Result {
++	res := os.exec(args)
++	assert res.exit_code == 0, '`${args.join(' ')}` failed:\n${res.output}'
++	return res
++}
++
++fn find_tools() ?(string, string) {
++	if os.user_os() == 'windows' {
++		return none
++	}
++	emcc := os.find_abs_path_of_executable('emcc') or { return none }
++	node := os.find_abs_path_of_executable('node') or { return none }
++	return emcc, node
++}
++
++fn test_js_output_has_its_wasm_module_beside_it() {
++	_, node := find_tools() or {
++		println('skipping ${@FN} since `emcc` or `node` is not found')
++		return
++	}
++	probe := os.join_path(work_dir, 'probe.v')
++	out_dir := os.join_path(work_dir, 'js')
++	os.mkdir_all(out_dir)!
++	js_file := os.join_path(out_dir, 'app.js')
++	run([vexe, '-os', 'wasm32_emscripten', '-gc', 'none', '-o', js_file, probe])
++	assert os.is_file(js_file)
++	assert os.is_file(os.join_path(out_dir, 'app.wasm'))
++	res := run([node, js_file])
++	assert res.output.trim_space() == 'hello from wasm'
++}
++
++fn test_html_output_has_its_loader_and_module_beside_it() {
++	find_tools() or {
++		println('skipping ${@FN} since `emcc` or `node` is not found')
++		return
++	}
++	probe := os.join_path(work_dir, 'probe.v')
++	out_dir := os.join_path(work_dir, 'html')
++	os.mkdir_all(out_dir)!
++	run([vexe, '-os', 'wasm32_emscripten', '-gc', 'none', '-o', os.join_path(out_dir, 'index.html'),
++		probe])
++	assert os.is_file(os.join_path(out_dir, 'index.html'))
++	assert os.is_file(os.join_path(out_dir, 'index.js'))
++	assert os.is_file(os.join_path(out_dir, 'index.wasm'))
++}
++
++fn test_c_output_links_without_a_segfault_handler() {
++	emcc, node := find_tools() or {
++		println('skipping ${@FN} since `emcc` or `node` is not found')
++		return
++	}
++	probe := os.join_path(work_dir, 'probe.v')
++	c_file := os.join_path(work_dir, 'probe.c')
++	js_file := os.join_path(work_dir, 'probe.js')
++	run([vexe, '-os', 'wasm32_emscripten', '-gc', 'none', '-o', c_file, probe])
++	assert !os.read_file(c_file)!.contains('v_install_segfault_handler')
++	atomic_include := os.join_path(vroot, 'thirdparty', 'stdatomic', 'nix')
++	run([emcc, '-w', '-I' + atomic_include, c_file, '-o', js_file])
++	res := run([node, js_file])
++	assert res.output.trim_space() == 'hello from wasm'
++}
 diff --git a/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v b/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v
 new file mode 100644
 index 00000000..048bae4c
