@@ -36,6 +36,8 @@ pub:
 	generated_light   ecs.ComponentId
 	// Volumetric fog (T11w).
 	volumetric_light ecs.ComponentId
+	// Clustered decals (T11v).
+	clustered_decal ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
@@ -62,6 +64,7 @@ pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 		irradiance_volume: world.register_component[light.IrradianceVolume]()
 		generated_light:   world.register_component[environment.GeneratedEnvironmentMapLight]()
 		volumetric_light:  world.register_component[light.VolumetricLight]()
+		clustered_decal:   world.register_component[light.ClusteredDecal]()
 	}
 }
 
@@ -233,6 +236,8 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 		probes:                      snapshot_reflection_probes(world, ids, view_layers,
 			pose.affine.translation.to_vec3())
 		volumes:                     snapshot_irradiance_volumes(world, ids, view_layers,
+			pose.affine.translation.to_vec3())
+		decals:                      snapshot_clustered_decals(world, ids, view_layers,
 			pose.affine.translation.to_vec3())
 	}
 }

@@ -58,6 +58,8 @@ pub const mesh_key_pcss = MeshPipelineKey(u64(1) << 49)
 // feature wherever clustered decals work; Volery sets it for the views with a
 // textured light (light_texture.v).
 pub const mesh_key_light_textures = MeshPipelineKey(u64(1) << 50)
+// mesh_key_clustered_decals: the view has clustered decals (T11v).
+pub const mesh_key_clustered_decals = MeshPipelineKey(u64(1) << 51)
 pub const mesh_key_morph_targets = MeshPipelineKey(u64(1) << 63)
 
 // Packed field positions (Bevy's `*_SHIFT_BITS` and `*_MASK_BITS`).

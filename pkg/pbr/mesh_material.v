@@ -150,6 +150,9 @@ pub mut:
 	// samples_irradiance marks pipelines whose shader samples the
 	// irradiance-volume atlas (`IRRADIANCE_VOLUME`, view 11).
 	samples_irradiance map[u32]bool
+	// samples_decals marks pipelines whose shader samples the clustered
+	// decal array (`CLUSTERED_DECALS_ARE_USABLE`, view 12).
+	samples_decals map[u32]bool
 	// transmission_textures are this frame's view transmission textures,
 	// by view.
 	transmission_textures map[u64]render.Texture
@@ -501,7 +504,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)) | u64(irradiance_volume_view_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)) | u64(irradiance_volume_view_key(vk)) | u64(clustered_decals_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -725,6 +728,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.samples_irradiance {
 		st.samples_irradiance[u32(id)] = true
 	}
+	if desc.samples_decals {
+		st.samples_decals[u32(id)] = true
+	}
 	if desc.samples_area_luts {
 		st.samples_area_luts[u32(id)] = true
 		if st.area_light_luts == none {
@@ -762,6 +768,7 @@ struct MaterialPipeline {
 	samples_transmission   bool
 	samples_irradiance     bool
 	writes_oit             bool
+	samples_decals         bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -879,6 +886,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_transmission := variant.views.any(it.slot == view_transmission_texture_slot)
 	samples_irradiance := variant.views.any(it.slot == irradiance_volume_view_slot)
 	writes_oit := variant.views.any(it.slot == oit_buffer_view_slot && it.kind == .storage_buffer)
+	samples_decals := variant.views.any(it.slot == clustered_decal_view_slot)
 	return MaterialPipeline{
 		uniform_blocks:         ubs
 		samples_lut:            samples_lut
@@ -889,6 +897,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		samples_transmission:   samples_transmission
 		samples_irradiance:     samples_irradiance
 		writes_oit:             writes_oit
+		samples_decals:         samples_decals
 		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -1121,6 +1130,12 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		lighting := physical_lighting_state() or { return .skip }
 		atlas := lighting.irradiance_texture or { return .skip }
 		pass.set_view(irradiance_volume_view_slot, atlas.view)
+	}
+	if st.samples_decals[u32(item.pipeline)] {
+		// Sampler 2 again (linear clamp).
+		lighting := physical_lighting_state() or { return .skip }
+		decals := lighting.decal_texture or { return .skip }
+		pass.set_view(clustered_decal_view_slot, decals.view)
 	}
 	if st.samples_transmission[u32(item.pipeline)] {
 		if !st.bind_transmission_texture(view, mut pass) {

@@ -86,6 +86,10 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 	if k.has(mesh_key_irradiance_volume) {
 		defs << shader.def_bool('IRRADIANCE_VOLUME', true)
 	}
+	// Bevy's `CLUSTERED_DECALS_ARE_USABLE`.
+	if k.has(mesh_key_clustered_decals) {
+		defs << shader.def_bool('CLUSTERED_DECALS_ARE_USABLE', true)
+	}
 	// Screen-space transmission (Bevy's `VIEW_TRANSMISSION_TEXTURE` and
 	// `SCREEN_SPACE_SPECULAR_TRANSMISSION_BLUR_TAPS`).
 	if k.has(mesh_key_view_transmission_texture) {

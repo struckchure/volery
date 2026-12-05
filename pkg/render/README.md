@@ -70,6 +70,7 @@ Phase 5 material slots:
 | View transmission texture (`VIEW_TRANSMISSION_TEXTURE`, transmissive items of views with `ScreenSpaceTransmission`) | — | 10 / 2 |
 | Irradiance-volume atlas (`IRRADIANCE_VOLUME`, views with irradiance volumes; not on GL 4.1) | — | 11 / 2 |
 | OIT word buffer (`MATERIAL_OIT_ENABLED`, transparent items of views with `OrderIndependentTransparencySettings`; read-write fragment storage: header, heads, nodes; also the resolve's; not on GL 4.1) | — | 7 / — |
+| Clustered-decal array (`CLUSTERED_DECALS_ARE_USABLE`, views with clustered decals; not on GL 4.1) | — | 12 / 2 |
 | Reflection-probe array (views with reflection probes: the view's environment map and its probes' maps, replacing the environment binding; count in block 6 `environment_map_info.w`, records in the light texture's last row) | Fragment 6 | 2 / 2 |
 | Shadow array with PCSS (`PCSS_SAMPLERS_AVAILABLE`, views with a soft-shadowed light) | — | 1 / 0 (unfilterable, compared in the shader; no comparison sampler) |
 

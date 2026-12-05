@@ -7,3 +7,8 @@ float interleaved_gradient_noise(vec2 pixel_coordinates, uint frame) {
     vec2 xy = pixel_coordinates + 5.588238 * float(frame % 64u);
     return fract(52.9829189 * fract(0.06711056 * xy.x + 0.00583715 * xy.y));
 }
+
+// Bevy's `porter_duff_over`: fg composited over bg (the "over" operator).
+vec4 porter_duff_over(vec4 bg, vec4 fg) {
+    return vec4(mix(bg.rgb * bg.a, fg.rgb, fg.a), bg.a + fg.a * (1.0 - bg.a));
+}

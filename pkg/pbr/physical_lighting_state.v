@@ -47,6 +47,11 @@ mut:
 	irradiance_atlas   IrradianceAtlas
 	irradiance_dirty   bool
 	irradiance_texture ?render.Texture
+	// Clustered decals (T11v): every view's decal images in one array.
+	decal_layers          ClusteredDecalLayers
+	decal_dirty           bool
+	decal_texture         ?render.Texture
+	decal_unusable_warned bool
 }
 
 __global physical_lighting_state_ptr = unsafe { nil }
@@ -137,6 +142,7 @@ fn (mut s ExtractPhysicalLighting) run() ! {
 	// views before packing.
 	st.assign_light_texture_layers(main)
 	st.assign_irradiance_atlas(main)
+	st.assign_clustered_decal_layers(main)
 	mut failed := []u64{}
 	for key, data in st.cpu_snapshots {
 		packed := pack_physical_lighting(data) or {
@@ -164,6 +170,7 @@ fn (mut s PreparePhysicalLighting) run() ! {
 	}
 	st.prepare_light_textures()
 	st.prepare_irradiance_atlas()
+	st.prepare_clustered_decals()
 	st.prepare()!
 }
 
@@ -262,6 +269,11 @@ pub fn (mut st PhysicalLightingState) destroy() {
 	}
 	st.irradiance_texture = none
 	st.irradiance_atlas = IrradianceAtlas{}
+	if decals := st.decal_texture {
+		decals.destroy()
+	}
+	st.decal_texture = none
+	st.decal_layers = ClusteredDecalLayers{}
 	st.views.clear()
 	st.cpu_snapshots.clear()
 	st.snapshots.clear()

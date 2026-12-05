@@ -494,6 +494,28 @@ The order of T11k–T11aj follows the plan's decision 2.
   150/138/138, an uncovered corner unchanged; Metal against GL 4.1 34 of
   1 228 800 pixels differ (max 15). `3d_scene`, `lighting` 0 pixels differ
   (K4), `testbed/3d` furnaces pass. Recipe in `examples/ci/pending/`.
+  Clustered decals done 2026-12-05: `light.ClusteredDecal` (four optional
+  images, tag); the view's nearest 64 visible decals are extracted with the
+  lights, their images (one layer per distinct image, resampled to the
+  largest, bytes kept, sRGB decoded in the shader) packed into one rgba8 2D
+  array in view 12 with sampler 2, their records (local_from_world rows,
+  four layers, tag and sRGB bits) in the light texture's last row from texel
+  640 with the count at 639, after the probes' and volumes'.
+  `pbr::decal::clustered` is Bevy's iterator (`clustered_decal_iterator_new`
+  / `_next`, `clustered_decal_sample`) and `apply_decals` (OVER base colour,
+  metallic-roughness by alpha, Whiteout normals, added emissive), called by
+  StandardMaterial's program after the alpha discard, before the G-buffer
+  write, for `CLUSTERED_DECALS_ARE_USABLE` pipelines (`mesh_key_clustered_decals`,
+  bit 51). Divergence: decals are not clustered; the shader tests the view's
+  decals per fragment, as for probes. Off on GL 4.1 (one warning), as Bevy's
+  on WebGL 2. Tests: `clustered_decal_test.v` (extraction: nearest 64,
+  hidden skipped, Bevy's local_from_world; record packing; layers and
+  formats; the variant with view 12 on Metal, GLSL 4.3, HLSL 5, with and
+  without tangents), `reflection_probe_test.v`. `3d/clustered_decals` with
+  Bevy's custom tag shader: Metal 4936 red and 8148 blue ring pixels, 127
+  edge pixels of neither, A right of B; GL 4.1 decals off, 0 pixels change,
+  and its cube matches Metal's outside the 13 211 ring pixels. `3d_scene`,
+  `lighting` 0 pixels differ (K4). Recipe in `examples/ci/pending/`.
 
 ## T10 — fog and atmosphere
 

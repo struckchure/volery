@@ -74,6 +74,9 @@ pub mut:
 	// volumes are the view's irradiance volumes (T11t), nearest first,
 	// placed in the shared atlas during extraction.
 	volumes []IrradianceVolumeRecord
+	// decals are the view's clustered decals (T11v), nearest first; their
+	// image layers are assigned across views.
+	decals []ClusteredDecalRecord
 }
 
 fn validate_physical_light(l PhysicalLight) ! {

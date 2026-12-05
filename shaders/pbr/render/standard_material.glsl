@@ -23,6 +23,8 @@ import pbr::render::pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass
 import pbr::deferred::functions::{deferred_gbuffer_from_pbr_input, DEFAULT_PBR_DEFERRED_LIGHTING_PASS_ID};
 @if(FORWARD_DECAL)
 import pbr::decal::forward::{ForwardDecalInformation, get_forward_decal_info};
+@if(CLUSTERED_DECALS_ARE_USABLE)
+import pbr::decal::clustered::apply_decals;
 // Forward: the lit colour. Deferred prepass (Bevy's PREPASS_PIPELINE +
 // DEFERRED_PREPASS): the G-buffer and the lighting pass id.
 @if(!DEFERRED_PREPASS)
@@ -46,6 +48,9 @@ void main() {
 @if(!FORWARD_DECAL)
     PbrInput pbr_input = pbr_input_from_standard_material(gl_FrontFacing);
     pbr_input.material.base_color = alpha_discard(pbr_input.material, pbr_input.material.base_color);
+    // clustered decals
+@if(CLUSTERED_DECALS_ARE_USABLE)
+    apply_decals(pbr_input);
 @if(DEFERRED_PREPASS) {
     frag_deferred = deferred_gbuffer_from_pbr_input(pbr_input);
     frag_deferred_lighting_pass_id = DEFAULT_PBR_DEFERRED_LIGHTING_PASS_ID;
