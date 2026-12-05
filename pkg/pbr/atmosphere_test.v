@@ -189,6 +189,32 @@ fn test_atmosphere_programs_compile() {
 	assert blend.color.dst_factor == .src_alpha && pipeline.multisample.count == 4
 }
 
+// Without compute (D15) the LUTs are fullscreen fragment programs on every
+// dialect, the sky pass and a plain forward variant with ATMOSPHERE compile
+// on GL 4.1 within its sixteen image units.
+fn test_atmosphere_raster_programs_compile() {
+	t := gen.table()
+	for d in [shader.Dialect.glsl410, .metal_macos, .glsl430, .hlsl5] {
+		for i, module in atmosphere_raster_passes {
+			v := t.get(module, d, []) or { panic('${module} ${d}: ${err}') }
+			assert v.uniform_blocks.any(it.slot == atmosphere_params_block && it.size == 432), '${module} ${d}'
+			assert v.views.any(it.slot == 1), '${module} ${d}'
+			// Each LUT reads only the ones before it, never its own target.
+			assert v.views.any(it.slot == 4) == (i > 0), '${module} ${d}'
+			assert v.views.any(it.slot == 5) == (i > 1), '${module} ${d}'
+			assert !v.views.any(it.slot == atmosphere_output_view), '${module} ${d}'
+		}
+	}
+	sky := t.get('pbr::atmosphere::render_sky', .glsl410, []) or { panic('sky: ${err}') }
+	assert sky.views.any(it.slot == atmosphere_sky_depth_view)
+	forward := t.get('pbr::render::standard_material', .glsl410, [
+		shader.def_bool('VERTEX_POSITIONS', true),
+		shader.def_bool('VERTEX_NORMALS', true),
+		shader.def_bool('ATMOSPHERE', true),
+	]) or { panic('forward glsl410: ${err}') }
+	assert forward.views.any(it.slot == atmosphere_transmittance_view_slot && it.stage == .fragment)
+}
+
 // Bevy's `validate_environment_map_size`: powers of two.
 fn test_atmosphere_environment_map_light() {
 	l := light.AtmosphereEnvironmentMapLight{}

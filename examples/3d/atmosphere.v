@@ -9,8 +9,10 @@
 // material, volumetric fog, SSR, TAA or Mars preset (its phase texture is
 // not ported). The camera's `AtmosphereEnvironmentMapLight` lights a
 // sphere's sunless side with the sky; a last capture without it checks
-// that the sky's light is blue and brightens it. Off on GL 4.1 (no
-// compute): the sky stays the clear colour there, which the check expects.
+// that the sky's light is blue and brightens it. Without compute (macOS
+// GL 4.1, GLES3, WebGL2), where Bevy has the atmosphere off, Volery renders
+// its LUTs with fragment shaders (D15) and the same sky checks run; the
+// environment light needs compute there, so the sphere is checked unlit.
 import math as stdmath
 import os
 import volery
@@ -51,8 +53,9 @@ mut:
 	sun             ?ecs.Entity
 	medium          ?asset.StrongHandle[light.ScatteringMedium]
 	clip_from_world math.Mat4
-	// gl41 is set on GL 4.1, where the atmosphere is off (no compute).
-	gl41 bool
+	// no_compute is set without compute shaders: the LUTs are fragment
+	// passes and AtmosphereEnvironmentMapLight is off.
+	no_compute bool
 }
 
 fn main() {
@@ -181,9 +184,7 @@ fn (mut s Cycle) run() ! {
 	match s.frames.get().count {
 		10 {
 			ctx := render.context()
-			if dialect := ctx.shader_dialect() {
-				s.probe.get_mut().gl41 = dialect == .glsl410
-			}
+			s.probe.get_mut().no_compute = !ctx.capabilities.has(.compute | .storage_images)
 			v := ctx.views[0]
 			s.probe.get_mut().clip_from_world = v.clip_from_view.mul_mat4(v.world_from_view.inverse())
 			s.commands.spawn(render.Screenshot{ path: capture_path(low_sun) })
@@ -282,13 +283,6 @@ fn check(p &Probe) ! {
 	// Near the horizon (just above the middle).
 	low_horizon := mean_rgb(&low, 0.35, 0.45)
 	println('sky RGB: low sun ${low_sky[0]:.1}/${low_sky[1]:.1}/${low_sky[2]:.1} (horizon ${low_horizon[0]:.1}/${low_horizon[1]:.1}/${low_horizon[2]:.1}), high sun ${high_sky[0]:.1}/${high_sky[1]:.1}/${high_sky[2]:.1}, raymarched ${ray_sky[0]:.1}/${ray_sky[1]:.1}/${ray_sky[2]:.1}')
-	if p.gl41 {
-		if high_sky[0] + high_sky[1] + high_sky[2] > 3 || lit != unlit {
-			return error('the atmosphere should be off on GL 4.1')
-		}
-		println('GL 4.1: the atmosphere is off (no compute), as expected')
-		return
-	}
 	if high_sky[2] < 30 || high_sky[2] < high_sky[0] * 1.2 {
 		return error('a high sun should give a blue sky')
 	}
@@ -299,6 +293,15 @@ fn check(p &Probe) ! {
 		if stdmath.abs(ray_sky[c] - high_sky[c]) > 0.25 * stdmath.max(high_sky[c], 8) {
 			return error('the raymarched sky differs from the lookup-texture sky')
 		}
+	}
+	if p.no_compute {
+		for c in 0 .. 3 {
+			if stdmath.abs(lit[c] - unlit[c]) > 1 {
+				return error('without compute the atmosphere environment light should be off')
+			}
+		}
+		println('no compute: the LUTs ran as fragment passes; the environment light is off')
+		return
 	}
 	if lit[2] - unlit[2] < 10 || lit[2] - unlit[2] <= lit[0] - unlit[0] {
 		return error('the atmosphere environment light should add blue sky light to the sphere')

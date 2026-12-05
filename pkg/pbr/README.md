@@ -201,6 +201,42 @@ atlas column and grid, and block 6's `environment_map_info.w` adds 16 × the
 count. `IRRADIANCE_VOLUME` (`mesh_key_irradiance_volume`) is set for views
 with volumes, never on GL 4.1 (Bevy's WebGL2 rule).
 
+## Atmosphere
+
+Bevy's procedural atmosphere (T11x, `atmosphere.v`, shaders in
+`shaders/pbr/atmosphere/`): a camera with `AtmosphereSettings` renders the
+nearest `light.Atmosphere` from four LUTs filled before its main pass
+(transmittance, multiscattering, sky view, and aerial view as a 2D atlas of
+its depth slices), composites the sky and aerial perspective after the
+opaque phase (`render_sky`), and attenuates directional lights in the
+forward and deferred shaders with the transmittance LUT (`ATMOSPHERE`,
+view 13).
+
+With compute and storage images (Metal, D3D11, GL 4.3+) the LUTs are
+Bevy's compute passes. Without them (GLES3, WebGL2, macOS GL 4.1), where
+Bevy has the atmosphere off, Volery renders them as fullscreen fragment
+passes into RGBA16F targets, one fragment a texel (D15, T12m,
+`run_luts_raster` and the `*_lut_raster` programs). Both paths call the same
+per-texel functions (`transmittance_lut_functions`,
+`multiscattering_lut_functions`, `view_lut_functions`): the multiscattering
+fragment samples all 64 directions and sums them in the workgroup
+reduction's pairwise order, and each aerial-view fragment marches from the
+camera through its own slice. The fragment path needs renderable,
+filterable RGBA16F and filterable RGBA32F (the medium LUTs); on GLES3 that
+is EXT_color_buffer_half_float and OES_texture_float_linear, otherwise the
+atmosphere is off with one warning. On macOS GL 4.1 `examples/3d/atmosphere`
+matches the Metal compute run pixel for pixel (max channel delta 1) where
+the environment light is off.
+
+Differences on the fragment path: `AtmosphereEnvironmentMapLight` is off
+(its generated environment filtering needs compute; one error log). In the
+forward and deferred shaders the transmittance LUT takes one of GL 4.1's
+sixteen image units: a plain material fits, and a material over the budget
+drops `ATMOSPHERE` last, after the light textures, LTC tables, contact
+shadows and transmission texture (`optional_view_defs`, one warning), so
+its directional lights reach it unattenuated while the sky and aerial
+perspective stay.
+
 ## Debug views
 
 Bevy 0.20 ships its cascade and cluster visualisers as shader defs of the

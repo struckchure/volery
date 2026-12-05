@@ -63,8 +63,8 @@ Phase 5 material slots:
 | Contact-shadow settings (`ContactShadows`: steps, thickness, length) | Fragment 6, bytes 52–63 (`reserved.yzw`) | — |
 | SSR pass only (`pbr::ssr::ssr`): settings, deferred-lit image; G-buffer depth, G-buffer, pass ids | Fragment 3 | 20 / 6; 3, 4, 5 / 0 |
 | Volumetric fog pass only (`pbr::volumetric_fog::volumetric_fog`, T11w): hull transform; settings; view depth; density texture (the light table, shadows, globals and view blocks as in the forward shader) | Vertex 2; fragment 3 | 3 / 0; 20 / 6 |
-| Atmosphere transmittance LUT (`ATMOSPHERE`, views with `AtmosphereSettings`; not on GL 4.1); the planet's record in the light table's last row from texel 1016 | — | 13 / 2 |
-| Atmosphere passes only (`pbr::atmosphere::*`, T11x): parameters; light table; medium LUTs; transmittance, multiscattering, sky-view and aerial-view LUTs; sky depth; compute output | 3 | 0 / 0; 1, 2 / 1; 4–7 / 2; 8 / 0; 9 (storage) |
+| Atmosphere transmittance LUT (`ATMOSPHERE`, views with `AtmosphereSettings`; on GL 4.1 dropped last when a material is over sixteen images); the planet's record in the light table's last row from texel 1016 | — | 13 / 2 |
+| Atmosphere passes only (`pbr::atmosphere::*`, T11x): parameters; light table; medium LUTs; transmittance, multiscattering, sky-view and aerial-view LUTs; sky depth; compute output (without compute the LUT passes are fragment programs writing colour attachment 0, T12m) | 3 | 0 / 0; 1, 2 / 1; 4–7 / 2; 8 / 0; 9 (storage) |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap (read with `texelFetch`) | Material metadata | 14 / 0 |
 | Joints, morph weights, morph targets (`SKINNED`, `MORPH_TARGETS`): storage buffers; on GL 4.1 (`SKINS_USE_UNIFORM_BUFFERS`, T11i) `Rgba32Float` data textures of the same bytes, 1024 texels wide, read in the vertex stage (`pbr::render::deform_textures`); the prepass adds last frame's joints and weights | — | 17, 18, 19 (prepass 16, 15) / GL 4.1: 3 (vertex stage) |

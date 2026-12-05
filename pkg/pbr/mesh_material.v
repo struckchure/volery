@@ -1355,9 +1355,11 @@ pub fn render_deferred_phases(view &render.ExtractedView, mut ctx render.RenderC
 // Optional view inputs, dropped in this order when a GL 4.1 variant runs out
 // of its sixteen image units (Bevy's WebGL2 rule, spec §3.2): the light
 // textures, the LTC tables, contact shadows (which read the depth prepass),
-// then the view transmission texture (only the environment is refracted).
+// the view transmission texture (only the environment is refracted), then
+// the atmosphere's transmittance LUT (directional lights then reach lit
+// surfaces unattenuated; the sky and aerial perspective stay).
 const optional_view_defs = ['LIGHT_TEXTURES', 'AREA_LIGHT_LUTS', 'CONTACT_SHADOWS',
-	'VIEW_TRANSMISSION_TEXTURE']
+	'VIEW_TRANSMISSION_TEXTURE', 'ATMOSPHERE']
 
 // variant_within_budget compiles the variant; on GL 4.1 a failing variant
 // drops optional view inputs until it compiles, with one warning per

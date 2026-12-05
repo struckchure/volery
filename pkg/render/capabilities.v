@@ -113,3 +113,18 @@ pub fn (mut ctx RenderContext) supports(effect string, needs Capability) bool {
 	}
 	return false
 }
+
+// renderable_filterable reports whether texture format `f` can be a colour
+// attachment and filtered when sampled (effects that render LUTs with
+// fragment shaders where there is no compute, D15; RGBA16F needs
+// EXT_color_buffer_half_float on GLES3).
+pub fn renderable_filterable(f TextureFormat) bool {
+	info := sg.query_pixelformat(f.pixel_format())
+	return info.render && info.filter
+}
+
+// filterable reports whether texture format `f` can be filtered when
+// sampled (RGBA32F needs OES_texture_float_linear on GLES3 and WebGL2).
+pub fn filterable(f TextureFormat) bool {
+	return sg.query_pixelformat(f.pixel_format()).filter
+}

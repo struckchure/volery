@@ -15,8 +15,11 @@ module pbr
 // (Bevy's fallback, D14); the aerial-view LUT is a 2D atlas of its slices
 // (sokol's storage views hold one 3D slice on D3D11 and GL); the planet's
 // record is in the light table's last row and directional lights' sun disks
-// in their records (no free uniform block). Off without compute or storage
-// images (GL 4.1), as Bevy without compute shaders.
+// in their records (no free uniform block). Without compute or storage
+// images (GLES3, WebGL2, macOS GL 4.1), where Bevy has the atmosphere off,
+// Volery renders the LUTs with fragment shaders instead (D15,
+// `run_luts_raster`); `AtmosphereEnvironmentMapLight` stays off there (its
+// filtering needs compute).
 import math as stdmath
 import volery.pkg.app
 import volery.pkg.asset
@@ -101,7 +104,7 @@ pub fn atmosphere_world_to_atmosphere(gt transform.GlobalTransform, inner_radius
 
 // snapshot_atmosphere selects the view's atmosphere (Bevy's
 // `extract_atmosphere`): the nearest to the camera, for a camera with
-// `AtmosphereSettings`, on a device with compute and storage images.
+// `AtmosphereSettings`, on a device that can render it (`atmosphere_supported`).
 fn snapshot_atmosphere(world &ecs.World, ids PhysicalLightingIds, view_entity ecs.Entity, camera_position math.Vec3) ?AtmosphereRecord {
 	sp := world.get_by_id(view_entity, ids.atmosphere_settings) or { return none }
 	mut ctx := render.context()
@@ -110,7 +113,7 @@ fn snapshot_atmosphere(world &ecs.World, ids PhysicalLightingIds, view_entity ec
 	} else {
 		return none
 	}
-	if !ctx.supports('atmosphere', .compute) || !ctx.supports('atmosphere', .storage_images) {
+	if !atmosphere_supported(mut ctx) {
 		return none
 	}
 	settings := unsafe { *&AtmosphereSettings(sp) }
@@ -141,6 +144,27 @@ fn snapshot_atmosphere(world &ecs.World, ids PhysicalLightingIds, view_entity ec
 		}
 	}
 	return best
+}
+
+// atmosphere_uses_compute reports whether the LUTs are compute passes
+// (Bevy's path); otherwise they are fragment passes (D15).
+fn atmosphere_uses_compute(ctx &render.RenderContext) bool {
+	return ctx.capabilities.has(.compute | .storage_images)
+}
+
+// atmosphere_supported reports whether the device can render the
+// atmosphere: with compute and storage images, or with fragment passes
+// into filterable RGBA16F targets reading filterable RGBA32F medium LUTs
+// (GLES3 needs EXT_color_buffer_half_float and OES_texture_float_linear).
+fn atmosphere_supported(mut ctx render.RenderContext) bool {
+	if atmosphere_uses_compute(ctx) {
+		return true
+	}
+	if render.renderable_filterable(.rgba16_float) && render.filterable(.rgba32_float) {
+		return true
+	}
+	// Logs once that the atmosphere is off.
+	return ctx.supports('atmosphere', .compute | .storage_images)
 }
 
 // pack_atmosphere_record writes the planet's record into the light table's
@@ -501,7 +525,31 @@ fn atmosphere_storage(label string, width int, height int) !render.StorageTextur
 	})
 }
 
-fn (mut st AtmosphereState) view_luts(key u64, s AtmosphereSettings) !AtmosphereLuts {
+// atmosphere_render_target is a LUT the fragment path renders (D15): an
+// RGBA16F colour attachment in a StorageTexture without storage views.
+fn atmosphere_render_target(label string, width int, height int) !render.StorageTexture {
+	t := render.create_texture(render.TextureDescriptor{
+		label:  label
+		width:  width
+		height: height
+		format: .rgba16_float
+		usage:  render.TextureUsages{
+			render_attachment: true
+		}
+	}, [])!
+	return render.StorageTexture{
+		texture: t
+	}
+}
+
+fn atmosphere_lut(label string, width int, height int, raster bool) !render.StorageTexture {
+	if raster {
+		return atmosphere_render_target(label, width, height)
+	}
+	return atmosphere_storage(label, width, height)
+}
+
+fn (mut st AtmosphereState) view_luts(key u64, s AtmosphereSettings, raster bool) !AtmosphereLuts {
 	sizes := '${s.transmittance_lut_size}|${s.multiscattering_lut_size}|${s.sky_view_lut_size}|${s.aerial_view_lut_size}'
 	if l := st.luts[key] {
 		if l.sizes == sizes {
@@ -512,15 +560,15 @@ fn (mut st AtmosphereState) view_luts(key u64, s AtmosphereSettings) !Atmosphere
 	}
 	l := AtmosphereLuts{
 		sizes:           sizes
-		transmittance:   atmosphere_storage('atmosphere_transmittance_lut', int(s.transmittance_lut_size.x),
-			int(s.transmittance_lut_size.y))!
-		multiscattering: atmosphere_storage('atmosphere_multiscattering_lut', int(s.multiscattering_lut_size.x),
-			int(s.multiscattering_lut_size.y))!
-		sky_view:        atmosphere_storage('atmosphere_sky_view_lut', int(s.sky_view_lut_size.x),
-			int(s.sky_view_lut_size.y))!
+		transmittance:   atmosphere_lut('atmosphere_transmittance_lut', int(s.transmittance_lut_size.x),
+			int(s.transmittance_lut_size.y), raster)!
+		multiscattering: atmosphere_lut('atmosphere_multiscattering_lut', int(s.multiscattering_lut_size.x),
+			int(s.multiscattering_lut_size.y), raster)!
+		sky_view:        atmosphere_lut('atmosphere_sky_view_lut', int(s.sky_view_lut_size.x),
+			int(s.sky_view_lut_size.y), raster)!
 		// The aerial-view slices stacked vertically.
-		aerial_view:     atmosphere_storage('atmosphere_aerial_view_lut', int(s.aerial_view_lut_size.x),
-			int(s.aerial_view_lut_size.y * s.aerial_view_lut_size.z))!
+		aerial_view:     atmosphere_lut('atmosphere_aerial_view_lut', int(s.aerial_view_lut_size.x),
+			int(s.aerial_view_lut_size.y * s.aerial_view_lut_size.z), raster)!
 	}
 	st.luts[key] = l
 	return l
@@ -567,10 +615,18 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 	snapshot := lighting.cpu_snapshots[key] or { return error('no light snapshot') }
 	medium := st.medium_luts(st.media_key[key] or { '' })!
 	s := record.settings
-	luts := st.view_luts(key, s)!
+	raster := !atmosphere_uses_compute(ctx)
+	luts := st.view_luts(key, s, raster)!
 	linear := st.linear_sampler()!
 	params := atmosphere_params(record, view, snapshot.lights.len)
 	st.params[key] = params
+	if raster {
+		st.run_luts_raster(params, light_texture, nearest, medium, luts, linear)!
+		if key in st.env_sizes {
+			st.warn_once('environment raster', 'atmosphere: AtmosphereEnvironmentMapLight needs compute (generated environment maps); it is off on this device')
+		}
+		return
+	}
 	cache := render.pipeline_cache()
 	passes := [
 		'pbr::atmosphere::transmittance_lut',
@@ -615,6 +671,72 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 	if size := st.env_sizes[key] {
 		st.render_environment(key, size, params, light_texture, nearest, medium, luts,
 			linear, mut ctx)!
+	}
+}
+
+const atmosphere_raster_passes = [
+	'pbr::atmosphere::transmittance_lut_raster',
+	'pbr::atmosphere::multiscattering_lut_raster',
+	'pbr::atmosphere::sky_view_lut_raster',
+	'pbr::atmosphere::aerial_view_lut_raster',
+]
+
+fn (mut st AtmosphereState) raster_pipeline(module string) !render.CachedRenderPipelineId {
+	if id := st.pipelines[module] {
+		return id
+	}
+	mut cache := render.pipeline_cache()
+	id := cache.queue_render_pipeline(render.RenderPipelineDescriptor{
+		label:         module
+		shader_module: module
+		fragment:      render.FragmentState{
+			targets: [render.ColorTargetState{
+				format: .rgba16_float
+			}]
+		}
+	})
+	cache.block_on_render_pipeline(id)
+	if cache.get_render_pipeline(id) == none {
+		return error('atmosphere: ${module}: ${cache.get_render_pipeline_error(id)}')
+	}
+	st.pipelines[module] = id
+	return id
+}
+
+// run_luts_raster is `run_luts` without compute (D15: GLES3, WebGL2, macOS
+// GL 4.1): the same four LUTs, with the compute programs' math
+// (shaders/pbr/atmosphere/*_lut_functions.glsl), as fullscreen passes into
+// RGBA16F targets, one fragment a texel; the aerial-view atlas is one 2D
+// target, so its slices need no 3D attachments.
+fn (mut st AtmosphereState) run_luts_raster(params []u8, light_texture render.Texture, nearest render.Sampler, medium MediumLuts, luts AtmosphereLuts, linear render.Sampler) ! {
+	mut ids := []render.CachedRenderPipelineId{}
+	for module in atmosphere_raster_passes {
+		ids << st.raster_pipeline(module)!
+	}
+	cache := render.pipeline_cache()
+	outputs := [luts.transmittance, luts.multiscattering, luts.sky_view, luts.aerial_view]
+	for i, id in ids {
+		mut pass := render.begin_color_pass(outputs[i].texture)!
+		if !pass.set_cached_pipeline(cache, id) {
+			pass.end()
+			return error('atmosphere: ${atmosphere_raster_passes[i]} is not ready')
+		}
+		pass.set_uniforms(atmosphere_params_block, params)
+		pass.set_view(0, light_texture.view)
+		pass.set_sampler(0, nearest.handle)
+		pass.set_view(1, medium.density.view)
+		pass.set_view(2, medium.scattering.view)
+		pass.set_sampler(1, linear.handle)
+		pass.set_sampler(2, linear.handle)
+		// Each LUT reads the ones before it.
+		if i > 0 {
+			pass.set_view(4, luts.transmittance.texture.view)
+		}
+		if i > 1 {
+			pass.set_view(5, luts.multiscattering.texture.view)
+		}
+		pass.draw(0, 3, 1)
+		pass.end()
 	}
 }
 
