@@ -16,7 +16,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
 | F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream in vlang/v#33308 (open) |
-| G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream branch pushed, PR not opened yet |
+| G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR vlang/v#33310 |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 
 ## A. Generic types resolved in the writing file's scope
@@ -138,7 +138,7 @@ Nothing changes for other targets apart from one empty map field in the closure 
 
 **Without F.** On V master (no patch F), the closure runtime's maps lose values copied from the stack (vlang/v#33307), so a slot lookup can come back nil; release and `closure_slot_data` then skip the slot instead of writing near address 0. The test links with `-sGLOBAL_BASE=65536` so it passes with or without F.
 
-**Upstream.** Branch `fix-wasm32-closures` on the user's fork of vlang/v, one commit on master `704ce5b` (2026-12-05), the same change and test; V's closure, markused and cached-declarations tests pass there (34 files), and the issue's repro prints `1` under node. The PR is not opened yet. Drop G when a pin includes it.
+**Upstream.** Branch `fix-wasm32-closures` on the user's fork of vlang/v, one commit on master `704ce5b` (2026-12-05), the same change and test; V's closure, markused and cached-declarations tests pass there (34 files), and the issue's repro prints `1` under node. Opened as vlang/v#33310 on 2026-12-05 with the user's go. Drop G when a pin includes it.
 
 ## H. Direct emscripten builds (loader, segfault handler, E's scope)
 
