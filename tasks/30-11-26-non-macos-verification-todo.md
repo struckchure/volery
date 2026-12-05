@@ -277,6 +277,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Still owed on macOS (needs a person, not another OS)
 
+- [ ] Phase 12 T12g: trackpad pinch, rotate and double tap reach `PinchGesture`, `RotationGesture` and `DoubleTapGesture` (a small logging app with `VOLERY_INTERACTIVE=1`).
 - [ ] Phase 12 T12f: a real gamepad (Bluetooth or USB) with `input/gamepad_input`, `gamepad_input_events` and `gamepad_rumble` under `VOLERY_INTERACTIVE=1`; rumble felt on both motors.
 - [ ] Phase 12 T12d: `window/window_drag_move` with `VOLERY_INTERACTIVE=1`: left-drag moves the undecorated window (`performWindowDragWithEvent:`); `window/transparent_window` shows the desktop through the window.
 - [ ] Camera controllers driven by real mouse and keyboard
