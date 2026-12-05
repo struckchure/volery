@@ -80,6 +80,12 @@ pub fn (e ForwardDecalMaterialExt) enable_shadows() bool {
 	return false
 }
 
+// enable_oit keeps forward decals out of order-independent transparency:
+// they draw even where opaque surfaces occlude them (Bevy's).
+pub fn (e ForwardDecalMaterialExt) enable_oit() bool {
+	return false
+}
+
 // specialize draws the decal with an always-passing depth test and
 // `FORWARD_DECAL` (Bevy's `MaterialExtension::specialize`).
 pub fn (e ForwardDecalMaterialExt) specialize(mut s MaterialSpecialization) {

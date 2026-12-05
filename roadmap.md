@@ -712,7 +712,7 @@ Vendored sokol stays unpatched and nothing is sent upstream (Principle 5). Each 
 | Depth clamp | Shadow casters behind a cascade's near plane | Write depth from the shader (Bevy's emulation without depth-clip control) | Loses early depth testing for shadow casters |
 | Line polygon mode | Wireframe | Barycentric wireframe shader (Phase 6) | None noticeable |
 
-Covered elsewhere: binding arrays (D16); 64-bit atomics, subgroups, ray tracing and mesh shaders (Phase 14, native-API escape hatch). Still to verify, not patch: atomics in fragment shaders through sokol-shdc (OIT, D17), and per-draw blend constants (bloom; otherwise baked into pipelines).
+Covered elsewhere: binding arrays (D16); 64-bit atomics, subgroups, ray tracing and mesh shaders (Phase 14, native-API escape hatch). Still to verify, not patch: per-draw blend constants (bloom; otherwise baked into pipelines). Atomics in fragment shaders (OIT, D17) were verified in Phase 11 T11z (2026-12-05): through glslang and SPIRV-Cross they run on Metal and compile for D3D11 and GL 4.3.
 
 ### D16: substitute for binding arrays
 

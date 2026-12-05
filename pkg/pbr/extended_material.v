@@ -110,6 +110,7 @@ fn add_extended_material[E](mut a app.App) {
 	})
 	a.add_plugins(MaterialPlugin[ExtendedMaterial[StandardMaterial, E]]{
 		shader_module: module
+		enable_oit:    material_enable_oit[E]()
 		prepare:       prepare_extended_standard[E]
 		bind_view:     bind_standard_view
 		bind_mesh:     bind_standard_mesh

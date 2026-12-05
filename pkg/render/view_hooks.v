@@ -92,6 +92,29 @@ pub fn (mut ctx RenderContext) copy_view_main_texture(dst Texture) ! {
 	}
 	sg.end_pass()
 	ctx.blit_into(open.source, dst)!
+	resume_view_main_pass(open)
+}
+
+// restart_view_main_pass ends the open view main pass and resumes it in a
+// new pass with its colour and depth loaded, so that draws after it see what
+// fragment shaders wrote to storage buffers before it (Bevy runs such
+// readers, like the order-independent transparency resolve, as their own
+// render pass; sokol forbids reading a buffer in the pass whose fragment
+// shaders write it). Call it from a draw hook of a view that a
+// `ViewMainPassSplitQuery` asked for; the hook's pass state must be applied
+// again afterwards.
+pub fn (mut ctx RenderContext) restart_view_main_pass() ! {
+	open := ctx.open_view_pass or { return error('render: restart_view_main_pass outside a view main pass') }
+	if !open.splits {
+		return error('render: the view main pass cannot be split; register a ViewMainPassSplitQuery')
+	}
+	sg.end_pass()
+	resume_view_main_pass(open)
+}
+
+// resume_view_main_pass begins `open`'s pass again, loading its colour and
+// depth, with its viewport and scissor.
+fn resume_view_main_pass(open OpenViewPass) {
 	mut resumed := open.pass
 	resumed.action.colors[0] = C.sg_color_attachment_action{
 		load_action:  .load

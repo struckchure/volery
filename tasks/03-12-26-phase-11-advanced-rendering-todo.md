@@ -545,9 +545,48 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T11 — OIT
 
-- [ ] **T11z — order-independent transparency.** First: fragment atomics through
+- [x] **T11z — order-independent transparency.** First: fragment atomics through
   glslang/SPIRV-Cross on Metal. Then linked lists, resolve, MSAA error (D8);
   `3d/order_independent_transparency`. Off on GL 4.1.
+  Done 2026-12-05. Spike: a fragment shader with `atomicAdd` /
+  `atomicExchange` on a storage buffer compiles through the run-time
+  compiler to MSL (`atomic_fetch_add_explicit` / `atomic_exchange_explicit`
+  on `device atomic_uint*`, buffer 8, `[[ early_fragment_tests ]]`), HLSL 5
+  (`RWByteAddressBuffer` at `u1`, `InterlockedAdd` / `InterlockedExchange`,
+  `[earlydepthstencil]`) and GLSL 4.3 (std430, binding 7), and runs on
+  Metal (the example below); no weighted blended fallback. Our reflector,
+  like sokol-shdc, takes one flexible array of a struct per storage buffer.
+  `pbr.OrderIndependentTransparencySettings` (Bevy's defaults: 8 sorted, 4
+  fragments per pixel, threshold 0) and `OrderIndependentTransparencyPlugin`
+  (added by `PbrPlugin`); `enable_oit()` on materials and extensions (Bevy's,
+  default true; `MaterialPlugin.enable_oit`; forward decals opt out, as
+  in Bevy). Bevy's `draw.wesl` and
+  `oit_resolve.wesl` as `core_pipeline::oit::draw` / `::resolve`; the
+  StandardMaterial program calls `oit_draw` under `MATERIAL_OIT_ENABLED`
+  (mesh key bit 19, Bevy's `OIT_ENABLED`, on the transparent items of
+  blend, premultiplied and add materials only; blending and depth writes
+  off). View 7 (spec §3.3): one word buffer per view, header (counter,
+  capacity, threshold, size) then heads then nodes; early fragment tests
+  instead of Bevy's depth tests by hand; the resolve (premultiplied OVER,
+  `SORTED_FRAGMENT_MAX_COUNT` def) after the transparent phase in a new pass
+  (`render.restart_view_main_pass`). MSAA: one D8 error, the camera draws
+  sorted. GL 4.1: off with one warning. Tests: `oit_test.v` (defaults,
+  buffer layout and header, alpha modes, `enable_oit`, the material variant
+  on Metal, GLSL 4.3 and HLSL 5 with the atomics and early tests in the
+  translated source and view 7 a read-write fragment buffer, the resolve
+  program, the resolve pipeline). `examples/3d/order_independent_transparency.v`
+  (Bevy's three balls, stacked quads, occlusion test; no UI, drag,
+  auto-instancing or custom-material scenes; plus a check scene of two
+  unlit half-transparent quads crossing at the origin) passes on Metal:
+  every check point is the depth-ordered blend (188/0/137 and 137/0/188
+  over black, 207/99/164 and 164/99/207 over the grey plate, within 4),
+  sorted blending is wrong at 2 of 4, the opaque strip hides the lists,
+  OIT changes 114 618 pixels of the stacked quads, MSAA 4 logs the error
+  and matches sorted. GL 4.1: OIT off, one warning, the scene draws
+  sorted; Metal against GL 4.1 0 of 1 228 800 pixels differ on every
+  shot both draw sorted. `3d_scene`, `lighting` 0 pixels differ (K4).
+  Build 2.1 GB, test 0.9 GB. `examples/ci/pending/order_independent_transparency.ron`
+  awaits review.
 
 ## T12 — post-processing
 

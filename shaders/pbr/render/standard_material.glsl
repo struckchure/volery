@@ -13,6 +13,10 @@ void main() {
 
 @fs standard_material_fs
 import pbr::render::pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT};
+@if(MATERIAL_OIT_ENABLED)
+import pbr::render::pbr_types::{STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_PREMULTIPLIED, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD};
+@if(MATERIAL_OIT_ENABLED)
+import core_pipeline::oit::draw::oit_draw;
 import pbr::render::pbr_fragment::{pbr_input_from_standard_material, pbr_input_from_standard_material_at};
 import pbr::render::pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing};
 @if(DEFERRED_PREPASS)
@@ -27,6 +31,11 @@ layout(location = 0) out vec4 frag_color;
 layout(location = 0) out uvec4 frag_deferred;
 @if(DEFERRED_PREPASS)
 layout(location = 1) out uint frag_deferred_lighting_pass_id;
+// Order-independent transparency (Bevy's `MATERIAL_OIT_ENABLED`): the
+// fragment goes to the view's linked lists instead of the target, after the
+// depth test (see `core_pipeline::oit::draw`).
+@if(MATERIAL_OIT_ENABLED)
+layout(early_fragment_tests) in;
 
 void main() {
 @if(FORWARD_DECAL)
@@ -49,6 +58,21 @@ void main() {
     frag_color = main_pass_post_lighting_processing(pbr_input, color);
 @if(FORWARD_DECAL)
     frag_color.a = min(forward_decal_info.alpha, frag_color.a);
+@if(MATERIAL_OIT_ENABLED) {
+    uint alpha_mode = pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
+    if (alpha_mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND) {
+        // The fragments will only be drawn during the OIT resolve pass.
+        oit_draw(gl_FragCoord, vec4(frag_color.rgb * frag_color.a, frag_color.a));
+        discard;
+    }
+    // Both `Premultiplied` and `Add` colours are premultiplied in
+    // `main_pass_post_lighting_processing`.
+    if (alpha_mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_PREMULTIPLIED
+        || alpha_mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD) {
+        oit_draw(gl_FragCoord, frag_color);
+        discard;
+    }
+}
 }
 @end
 @program standard_material standard_material_vs standard_material_fs

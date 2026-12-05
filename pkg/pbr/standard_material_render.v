@@ -37,6 +37,9 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 	if !a.is_plugin_added[VolumetricFogPlugin]() {
 		a.add_plugins(VolumetricFogPlugin{})
 	}
+	if !a.is_plugin_added[OrderIndependentTransparencyPlugin]() {
+		a.add_plugins(OrderIndependentTransparencyPlugin{})
+	}
 	if !a.is_plugin_added[post_process.BloomPlugin]() { a.add_plugins(post_process.BloomPlugin{}) }
 	if !a.is_plugin_added[post_process.MotionBlurPlugin]() {
 		a.add_plugins(post_process.MotionBlurPlugin{})

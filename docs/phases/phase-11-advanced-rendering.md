@@ -69,7 +69,7 @@ Every new input the forward shader reads takes one of the free views (3–13) an
 | Decal arrays (base, normal, MR, emissive as layers of one array per size) | 12 | 2 | T11v |
 | Volumetric fog / atmosphere transmittance | 13 | 2 | T11w–T11y |
 | Extension image (`ExtendedMaterial`, one) | 15 (the tonemapping LUT's, unused in scene-linear 3D) | 5 | T11d |
-| OIT heads and nodes (storage, fragment write) | to be assigned in T11z (views are full: 16–19 mesh, joints, morphs) | — | T11z |
+| OIT heads, nodes, counter and settings (one read-write fragment storage buffer: an 8-word header, then heads, then nodes; T11z) | 7 (left free by the blue noise) | — | T11z |
 
 **GL 4.1 image budget.** The program's sampled images are counted per variant; a variant over 16 on `glsl410` fails at compile time with the list of inputs. To make room, the five extension-material images (anisotropy, three clearcoat maps, specular colour) move behind shader defs set only when the material has those textures, as Bevy gates them with cargo features (`pbr_anisotropy_texture`, `pbr_multi_layer_material_textures`, `pbr_specular_textures`). A material without them frees five units for the new inputs (T11c).
 
@@ -129,6 +129,8 @@ Deferred needs `Msaa.off` (as in Bevy; otherwise one D8 error and the camera sta
 
 D17 unchanged. sokol now allows fragment-writable storage buffers on Metal, D3D11 and GL 4.3+, so Bevy's linked lists port directly: heads (one u32 per pixel) and nodes in storage buffers bound only to the transparent pass, `atomicAdd` / `atomicExchange` from GLSL through SPIRV-Cross. The first step of the slice confirms the atomics translate and run on Metal through our run-time compiler; only if they fail does that backend fall back to weighted blended OIT (D17). Off on GL 4.1. With MSAA: error through D8, camera renders without OIT.
 
+As built (T11z): the atomics translate (MSL `atomic_fetch_add_explicit` / `atomic_exchange_explicit` on `device atomic_uint*`, HLSL 5 `RWByteAddressBuffer` `InterlockedAdd` / `InterlockedExchange` at `u1`, GLSL 4.3 unchanged) and run on Metal, so no weighted blended fallback. Three divergences from Bevy: (1) one storage buffer per view at view 7 holds the node counter, capacity, alpha threshold and target size (an 8-word header written when the buffer is made), the heads and the nodes, since view 7 is the forward shader's only free view and sokol storage buffers hold one flexible array of a struct; (2) the material program forces early fragment tests (`layout(early_fragment_tests) in;`), so fragments behind opaque ones never reach the lists and neither the draw nor the resolve tests depth by hand; (3) the resolve runs after the transparent phase in a new pass (`render.restart_view_main_pass` ends and resumes the main pass), as sokol forbids reading a fragment-written buffer in the same pass and Bevy's resolve node is its own pass.
+
 ### 3.9 Post-processing and AA order
 
 The camera driver gains Bevy's 0.20 ordering: prepass → deferred → main opaque → transmissive → transparent (or OIT resolve) → TAA → motion blur → bloom → DoF → effect stack → auto exposure → tonemapping → SMAA / FXAA → CAS → upscaling. Each is a `ViewBatchHook` at a named `PostProcessStage` (T11aa, as built): `early_post_process` (TAA), `motion_blur`, `bloom`, `depth_of_field`, `effect_stack`, `auto_exposure`, then the tonemapping pass, `after_tonemapping` (FXAA, SMAA), `contrast_adaptive_sharpening`. Corrected 2026-12-04 from Bevy's source (`bevy_post_process`, `bevy_anti_alias`): the first draft had TAA → DoF → motion blur → bloom and the effect stack after tonemapping, but Bevy schedules `motion_blur.before(bloom)`, `depth_of_field.after(bloom)`, `post_processing.after(depth_of_field).before(tonemapping)` and `auto_exposure.before(tonemapping)`.
@@ -153,7 +155,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T8 — light probes** [T11s–T11u]; `3d/reflection_probes`, `3d/pccm`, `3d/irradiance_volumes`, `3d/light_probe_blending`, `3d/rotate_environment_map`, `3d/mixed_lighting`.
 - [ ] **T9 — decals** [T11v]; `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
 - [ ] **T10 — fog and atmosphere** [T11w–T11y]; `3d/volumetric_fog`, `3d/fog_volumes`, `3d/scrolling_fog`, `3d/atmosphere`.
-- [ ] **T11 — OIT** [T11z]; `3d/order_independent_transparency`.
+- [x] **T11 — OIT** [T11z]; `3d/order_independent_transparency`.
 - [x] **T12 — post-processing** [T11aa–T11ad]; `3d/depth_of_field`, `3d/motion_blur`, `3d/auto_exposure`, `3d/color_grading`, `3d/post_processing`.
 - [x] **T13 — anti-aliasing** [T11ae–T11ag]; `3d/anti_aliasing` (all modes but DLSS).
 - [ ] **T14 — GPU-driven within D14** [T11ah, T11ai]; `3d/visibility_range`, `shader/automatic_instancing`.

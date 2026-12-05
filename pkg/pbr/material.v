@@ -138,6 +138,10 @@ pub:
 	// shader_module is the fragment program's module path.
 	shader_module string
 	alpha_mode    material.AlphaMode
+	// oit is the material's `enable_oit()` (Bevy's `Material::enable_oit`):
+	// its transparent items draw through order-independent transparency on
+	// cameras that have it.
+	oit bool
 	// component is `MeshMaterial3d[M]`'s id in the main world.
 	component ecs.ComponentId
 	// asset_key reads the material asset key from a `&MeshMaterial3d[M]`.
@@ -215,6 +219,9 @@ pub:
 	// their own reader. Existing MaterialPlugin[M] calls remain 3D.
 	register_mesh3d bool = true
 	mesh2d          ?MaterialComponentReader
+	// enable_oit overrides the material's own `enable_oit()` method (an
+	// `ExtendedMaterial` passes its extension's).
+	enable_oit ?bool
 }
 
 @[heap]
@@ -332,6 +339,7 @@ pub fn (p MaterialPlugin[M]) build(mut a app.App) {
 		name:           M.name
 		shader_module:  module
 		alpha_mode:     alpha
+		oit:            p.enable_oit or { material_enable_oit[M]() }
 		component:      comp
 		asset_key:      mesh_material_asset_key[M]
 		pack_uniforms:  pack_material_uniforms[M]

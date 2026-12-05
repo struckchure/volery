@@ -111,6 +111,12 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Material examples on GL 4.3 (Phase 11 T11r):** `3d/parallax_mapping`,
   `3d/clearcoat`, `3d/specular_tint`, `3d/anisotropy` self-checks and their
   pending recipes.
+- [ ] **Order-independent transparency on GL 4.3 (Phase 11 T11z):**
+  `3d/order_independent_transparency` self-check (depth-ordered colours at
+  the check points) and its pending recipe: fragment `atomicAdd` /
+  `atomicExchange` on the std430 word buffer at binding 7, early fragment
+  tests, and sokol's barrier before the resolve pass; the `glsl430` material
+  and resolve variants compile in `oit_test.v` but have not run.
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
@@ -158,6 +164,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Forward decals on D3D11 (Phase 11 T11v):** `3d/decal` self-check and
   recipe; the `hlsl5` variant compiles in `forward_decal_test.v` but has not
   run.
+- [ ] **Order-independent transparency on D3D11 (Phase 11 T11z):**
+  `3d/order_independent_transparency` self-check and recipe: the fragment
+  stage's `RWByteAddressBuffer` UAV at `u1` (after the one colour target)
+  with `InterlockedAdd` / `InterlockedExchange` and `[earlydepthstencil]`;
+  the `hlsl5` variants compile in `oit_test.v` but have not run.
 - [ ] **Generated environment maps on D3D11 (Phase 11 T11u):**
   `3d/reflection_probes` generated-probe capture (`hlsl5` filters compile).
 - [ ] **Irradiance volumes on D3D11 (Phase 11 T11t):** the same three

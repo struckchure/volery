@@ -133,6 +133,9 @@ pub mut:
 	reads_prepass map[u32]bool
 	// reads_ssao marks pipelines whose shader reads the SSAO texture.
 	reads_ssao map[u32]bool
+	// writes_oit marks pipelines whose shader adds fragments to the view's
+	// OIT lists (`MATERIAL_OIT_ENABLED`, view 7), by pipeline id.
+	writes_oit map[u32]bool
 	// samples_area_luts marks pipelines whose shader samples the LTC tables
 	// (`AREA_LIGHT_LUTS`, view 8), by pipeline id; area_light_luts is the
 	// tables' texture, created with the first such pipeline.
@@ -532,6 +535,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		} else {
 			mesh_key_none
 		}
+		oit_key := oit_view_key(vk)
 		mut queued := map[u64]u8{}
 		for e in vd.visible {
 			k := e.to_bits()
@@ -549,6 +553,10 @@ fn (mut s QueueMeshMaterials) run() ! {
 			deferred := renders_deferred(vd.deferred, phase_type, pm.opaque_method, st.default_deferred)
 			item_key := if phase_type == .transmissive {
 				MeshPipelineKey(u64(vd.key) | u64(transmission_key))
+			} else if phase_type == .transparent && vd.core == .core_3d && props.oit
+				&& oit_alpha_mode(pm.alpha_mode) {
+				// Bevy's `OIT_ENABLED` view bit with `Material::enable_oit`.
+				MeshPipelineKey(u64(vd.key) | u64(oit_key))
 			} else {
 				vd.key
 			}
@@ -705,6 +713,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.reads_ssao {
 		st.reads_ssao[u32(id)] = true
 	}
+	if desc.writes_oit {
+		st.writes_oit[u32(id)] = true
+	}
 	if desc.samples_light_textures {
 		st.samples_light_textures[u32(id)] = true
 	}
@@ -750,6 +761,7 @@ struct MaterialPipeline {
 	samples_light_textures bool
 	samples_transmission   bool
 	samples_irradiance     bool
+	writes_oit             bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -815,6 +827,37 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 			}
 		}
 	}
+	if key.has(mesh_key_oit_enabled) {
+		// Bevy's OIT material pipeline: the fragments go to the lists, so
+		// no blending and no depth writes.
+		defs << shader.def_bool('MATERIAL_OIT_ENABLED', true)
+		mut depth := base.depth_stencil
+		if state := depth {
+			depth = render.DepthStencilState{
+				...state
+				depth_write_enabled: false
+			}
+		}
+		mut fragment := base.fragment
+		if f := fragment {
+			mut targets := []render.ColorTargetState{cap: f.targets.len}
+			for t in f.targets {
+				targets << render.ColorTargetState{
+					...t
+					blend: none
+				}
+			}
+			fragment = render.FragmentState{
+				...f
+				targets: targets
+			}
+		}
+		base = render.RenderPipelineDescriptor{
+			...base
+			depth_stencil: depth
+			fragment:      fragment
+		}
+	}
 	mut vertex := base.vertex
 	if pm.vertex_attributes.len > 0 {
 		// The material's `specialize` chose the vertex attributes (Bevy's
@@ -835,6 +878,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_light_textures := variant.views.any(it.slot == light_textures_view_slot)
 	samples_transmission := variant.views.any(it.slot == view_transmission_texture_slot)
 	samples_irradiance := variant.views.any(it.slot == irradiance_volume_view_slot)
+	writes_oit := variant.views.any(it.slot == oit_buffer_view_slot && it.kind == .storage_buffer)
 	return MaterialPipeline{
 		uniform_blocks:         ubs
 		samples_lut:            samples_lut
@@ -844,6 +888,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		samples_light_textures: samples_light_textures
 		samples_transmission:   samples_transmission
 		samples_irradiance:     samples_irradiance
+		writes_oit:             writes_oit
 		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -1009,6 +1054,10 @@ fn draw_view(st &MeshMaterialState, view &render.ExtractedView, mut ctx render.R
 	ts := phases.sorted_phase(ids.transparent)
 	if p := ts.get(view_key) {
 		p.render(mut pass, view_key, &ts.draw_functions) or { log.error(err.msg()) }
+		if vd.core == .core_3d && p.len() > 0 && oit_active(vk) {
+			// Bevy's `oit_resolve` after `main_transparent_pass_3d`.
+			resolve_oit(view, mut ctx)
+		}
 	}
 }
 
@@ -1080,6 +1129,11 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 	}
 	if st.reads_prepass[u32(item.pipeline)] {
 		if !bind_prepass_textures(view, mut pass) {
+			return .skip
+		}
+	}
+	if st.writes_oit[u32(item.pipeline)] {
+		if !bind_oit_buffer(view, mut pass) {
 			return .skip
 		}
 	}
