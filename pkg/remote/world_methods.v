@@ -648,6 +648,9 @@ pub fn process_remote_mutate_resources_request(params ?json2.Any, mut w ecs.Worl
 pub struct ReflectEvent {
 pub:
 	trigger fn (mut w ecs.World, v reflect.Value) ! @[required]
+	// observe adds an observer that records each event of `E` in `buffer`
+	// (on `target` only, when given; Bevy's `create_observer`).
+	observe fn (mut w ecs.World, target ?ecs.Entity, buffer &EventBuffer) @[required]
 }
 
 // ReflectMessage lets the remote protocol write message `M` from a value
@@ -667,6 +670,16 @@ pub fn register_event[E](mut a app.App) {
 		trigger: fn [E](mut w ecs.World, v reflect.Value) ! {
 			ev := reflect.from_value[E](v)!
 			w.trigger(ev)
+		}
+		observe: fn [E](mut w ecs.World, target ?ecs.Entity, buffer &EventBuffer) {
+			cfg := ecs.observer(EventRecorder[E]{
+				buffer: buffer
+			})
+			if t := target {
+				w.observe(t, cfg)
+			} else {
+				w.add_observer(cfg)
+			}
 		}
 	})
 }

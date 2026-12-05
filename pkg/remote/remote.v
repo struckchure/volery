@@ -80,7 +80,19 @@ pub type InstantHandler = fn (params ?json2.Any, mut w ecs.World) !json2.Any
 // WatchingHandler is run every frame for a `+watch` request; it returns a
 // result to send, or `watch_nothing()` when nothing changed (Bevy's
 // watching method system, which returns `Option<Value>`).
-pub type WatchingHandler = fn (params ?json2.Any, mut w ecs.World) !WatchResult
+pub type WatchingHandler = fn (params ?json2.Any, mut w ecs.World, mut st WatchState) !WatchResult
+
+// WatchState is a watching request's own state between frames (Bevy's
+// handler system `Local`s and last-run tick): `last_run` is the change tick
+// of the previous run (0 before the first), `cursors` are removal cursors
+// by component id, `data` is free for handlers.
+pub struct WatchState {
+pub mut:
+	last_run u32
+	this_run u32
+	cursors  map[int]u64
+	data     map[string]string
+}
 
 // WatchResult is a watching handler's outcome.
 pub struct WatchResult {
@@ -245,6 +257,7 @@ struct WatchingRequest {
 	handler WatchingHandler @[required]
 mut:
 	closed bool
+	state  &WatchState = &WatchState{}
 }
 
 struct ProcessRemoteRequests {
@@ -303,13 +316,20 @@ fn (mut s ProcessOngoingWatchingRequests) run() ! {
 		if r.closed {
 			continue
 		}
-		reply := if result := r.handler(r.message.params, mut w) {
-			if !result.send {
-				continue
-			}
+		mut st := r.state
+		st.this_run = w.change_tick()
+		mut send := true
+		reply := if result := r.handler(r.message.params, mut w, mut st) {
+			send = result.send
 			BrpReply.ok(result.value)
 		} else {
 			BrpReply.err(brp_error(err))
+		}
+		// Like a system run: the next run sees changes after this one.
+		st.last_run = st.this_run
+		w.increment_change_tick()
+		if !send {
+			continue
 		}
 		if r.message.reply.try_push(reply) != .success {
 			// Full or closed: the client is not keeping up or is gone, so

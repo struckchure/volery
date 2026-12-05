@@ -116,7 +116,14 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   component id by type index). Tests: spawn, get (lenient and strict),
   mutate, list, remove, insert, despawn, query (has, with, option all,
   strict), reparent, resources, events.
-- [ ] **T13i — watching.** `+watch` methods and `world.observe+watch` over SSE.
+- [x] **T13i — watching.** `+watch` methods and `world.observe+watch` over SSE.
+  Done 2026-12-05: `pkg/remote/watch_methods.v`: `world.get_components+watch`
+  (changed since the previous run, `removed`, lenient errors),
+  `world.list_components+watch` (`added`, `removed`), `world.observe+watch`
+  (an observer per `event[@entity]` key recording into a buffer drained each
+  frame); watching handlers get a `WatchState` (last-run tick, removal
+  cursors: Bevy's system `Local`s). New ECS id helpers: component ticks,
+  removal cursors. Tests: each watcher frame by frame, and SSE over a socket.
 - [ ] **T13j — schema and schedules.** `registry.schema`, `schedule.list`,
   `schedule.graph`, render-world server on 15703. Examples `remote/server`,
   `remote/client`.

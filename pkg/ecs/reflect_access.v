@@ -31,3 +31,34 @@ pub fn (w &World) entity_component_ids(e Entity) ?[]ComponentId {
 pub fn (c &Components) component_id_by_type_idx(idx int) ?ComponentId {
 	return c.by_type[idx] or { return none }
 }
+
+// component_ticks_by_id returns the added and changed ticks of `e`'s
+// component `id`.
+pub fn (w &World) component_ticks_by_id(e Entity, id ComponentId) ?(u32, u32) {
+	added, changed := w.tick_ptrs(e, id)?
+	return *added, *changed
+}
+
+// read_removed_by_id returns the entities that lost component `id` after
+// cursor `seen` (a sequence number, 0 at first) and the new cursor
+// (`RemovedComponents` by id).
+pub fn (w &World) read_removed_by_id(id ComponentId, seen u64) ([]Entity, u64) {
+	b := w.removed.bufs[id] or { return []Entity{}, seen }
+	end := b.start + u64(b.prev.len + b.cur.len)
+	mut from := seen
+	if from < b.start {
+		from = b.start
+	}
+	mut out := []Entity{}
+	for s in from .. end {
+		i := int(s - b.start)
+		out << if i < b.prev.len { b.prev[i] } else { b.cur[i - b.prev.len] }
+	}
+	return out, end
+}
+
+// removed_component_ids returns the ids of components with recorded
+// removals.
+pub fn (w &World) removed_component_ids() []ComponentId {
+	return w.removed.bufs.keys()
+}
