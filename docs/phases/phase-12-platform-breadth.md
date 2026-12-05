@@ -168,7 +168,7 @@ No new vendored libraries unless §8 question 1 picks WebGPU (Tint).
 
 Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter ids follow Phase 11's (`T12a`, …); commit messages start with them.
 
-- [ ] **T12a — Runner split and update modes**: §3.1 callbacks with the desktop loop on top; Bevy 0.20 `UpdateMode` flags, `reactive_low_power`, the `mobile` preset; `window/low_power`.
+- [x] **T12a — Runner split and update modes**: §3.1 callbacks with the desktop loop on top; Bevy 0.20 `UpdateMode` flags, `reactive_low_power`, the `mobile` preset; `window/low_power`.
 - [ ] **T12b — Monitors**: `Monitor`, `PrimaryMonitor`, `VideoMode`, `OnMonitor` / `HasWindows`, hot-plug, `MonitorSelection.index` / `entity`, `VideoModeSelection`; `window/monitor_info`.
 - [ ] **T12c — Multiple windows**: §3.2 in `pkg/render` and `internal/sokol_gfx` (Metal, D3D11, GL), per-window present and resize, run-time create and close; `window/multiple_windows`, `window/multi_window_text`.
 - [ ] **T12d — Window extras**: `scale_factor_override`, `transparent_window`, `window_drag_move`, `persisting_window_settings`.

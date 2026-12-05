@@ -346,6 +346,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`custom_cursor_image.v`](window/custom_cursor_image.v) | Bevy's window/custom_cursor_image: an animated cursor from an atlas of generated crosshairs; T, X, Y and C toggle the atlas, flips and image sections. | window, interactive |
+| [`low_power.v`](window/low_power.v) | Bevy's window/low_power: Space cycles `game()`, `desktop_app()`, and `desktop_app()` with `RequestRedraw` or an `EventLoopProxy` wake-up every frame; the text shows the mode and frame count. | window, scripted |
 | [`window_resizing.v`](window/window_resizing.v) | Bevy's window/window_resizing: keys 1–3 set the window size; the text shows each `WindowResized`. | window, interactive |
 | [`clear_color.v`](window/clear_color.v) | The window is cleared to a custom colour, and pressing Space changes it. | window, scripted |
 | [`screenshot.v`](window/screenshot.v) | Bevy's window/screenshot: Space saves the window to `build/screenshot-<n>.png`; a bounded run presses Space twice and checks both captures. | window |

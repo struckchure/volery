@@ -5,7 +5,6 @@
 // engine module that imports `volery.internal.sdl3` (besides audio).
 module sdl
 
-import os
 import time
 import volery.pkg.app
 import volery.pkg.ecs
@@ -19,40 +18,100 @@ const log = vlog.target('volery.sdl')
 // `UpdateMode::Continuous`).
 pub struct UpdateContinuous {}
 
-// UpdateReactive updates when an event arrives, `RequestRedraw` is
-// written, or `wait` passes (Bevy's `UpdateMode::Reactive`).
+// UpdateReactive updates when `wait` has passed since the previous
+// scheduled update, `RequestRedraw` is written, or an event of a kind it
+// reacts to arrives (Bevy's `UpdateMode::Reactive`). Device events are
+// gamepads, joysticks, sensors, displays and audio devices (winit's raw
+// `DeviceEvent`s have no SDL equivalent, so the SDL device classes stand
+// in); user events are `SDL_EVENT_USER` and up; window events are the rest.
 pub struct UpdateReactive {
 pub:
-	wait time.Duration = 5 * time.second
+	wait                   time.Duration = 5 * time.second
+	react_to_device_events bool          = true
+	react_to_user_events   bool          = true
+	react_to_window_events bool          = true
 }
 
 // UpdateMode is when the runner updates the app (Bevy's `UpdateMode`).
 pub type UpdateMode = UpdateContinuous | UpdateReactive
 
-// SdlSettings sets the update mode with and without focus (Bevy's
-// `WinitSettings`). The default is `game()`.
-pub struct SdlSettings {
-pub:
-	focused_mode   UpdateMode = UpdateContinuous{}
-	unfocused_mode UpdateMode = UpdateContinuous{}
+// reactive reacts to every kind of event (Bevy's `UpdateMode::reactive`).
+pub fn reactive(wait time.Duration) UpdateMode {
+	return UpdateReactive{
+		wait: wait
+	}
 }
 
-// SdlSettings.game updates continuously (Bevy's `WinitSettings::game`).
+// reactive_low_power ignores device events (Bevy's
+// `UpdateMode::reactive_low_power`).
+pub fn reactive_low_power(wait time.Duration) UpdateMode {
+	return UpdateReactive{
+		wait:                   wait
+		react_to_device_events: false
+	}
+}
+
+// SdlSettings sets the update mode with and without focus (Bevy's
+// `WinitSettings`). `SdlPlugin` inserts it as a resource; the runner reads
+// it every frame, so systems may change it. The default is `game()`.
+pub struct SdlSettings {
+pub mut:
+	focused_mode   UpdateMode = UpdateContinuous{}
+	unfocused_mode UpdateMode = UpdateReactive{
+		wait:                   time.second / 60
+		react_to_device_events: false
+	}
+}
+
+// SdlSettings.game updates continuously with focus and at 60 Hz in low
+// power without (Bevy's `WinitSettings::game`).
 pub fn SdlSettings.game() SdlSettings {
 	return SdlSettings{}
 }
 
 // SdlSettings.desktop_app updates on events only, at least every 5 s when
-// focused and every 60 s otherwise (Bevy's `WinitSettings::desktop_app`).
+// focused and every 60 s in low power otherwise (Bevy's
+// `WinitSettings::desktop_app`).
 pub fn SdlSettings.desktop_app() SdlSettings {
 	return SdlSettings{
-		focused_mode:   UpdateReactive{
-			wait: 5 * time.second
-		}
-		unfocused_mode: UpdateReactive{
-			wait: 60 * time.second
-		}
+		focused_mode:   reactive(5 * time.second)
+		unfocused_mode: reactive_low_power(60 * time.second)
 	}
+}
+
+// SdlSettings.mobile updates reactively at 60 Hz with focus and every
+// second in low power without (Bevy's `WinitSettings::mobile`).
+pub fn SdlSettings.mobile() SdlSettings {
+	return SdlSettings{
+		focused_mode:   reactive(time.second / 60)
+		unfocused_mode: reactive_low_power(time.second)
+	}
+}
+
+// SdlSettings.continuous updates as fast as possible with or without focus
+// (Bevy's `WinitSettings::continuous`).
+pub fn SdlSettings.continuous() SdlSettings {
+	return SdlSettings{
+		focused_mode:   UpdateContinuous{}
+		unfocused_mode: UpdateContinuous{}
+	}
+}
+
+// update_mode returns the mode for the focus state (Bevy's
+// `WinitSettings::update_mode`).
+pub fn (s SdlSettings) update_mode(focused bool) UpdateMode {
+	return if focused { s.focused_mode } else { s.unfocused_mode }
+}
+
+// EventLoopProxy wakes the runner from any thread (Bevy's
+// `EventLoopProxyWrapper`): `wake_up` queues an SDL user event, which
+// counts as a user event for `UpdateReactive`. `SdlPlugin` inserts it.
+pub struct EventLoopProxy {}
+
+// wake_up sends Bevy's `WinitUserEvent::WakeUp`; false if SDL's queue is
+// not running.
+pub fn (p EventLoopProxy) wake_up() bool {
+	return sdl3.push_user_event(0)
 }
 
 // SdlPlugin is the SDL3 window backend and app runner (Bevy's
@@ -68,8 +127,10 @@ pub:
 	script ?ScriptedInput
 }
 
-// build sets the runner.
+// build inserts `SdlSettings` and sets the runner.
 pub fn (p SdlPlugin) build(mut a app.App) {
+	a.insert_resource(p.settings)
+	a.insert_resource(EventLoopProxy{})
 	settings := p.settings
 	surfaces := p.surfaces
 	script := p.script
@@ -97,112 +158,6 @@ struct WindowItem {
 	e ecs.Entity
 mut:
 	w &window.Window
-}
-
-fn run(mut a app.App, settings SdlSettings, surfaces bool, script_opt ?ScriptedInput) app.AppExit {
-	// Early returns shut the app down too. Once SDL is up, the teardown
-	// defer below shuts down first, before windows are destroyed and SDL
-	// quits (`App.shutdown` runs its hooks once; defers run last-in,
-	// first-out, so this one is then a no-op).
-	defer {
-		a.shutdown()
-	}
-	if a.plugins_state() != .cleaned {
-		for a.plugins_state() == .adding {
-		}
-		a.finish()
-		a.cleanup()
-	}
-	mut script := ScriptedInput{}
-	mut scripted := false
-	if !interactive() {
-		if s := script_opt {
-			script = s
-			scripted = true
-		}
-	}
-	mut st := &SdlState{
-		surfaces: surfaces
-	}
-	if scripted {
-		// Deterministic and headless: no real devices, no display needed.
-		if os.getenv('SDL_VIDEO_DRIVER') == '' {
-			sdl3.set_hint('SDL_VIDEO_DRIVER', 'dummy')
-		}
-		st.surfaces = false
-	}
-	st.video = sdl3.init(sdl3.init_video | sdl3.init_events)
-	if !st.video {
-		log.warn('no video (${sdl3.get_error()}); running without OS windows')
-		if !sdl3.init(sdl3.init_events) {
-			log.error('SDL init failed: ${sdl3.get_error()}')
-			return app.AppExit.error()
-		}
-	}
-	defer {
-		// Shutdown hooks (audio) release their SDL resources while SDL and
-		// the windows are still alive.
-		a.shutdown()
-		window.prepare_backend_shutdown()
-		for _, mut nw in st.natives {
-			nw.destroy()
-		}
-		sdl3.quit()
-	}
-	mut frame := 0
-	mut redraw := true
-	for {
-		mut w := a.world_mut()
-		st.create_windows(mut w)
-		if scripted {
-			wid := st.primary_id()
-			for step in script.steps {
-				if step.frame == frame {
-					st.shift = push_script_event(step.event, wid, st.shift)
-				}
-			}
-		}
-		// Reactive modes wait for an event, a redraw request or the timeout.
-		focused := st.conv.focused.values().contains(true) || st.conv.focused.len == 0
-		mode := if focused { settings.focused_mode } else { settings.unfocused_mode }
-		mut ev := sdl3.Event{}
-		mut have := false
-		if mode is UpdateReactive && !redraw && !scripted {
-			have = sdl3.wait_event_timeout(mut ev, int(mode.wait.milliseconds()))
-		}
-		w = a.world_mut()
-		st.conv.bind(mut w)
-		if have {
-			if raw := st.translate(&ev) {
-				st.conv.apply(mut w, raw)
-			}
-		}
-		for sdl3.poll_event(mut ev) {
-			if raw := st.translate(&ev) {
-				st.conv.apply(mut w, raw)
-			}
-		}
-		// Backend-written fields (size, scale, position, focus, cursor) are
-		// state, not requests: refresh the cache so `sync` does not send
-		// them back.
-		st.refresh_caches(mut w)
-		if st.conv.quit {
-			w.write_message(app.AppExit.success())
-			st.conv.quit = false
-		}
-		a.update()
-		w = a.world_mut()
-		st.sync_windows(mut w)
-		redraw = w.resource[ecs.Messages[window.RequestRedraw]]().len() > 0
-		if scripted && script.exit_after > 0 && frame + 1 >= script.exit_after {
-			return a.should_exit() or { app.AppExit.success() }
-		}
-		if exit := a.should_exit() {
-			return exit
-		}
-		frame++
-	}
-	return app.AppExit.success()
 }
 
 fn (s &SdlState) primary_id() u32 {

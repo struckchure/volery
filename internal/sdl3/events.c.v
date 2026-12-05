@@ -69,6 +69,22 @@ pub const event_key_up = u32(C.SDL_EVENT_KEY_UP)
 pub const event_gamepad_added = u32(C.SDL_EVENT_GAMEPAD_ADDED)
 pub const event_gamepad_removed = u32(C.SDL_EVENT_GAMEPAD_REMOVED)
 
+// Event-type range starts, for sorting events into classes (display,
+// keyboard and mouse device changes, joysticks and gamepads, audio,
+// sensors, pens, cameras, render, user).
+pub const event_display_first = u32(C.SDL_EVENT_DISPLAY_FIRST)
+pub const event_display_last = u32(C.SDL_EVENT_DISPLAY_LAST)
+pub const event_keymap_changed = u32(C.SDL_EVENT_KEYMAP_CHANGED)
+pub const event_keyboard_added = u32(C.SDL_EVENT_KEYBOARD_ADDED)
+pub const event_keyboard_removed = u32(C.SDL_EVENT_KEYBOARD_REMOVED)
+pub const event_mouse_added = u32(C.SDL_EVENT_MOUSE_ADDED)
+pub const event_mouse_removed = u32(C.SDL_EVENT_MOUSE_REMOVED)
+pub const event_joystick_axis_motion = u32(C.SDL_EVENT_JOYSTICK_AXIS_MOTION)
+pub const event_audio_device_added = u32(C.SDL_EVENT_AUDIO_DEVICE_ADDED)
+pub const event_pen_proximity_in = u32(C.SDL_EVENT_PEN_PROXIMITY_IN)
+pub const event_camera_device_added = u32(C.SDL_EVENT_CAMERA_DEVICE_ADDED)
+pub const event_private0 = u32(C.SDL_EVENT_PRIVATE0)
+
 fn C.SDL_PollEvent(event &C.SDL_Event) bool
 fn C.SDL_PushEvent(event &C.SDL_Event) bool
 
@@ -80,4 +96,15 @@ pub fn poll_event(mut event Event) bool {
 // push_event adds an event to the queue.
 pub fn push_event(event &Event) bool {
 	return C.SDL_PushEvent(event)
+}
+
+// push_user_event queues an `SDL_EVENT_USER` event with `code`, waking a
+// thread blocked in `wait_event_timeout`. Safe from any thread.
+pub fn push_user_event(code int) bool {
+	mut ev := Event{}
+	unsafe {
+		ev.user.type = event_user
+		ev.user.code = i32(code)
+	}
+	return C.SDL_PushEvent(&ev)
 }
