@@ -6,10 +6,17 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T1 — tracing and diagnostics
 
-- [ ] **T13a — Chrome trace and ECS spans.** `-d volery_trace` span events in `log`
+- [x] **T13a — Chrome trace and ECS spans.** `-d volery_trace` span events in `log`
   (no cost without it); `schedule`, `system`, `system_commands`, `extract`, render
   node and `frame` spans; `TRACE_CHROME` writer flushed on `AppExit`. Tests: event
   order and nesting per thread, JSON shape; a disabled build emits nothing.
+  Done 2026-12-05: `pkg/log/trace.v` (`trace_span`, `start_chrome_trace`,
+  `flush_trace`, `finish_trace`), log spans recorded too; `LogPlugin.chrome_trace`
+  with a shutdown hook and `at_exit`. Spans: `frame`, `sub app`, `extract`,
+  `schedule`, each system by name, `system_commands`, render `prepare_view`,
+  `main_pass` and post-processing stages. `trace_test.v` passes with and without
+  the flag (4 tests); `examples/app/headless.v` with `-d volery_trace` writes 44
+  nested events that load as JSON.
 - [ ] **T13b — Tracy.** Vendor the Tracy client, `internal/tracy` C API binding,
   zones from spans, `FrameMark`, `-d volery_trace_tracy`. Test: build and a run
   with no profiler attached.

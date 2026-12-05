@@ -1,6 +1,7 @@
 module ecs
 
 import log
+import volery.pkg.log as vlog
 
 // Type-erased systems. `ecs.system(S{})` keeps a heap copy of the system
 // struct and two closures over it, which are the only generic code per
@@ -106,8 +107,12 @@ pub fn (mut s BoxedSystem) run(mut w World) ! {
 // world's clock).
 pub fn (mut s BoxedSystem) run_at(mut w World, tick u32) ! {
 	s.meta.this_run = tick
+	// Bevy's `info_span!("system", name = ...)`, shown under the system's
+	// name; nothing is recorded without `-d volery_trace`.
+	span := vlog.trace_span(s.meta.name, 'system', '')
 	defer {
 		s.meta.last_run = s.meta.this_run
+		span.end()
 	}
 	if s.meta.access.is_exclusive() {
 		// An exclusive system sees world-level changes since its own last
@@ -125,6 +130,14 @@ pub fn (mut s BoxedSystem) run_at(mut w World, tick u32) ! {
 
 // apply_deferred applies the system's queued commands, if it has any.
 pub fn (mut s BoxedSystem) apply_deferred(mut w World) {
+	span := if vlog.tracing() && (s.meta.queues.len > 0 || s.meta.buffers.len > 0) {
+		vlog.trace_span('system_commands', 'volery.ecs', s.meta.name)
+	} else {
+		vlog.TraceSpan{}
+	}
+	defer {
+		span.end()
+	}
 	for mut q in s.meta.queues {
 		q.apply(mut w)
 	}

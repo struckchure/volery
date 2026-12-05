@@ -114,6 +114,10 @@ pub fn (mut a App) update() {
 	if a.is_building_plugins() {
 		panic('App::update() was called while a plugin was building.')
 	}
+	span := vlog.trace_span('frame', 'volery.app', '')
+	defer {
+		span.end()
+	}
 	if label := a.s.update_schedule {
 		a.s.world.run_schedule(label)
 	}

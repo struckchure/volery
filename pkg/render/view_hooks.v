@@ -1,6 +1,7 @@
 module render
 
 import volery.internal.sokol_gfx as sg
+import volery.pkg.log as vlog
 
 // ViewTargetInfo describes the canonical target surrounding a view's pass.
 // The dimensions are the full target extent; the view carries its viewport.
@@ -221,6 +222,10 @@ pub fn (mut ctx RenderContext) add_overlay_view_hook(hook ViewDrawHook) {
 }
 
 fn (mut ctx RenderContext) draw_view_hooks(view &ExtractedView) {
+	span := vlog.trace_span('main_pass', 'volery.render', '')
+	defer {
+		span.end()
+	}
 	for hook in ctx.background_view_hooks {
 		hook(view, mut ctx)
 	}
@@ -243,6 +248,10 @@ fn (mut ctx RenderContext) prepare_view(view &ExtractedView, width int, height i
 		width:  width
 		height: height
 		format: view.format
+	}
+	span := vlog.trace_span('prepare_view', 'volery.render', '')
+	defer {
+		span.end()
 	}
 	for hook in ctx.before_view_hooks {
 		hook(view, &info, mut ctx)!
@@ -353,6 +362,14 @@ fn (mut ctx RenderContext) process_view_batch(view &ExtractedView, width int, he
 		height: height
 		format: view.format
 		depth:  depth
+	}
+	span := if vlog.tracing() && ctx.view_batch_hooks.len > 0 {
+		vlog.trace_span(stage.str(), 'volery.render', '')
+	} else {
+		vlog.TraceSpan{}
+	}
+	defer {
+		span.end()
 	}
 	mut result := source
 	for hook in ctx.view_batch_hooks {

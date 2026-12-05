@@ -32,6 +32,10 @@ pub:
 	// read_env appends `RUST_LOG` and then `VOLERY_LOG` to the filter
 	// (always on in Bevy; tests turn it off).
 	read_env bool = true
+	// chrome_trace is the Chrome trace file written by builds with
+	// `-d volery_trace` (Bevy's `trace_chrome` feature); empty means
+	// `TRACE_CHROME`, then `trace-<unix microseconds>.json`.
+	chrome_trace string
 }
 
 // build installs the logger.
@@ -53,5 +57,26 @@ pub fn (p LogPlugin) build(mut a app.App) {
 	}
 	vlog.install(level: p.level, filter: p.filter, sinks: sinks, read_env: p.read_env) or {
 		log.error('Could not set global logger as it is already set. Consider disabling LogPlugin.')
+		return
 	}
+	$if volery_trace ? {
+		start_chrome(mut a, p.chrome_trace)
+	}
+}
+
+// start_chrome starts the Chrome trace and closes it when the app shuts
+// down (Bevy's `FlushGuard` resource, dropped with the app), or at process
+// exit for apps that never shut down.
+fn start_chrome(mut a app.App, path string) {
+	written := vlog.start_chrome_trace(path) or {
+		log.error(err.msg())
+		return
+	}
+	log.info('writing a Chrome trace to `${written}`')
+	a.add_shutdown_hook('volery.log.chrome_trace', fn (mut _ app.App) {
+		vlog.finish_trace()
+	}) or {}
+	at_exit(fn () {
+		vlog.finish_trace()
+	}) or {}
 }

@@ -1,6 +1,7 @@
 module ecs
 
 import volery.pkg.tasks
+import volery.pkg.log as vlog
 
 // Schedules (Bevy's schedule/), with the Phase 2 subset of ordering:
 // `before` / `after` between systems and sets, `chain`, `group`, `in_set`,
@@ -888,6 +889,10 @@ pub fn (mut s Schedule) initialize(mut w World) ! {
 // go to the error handler; commands apply at sync points and at the end.
 // It panics when the schedule cannot be built, as Bevy does.
 pub fn (mut s Schedule) run(mut w World) {
+	span := vlog.trace_span('schedule', 'volery.ecs', s.label.name)
+	defer {
+		span.end()
+	}
 	w.maybe_check_change_ticks()
 	s.initialize(mut w) or {
 		panic('Error when initializing schedule ${s.label}: ${err.msg()}')

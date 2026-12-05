@@ -17,6 +17,9 @@ pub:
 	// entered is false when the filter dropped the span; exit() then does
 	// nothing.
 	entered bool
+	// traced is true when the span was recorded in a trace (`-d
+	// volery_trace` with a trace running).
+	traced bool
 }
 
 // span enters a span named `name` at the info level (Bevy's `info_span!`).
@@ -29,14 +32,18 @@ pub fn (t Target) span(name string) Span {
 pub fn (t Target) span_at(level Level, name string) Span {
 	tid := sync.thread_id()
 	if !t.enabled(level) {
-		return Span{t.name, name, tid, false}
+		return Span{t.name, name, tid, false, false}
 	}
 	log_mu.lock()
 	mut stack := log_state.spans[tid] or { []string{} }
 	stack << name
 	log_state.spans[tid] = stack
 	log_mu.unlock()
-	return Span{t.name, name, tid, true}
+	traced := tracing()
+	if traced {
+		record(true, tid, name, t.name, '')
+	}
+	return Span{t.name, name, tid, true, traced}
 }
 
 // exit leaves the span. Spans normally close innermost first; one closed out
@@ -44,6 +51,9 @@ pub fn (t Target) span_at(level Level, name string) Span {
 pub fn (s Span) exit() {
 	if !s.entered {
 		return
+	}
+	if s.traced {
+		record(false, s.thread, s.name, s.target, '')
 	}
 	log_mu.lock()
 	defer {

@@ -90,7 +90,7 @@ a.add_plugins(dev_tools.FpsOverlayPlugin{ config: dev_tools.FpsOverlayConfig{ te
 
 ### 3.6 Tracing
 
-- Spans already exist in `log` (path only). With `-d volery_trace`, each entered span also records `(thread, name, args, start, end)`; without it, span calls compile to nothing (`$if volery_trace ?`). The ECS emits Bevy's spans: `schedule{name}`, `system{name}` and `system_commands`, plus `extract`, each render-graph node and `frame`.
+- Spans already exist in `log` (path only). With `-d volery_trace`, each entered span also records `(thread, name, args, start, end)`; without it, span calls compile to nothing (`$if volery_trace ?`). The ECS emits Bevy's spans: `schedule{name}`, `system{name}` and `system_commands`, plus `frame`, `sub app` and `extract`; render records `prepare_view`, `main_pass` and each post-processing stage (its hooks are anonymous functions, so stages stand in for Bevy's render-graph nodes). As built (T13a), `defer` inside `$if` runs at the end of the `$if` block on the pinned V, so call sites call `trace_span` unconditionally; its body is empty without the flag.
 - **Chrome:** `TRACE_CHROME=<path>` (default `trace-<unix ms>.json`) writes Trace Event Format `B`/`E` events per thread through a buffered writer, flushed on `AppExit`; opens in Perfetto and `chrome://tracing`.
 - **Tracy:** `-d volery_trace_tracy` links the Tracy C client; spans become zones, `FrameMark` ends each frame. The disabled path costs nothing.
 

@@ -1,6 +1,7 @@
 module app
 
 import volery.pkg.ecs
+import volery.pkg.log as vlog
 
 // Sub-apps (Bevy's `bevy_app/src/sub_app.rs`): a world with its own
 // schedules, updated after the main app's update. Before each update, its
@@ -101,6 +102,19 @@ pub fn (mut s SubApp) extract(mut main ecs.World) {
 	if f := s.s.extract {
 		f(mut main, mut s.s.world)
 	}
+}
+
+// traced_update extracts from `main` and updates the sub-app inside Bevy's
+// `sub app` and `extract` spans (recorded only with `-d volery_trace`).
+fn (mut s SubApp) traced_update(label AppLabel, mut main ecs.World) {
+	span := vlog.trace_span('sub app', 'volery.app', label.name)
+	defer {
+		span.end()
+	}
+	extract_span := vlog.trace_span('extract', 'volery.app', label.name)
+	s.extract(mut main)
+	extract_span.end()
+	s.update()
 }
 
 // set_extract sets the function `extract` calls.
@@ -249,8 +263,7 @@ pub fn (a &App) sub_app_labels() []AppLabel {
 fn (mut a App) update_sub_apps() {
 	for e in a.s.sub_apps {
 		mut sub := e.sub
-		sub.extract(mut a.s.world)
-		sub.update()
+		sub.traced_update(e.label, mut a.s.world)
 	}
 }
 
@@ -260,8 +273,7 @@ pub fn (mut a App) update_sub_app_by_label(label AppLabel) {
 	for e in a.s.sub_apps {
 		if e.label == label {
 			mut sub := e.sub
-			sub.extract(mut a.s.world)
-			sub.update()
+			sub.traced_update(e.label, mut a.s.world)
 			return
 		}
 	}
