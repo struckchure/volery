@@ -91,6 +91,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   and its pending recipe (the main pass split and resumed around the copy,
   MSAA 4); `pkg/pbr/transmission_test.v` compiles the `glsl430` variants but
   they have not run.
+- [ ] **Forward decals on GL 4.3 (Phase 11 T11v):** `3d/decal` self-check
+  and its pending recipe (prepass depth in view 3, always-passing depth
+  test); the `glsl430` variant compiles in `forward_decal_test.v` but has not
+  run.
 - [ ] **Generated environment maps on GL 4.3 (Phase 11 T11u):**
   `3d/reflection_probes` generated-probe capture (the two `glsl430` filter
   programs compile in `generate_test.v` but have not run).
@@ -147,6 +151,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   jittered prepass).
 - [ ] **Auto exposure on D3D11 (Phase 11 T11ad):** `3d/auto_exposure`
   self-check; the `hlsl5` programs compile but have not run.
+- [ ] **Forward decals on D3D11 (Phase 11 T11v):** `3d/decal` self-check and
+  recipe; the `hlsl5` variant compiles in `forward_decal_test.v` but has not
+  run.
 - [ ] **Generated environment maps on D3D11 (Phase 11 T11u):**
   `3d/reflection_probes` generated-probe capture (`hlsl5` filters compile).
 - [ ] **Irradiance volumes on D3D11 (Phase 11 T11t):** the same three

@@ -5,11 +5,14 @@ import pbr::render::forward_io::VertexOutput;
 import pbr::render::mesh_view_bindings::view_nearest_sampler;
 
 vec2 material_uv_shift;
+// material_mesh_uv_offset moves the mesh's first uv set (the forward decal's
+// parallax, `pbr_input_from_standard_material`).
+vec2 material_mesh_uv_offset;
 
 vec2 material_raw_uv(int slot) {
     vec2 uv0 = vec2(0.0), uv1 = vec2(0.0);
 @if(VERTEX_UVS_A)
-    uv0 = mesh.uv;
+    uv0 = mesh.uv + material_mesh_uv_offset;
 @if(VERTEX_UVS_B)
     uv1 = mesh.uv_b;
     vec3 uv = vec3(standard_material.uv_rows[slot*2].w>0.5 ? uv1 : uv0,1.0);

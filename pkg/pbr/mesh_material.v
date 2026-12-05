@@ -775,7 +775,8 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		if state := depth {
 			depth = render.DepthStencilState{
 				...state
-				bias: raster.depth_bias
+				bias:          raster.depth_bias
+				depth_compare: raster.depth_compare or { state.depth_compare }
 			}
 		}
 		base = render.RenderPipelineDescriptor{

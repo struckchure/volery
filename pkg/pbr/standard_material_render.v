@@ -48,11 +48,14 @@ pub fn (p PbrPlugin) build(mut a app.App) {
 		a.add_plugins(anti_alias.AntiAliasPlugin{})
 	}
 	a.add_plugins(MaterialPlugin[StandardMaterial]{
-		shader_module: 'pbr::render::standard_material'
+		shader_module: standard_material_module
 		prepare:       prepare_standard_material
 		bind_view:     bind_standard_view
 		bind_mesh:     bind_standard_mesh
 	})
+	if !a.is_plugin_added[ForwardDecalPlugin]() {
+		a.add_plugins(ForwardDecalPlugin{})
+	}
 }
 
 // Full I4 UB3: 43 std140 vec4s/688B, first four retain the constant-slice offsets.
@@ -123,6 +126,9 @@ fn standard_alpha_mode(mode AlphaMode) material.AlphaMode {
 		.alpha_to_coverage { .alpha_to_coverage }
 	}
 }
+
+// standard_material_module is StandardMaterial's forward program (Bevy's `pbr.wesl`).
+const standard_material_module = 'pbr::render::standard_material'
 
 fn prepare_standard_material(m &StandardMaterial, mut _ render.RenderContext) !PreparedMaterial {
 	validate_standard_inputs(m)!

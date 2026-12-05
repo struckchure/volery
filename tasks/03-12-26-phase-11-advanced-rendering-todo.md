@@ -472,6 +472,28 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 - [ ] **T11v — decals.** `ForwardDecal`; `ClusteredDecal` with map arrays (view
   12, D16); `3d/decal`, `3d/clustered_decals`, `3d/clustered_decal_maps`.
+  Forward decals done 2026-12-05: `pbr.ForwardDecal` (requires `Mesh3d`; its
+  on-add hook fills a default one with the shared quad, Bevy's unit rectangle
+  turned to +Y with tangents), `ForwardDecalMaterialExt` (`depth_fade_factor`,
+  zero meaning Bevy's default 8 m; no prepass, no shadows) and
+  `ForwardDecalPlugin`, added by `PbrPlugin` as Bevy's. Two additions for it:
+  `MaterialSpecialization.depth_compare` (Bevy's `specialize` setting
+  `depth_stencil.depth_compare`), carried as `MaterialRasterState.depth_compare`
+  into the pipeline and its key, merged from an extension onto its base; and
+  the standard vertex stage passes the mesh's linear transform to the
+  fragment (locations 9-11) for `FORWARD_DECAL` as for transmission. An
+  extension without `MaterialExtension(fragment: ...)` draws with
+  StandardMaterial's program (Bevy's default `fragment_shader`).
+  `pbr::decal::forward` is Bevy's `get_forward_decal_info` (prepass depth in
+  view 3, uv parallax, fade); `pbr_input_from_standard_material_at` takes the
+  moved position and uv offset (Bevy passes a modified `VertexOutput`).
+  Tests: `forward_decal_test.v` (quad, specialization and raster key, the
+  variant on Metal, GLSL 4.3, HLSL 5 and GLSL 4.1 within 16 images),
+  `extended_material_test.v`. `3d/decal` (Metal and GL 4.1): blue corner mean
+  95/95/95 → 57/62/70, green 114/114/114 → 100/107/100, red 138/138/138 →
+  150/138/138, an uncovered corner unchanged; Metal against GL 4.1 34 of
+  1 228 800 pixels differ (max 15). `3d_scene`, `lighting` 0 pixels differ
+  (K4), `testbed/3d` furnaces pass. Recipe in `examples/ci/pending/`.
 
 ## T10 — fog and atmosphere
 

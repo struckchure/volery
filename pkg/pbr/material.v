@@ -75,6 +75,9 @@ pub mut:
 	// the mesh attributes at the material's shader locations, which must
 	// be contiguous from 0 (sokol). The mesh's VERTEX_* defs are kept.
 	vertex_attributes []mesh.VertexAttributeDescriptor
+	// depth_compare, when set, replaces the depth test (Bevy's
+	// `descriptor.depth_stencil.depth_compare`).
+	depth_compare ?render.CompareFunction
 }
 
 // PreparedMaterial is a material in the render world, type-erased (Bevy's
@@ -505,6 +508,16 @@ pub fn prepare_material_data[M](m &M, alpha material.AlphaMode, mut ctx render.R
 		alpha_mode:        alpha
 		shader_defs:       spec.shader_defs
 		vertex_attributes: spec.vertex_attributes
+		raster_state:      spec.raster_state()
+	}
+}
+
+// raster_state is the raster override a specialization asks for, if any.
+fn (s &MaterialSpecialization) raster_state() ?MaterialRasterState {
+	compare := s.depth_compare or { return none }
+	return MaterialRasterState{
+		cull_mode:     .back
+		depth_compare: compare
 	}
 }
 

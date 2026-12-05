@@ -9,7 +9,8 @@ import volery.pkg.shader
 // MaterialExtension names an extension's shaders and options (Bevy's
 // `MaterialExtension` trait methods). Users write
 // `@[volery.pbr.MaterialExtension(fragment: 'shaders/my_extension.glsl')]` on
-// the extension struct; `fragment` is a shader asset whose program uses
+// the extension struct; without it the extension draws with StandardMaterial's
+// program (Bevy's default `fragment_shader`). `fragment` is a shader asset whose program uses
 // `pbr::render::standard_vertex` and the `pbr_fragment` / `pbr_functions`
 // functions, as Bevy's extension shaders do.
 // Shadows and prepasses draw the base StandardMaterial, as Bevy's default
@@ -79,12 +80,22 @@ pub fn (p ExtendedMaterialPlugin[E]) build(mut a app.App) {
 	if !a.is_plugin_added[PbrPlugin]() {
 		a.add_plugins(PbrPlugin{})
 	}
+	add_extended_material[E](mut a)
+}
+
+// add_extended_material registers `ExtendedMaterial[StandardMaterial, E]`
+// (the body of `ExtendedMaterialPlugin[E]`, also used by plugins that
+// `PbrPlugin` itself adds, such as `ForwardDecalPlugin`).
+fn add_extended_material[E](mut a app.App) {
 	fragment := extension_fragment[E]()
-	if fragment == '' {
-		panic('pbr: extension ${E.name} has no MaterialExtension(fragment: ...) shader')
-	}
-	module := shader.Shader.from_glsl('', fragment).module_key() or {
-		panic('pbr: extension ${E.name}: malformed shader path `${fragment}`')
+	// No fragment shader: the base's (Bevy's `ShaderRef::Default` from
+	// `MaterialExtension::fragment_shader`), as forward decals use it.
+	module := if fragment == '' {
+		standard_material_module
+	} else {
+		shader.Shader.from_glsl('', fragment).module_key() or {
+			panic('pbr: extension ${E.name}: malformed shader path `${fragment}`')
+		}
 	}
 	prepass, shadows := extension_passes[E]()
 	mut w := a.world_mut()
@@ -153,12 +164,27 @@ fn prepare_extended_standard[E](m &ExtendedMaterial[StandardMaterial, E], mut ct
 	mut defs := base.shader_defs.clone()
 	defs << shader.def_bool('MATERIAL_EXTENSION', true)
 	defs << ext.shader_defs
+	mut raster := base.raster_state
+	if r := ext.raster_state {
+		if compare := r.depth_compare {
+			b := raster or {
+				MaterialRasterState{
+					cull_mode: .back
+				}
+			}
+			raster = MaterialRasterState{
+				...b
+				depth_compare: compare
+			}
+		}
+	}
 	return PreparedMaterial{
 		...base
 		uniforms:       uniforms
 		image_bindings: images
 		key:            base.key ^ (ext.key * 0x100000001b3)
 		shader_defs:    defs
+		raster_state:   raster
 		// Extension shaders write forward output only (Bevy's deferred
 		// extension path, `deferred_output`, is not ported).
 		opaque_method:  .forward
@@ -214,6 +240,7 @@ pub fn prepare_material_extension[E](e &E, slots ExtensionSlots, mut ctx render.
 		image_bindings: bindings
 		key:            material.material_key(e)
 		shader_defs:    spec.shader_defs
+		raster_state:   spec.raster_state()
 	}
 }
 

@@ -27,8 +27,9 @@ import pbr::render::standard_material_functions;
 @image_sample_type specular_color_tex unfilterable_float
 
 layout(location = 8) flat in uint standard_mesh_flags;
-// The mesh's linear transform (`standard_vertex`), for the thickness scale.
-@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION) {
+// The mesh's linear transform (`standard_vertex`), for the thickness scale
+// and the forward decal's tangent scale.
+@if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION || FORWARD_DECAL) {
 layout(location = 9) flat in vec3 standard_world_from_local_x;
 layout(location = 10) flat in vec3 standard_world_from_local_y;
 layout(location = 11) flat in vec3 standard_world_from_local_z;
@@ -44,9 +45,14 @@ layout(binding = 6) uniform texture2D screen_space_ambient_occlusion_texture;
 // pbr_input_from_standard_material samples every StandardMaterial texture
 // at this fragment. Lighting inputs (normal map, roughness, occlusion,
 // extension maps, lightmap, emission) are read only for lit materials.
-PbrInput pbr_input_from_standard_material(bool is_front) {
+// pbr_input_from_standard_material_at replaces the vertex output's world
+// position and uv (Bevy passes a modified `VertexOutput`; Volery's is an
+// input block): `uv_offset` is added to the first uv set, as the forward
+// decal does.
+PbrInput pbr_input_from_standard_material_at(bool is_front, vec4 world_position, vec2 uv_offset) {
     PbrInput pbr_input = pbr_input_new();
     material_uv_shift = vec2(0.0);
+    material_mesh_uv_offset = uv_offset;
     vec3 raw_n = vec3(0.0,0.0,1.0);
     vec4 tangent = vec4(1.0,0.0,0.0,1.0);
 @if(VERTEX_NORMALS)
@@ -58,7 +64,7 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     bool double_sided = standard_material.normal_occlusion.w>0.5;
     float face_sign = double_sided && !is_front ? -1.0 : 1.0;
     vec3 coat_n = geometric_n*face_sign;
-    vec3 position = mesh.world_position.xyz;
+    vec3 position = world_position.xyz;
     bool is_orthographic = abs(view.clip_from_view[3][3]-1.0)<0.0001;
     vec3 v = is_orthographic ?
         normalize(view.world_from_view[2].xyz) : normalize(view.world_position-position);
@@ -87,7 +93,7 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     pbr_input.material.alpha_cutoff = standard_material.alpha.x;
     pbr_input.material.flags = flags;
     pbr_input.frag_coord = gl_FragCoord;
-    pbr_input.world_position = mesh.world_position;
+    pbr_input.world_position = world_position;
     pbr_input.world_normal = geometric_n;
     pbr_input.is_orthographic = is_orthographic;
     pbr_input.flags = standard_mesh_flags;
@@ -192,4 +198,8 @@ PbrInput pbr_input_from_standard_material(bool is_front) {
     pbr_input.material.emissive = vec4(standard_material.emissive.rgb*
         texture(sampler2D(emissive_tex,emissive_smp),material_uv(1),view.mip_bias).rgb,standard_material.emissive.a);
     return pbr_input;
+}
+
+PbrInput pbr_input_from_standard_material(bool is_front) {
+    return pbr_input_from_standard_material_at(is_front, mesh.world_position, vec2(0.0));
 }
