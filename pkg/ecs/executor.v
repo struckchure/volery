@@ -97,6 +97,11 @@ fn (mut s Schedule) build_exec_plan() ! {
 		}
 	}
 	s.plan = plan
+	s.jobs = []tasks.JobFn{cap: n}
+	for i in 0 .. n {
+		s.jobs << s.exec_job(i)
+	}
+	s.run_ticks = []u32{len: n}
 	if s.settings.ambiguity_detection != .ignore {
 		amb := s.conflicting_systems()
 		if amb.len > 0 {
@@ -224,6 +229,12 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 			st.ready << i
 		}
 	}
+	s.run_state = st
+	s.run_world = w
+	defer {
+		s.run_state = unsafe { nil }
+		s.run_world = unsafe { nil }
+	}
 	me := pool.current_worker()
 	handler := s.error_handler
 	mut set_results := map[int]bool{}
@@ -283,13 +294,8 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 		local_tick := if local >= 0 { w.increment_change_tick().tick } else { u32(0) }
 		st.mu.unlock()
 		for k, i in launched {
-			mut sys := s.executable[i]
-			succ := s.succ[i]
-			tick := ticks[k]
-			pool.spawn(fn [mut sys, mut st, mut w, succ, tick, i, handler] (_ int) {
-				sys.run_at(mut w, tick) or { handler(err, sys.meta.name) }
-				st.finish(i, succ, sys.meta.has_deferred)
-			})
+			s.run_ticks[i] = ticks[k]
+			pool.spawn(s.jobs[i])
 		}
 		if local >= 0 {
 			mut sys := s.executable[local]
@@ -308,6 +314,18 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 		}
 	}
 	s.apply_finished(mut st, mut w)
+}
+
+// exec_job is the pool job that runs executable system `i` in the current
+// multi-threaded run.
+fn (mut s Schedule) exec_job(i int) tasks.JobFn {
+	return fn [mut s, i] (_ int) {
+		mut sys := s.executable[i]
+		mut st := s.run_state
+		mut w := s.run_world
+		sys.run_at(mut w, s.run_ticks[i]) or { s.error_handler(err, sys.meta.name) }
+		st.finish(i, s.succ[i], sys.meta.has_deferred)
+	}
 }
 
 fn compute_pool_threads() int {

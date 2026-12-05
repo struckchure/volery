@@ -813,6 +813,17 @@ mut:
 	step_skip  []bool // systems stepping skips this run (empty: none)
 	plan       ExecPlan
 	changed    bool = true
+	// One pool job per executable system, made with the plan and reused by
+	// every run: a closure made per launch would never be freed. A run
+	// stores its state, world and launch ticks here for the jobs.
+	jobs      []tasks.JobFn
+	run_state &ExecState = unsafe { nil }
+	run_world &World     = unsafe { nil }
+	run_ticks []u32
+	// The wrapper around the world's `FallbackErrorHandler`, made once per
+	// handler rather than once per run.
+	fallback_fn      voidptr
+	fallback_handler fn (err IError, system string) = default_error_handler
 }
 
 // Schedule.new returns an empty schedule labelled `label`.
@@ -902,12 +913,16 @@ pub fn (mut s Schedule) run(mut w World) {
 	saved_handler := s.error_handler
 	if w.contains_resource[FallbackErrorHandler]() {
 		h := w.resource[FallbackErrorHandler]().handler
-		s.error_handler = fn [h] (err IError, system string) {
-			h(err, ErrorContext{
-				kind: .system
-				name: system
-			})
+		if s.fallback_fn != voidptr(h) {
+			s.fallback_fn = voidptr(h)
+			s.fallback_handler = fn [h] (err IError, system string) {
+				h(err, ErrorContext{
+					kind: .system
+					name: system
+				})
+			}
 		}
+		s.error_handler = s.fallback_handler
 	}
 	defer {
 		s.error_handler = saved_handler
