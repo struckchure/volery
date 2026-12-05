@@ -262,6 +262,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`mouse_grab.v`](input/mouse_grab.v) | A left click hides and locks the cursor, Escape releases it. | window, scripted |
 | [`mouse_input.v`](input/mouse_input.v) | Prints mouse button state, accumulated motion and scrolling. | window, scripted |
 | [`mouse_input_events.v`](input/mouse_input_events.v) | Prints every mouse message and gesture. | window, scripted |
+| [`touch_draw.v`](input/touch_draw.v) | A visual touch test for phones (no Bevy counterpart): a ring under each finger with a line to where it started, a fading ring after release. | window, scripted |
 | [`touch_input.v`](input/touch_input.v) | Prints touches that start, end or are canceled, and the active ones. | window, scripted |
 | [`touch_input_events.v`](input/touch_input_events.v) | Prints every touch message. | window, scripted |
 
