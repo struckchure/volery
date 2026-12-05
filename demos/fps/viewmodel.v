@@ -143,7 +143,7 @@ fn spawn_viewmodel(mut w ecs.World, mut g Game, cam ecs.Entity) ! {
 	})
 	g.vm.glow = materials.add(pbr.StandardMaterial{
 		base_color: color.srgb(0.3, 0.9, 1)
-		emissive:   color.LinearRgba{2, 10, 14, 1}
+		emissive:   color.LinearRgba{2, 10, 14, 1}.mul_scalar(g.look.light_scale)
 	})
 	rig := w.spawn(transform.from_translation(g.weapons[0].hip_offset))
 	w.insert(rig, camera.Visibility.inherited)!
@@ -327,7 +327,7 @@ fn (mut g Game) update_viewmodel(mut w ecs.World, base math.Vec3, base_tilt f32,
 	}
 	w.insert(g.flash, if on { camera.Visibility.inherited } else { camera.Visibility.hidden })!
 	if mut l := w.get_mut[light.PointLight](g.flash_light) {
-		want := if on { f32(60000) } else { f32(0) }
+		want := if on { 60000 * g.look.light_scale } else { f32(0) }
 		if l.get().intensity != want {
 			l.get_mut().intensity = want
 		}

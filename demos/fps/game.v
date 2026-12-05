@@ -8,7 +8,6 @@ import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.audio
 import volery.pkg.camera
-import volery.pkg.color
 import volery.pkg.ecs
 import volery.pkg.gltf_scene
 import volery.pkg.input
@@ -227,13 +226,24 @@ mut:
 	fire_armed    bool
 	zombie_ready  bool
 	autopilot_aim f32
+	quality       Quality
+	fx_on         Effects
+	look          Look
+	decals        Decals
+	medium        asset.StrongHandle[light.ScatteringMedium]
+	dof_on        bool
 	// Wall-clock frame times in milliseconds, kept by the autopilot.
 	frame_ms   []f64
 	last_frame time.Time
 }
 
 fn Game.new(autopilot bool) Game {
+	quality := quality_from_env()
+	effects := effects_for(quality)
 	return Game{
+		quality:   quality
+		fx_on:     effects
+		look:      look_for(effects)
 		autopilot: autopilot
 		viewtest:  os.getenv('FPS_VIEWTEST') == '1'
 		weapons:   default_weapons()
@@ -340,6 +350,7 @@ fn (mut s GameLoop) run() ! {
 	g.update_zombies(mut w, dt)!
 	g.update_particles(mut w, dt)
 	g.update_view(mut w, dt)!
+	g.update_aim_focus(mut w)!
 	g.hit_marker = f32(stdmath.max(0, g.hit_marker - dt))
 	g.hurt = f32(stdmath.max(0, g.hurt - dt * 1.5))
 	g.banner_t -= dt
@@ -534,6 +545,7 @@ fn (mut g Game) fire(mut w ecs.World, damage f32, spread f32) ! {
 	mut kind := 0 // 0 nothing, 1 world, 2 zombie
 	mut target := -1
 	mut head := false
+	mut normal := math.vec3_y
 	if d.y < 0 {
 		best = -o.y / d.y
 		kind = 1
@@ -542,6 +554,7 @@ fn (mut g Game) fire(mut w ecs.World, damage f32, spread f32) ! {
 		if t := b.ray(o, d) {
 			if t < best {
 				best, kind = t, 1
+				normal = b.normal_at(o + d.mul_scalar(t))
 			}
 		}
 	}
@@ -568,8 +581,12 @@ fn (mut g Game) fire(mut w ecs.World, damage f32, spread f32) ! {
 	p := o + d.mul_scalar(best)
 	if kind == 1 {
 		g.burst(mut w, p, d.mul_scalar(-1), g.fx.dust, 6, 2.5)!
-		g.particle(mut w, p - d.mul_scalar(0.02), math.Vec3{}, math.vec3_splat(0.07), g.fx.goo,
-			8, false, false)!
+		if g.fx_on.decals {
+			g.spawn_decal(mut w, false, p, normal, rf(0.12, 0.16))!
+		} else {
+			g.particle(mut w, p - d.mul_scalar(0.02), math.Vec3{}, math.vec3_splat(0.07), g.fx.goo,
+				8, false, false)!
+		}
 	} else if kind == 2 {
 		mut z := &g.zombies[target]
 		dmg := if head { damage * 2.5 } else { damage }
@@ -582,6 +599,14 @@ fn (mut g Game) fire(mut w ecs.World, damage f32, spread f32) ! {
 		} else {
 			8
 		}, 3.5)!
+		// Blood on the ground behind the zombie.
+		splat := z.pos + d.with_y(0).normalize_or_zero().mul_scalar(rf(0.3, 1.1)) +
+			math.Vec3{rf(-0.3, 0.3), 0, rf(-0.3, 0.3)}
+		g.spawn_decal(mut w, true, splat, math.vec3_y, rf(0.9, 1.5) * if head {
+			f32(1.3)
+		} else {
+			f32(1)
+		})!
 		if z.health <= 0 {
 			z.state = .dying
 			z.timer = 0

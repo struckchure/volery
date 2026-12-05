@@ -219,17 +219,26 @@ fn (mut s UpdateHud) run() ! {
 	set_text(mut w, h.banner, banner)
 	set_text(mut w, h.sub, sub)
 	// The crosshair opens with movement and recoil, and turns red on a hit.
-	gap := f32(6) + g.player.moving * 14 + g.recoil * 300 + if g.aim > 0.5 {
-		f32(0)
+	// Aiming down the sights tightens it to a short, close cross.
+	aiming := g.aim > 0.5
+	gap := f32(6) + g.player.moving * 14 + g.recoil * 300 + if aiming {
+		f32(-3)
 	} else {
 		f32(4)
 	}
-	cross := if g.hit_marker > 0 { color.srgb(1, 0.2, 0.15) } else { color.srgba(1, 1, 1, 0.9) }
-	hidden := g.aim > 0.6 || g.phase == .dead
+	cross := if g.hit_marker > 0 {
+		color.srgb(1, 0.2, 0.15)
+	} else if aiming {
+		// Vivid green, so it reads against the pavement, the sky and the grass.
+		color.srgb(0.3, 1, 0.4)
+	} else {
+		color.srgba(1, 1, 1, 0.9)
+	}
+	hidden := g.phase == .dead
 	for k, e in h.cross {
 		vertical := k < 2
 		sign := if k % 2 == 0 { f32(-1) } else { f32(1) }
-		len := f32(10)
+		len := if aiming { f32(7) } else { f32(10) }
 		mut node := ui.Node{
 			position_type: .absolute
 			display:       if hidden { ui.Display.none } else { ui.Display.flex }
@@ -250,7 +259,8 @@ fn (mut s UpdateHud) run() ! {
 			}
 		}
 		if mut n := w.get_mut[ui.Node](e) {
-			if n.get().margin != node.margin || n.get().display != node.display {
+			if n.get().margin != node.margin || n.get().display != node.display
+				|| n.get().width != node.width {
 				n.get_mut().margin = node.margin
 				n.get_mut().display = node.display
 				n.get_mut().width = node.width

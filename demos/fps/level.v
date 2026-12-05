@@ -6,13 +6,11 @@ import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.ecs
-import volery.pkg.environment
 import volery.pkg.gltf_scene
 import volery.pkg.light
 import volery.pkg.math
 import volery.pkg.mesh
 import volery.pkg.pbr
-import volery.pkg.render
 import volery.pkg.shape
 import volery.pkg.transform
 import volery.pkg.world_serialization
@@ -91,6 +89,25 @@ fn (b Box) ray(o math.Vec3, d math.Vec3) ?f32 {
 	return if t0 > 0 { t0 } else { f32(0) }
 }
 
+// normal_at is the outward normal of the face nearest to `p`, a point on the box.
+fn (b Box) normal_at(p math.Vec3) math.Vec3 {
+	faces := [
+		[p.x - b.min.x, -1, 0, 0]!,
+		[b.max.x - p.x, 1, 0, 0]!,
+		[p.y - b.min.y, 0, -1, 0]!,
+		[b.max.y - p.y, 0, 1, 0]!,
+		[p.z - b.min.z, 0, 0, -1]!,
+		[b.max.z - p.z, 0, 0, 1]!,
+	]!
+	mut best := faces[0]
+	for f in faces {
+		if stdmath.abs(f[0]) < stdmath.abs(best[0]) {
+			best = f
+		}
+	}
+	return math.Vec3{best[1], best[2], best[3]}
+}
+
 fn min4(a f32, b f32, c f32, d f32) f32 {
 	return f32(stdmath.min(stdmath.min(a, b), stdmath.min(c, d)))
 }
@@ -132,20 +149,26 @@ fn (mut s SetupLevel) run() ! {
 	rand.seed([u32(7), u32(1977)])
 	w.insert_resource(light.GlobalAmbientLight{
 		color:      color.srgb(0.75, 0.85, 1.0)
-		brightness: 900
+		brightness: g.look.ambient
 	})
-	// The sun: a low, warm light so the buildings cast long shadows.
+	// The sun: a low, warm light so the buildings cast long shadows. With the
+	// atmosphere it is real sunlight, reddened by the air it crosses.
 	sun := w.spawn(light.DirectionalLight{
-		color:               color.srgb(1.0, 0.96, 0.88)
-		illuminance:         9000
+		color:               if g.look.atmosphere {
+			color.color_white
+		} else {
+			color.srgb(1.0, 0.96, 0.88)
+		}
+		illuminance:         g.look.sun_lux
 		shadow_maps_enabled: true
 	})
-	w.insert(sun, transform.Transform{}.looking_to(math.Vec3{-0.55, -1, -0.35}, math.vec3_y))!
+	w.insert(sun, transform.Transform{}.looking_to(g.look.sun_dir, math.vec3_y))!
 	w.insert(sun, light.CascadeShadowConfig{
 		num_cascades:            3
 		maximum_distance:        90
 		first_cascade_far_bound: 14
 	})!
+	setup_sky(mut w, mut g)!
 	// Ground beyond the town, so the horizon is not empty.
 	mut meshes := asset.Assets[mesh.Mesh]{
 		store: w.resource[asset.Assets[mesh.Mesh]]().store
@@ -184,29 +207,21 @@ fn (mut s SetupLevel) run() ! {
 		})
 		flash:  materials.add(pbr.StandardMaterial{
 			base_color: color.srgb(1, 0.8, 0.35)
-			emissive:   color.LinearRgba{40, 24, 6, 1}
+			emissive:   color.LinearRgba{40, 24, 6, 1}.mul_scalar(g.look.light_scale)
 			unlit:      true
 		})
 	}
+	setup_decals(mut w, mut g)!
 	build_town(mut w, mut g)!
 	spawn_clouds(mut w, mut g)!
-	// The player's camera, with distance fog in the sky's colour.
+	// The player's camera, with the quality's effects.
 	cam := w.spawn(camera.Camera3d{})
 	w.insert(cam, transform.from_translation(g.player.eye()))!
-	w.insert(cam, camera.Camera{
-		clear_color: camera.clear_custom(sky_color)
-	})!
 	w.insert(cam, camera.Projection.from_perspective(camera.PerspectiveProjection{
 		fov:  hip_fov
 		near: 0.05
 	}))!
-	w.insert(cam, environment.DistanceFog{
-		color:   sky_color
-		falloff: .linear
-		start:   35
-		end:     160
-	})!
-	w.insert(cam, render.Msaa.sample4)!
+	setup_camera_effects(mut w, g, cam)!
 	g.camera = cam
 	spawn_viewmodel(mut w, mut g, cam)!
 	g.load_sounds(w)
@@ -367,7 +382,7 @@ fn spawn_clouds(mut w ecs.World, mut g Game) ! {
 	}))
 	white := materials.add(pbr.StandardMaterial{
 		base_color:  color.srgb(1, 1, 1)
-		emissive:    color.LinearRgba{900, 900, 950, 1}
+		emissive:    color.LinearRgba{900, 900, 950, 1}.mul_scalar(g.look.light_scale)
 		fog_enabled: false
 	})
 	for k in 0 .. 18 {
