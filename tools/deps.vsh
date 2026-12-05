@@ -33,6 +33,7 @@
 //   v run tools/deps.vsh --tracy     # the Tracy client only, for -d volery_trace_tracy
 //   v run tools/deps.vsh --zstd      # zstd only
 //   v run tools/deps.vsh --exr       # tinyexr only, for -d volery_exr
+//   v run tools/deps.vsh --basis     # the Basis Universal transcoder, for -d volery_basis_universal
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -328,6 +329,22 @@ const tinyexr_lib = CLib{
 	cxx:      true
 	sources:  ['@internal/tinyexr/volery_tinyexr.cc']
 	includes: ['.', '@vendor/stb']
+}
+
+// Basis Universal v1_60 (BinomialLLC/basis_universal, Apache-2.0): the
+// transcoder only, for `.basis` files and UASTC KTX2 levels (Bevy's
+// `basis-universal` feature, `-d volery_basis_universal`), C++, with its own
+// KTX2 support off (Volery reads KTX2) and our C interface
+// (internal/basisu/volery_basisu.cpp). Built on request (`--basis`);
+// internal/basisu links vendor/bin/basis_universal/<first 8>/libbasisu.a.
+const basisu_lib = CLib{
+	name:     'basis_universal'
+	archive:  'basisu'
+	commit:   '323239a6a5ffa57d6570cfc403be99156e33a8b0'
+	cxx:      true
+	sources:  ['transcoder/basisu_transcoder.cpp', '@internal/basisu/volery_basisu.cpp']
+	includes: ['transcoder']
+	defines:  ['BASISD_SUPPORT_KTX2=0', 'BASISD_SUPPORT_KTX2_ZSTD=0', 'NDEBUG']
 }
 
 // repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
@@ -963,7 +980,13 @@ fn fetch_sdl3_ios() ![]string {
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
 		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args
-		|| '--zstd' in os.args || '--exr' in os.args {
+		|| '--zstd' in os.args || '--exr' in os.args || '--basis' in os.args {
+		if '--basis' in os.args {
+			println(build_clib(basisu_lib, host_target) or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		if '--exr' in os.args {
 			println(build_clib(tinyexr_lib, host_target) or {
 				eprintln('deps: ${err}')

@@ -21,6 +21,7 @@ pub enum ImageFormat {
 	hdr
 	ktx2
 	dds
+	basis
 }
 
 // ImageFormat.from_extension maps an extension to a format.
@@ -34,6 +35,7 @@ pub fn ImageFormat.from_extension(ext string) ?ImageFormat {
 		'hdr' { .hdr }
 		'ktx2' { .ktx2 }
 		'dds' { .dds }
+		'basis' { .basis }
 		else { none }
 	}
 }
@@ -357,6 +359,7 @@ pub enum ImageFormatSetting {
 	hdr
 	ktx2
 	dds
+	basis
 }
 
 // ImageLoaderSettings is the `.meta` settings shape of `ImageLoader`.
@@ -375,7 +378,11 @@ pub struct ImageLoader {}
 
 // extensions lists the supported extensions.
 pub fn (l &ImageLoader) extensions() []string {
-	return ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi', 'hdr', 'ktx2', 'dds']
+	mut exts := ['png', 'jpg', 'jpeg', 'bmp', 'tga', 'qoi', 'hdr', 'ktx2', 'dds']
+	$if volery_basis_universal ? {
+		exts << 'basis'
+	}
+	return exts
 }
 
 // load decodes an image.
@@ -394,6 +401,7 @@ pub fn (l &ImageLoader) load(bytes []u8, s &ImageLoaderSettings, mut ctx asset.L
 		.hdr { ImageFormat.hdr }
 		.ktx2 { ImageFormat.ktx2 }
 		.dds { ImageFormat.dds }
+		.basis { ImageFormat.basis }
 	}
 	mut img := decode(bytes, fmt, s.is_srgb)!
 	img.sampler = s.sampler
@@ -442,6 +450,9 @@ pub fn decode(bytes []u8, fmt ImageFormat, is_srgb bool) !Image {
 		.dds {
 			return dds_buffer_to_image(bytes, supported_compressed_formats(), is_srgb)!
 		}
+		.basis {
+			return basis_buffer_to_image(bytes, supported_compressed_formats(), is_srgb)!
+		}
 	}
 }
 
@@ -456,6 +467,10 @@ pub:
 pub fn (p ImagePlugin) build(mut a app.App) {
 	asset.init_asset[Image](mut a)
 	asset.register_loader[ImageLoader, Image, ImageLoaderSettings](mut a, ImageLoader{})
+	$if volery_exr ? {
+		asset.register_loader[ExrTextureLoader, Image, ExrTextureLoaderSettings](mut a,
+			ExrTextureLoader{})
+	}
 }
 
 // TextureAtlasLayout is a grid or list of rectangles in one image (Bevy's

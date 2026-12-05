@@ -160,3 +160,40 @@ fn test_bc2_decode() {
 	assert img.data[3] == 0 && img.data[7] == 17 && img.data[63] == 255
 	assert img.data[0..3] == [u8(255), 255, 255]
 }
+
+// A KTX2 file without a Vulkan format, its DFD giving the colour model.
+fn ktx2_dfd_file(model u8, w u32, h u32, level []u8) []u8 {
+	mut out := ktx2_file(0, w, h, 0, 1, ktx2_scheme_none, [level], [level.len])
+	// Append a DFD (total size, then a basic block) and point the header at it.
+	dfd_offset := out.len
+	mut dfd := []u8{len: 4 + 24}
+	binary.little_endian_put_u32_at(mut dfd, u32(dfd.len), 0)
+	dfd[4 + 8] = model
+	out << dfd
+	binary.little_endian_put_u32_at(mut out, u32(dfd_offset), 48)
+	binary.little_endian_put_u32_at(mut out, u32(dfd.len), 52)
+	return out
+}
+
+fn test_ktx2_dfd_formats() {
+	// ETC1S data is kept as ETC2 RGB8 where the device has ETC2.
+	etc1s := ktx2_dfd_file(ktx2_color_model_etc1s, 4, 4, []u8{len: 8})
+	img := ktx2_buffer_to_image(etc1s, CompressedImageFormats.all(), true)!
+	assert img.format == .etc2_rgb8_unorm_srgb
+	if _ := ktx2_buffer_to_image(etc1s, CompressedImageFormats{ bc: true }, true) {
+		assert false, 'ETC1S without ETC2 must fail'
+	}
+	// UASTC goes through the transcoder (one 4×4 block).
+	uastc := ktx2_dfd_file(ktx2_color_model_uastc, 4, 4, []u8{len: 16})
+	$if volery_basis_universal ? {
+		if u := ktx2_buffer_to_image(uastc, CompressedImageFormats{ bc: true }, false) {
+			assert u.format == .bc7_rgba_unorm && u.data.len == 16
+		}
+	} $else {
+		ktx2_buffer_to_image(uastc, CompressedImageFormats.all(), true) or {
+			assert err.msg().contains('volery_basis_universal')
+			return
+		}
+		assert false
+	}
+}

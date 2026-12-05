@@ -277,6 +277,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `v run tools/deps.vsh --zstd`, then `v -W test internal/zstd` and
   `v -W test pkg/image/container_test.v`; `shader/array_texture` on GL 4.1/4.3
   and D3D11 (custom lit material: the view lighting inputs are bound for it).
+- [ ] **Basis and EXR on Linux and Windows (Phase 13 T13q):**
+  `v run tools/deps.vsh --basis --exr`, then
+  `v -d volery_basis_universal -W test internal/basisu`,
+  `v -d volery_exr -W test internal/tinyexr` and the same flags on
+  `pkg/image/basis_test.v`, `pkg/image/exr_test.v`, `pkg/image/container_test.v`.
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

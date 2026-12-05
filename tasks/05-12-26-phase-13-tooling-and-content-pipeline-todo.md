@@ -232,7 +232,20 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   tag is read in the vertex stage (sokol binds the mesh buffer to one
   stage). Pinned-V pitfall: an anonymous fn in the example's `Setup` made
   its `Mesh3d` spawns vanish; it uses a named settings function.
-- [ ] **T13q — Basis and EXR.** Transcoder and tinyexr bindings, loaders.
+- [x] **T13q — Basis and EXR.** Transcoder and tinyexr bindings, loaders.
+  Done 2026-12-05: vendor/basis_universal (v1_60, transcoder only, its KTX2
+  off) and vendor/tinyexr (3.4.0, with stb's zlib) built on request by
+  `tools/deps.vsh --basis` / `--exr`; `internal/basisu` (C glue over the C++
+  transcoder) and `internal/tinyexr`, both behind Bevy's feature flags
+  (`-d volery_basis_universal`, `-d volery_exr`) and failing clearly
+  without them. `image`: `basis_buffer_to_image` and the `basis` format with
+  Bevy's target choice (ASTC 4×4, BC7, ETC2, RGBA8), KTX2 without a Vulkan
+  format read through its DFD (UASTC transcoded per slice, ETC1S as ETC2
+  RGB8; BasisLZ rejected as in Bevy), `ExrTextureLoader` (`rgba32_float`) and
+  `encode_exr`. Tests in both builds: the transcoder on Basis's own
+  `kodim01_mipmapped.basis` at each target, UASTC/ETC1S DFD files, EXR round
+  trip and tinyexr's sample. All 20 KTX2 files in Bevy's assets load with
+  the expected sizes (checked once, not a committed test).
 - [ ] **T13r — CompressedImageSaver.** Encoders per decision 1, mipmaps, KTX2 +
   zstd output. Example `asset/compressed_image_saver`.
 

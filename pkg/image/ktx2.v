@@ -113,7 +113,8 @@ pub fn ktx2_buffer_to_image(buf []u8, supported CompressedImageFormats, is_srgb 
 				}
 			}
 			ktx2_scheme_basis_lz {
-				return error('BasisLZ (ETC1S) KTX2 files need the Basis Universal transcoder')
+				// Bevy does not read BasisLZ either.
+				return error('Unsupported supercompression scheme: BasisLZ')
 			}
 			else {
 				return error('Unsupported supercompression scheme: ${h.supercompression_scheme}')
@@ -124,32 +125,35 @@ pub fn ktx2_buffer_to_image(buf []u8, supported CompressedImageFormats, is_srgb 
 	// Format, transcoding the ones wgpu has no format for.
 	mut format := TextureFormat.rgba8_unorm
 	if h.vk_format == 0 {
-		return error('KTX2 files without a Vulkan format (Basis Universal) need the Basis Universal transcoder')
-	}
-	picked := ktx2_vk_format(h.vk_format, is_srgb)!
-	match picked {
-		Ktx2Transcode {
-			t := picked
-			match t {
-				.r8_unorm_srgb, .rg8_unorm_srgb {
-					// Bevy decodes sRGB to linear and keeps the unorm format.
-					for mut level in levels {
-						for k, v in level {
-							level[k] = u8(srgb_to_linear_u8(v))
+		// Basis Universal: UASTC or ETC1S, described by the DFD.
+		levels, format = ktx2_basis_levels(h, buf, levels, layer_count * face_count, supported,
+			is_srgb)!
+	} else {
+		picked := ktx2_vk_format(h.vk_format, is_srgb)!
+		match picked {
+			Ktx2Transcode {
+				t := picked
+				match t {
+					.r8_unorm_srgb, .rg8_unorm_srgb {
+						// Bevy decodes sRGB to linear and keeps the unorm format.
+						for mut level in levels {
+							for k, v in level {
+								level[k] = u8(srgb_to_linear_u8(v))
+							}
 						}
+						format = if t == .r8_unorm_srgb { .r8_unorm } else { .rg8_unorm }
 					}
-					format = if t == .r8_unorm_srgb { .r8_unorm } else { .rg8_unorm }
-				}
-				.rgb8 {
-					for i, level in levels {
-						levels[i] = rgb8_to_rgba8(level)
+					.rgb8 {
+						for i, level in levels {
+							levels[i] = rgb8_to_rgba8(level)
+						}
+						format = if is_srgb { .rgba8_unorm_srgb } else { .rgba8_unorm }
 					}
-					format = if is_srgb { .rgba8_unorm_srgb } else { .rgba8_unorm }
 				}
 			}
-		}
-		TextureFormat {
-			format = picked
+			TextureFormat {
+				format = picked
+			}
 		}
 	}
 	mut img := Image{

@@ -164,6 +164,7 @@ fn format_setting_name(f ImageFormatSetting) string {
 		.hdr { 'Hdr' }
 		.ktx2 { 'Ktx2' }
 		.dds { 'Dds' }
+		.basis { 'Basis' }
 	}
 }
 
@@ -177,6 +178,7 @@ fn format_setting_from(name string) !ImageFormatSetting {
 		'hdr' { .hdr }
 		'ktx2' { .ktx2 }
 		'dds' { .dds }
+		'basis' { .basis }
 		else { error('unknown image format `${name}`') }
 	}
 }

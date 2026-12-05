@@ -91,6 +91,8 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.internal.spirv_cross` | `shader` |
 | `volery.internal.tracy` | `log` |
 | `volery.internal.zstd` | `image` |
+| `volery.internal.tinyexr` | `image` |
+| `volery.internal.basisu` | `image` |
 | `volery.internal.sysinfo` | `diagnostic` |
 <!-- allowlist:end -->
 
