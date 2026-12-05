@@ -15,6 +15,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
+| F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream PR prepared |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -97,6 +98,20 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)�
 **Checked.** On a private copy of the compiler (the shared one untouched), a V program allocating 4000 MB in total with surviving lists ran under emscripten 6.0.13 and node 26 in 53 MB, with the surviving data intact. On the web the runner collects only at the start of each main-loop callback, because wasm locals are invisible to the conservative scan (emscripten's `--spill-pointers` pass crashes on 6.0.13).
 
 **Upstream.** Not sent (Volery sends nothing upstream for now).
+
+## F. wasm32 low addresses treated as nil (vlang/v#33307)
+
+**Problem.** `vlib/builtin` treats any pointer at or below `0xFFFF` as nil and skips the work: `vmemcpy`, `vmemmove`, `vmemcmp`, `vmemset` and `string_content_equal` in `cfns_wrapper.c.v`, and `string.index_`, `starts_with` and `ends_with` in `string.v`. On wasm32, linear memory starts at 0 and emscripten keeps static data and the stack in the first 64 KiB. So copies from the stack are dropped (map stores are lost: `m[42] = 7; println(m[42])` printed 0), `vmemcmp` reports different buffers as equal, and string searches on stack data fail. Before the patch the workaround was linking with `-sGLOBAL_BASE=65536`.
+
+**Intent of the guard.** V master `087211f` (2026-02-27, v2 self-hosting work) added it as `u64(p) <= 0xFFFF`: a null-page check, correct on hosted platforms, which never map the first 64 KiB. #30860 and #31113 only changed the type, to `usize` and then `uint` (both pointer-width).
+
+**What the patch does.** A new inline `is_null_page_ptr(p voidptr) bool` in `builtin.v` checks `p == nil` under `$if wasm32` (every wasm32 OS) and `uint(p) <= 0xFFFF` elsewhere. The eight guard lines use it. The native C output is the same `(size_t)p <= 0xFFFF` check.
+
+**Test.** `vlib/v/tests/wasm32_emscripten_low_address_memory_test.v` runs one probe (map stores; the four wrappers on stack buffers; string helpers on stack strings) natively, then for `wasm32_emscripten` with emcc and node when both are installed, and expects the same output from each. It fails without the fix (the wasm half) and passes with it.
+
+**Checked** (2026-12-05, emscripten 6.0.13, node 26). Without `GLOBAL_BASE` the map repro prints `7` and `5` on wasm. `v test vlib/builtin`: 81 passed, 10 skipped, the same as without the patch.
+
+**Upstream.** A branch on the user's fork of vlang/v, against master, with the same change and test; the PR is not opened yet. Drop F when a pin includes it.
 
 ## Verification
 
