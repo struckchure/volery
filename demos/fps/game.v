@@ -227,6 +227,9 @@ mut:
 	fire_armed    bool
 	zombie_ready  bool
 	autopilot_aim f32
+	// Wall-clock frame times in milliseconds, kept by the autopilot.
+	frame_ms   []f64
+	last_frame time.Time
 }
 
 fn Game.new(autopilot bool) Game {
@@ -343,6 +346,7 @@ fn (mut s GameLoop) run() ! {
 	if g.viewtest {
 		g.viewtest_capture(mut w)
 	} else if g.autopilot {
+		g.record_frame_time()
 		g.autopilot_capture(mut w)
 	}
 }
@@ -1126,7 +1130,33 @@ fn (mut g Game) autopilot_capture(mut w ecs.World) {
 		g.shot_index++
 	}
 	if g.shot_index == shot_times.len && g.time > shot_times[shot_times.len - 1] + 1 {
+		g.report_frame_times()
 		w.write_message(app.AppExit.success())
 		g.shot_index++
 	}
+}
+
+// record_frame_time keeps the wall-clock time between frames, after the
+// first two seconds of loading.
+fn (mut g Game) record_frame_time() {
+	now := time.now()
+	if g.time > 2 && g.last_frame.unix() > 0 {
+		g.frame_ms << f64(now - g.last_frame) / f64(time.millisecond)
+	}
+	g.last_frame = now
+}
+
+// report_frame_times prints the autopilot's frame-time summary.
+fn (g &Game) report_frame_times() {
+	if g.frame_ms.len == 0 {
+		return
+	}
+	mut sorted := g.frame_ms.clone()
+	sorted.sort()
+	mut sum := 0.0
+	for v in sorted {
+		sum += v
+	}
+	n := sorted.len
+	println('fps: ${n} frames, mean ${sum / n:.2f} ms, median ${sorted[n / 2]:.2f} ms, p95 ${sorted[n * 95 / 100]:.2f} ms, max ${sorted[n - 1]:.2f} ms')
 }
