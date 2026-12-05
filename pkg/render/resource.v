@@ -366,6 +366,27 @@ pub fn create_texture(d TextureDescriptor, data []u8) !Texture {
 	}
 }
 
+// write_transient writes this frame's texels into the first `rows` rows of
+// mip 0, layer 0 of a texture made with `usage.transient` (Bevy's
+// `RenderQueue::write_texture`). Such a texture must be written every frame
+// it is used; sokol copies `data` before returning.
+pub fn (t &Texture) write_transient(data []u8, bytes_per_row int, rows int) {
+	sg.write_image_transient(&sg.WriteImageDesc{
+		src:  C.sg_write_image_source{
+			data:          sg.array_range(data)
+			bytes_per_row: bytes_per_row
+		}
+		dst:  C.sg_image_location{
+			image: t.image
+		}
+		size: C.sg_image_extent{
+			width:      t.descriptor.width
+			height:     rows
+			num_slices: 1
+		}
+	})
+}
+
 // is_valid checks the image and descriptor-required views on the current device.
 // Numeric handles may recycle after reopen; never use an old wrapper to prove
 // identity or destruction after a new device has already been set up.

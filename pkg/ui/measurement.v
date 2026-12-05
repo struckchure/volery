@@ -1,6 +1,7 @@
 module ui
 
 import volery.pkg.math
+import volery.pkg.text
 import volery.pkg.ui.layout
 
 // Content measurement, ported from Bevy 0.20 `bevy_ui/src/measurement.rs`.
@@ -22,15 +23,22 @@ pub type MeasureFn = fn (args MeasureArgs) math.Vec2
 pub enum NodeMeasureKind {
 	fixed
 	custom
+	text
 }
 
-// NodeMeasure sizes a leaf node from its content (Bevy's `NodeMeasure`). Text and
-// image measures plug in as `custom` functions.
+// NodeMeasure sizes a leaf node from its content (Bevy's `NodeMeasure`, an enum
+// with `Fixed`, `Text`, `Image` and `Custom`). Text is its own kind, as in Bevy,
+// so a changed text makes no closure; other measures plug in as `custom`
+// functions.
 pub struct NodeMeasure {
 pub:
 	kind NodeMeasureKind
 	size math.Vec2
 	func MeasureFn = unsafe { nil }
+	// text_info and text_buf are a `text` measure's sizes and its own copy of
+	// the block (Bevy's `TextMeasure`).
+	text_info text.TextMeasureInfo
+	text_buf  &text.ComputedTextBlock = unsafe { nil }
 }
 
 // fixed_measure returns a measure of a constant size (Bevy's `FixedMeasure`).
@@ -54,6 +62,7 @@ pub fn (m &NodeMeasure) measure(args MeasureArgs) math.Vec2 {
 	return match m.kind {
 		.fixed { m.size }
 		.custom { m.func(args) }
+		.text { text_measure_size(m.text_info, m.text_buf, args) }
 	}
 }
 

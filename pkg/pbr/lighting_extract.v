@@ -1,7 +1,9 @@
 // Extraction helpers only: no plugin, source callback, schedule or GPU state.
+@[has_globals]
 module pbr
 
 import math as stdmath
+import sync
 import volery.pkg.camera
 import volery.pkg.ecs
 import volery.pkg.environment
@@ -260,7 +262,7 @@ pub fn physical_clusters(projection camera.Projection, view_from_world math.Mat4
 	if lights.len > 256 {
 		return error('pbr: physical light table exceeds 256 lights')
 	}
-	grid := light.cluster_grid(projection, dimensions)!
+	grid := cached_cluster_grid(projection, dimensions)!
 	mut spheres := []camera.Sphere{}
 	mut ids := []int{}
 	for i, l in lights {
@@ -274,7 +276,7 @@ pub fn physical_clusters(projection camera.Projection, view_from_world math.Mat4
 		spheres << camera.Sphere{view_from_world.transform_point3(l.position).to_vec3a(), range}
 		ids << i
 	}
-	assignment := grid.assign_lights(spheres)!
+	assignment := grid.assign_lights_flat(spheres)!
 	perspective := projection.kind == .perspective
 	return PhysicalClusters{
 		dimensions:  dimensions
@@ -292,4 +294,37 @@ pub fn physical_clusters(projection camera.Projection, view_from_world math.Mat4
 		assignment:  assignment
 		local_ids:   ids
 	}
+}
+
+// The last cluster grid, by projection and dimensions: the grid's bounds
+// depend only on them, so a camera that does not change its projection
+// reuses one grid instead of building thousands of cell bounds each frame.
+struct ClusterGridCache {
+mut:
+	valid      bool
+	projection camera.Projection
+	dimensions light.ClusterDimensions
+	grid       light.ClusterGrid
+}
+
+__global cluster_grid_cache = ClusterGridCache{}
+__global cluster_grid_cache_mutex = sync.new_mutex()
+
+fn cached_cluster_grid(projection camera.Projection, dimensions light.ClusterDimensions) !light.ClusterGrid {
+	cluster_grid_cache_mutex.lock()
+	defer {
+		cluster_grid_cache_mutex.unlock()
+	}
+	if cluster_grid_cache.valid && cluster_grid_cache.dimensions == dimensions
+		&& cluster_grid_cache.projection == projection {
+		return cluster_grid_cache.grid
+	}
+	grid := light.cluster_grid(projection, dimensions)!
+	cluster_grid_cache = ClusterGridCache{
+		valid:      true
+		projection: projection
+		dimensions: dimensions
+		grid:       grid
+	}
+	return grid
 }

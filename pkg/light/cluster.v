@@ -139,9 +139,29 @@ pub fn (g ClusterGrid) index(x int, y int, z int) !int {
 // ClusterAssignment stores original input indices, ascending and without
 // duplicates in each cell. Even empty cells have an entry. No truncation,
 // nearest-light selection, packed GPU offsets, or persistent IDs are implied.
+//
+// It comes in two shapes: `light_indices`, a list per cell, or the flat one
+// `assign_lights_flat` makes every frame (Bevy's clusterable object index
+// lists): `offsets` (cells + 1 entries) into `indices`, two arrays in place of
+// one per cell. Read either through `cell_count` and `cell`.
 pub struct ClusterAssignment {
 pub:
 	light_indices [][]int
+	offsets       []int
+	indices       []int
+}
+
+// cell_count is the number of cells.
+pub fn (a &ClusterAssignment) cell_count() int {
+	return if a.offsets.len > 0 { a.offsets.len - 1 } else { a.light_indices.len }
+}
+
+// cell returns the input indices of the lights in cell `i`.
+pub fn (a &ClusterAssignment) cell(i int) []int {
+	if a.offsets.len > 0 {
+		return a.indices[a.offsets[i]..a.offsets[i + 1]]
+	}
+	return a.light_indices[i]
 }
 
 // assign_lights conservatively intersects view-space influence spheres.
@@ -158,20 +178,49 @@ pub fn (g ClusterGrid) assign_lights(lights []camera.Sphere) !ClusterAssignment 
 	for s in lights {
 		validate_sphere(s)!
 	}
+	flat := g.assign_lights_flat(lights)!
 	mut indices := [][]int{len: g.cells.len}
+	for i in 0 .. g.cells.len {
+		indices[i] = flat.cell(i).clone()
+	}
+	return ClusterAssignment{
+		light_indices: indices
+	}
+}
+
+// assign_lights_flat is `assign_lights` in the flat shape: two allocations
+// for the whole grid instead of one per lit cell.
+pub fn (g ClusterGrid) assign_lights_flat(lights []camera.Sphere) !ClusterAssignment {
+	validate_dimensions(g.dimensions)!
+	if g.cells.len != g.dimensions.x * g.dimensions.y * g.dimensions.z {
+		return error('light: malformed cluster grid')
+	}
+	if lights.len > max_uniform_buffer_point_lights {
+		return error('light: local light list exceeds uniform baseline limit (256)')
+	}
+	for s in lights {
+		validate_sphere(s)!
+	}
+	mut offsets := []int{len: g.cells.len + 1}
+	mut indices := []int{cap: lights.len * 8}
 	for i, cell in g.cells {
 		if !cell.min.is_finite() || !cell.max.is_finite()
 			|| cell.min.x > cell.max.x || cell.min.y > cell.max.y
 			|| cell.min.z > cell.max.z {
 			return error('light: cluster bounds must be finite and ordered')
 		}
+		offsets[i] = indices.len
 		for j, sphere in lights {
 			if cell.intersects(sphere) {
-				indices[i] << j
+				indices << j
 			}
 		}
 	}
-	return ClusterAssignment{indices}
+	offsets[g.cells.len] = indices.len
+	return ClusterAssignment{
+		offsets: offsets
+		indices: indices
+	}
 }
 
 fn (b ClusterBounds) intersects(s camera.Sphere) bool {

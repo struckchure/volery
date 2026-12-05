@@ -171,7 +171,7 @@ fn test_physical_ecs_extraction_units_layers_ambient_and_clusters() ! {
 	assert stdmath.abs(data.lights[2].radiance.x - 2) < 0.000001
 	clusters := data.clusters or { panic('expected CPU clusters') }
 	assert clusters.local_ids == [1, 2]
-	assert clusters.assignment.light_indices.len == 16 * 9 * 24
+	assert clusters.assignment.cell_count() == 16 * 9 * 24
 	packed := pack_physical_lighting(data)!
 	assert packed.uniform[3] == 3
 	assert packed.texture.height == 1 + (16 * 9 * 24 * 16 + 4095) / 4096

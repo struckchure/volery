@@ -44,10 +44,50 @@ fn light_texel_flags(l PhysicalLight) f32 {
 // representable as f32, including bit255 (word15 bit15).
 // Default/empty data produces a valid zero-filled 1024x1 texture and zero count.
 pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
+	mut values := []f32{}
+	uniform := pack_physical_lighting_into(data, mut values)!
+	return packed_physical_lighting(values, uniform)
+}
+
+// packed_physical_lighting wraps texels packed by `pack_physical_lighting_into`;
+// the texture's bytes are `values`' own memory, not a copy.
+fn packed_physical_lighting(values []f32, uniform [16]f32) PackedPhysicalLighting {
+	return PackedPhysicalLighting{
+		texture: image.Image{
+			width:   1024
+			height:  u32(values.len / 4096)
+			format:  .rgba32_float
+			data:    unsafe { voidptr(values.data).vbytes(values.len * 4) }
+			sampler: image.ImageSampler{
+				is_default: false
+				descriptor: image.ImageSamplerDescriptor{
+					min_filter: .nearest
+					mag_filter: .nearest
+				}
+			}
+		}
+		uniform: uniform
+	}
+}
+
+// f32_zeros makes `a` `n` zeros, reusing its storage.
+fn f32_zeros(mut a []f32, n int) {
+	a.clear()
+	a.ensure_cap(n)
+	unsafe {
+		a.grow_len(n)
+		vmemset(a.data, 0, n * 4)
+	}
+}
+
+// pack_physical_lighting_into packs `data` as `pack_physical_lighting` does,
+// into `values` (cleared first, its storage reused, so a view's texels need
+// no new allocation once it has packed once), and returns the uniform.
+pub fn pack_physical_lighting_into(data PhysicalLighting, mut values []f32) ![16]f32 {
 	if data.lights.len > 256 || !data.ambient.is_finite() || data.ambient.min_element() < 0 {
 		return error('pbr: invalid physical lighting snapshot')
 	}
-	mut values := []f32{len: 4096}
+	f32_zeros(mut values, 4096)
 	for i, l in data.lights {
 		validate_physical_light(l)!
 		if l.kind == .rect {
@@ -55,13 +95,15 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 			// up.yz, width, height.
 			record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
 				l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
-				l.radiance.z, l.up.x, l.up.y, l.up.z, l.width, l.height]
-			copy(mut values[i * 16..(i + 1) * 16], record)
+				l.radiance.z, l.up.x, l.up.y, l.up.z, l.width, l.height]!
+			for k in 0 .. 16 {
+				values[i * 16 + k] = record[k]
+			}
 			continue
 		}
 		mut record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
 			l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
-			l.radiance.z, l.spot_scale, l.spot_offset, light_texel_flags(l), f32(0), l.radius]
+			l.radiance.z, l.spot_scale, l.spot_offset, light_texel_flags(l), f32(0), l.radius]!
 		if l.kind == .directional {
 			// A directional light has no cone: texel 2's w and texel 3's x
 			// hold its sun disk's intensity and angular size (T11x).
@@ -71,7 +113,9 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		if l.texture >= 0 && l.texture < data.textures.len && data.textures[l.texture].layer >= 0 {
 			record[14] = f32(l.texture + 1)
 		}
-		copy(mut values[i * 16..(i + 1) * 16], record)
+		for k in 0 .. 16 {
+			values[i * 16 + k] = record[k]
+		}
 	}
 	mut uniform := [16]f32{}
 	uniform[0], uniform[1], uniform[2] = data.ambient.x, data.ambient.y, data.ambient.z
@@ -94,10 +138,10 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 			return error('pbr: invalid physical cluster grid')
 		}
 		cells := d.x * d.y * d.z
-		if clusters.assignment.light_indices.len != cells {
+		if clusters.assignment.cell_count() != cells {
 			return error('pbr: cluster assignment does not match dimensions')
 		}
-		mut seen := map[int]bool{}
+		mut seen := [256]bool{}
 		for id in clusters.local_ids {
 			if id < 0 || id >= data.lights.len || seen[id] {
 				return error('pbr: invalid or duplicate global cluster light index')
@@ -108,23 +152,28 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 			seen[id] = true
 		}
 		for id, l in data.lights {
-			if l.kind != .directional && id !in seen {
+			if l.kind != .directional && !seen[id] {
 				return error('pbr: local light is missing from cluster index mapping')
 			}
 		}
 		rows := (cells * 16 + 4095) / 4096
-		mut masks := []u32{len: rows * 4096}
-		for cell, ids in clusters.assignment.light_indices {
-			for id in ids {
+		// The masks are built as u16 words in place: every word is exact as
+		// f32, so each is or-ed through its integer value.
+		base := values.len
+		values.ensure_cap(base + rows * 4096)
+		unsafe {
+			values.grow_len(rows * 4096)
+			vmemset(&values[base], 0, rows * 4096 * 4)
+		}
+		for cell in 0 .. cells {
+			for id in clusters.assignment.cell(cell) {
 				if id < 0 || id >= clusters.local_ids.len {
 					return error('pbr: local cluster light index out of range')
 				}
 				global := clusters.local_ids[id]
-				masks[cell * 16 + global / 16] |= u32(1) << u32(global % 16)
+				w := base + cell * 16 + global / 16
+				values[w] = f32(u32(values[w]) | (u32(1) << u32(global % 16)))
 			}
-		}
-		for word in masks {
-			values << f32(word)
 		}
 		uniform[4], uniform[5], uniform[6], uniform[7] = f32(d.x), f32(d.y), f32(d.z), 1
 		uniform[8], uniform[9] = clusters.near, clusters.far
@@ -174,20 +223,5 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		}
 		values << row
 	}
-	return PackedPhysicalLighting{
-		texture: image.Image{
-			width:   1024
-			height:  u32(values.len / 4096)
-			format:  .rgba32_float
-			data:    mesh.float32(values).data
-			sampler: image.ImageSampler{
-				is_default: false
-				descriptor: image.ImageSamplerDescriptor{
-					min_filter: .nearest
-					mag_filter: .nearest
-				}
-			}
-		}
-		uniform: uniform
-	}
+	return uniform
 }

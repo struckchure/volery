@@ -9,27 +9,44 @@ struct ReferenceWrite {
 
 // Journal identities rather than storage pointers: archetype moves cannot
 // leave dangling entries. Parallel writers enqueue; reconciliation is exclusive.
+// Writes are appended to a list (repeats allowed) and deduplicated when taken;
+// the two lists swap, so a steady frame allocates nothing here.
 @[heap]
 struct ReferenceWrites {
 mut:
 	mu    &sync.Mutex = sync.new_mutex()
-	dirty map[string]ReferenceWrite
+	dirty []ReferenceWrite
+	spare []ReferenceWrite
 }
 
 fn (mut writes ReferenceWrites) mark(entity Entity, id ComponentId) {
 	writes.mu.lock()
-	writes.dirty['${entity.to_bits()}:${id}'] = ReferenceWrite{entity, id}
+	writes.dirty << ReferenceWrite{entity, id}
 	writes.mu.unlock()
 }
 
+// take returns the writes since the last take, each (entity, component) once,
+// ordered by entity and component. The list is valid until the next take.
 fn (mut writes ReferenceWrites) take() []ReferenceWrite {
 	writes.mu.lock()
 	defer { writes.mu.unlock() }
-	mut out := []ReferenceWrite{cap: writes.dirty.len}
-	for _, write in writes.dirty {
-		out << write
+	mut out := unsafe { writes.dirty }
+	writes.dirty = unsafe { writes.spare }
+	writes.dirty.clear()
+	writes.spare = unsafe { out }
+	if out.len < 2 {
+		return out
 	}
-	writes.dirty = map[string]ReferenceWrite{}
+	out.sort_with_compare(compare_reference_writes)
+	mut n := 1
+	for i in 1 .. out.len {
+		if out[i] != out[n - 1] {
+			out[n] = out[i]
+			n++
+		}
+	}
+	out.trim(n)
+	writes.spare = unsafe { out }
 	return out
 }
 
@@ -71,7 +88,7 @@ pub fn (mut world World) flush_component_references() {
 	mut writes := world.reference_writes
 	mut dw := DeferredWorld{ world: unsafe { world } }
 	for write in writes.take() {
-		world.release_component_claims(write.entity, [write.id])
+		world.release_component_claim(write.entity, write.id)
 		visit := world.components.infos[write.id].references or { continue }
 		if value := world.get_by_id(write.entity, write.id) {
 			if source := world.components.infos[write.id].reference_source {
@@ -105,4 +122,15 @@ fn (access &ReferenceWriteAccess) mark() {
 	}
 	mut writes := access.writes
 	writes.mark(entity, access.id)
+}
+
+fn compare_reference_writes(a &ReferenceWrite, b &ReferenceWrite) int {
+	ea, eb := a.entity.to_bits(), b.entity.to_bits()
+	if ea != eb {
+		return if ea < eb { -1 } else { 1 }
+	}
+	if a.id != b.id {
+		return if a.id < b.id { -1 } else { 1 }
+	}
+	return 0
 }

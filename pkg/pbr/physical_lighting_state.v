@@ -1,7 +1,6 @@
 @[has_globals]
 module pbr
 
-import hash.fnv1a
 import log
 import volery.pkg.app
 import volery.pkg.camera
@@ -12,8 +11,6 @@ import volery.pkg.render
 struct PhysicalLightingView {
 mut:
 	texture ?render.Texture
-	content []u8
-	hash    u64
 	width   int
 	height  int
 	uniform []u8
@@ -30,8 +27,11 @@ pub struct PhysicalLightingState {
 mut:
 	cpu_snapshots map[u64]PhysicalLighting
 	snapshots     map[u64]PackedPhysicalLighting
-	views         map[u64]&PhysicalLightingView
-	sampler       ?render.Sampler
+	// pack_buffers hold each view's packed texels, reused every frame; a
+	// view's `snapshots` texture bytes are this buffer.
+	pack_buffers map[u64][]f32
+	views        map[u64]&PhysicalLightingView
+	sampler      ?render.Sampler
 	// The light-texture array (light_texture.v), shared by the views.
 	texture_layers LightTextureLayers
 	texture_dirty  bool
@@ -145,12 +145,14 @@ fn (mut s ExtractPhysicalLighting) run() ! {
 	st.assign_clustered_decal_layers(main)
 	mut failed := []u64{}
 	for key, data in st.cpu_snapshots {
-		packed := pack_physical_lighting(data) or {
+		mut buffer := st.pack_buffers[key] or { []f32{} }
+		uniform := pack_physical_lighting_into(data, mut buffer) or {
 			log.error(err.msg())
 			failed << key
 			continue
 		}
-		st.snapshots[key] = packed
+		st.pack_buffers[key] = buffer
+		st.snapshots[key] = packed_physical_lighting(buffer, uniform)
 	}
 	for key in failed {
 		st.cpu_snapshots.delete(key)
@@ -190,6 +192,7 @@ fn (mut st PhysicalLightingState) prepare() ! {
 			texture.destroy()
 		}
 		st.views.delete(key)
+		st.pack_buffers.delete(key)
 	}
 	if st.snapshots.len == 0 {
 		if sampler := st.sampler {
@@ -212,28 +215,32 @@ fn (mut st PhysicalLightingState) prepare() ! {
 			entry
 		}
 		view.ready = false
+		// One transient texture per view, written every frame (Bevy writes
+		// its light buffers each frame too); made again only when the
+		// packed size changes.
 		content := packed.texture.data
-		hash := fnv1a.sum64(content)
 		width, height := int(packed.texture.width), int(packed.texture.height)
-		if view.texture == none || view.hash != hash || view.width != width
-			|| view.height != height || view.content != content {
-			texture := render.create_texture(render.TextureDescriptor{
+		if view.texture == none || view.width != width || view.height != height {
+			if old := view.texture {
+				old.destroy()
+				view.texture = none
+			}
+			view.texture = render.create_texture(render.TextureDescriptor{
 				label:  'physical_lights_${key}'
 				width:  width
 				height: height
 				format: .rgba32_float
-			}, content) or {
+				usage:  render.TextureUsages{
+					transient: true
+				}
+			}, []) or {
 				log.error(err.msg())
 				continue
 			}
-			if old := view.texture {
-				old.destroy()
-			}
-			view.texture = texture
-			view.content = content.clone()
-			view.hash = hash
 			view.width, view.height = width, height
 		}
+		texture := view.texture or { continue }
+		texture.write_transient(content, width * 16, height)
 		view.uniform = packed.uniform_bytes()
 		view.ready = true
 	}

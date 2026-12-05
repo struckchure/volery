@@ -119,11 +119,17 @@ fn component_reference_visitor[K]() ?ComponentReferenceVisitor {
 
 fn (mut world World) release_component_claims(entity Entity, ids []ComponentId) {
 	for id in ids {
-		claims := world.components.infos[id].reference_claims[entity.to_bits()] or { continue }
-		world.components.infos[id].reference_claims.delete(entity.to_bits())
-		for claim in claims {
-			claim.release()
-		}
+		world.release_component_claim(entity, id)
+	}
+}
+
+// release_component_claim is `release_component_claims` for one component,
+// without an array (the reference flush calls it for every written component).
+fn (mut world World) release_component_claim(entity Entity, id ComponentId) {
+	claims := world.components.infos[id].reference_claims[entity.to_bits()] or { return }
+	world.components.infos[id].reference_claims.delete(entity.to_bits())
+	for claim in claims {
+		claim.release()
 	}
 }
 

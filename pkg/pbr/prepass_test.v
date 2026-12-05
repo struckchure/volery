@@ -148,7 +148,7 @@ fn test_prepass_without_request_does_no_gpu_work() ! {
 	st.render_view(&render.ExtractedView{}, &render.ViewTargetInfo{ width: 32, height: 32 }, mut ctx)!
 	assert st.views.len == 0
 	assert st.sampler == none
-	assert st.draws.len == 0
+	assert st.draws.all(it.len == 0)
 }
 
 fn test_prepass_numeric_debug_preserves_raw_values_and_background() {

@@ -273,9 +273,12 @@ pub fn animate_targets(mut w ecs.World, mut state EvaluationState) {
 					}
 					tc := clip.curves[target.key()] or { continue }
 					weight := active.weight * node.weight
-					for vc in tc.curves {
-						i := state.evaluator_for(&vc)
-						state.evaluators[i].apply(&vc, active.seek_time, weight, node_index)
+					// By index: `&vc` of a `for vc in` copy is heap-allocated
+					// each iteration.
+					for ci in 0 .. tc.curves.len {
+						vc := &tc.curves[ci]
+						i := state.evaluator_for(vc)
+						state.evaluators[i].apply(vc, active.seek_time, weight, node_index)
 					}
 				}
 			}

@@ -47,32 +47,38 @@ pub mut:
 // the available space clamped to the min/max-content widths, height by
 // re-breaking `buf` at that width. `buf` is the measure's own copy of the block.
 fn text_measure(info text.TextMeasureInfo, buf &text.ComputedTextBlock) NodeMeasure {
-	return custom_measure(fn [info, buf] (args MeasureArgs) math.Vec2 {
-		x := args.known_width or {
-			match args.available_width.kind {
-				.definite { min_f32(max_f32(args.available_width.value, info.min.x), info.max.x) }
-				.min_content { info.min.x }
-				.max_content { info.max.x }
+	return NodeMeasure{
+		kind:      .text
+		text_info: info
+		text_buf:  unsafe { buf }
+	}
+}
+
+fn text_measure_size(info text.TextMeasureInfo, buf &text.ComputedTextBlock, args MeasureArgs) math.Vec2 {
+	x := args.known_width or {
+		match args.available_width.kind {
+			.definite { min_f32(max_f32(args.available_width.value, info.min.x), info.max.x) }
+			.min_content { info.min.x }
+			.max_content { info.max.x }
+		}
+	}
+	size := if y := args.known_height {
+		math.vec2(x, y)
+	} else {
+		match args.available_width.kind {
+			.definite {
+				mut b := unsafe { &text.ComputedTextBlock(buf) }
+				info.compute_size(text.TextBounds.new_horizontal(x), mut b)
+			}
+			.min_content {
+				math.vec2(x, info.min.y)
+			}
+			.max_content {
+				math.vec2(x, info.max.y)
 			}
 		}
-		size := if y := args.known_height {
-			math.vec2(x, y)
-		} else {
-			match args.available_width.kind {
-				.definite {
-					mut b := unsafe { &text.ComputedTextBlock(buf) }
-					info.compute_size(text.TextBounds.new_horizontal(x), mut b)
-				}
-				.min_content {
-					math.vec2(x, info.min.y)
-				}
-				.max_content {
-					math.vec2(x, info.max.y)
-				}
-			}
-		}
-		return math.vec2(f32(stdmath.ceil(f64(size.x))), f32(stdmath.ceil(f64(size.y))))
-	})
+	}
+	return math.vec2(f32(stdmath.ceil(f64(size.x))), f32(stdmath.ceil(f64(size.y))))
 }
 
 fn max_f32(a f32, b f32) f32 {

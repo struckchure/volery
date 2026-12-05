@@ -35,25 +35,36 @@ pub mut:
 	batches  []UiBatch
 }
 
+// UiOrder is a node's place in the draw order: its z order, then its index
+// (a stable sort without a capturing closure).
+pub struct UiOrder {
+	z f32
+	i int
+}
+
 // build_ui_mesh sorts `nodes` by z order (stably), clips and triangulates them,
 // and groups consecutive quads with the same camera, image and material into
 // batches.
 pub fn build_ui_mesh(nodes []ExtractedUiNode) UiMesh {
-	mut order := []int{len: nodes.len, init: index}
-	order.sort_with_compare(fn [nodes] (a &int, b &int) int {
-		za := nodes[*a].z_order
-		zb := nodes[*b].z_order
-		if za < zb {
-			return -1
-		}
-		if za > zb {
-			return 1
-		}
-		return *a - *b
-	})
 	mut m := UiMesh{}
-	for i in order {
-		n := nodes[i]
+	mut order := []UiOrder{}
+	build_ui_mesh_into(nodes, mut m, mut order)
+	return m
+}
+
+// build_ui_mesh_into is `build_ui_mesh` into `m`, reusing its arrays and the
+// `order` scratch array, so a steady UI allocates nothing per frame.
+pub fn build_ui_mesh_into(nodes []ExtractedUiNode, mut m UiMesh, mut order []UiOrder) {
+	order.clear()
+	for i, n in nodes {
+		order << UiOrder{n.z_order, i}
+	}
+	order.sort_with_compare(compare_ui_order)
+	m.vertices.clear()
+	m.indices.clear()
+	m.batches.clear()
+	for o in order {
+		n := &nodes[o.i]
 		start := m.indices.len
 		if !append_quad(mut m, n) {
 			continue
@@ -79,25 +90,42 @@ pub fn build_ui_mesh(nodes []ExtractedUiNode) UiMesh {
 			material:    n.material
 		}
 	}
-	return m
+}
+
+fn compare_ui_order(a &UiOrder, b &UiOrder) int {
+	if a.z != b.z {
+		return if a.z < b.z { -1 } else { 1 }
+	}
+	return a.i - b.i
 }
 
 // append_quad adds the clipped polygon of `n`; it reports false when nothing is visible.
-fn append_quad(mut m UiMesh, n ExtractedUiNode) bool {
+fn append_quad(mut m UiMesh, n &ExtractedUiNode) bool {
 	if n.size.x <= 0 || n.size.y <= 0 {
 		return false
 	}
 	h := n.size * math.vec2(0.5, 0.5)
-	local := [math.vec2(-h.x, -h.y), math.vec2(h.x, -h.y), math.vec2(h.x, h.y), math.vec2(-h.x, h.y)]
-	uvs := [n.uv_min, math.vec2(n.uv_max.x, n.uv_min.y), n.uv_max, math.vec2(n.uv_min.x, n.uv_max.y)]
-	mut poly := []ClipVertex{cap: 4}
+	local := [math.vec2(-h.x, -h.y), math.vec2(h.x, -h.y), math.vec2(h.x, h.y), math.vec2(-h.x, h.y)]!
+	uvs := [n.uv_min, math.vec2(n.uv_max.x, n.uv_min.y), n.uv_max, math.vec2(n.uv_min.x, n.uv_max.y)]!
+	mut quad := [4]ClipVertex{}
 	for k in 0 .. 4 {
-		poly << ClipVertex{n.transform.transform_point2(local[k]), uvs[k], local[k]}
+		quad[k] = ClipVertex{n.transform.transform_point2(local[k]), uvs[k], local[k]}
 	}
-	clipped := clip_polygon(n.clip, poly)
+	// Unclipped nodes (most of them) use the quad as it is; only clipped
+	// ones go through the polygon clipper and its arrays.
+	if n.clip == none {
+		append_vertices(mut m, n, quad[..])
+		return true
+	}
+	clipped := clip_polygon(n.clip, quad[..])
 	if clipped.len < 3 {
 		return false
 	}
+	append_vertices(mut m, n, clipped)
+	return true
+}
+
+fn append_vertices(mut m UiMesh, n &ExtractedUiNode, clipped []ClipVertex) {
 	base := u32(m.vertices.len / vertex_floats)
 	for v in clipped {
 		m.vertices << v.pos.x
@@ -137,5 +165,4 @@ fn append_quad(mut m UiMesh, n ExtractedUiNode) bool {
 		m.indices << base + u32(k)
 		m.indices << base + u32(k + 1)
 	}
-	return true
 }

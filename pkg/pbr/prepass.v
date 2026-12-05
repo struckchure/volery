@@ -131,7 +131,10 @@ mut:
 	requests map[u64]PrepassRequest
 	views    map[u64]&PrepassView
 	// draws by request variant (normal, motion): PrepassRequest.variant.
-	draws map[int][]PrepassDraw
+	// Cleared each frame, keeping their capacity.
+	draws [4][]PrepassDraw
+	// pipelines caches each draw's pipeline by `aux_pipeline_key`.
+	pipelines map[u64]render.CachedRenderPipelineId
 	// previous_world and previous_clip are last frame's mesh transforms (by
 	// entity) and views' clip_from_world (by view), for motion vectors
 	// (Bevy's PreviousGlobalTransform and PreviousViewData).
@@ -272,7 +275,9 @@ fn (mut s PreparePrepasses) run() ! {
 		st.views.delete(key)
 		st.debug_requests.delete(key)
 	}
-	st.draws.clear()
+	for i in 0 .. st.draws.len {
+		st.draws[i].clear()
+	}
 	for key, normal in st.debug_requests {
 		request := st.requests[key] or { return error('prepass debug: camera has no requested prepass') }
 		if (normal && !request.normal) || (!normal && !request.depth) {
@@ -310,7 +315,12 @@ fn (mut s PreparePrepasses) run() ! {
 	shared := shadow_state() or { return error('prepass: shared auxiliary mesh snapshot unavailable') }
 	meshes := render.render_assets[render.GpuMesh]()
 	// Last frame's transforms become the previous ones (motion vectors).
-	st.previous_world = st.current_world.move()
+	// Copied, not moved, so both maps keep their storage between frames.
+	st.previous_world.clear()
+	for k, v in st.current_world {
+		st.previous_world[k] = v
+	}
+	st.current_world.clear()
 	for mesh in shared.auxiliary_meshes() {
 		st.current_world[mesh.entity.to_bits()] = mesh.world_from_local
 	}
@@ -325,10 +335,16 @@ fn (mut s PreparePrepasses) run() ! {
 			normal := variant & 1 != 0
 			motion := variant & 2 != 0
 			if !prepass_mesh_requested(mesh.layers, normal, motion, st.requests) { continue }
-			desc := prepass_pipeline_descriptor(&gpu, &mesh, normal, motion)!
+			pkey := aux_pipeline_key(&gpu, &mesh, u32(1 + variant))
+			pipeline := st.pipelines[pkey] or {
+				id := cache.queue_render_pipeline(prepass_pipeline_descriptor(&gpu, &mesh,
+					normal, motion)!)
+				st.pipelines[pkey] = id
+				id
+			}
 			st.draws[variant] << PrepassDraw{
 				mesh:     mesh
-				pipeline: cache.queue_render_pipeline(desc)
+				pipeline: pipeline
 				uniform:  prepass_material_uniform(&mesh.material, normal)
 			}
 		}
@@ -406,7 +422,7 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 	vp := view.viewport
 	pass.set_viewport(vp[0], vp[1], vp[2], vp[3])
 	pass.set_scissor_rect(vp[0], vp[1], vp[2], vp[3])
-	draws := st.draws[request.variant()] or { []PrepassDraw{} }
+	draws := st.draws[request.variant()]
 	key := view.entity.to_bits()
 	clip := view.clip_from_view * view.world_from_view.inverse()
 	previous_clip := st.previous_clip[key] or { clip }
@@ -468,7 +484,10 @@ pub fn (mut st PrepassState) destroy() {
 	if sampler := st.sampler { sampler.destroy() }
 	st.views.clear()
 	st.requests.clear()
-	st.draws.clear()
+	for i in 0 .. st.draws.len {
+		st.draws[i].clear()
+	}
+	st.pipelines.clear()
 	st.previous_world.clear()
 	st.current_world.clear()
 	st.previous_clip.clear()

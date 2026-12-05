@@ -62,6 +62,8 @@ mut:
 	snapshots map[u64]ShadowViewSnapshot
 	views     map[u64]&ShadowView
 	draws     []ShadowDraw
+	// pipelines caches each draw's pipeline by `aux_pipeline_key`.
+	pipelines map[u64]render.CachedRenderPipelineId
 	sampler   ?render.Sampler
 	// skin_morph holds the joint matrices and morph weights of every
 	// auxiliary mesh this frame, for shadows and prepasses alike (they may
@@ -123,7 +125,7 @@ mut:
 fn (mut s ExtractShadows) run() ! {
 	mut st := unsafe { &ShadowState(s.state) }
 	main := s.extract.get().main_world()
-	st.meshes = snapshot_auxiliary_meshes(main, st.ids.auxiliary)
+	snapshot_auxiliary_meshes_into(main, st.ids.auxiliary, mut st.meshes)
 	mut sm := st.skin_morph
 	sm.clear()
 	sm.init(main)
@@ -189,10 +191,15 @@ fn (mut s PrepareShadows) run() ! {
 		}
 		if !requested { continue }
 		gpu := meshes.get_by_key(mesh.mesh_key) or { continue }
-		desc := shadow_pipeline_descriptor(&gpu, &mesh)!
+		pkey := aux_pipeline_key(&gpu, &mesh, 0)
+		pipeline := st.pipelines[pkey] or {
+			id := cache.queue_render_pipeline(shadow_pipeline_descriptor(&gpu, &mesh)!)
+			st.pipelines[pkey] = id
+			id
+		}
 		st.draws << ShadowDraw{
 			mesh:        mesh
-			pipeline:    cache.queue_render_pipeline(desc)
+			pipeline:    pipeline
 			alpha:       shadow_alpha_uniform(&mesh.material)
 			texture_key: if t := mesh.material.base_color_texture {
 				render.asset_key(t.handle.id)
@@ -393,6 +400,7 @@ pub fn (mut st ShadowState) destroy() {
 	st.snapshots.clear()
 	st.meshes.clear()
 	st.draws.clear()
+	st.pipelines.clear()
 	st.sampler = none
 	mut sm := st.skin_morph
 	sm.release()
@@ -416,4 +424,64 @@ fn append_deform_attributes(gpu &render.GpuMesh, mut attributes []mesh.VertexAtt
 	if morphed {
 		defs << shader.def_bool('MORPH_TARGETS', true)
 	}
+}
+
+// Auxiliary pipeline keys, for the shadow and prepass draws: Bevy's
+// `SpecializedMeshPipelines` cache, keyed by the mesh's vertex layout and the
+// material and primitive bits the descriptor reads. A pass looks its pipeline
+// up by this key every frame and builds a descriptor (and the pipeline
+// cache's string key) only when the key is new.
+const aux_key_offset = u64(0xcbf29ce484222325)
+const aux_key_prime = u64(0x100000001b3)
+
+@[inline]
+fn aux_key_mix(h u64, v u64) u64 {
+	return (h ^ v) * aux_key_prime
+}
+
+// aux_layout_hash hashes a mesh's vertex layout: its attribute ids and the
+// packed buffer layout.
+fn aux_layout_hash(l &mesh.MeshVertexBufferLayout) u64 {
+	mut h := aux_key_offset
+	for id in l.attribute_ids {
+		h = aux_key_mix(h, u64(id))
+	}
+	h = aux_key_mix(h, l.layout.array_stride)
+	h = aux_key_mix(h, u64(l.layout.step_mode))
+	for a in l.layout.attributes {
+		h = aux_key_mix(h, u64(a.format) | (a.offset << 8) | (u64(a.shader_location) << 40))
+	}
+	return h
+}
+
+// aux_pipeline_key is the specialisation key of `draw` on `gpu` for `pass`
+// (0 for shadows, 1 + the prepass variant for prepasses). It covers every
+// input of `shadow_pipeline_descriptor` and `prepass_pipeline_descriptor`
+// (and their checks), so equal keys mean equal descriptors.
+fn aux_pipeline_key(gpu &render.GpuMesh, draw &AuxiliaryMesh, pass u32) u64 {
+	m := &draw.material
+	mut bits := u64(pass)
+	bits |= u64(gpu.topology) << 4
+	if _ := gpu.index_buffer {
+		bits |= (u64(1) | (u64(gpu.index_format) << 1)) << 8
+	}
+	bits |= u64(m.cull_mode) << 12
+	if draw.world_from_local.matrix3.determinant() < 0 {
+		bits |= u64(1) << 15
+	}
+	if gpu.morph_targets != none {
+		bits |= u64(1) << 16
+	}
+	if m.alpha_mode.may_discard(1) {
+		bits |= u64(1) << 17
+	}
+	if t := m.base_color_texture {
+		bits |= (u64(1) | (u64(t.channel) << 1)) << 18
+	}
+	if t := m.normal_map_texture {
+		bits |= (u64(1) | (u64(t.channel) << 1)) << 22
+	}
+	bias := m.depth_bias
+	bits |= u64(unsafe { *&u32(&bias) }) << 32
+	return aux_key_mix(aux_layout_hash(&gpu.layout), bits)
 }

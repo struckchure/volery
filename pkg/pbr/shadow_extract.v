@@ -118,8 +118,17 @@ pub fn register_auxiliary_mesh_ids(mut world ecs.World) AuxiliaryMeshIds {
 // Mesh and image uploads are always obtained from canonical RenderAssets later.
 pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []AuxiliaryMesh {
 	mut out := []AuxiliaryMesh{}
+	snapshot_auxiliary_meshes_into(world, ids, mut out)
+	return out
+}
+
+// snapshot_auxiliary_meshes_into is `snapshot_auxiliary_meshes` into `out`,
+// which is cleared first and keeps its capacity: the shadow state reuses one
+// buffer every frame instead of growing a new one.
+pub fn snapshot_auxiliary_meshes_into(world &ecs.World, ids AuxiliaryMeshIds, mut out []AuxiliaryMesh) {
+	out.clear()
 	if prepass_material_sources_world != voidptr(world) {
-		return out
+		return
 	}
 	for entity in world.entities_with_id(ids.mesh) {
 		if p := world.get_by_id(entity, ids.inherited) {
@@ -184,7 +193,6 @@ pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []Auxil
 			range_position:   range_position
 		}
 	}
-	return out
 }
 
 struct ShadowExtractIds {

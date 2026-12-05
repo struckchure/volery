@@ -339,7 +339,9 @@ pub fn (d CurveData) domain() curve.Interval {
 
 // sample_clamped samples a single-value curve at `t` clamped to its
 // domain. A wide curve returns its first weight; use `sample_wide`.
-pub fn (d CurveData) sample_clamped(t f32) AnimValue {
+// The receiver is a reference: by value, V copied the curve to the heap on
+// every sample (its variants' methods take references).
+pub fn (d &CurveData) sample_clamped(t f32) AnimValue {
 	return match d {
 		ConstantCurve { d.value }
 		CustomCurveBox { d.inner.sample_value(t) }

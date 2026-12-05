@@ -90,8 +90,14 @@ struct PreparedUiView {
 struct UiRenderState {
 mut:
 	mesh      quads.UiMesh
+	order     []quads.UiOrder
 	materials map[string]quads.UiMaterial
 	views     map[u64]PreparedUiView
+	// One pair of transient buffers for the whole frame's UI mesh (Bevy's
+	// `RawBufferVec`s in `UiMeta`): written each frame, grown when the mesh
+	// outgrows them, shared by the views.
+	vertex_buffer ?render.GpuBuffer
+	index_buffer  ?render.GpuBuffer
 }
 
 // UiRenderPlugin draws UI nodes (extraction and meshing are in the `quads`
@@ -121,6 +127,7 @@ pub fn (p UiRenderPlugin) build(mut a app.App) {
 	ctx.register_device_cleanup(fn [ptr] (mut _ render.RenderContext) {
 		mut st := unsafe { &UiRenderState(ptr) }
 		st.release_views()
+		st.release_buffers()
 	})
 	ctx.add_overlay_view_hook(fn [ptr] (view &render.ExtractedView, mut c render.RenderContext) {
 		draw_ui(unsafe { &UiRenderState(ptr) }, view, mut c)
@@ -137,7 +144,7 @@ mut:
 
 fn (mut s BuildUiMesh) run() ! {
 	mut st := unsafe { &UiRenderState(s.state) }
-	st.mesh = quads.build_ui_mesh(s.nodes.get().nodes)
+	quads.build_ui_mesh_into(s.nodes.get().nodes, mut st.mesh, mut st.order)
 	st.materials = s.materials.get().materials.clone()
 }
 
@@ -157,6 +164,12 @@ fn (mut s PrepareUi) run() ! {
 	if st.mesh.indices.len == 0 {
 		return
 	}
+	vb_bytes := unsafe { (&u8(st.mesh.vertices.data)).vbytes(st.mesh.vertices.len * int(sizeof(f32))) }
+	ib_bytes := unsafe { (&u8(st.mesh.indices.data)).vbytes(st.mesh.indices.len * int(sizeof(u32))) }
+	vertices := ensure_ui_buffer(mut st.vertex_buffer, .vertex, vb_bytes.len, 'ui vertices')!
+	indices := ensure_ui_buffer(mut st.index_buffer, .index, ib_bytes.len, 'ui indices')!
+	vertices.write(vb_bytes, 0)!
+	indices.write(ib_bytes, 0)!
 	mut cache := render.pipeline_cache()
 	for view in ctx.views {
 		mut batches := []quads.UiBatch{}
@@ -176,13 +189,6 @@ fn (mut s PrepareUi) run() ! {
 		if batches.len == 0 {
 			continue
 		}
-		vertices := render.create_buffer_with_data(.vertex, floats_bytes(st.mesh.vertices),
-			'ui vertices')!
-		indices := render.create_buffer_with_data(.index, u32s_bytes(st.mesh.indices),
-			'ui indices') or {
-			vertices.destroy()
-			return err
-		}
 		st.views[view.entity.to_bits()] = PreparedUiView{
 			format:             view.format
 			pipeline:           cache.queue_render_pipeline(ui_pipeline(view.format))
@@ -196,11 +202,37 @@ fn (mut s PrepareUi) run() ! {
 }
 
 fn (mut st UiRenderState) release_views() {
-	for _, v in st.views {
-		v.vertices.destroy()
-		v.indices.destroy()
-	}
 	st.views.clear()
+}
+
+fn (mut st UiRenderState) release_buffers() {
+	if b := st.vertex_buffer {
+		b.destroy()
+	}
+	if b := st.index_buffer {
+		b.destroy()
+	}
+	st.vertex_buffer = none
+	st.index_buffer = none
+}
+
+// ensure_ui_buffer returns `slot`'s transient buffer, made again (at the next
+// power of two) when it is smaller than `size` bytes.
+fn ensure_ui_buffer(mut slot ?render.GpuBuffer, kind render.BufferKind, size int, label string) !render.GpuBuffer {
+	if b := slot {
+		if b.size >= size {
+			return b
+		}
+		b.destroy()
+		slot = none
+	}
+	mut capacity := 4096
+	for capacity < size {
+		capacity *= 2
+	}
+	b := render.create_transient_buffer(kind, capacity, label)!
+	slot = b
+	return b
 }
 
 fn draw_ui(st &UiRenderState, view &render.ExtractedView, mut ctx render.RenderContext) {
@@ -266,12 +298,4 @@ fn draw_ui(st &UiRenderState, view &render.ExtractedView, mut ctx render.RenderC
 		pass.set_bind_group(0, &group)
 		pass.draw(b.index_start, b.index_count, 1)
 	}
-}
-
-fn floats_bytes(data []f32) []u8 {
-	return unsafe { (&u8(data.data)).vbytes(data.len * int(sizeof(f32))).clone() }
-}
-
-fn u32s_bytes(data []u32) []u8 {
-	return unsafe { (&u8(data.data)).vbytes(data.len * int(sizeof(u32))).clone() }
 }
