@@ -19,8 +19,20 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   atomic64, argument_buffers]` on the M4, a native compute dispatch, and a copy out of a
   sokol storage buffer through its native handle all pass. The ordering rule (sokol enqueues
   at the first pass) is from sokol's source; T14b exercises it.
-- [ ] **T14b — GPU timestamps.** Whole-frame on Metal (marker command buffers), per span on
+- [x] **T14b — GPU timestamps.** Whole-frame on Metal (marker command buffers), per span on
   GL 4.3 and D3D11; `elapsed_gpu` diagnostics; Tracy GPU zones. Test: frame GPU time recorded.
+  Done 2026-12-05: `pkg/render/gpu_timer.v`, `internal/sokol_gfx/timer.c.v`, `timer_gl.c`,
+  `timer_d3d11.c`, `timer_stub.c`, Metal timer in `native_metal.m`; `RenderDiagnosticsPlugin`
+  adds `BeginGpuFrame` (extract_commands) and ends the frame after `sg_commit`;
+  `render/<stage>/elapsed_gpu`; Tracy GPU zones through `log.gpu_context` / `log.gpu_zone`.
+  Metal marks are ordered by a read dependency and the start mark is held until the frame
+  commits (spec §3.2, both found with probes). Checks: the Metal probe (`VOLERY_NATIVE_PROBE=1
+  v -W test pkg/render/native_test.v`) times an 8–13 ms native dispatch at 8.8–12.7 ms inside
+  its wall time; a copy of `3d/3d_scene` with `RenderDiagnosticsPlugin` logs
+  `render/frame/elapsed_gpu` ≈ 1.3–4.5 ms on Metal, also built with `-d volery_trace_tracy`
+  (no profiler attached); on macOS GL the timer is off (0 counter bits), CPU times only.
+  `diagnostic_test`, `lifecycle_test`, `native_test`, `log/trace_test` (plain and Tracy) and
+  `internal/sokol_gfx` pass. GL 4.3 and D3D11 runs listed in the non-macOS todo.
 - [ ] **T14c — Freestanding builds.** `ecs`, `math`, `app` with `-freestanding`;
   `examples/no_std/library`. Test: focused freestanding build script and host run.
 - [ ] **T14d — AAC/MP4.** `pkg/audio` MP4 demuxer and AAC-LC decoder. Test: `afconvert`

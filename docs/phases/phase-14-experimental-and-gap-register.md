@@ -76,18 +76,35 @@ with glslang's message until `v run tools/deps.vsh` rebuilds the object.
 
 ### 3.2 GPU timestamps
 
-Bevy writes timestamps at pass and encoder boundaries (`TIMESTAMP_QUERY_INSIDE_*`).
-Per backend:
+Bevy writes timestamps at pass and encoder boundaries (`TIMESTAMP_QUERY_INSIDE_*`) and
+records `render/<span>/elapsed_gpu`. Built in T14b (`pkg/render/gpu_timer.v`,
+`internal/sokol_gfx/timer*.{c,c.v}`, Metal part in `native_metal.m`): a `GpuTimer` with
+mark slots read back a few frames later; `RenderDiagnosticsPlugin` creates it on the first
+frame with a device and logs what it measures.
 
-| Backend | How | Granularity |
+| Backend | How | What is recorded |
 |---|---|---|
-| Metal (Apple GPUs) | Probed on the M4: counter sampling only `AtStageBoundary`, which needs `sampleBufferAttachments` on the pass descriptor sokol builds. So: an empty blit encoder with a sample buffer in a marker command buffer before the frame and one after `sg_commit` | Whole frame (`render/frame/elapsed_gpu`) |
-| GL 4.3 | `glQueryCounter(GL_TIMESTAMP)` around each `time_span`, read two frames later | Per span (untested here) |
-| D3D11 | `D3D11_QUERY_TIMESTAMP` + `TIMESTAMP_DISJOINT` | Per span (untested here) |
+| Metal (Apple GPUs) | Counter sampling only `AtStageBoundary` (probed on the M4), and sokol owns the pass descriptors, so each mark is its own command buffer with a one-word blit whose encoder start is sampled | `render/frame/elapsed_gpu` |
+| GL 4.3 | `glQueryCounter(GL_TIMESTAMP)` at frame start and end and around each `time_span` | frame and every stage (untested: Linux) |
+| GL 4.1 on macOS | The driver (layered on Metal) reports 0 timestamp bits and returns 0s; the timer is not created | CPU times only |
+| D3D11 | `D3D11_QUERY_TIMESTAMP` per mark, `TIMESTAMP_DISJOINT` per frame | frame and every stage (untested: Windows) |
+| GLES3, dummy | no queries | CPU times only |
 
-`RenderTimeSpan` gains the GPU side; spans without GPU support record CPU time only,
-as now. Tracy GPU zones (`tracy_gpu.rs`) use the same values behind
-`-d volery_trace_tracy`.
+Two Metal findings shape the frame marks, each measured with a probe:
+- Metal overlaps command buffers that share no resources: marks around 9 ms of compute read
+  0.15 ms. A mark that copies a few bytes from what the preceding work wrote is ordered after
+  it by hazard tracking (marks then read 8.46 ms against the compute buffer's own 8.45 ms).
+  The end mark reads the last window's depth texture (written by the swapchain pass, the
+  frame's last); the start mark reads the same texture of the previous frame.
+- A start mark committed when the render schedule starts runs at once, while the CPU is still
+  encoding the frame, so the GPU time included CPU time. The start mark is enqueued before
+  sokol's frame and committed after `sg_commit`; anything that waits for the GPU mid-frame
+  (`native_submit` with wait, Metal readback) commits held marks first.
+
+Tracy (`-d volery_trace_tracy`): finished spans go to a Tracy GPU context (`log.gpu_context`,
+`log.gpu_zone` over `internal/tracy`), Bevy's `tracy_gpu.rs`. Bevy skips Metal there because
+of a wgpu freeze; ours works on Metal. D3D11 has no GPU clock outside queries, so it gets no
+Tracy context.
 
 ### 3.3 Freestanding builds
 
@@ -139,7 +156,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | Id | Task | Test | Estimate (agent) |
 |---|---|---|---|
 | T14a ✓ | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
-| T14b | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
+| T14b ✓ | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
 | T14c | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
 | T14d | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
 | T14e | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |

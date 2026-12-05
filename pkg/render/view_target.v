@@ -391,6 +391,10 @@ fn (mut ctx RenderContext) draw_windows(windows []ExtractedWindow) ! {
 		}
 	}
 	sg.commit()
+	if ctx.diagnostics != unsafe { nil } {
+		mut r := unsafe { ctx.diagnostics }
+		r.end_gpu_frame(dev.frame_end_dependency(windows))
+	}
 	ctx.save_texture_screenshots()
 	for shot in shots {
 		ctx.save_screenshots(shot.texture, shot.paths, shot.width, shot.height)

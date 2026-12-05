@@ -107,6 +107,33 @@ pub fn (s TraceSpan) end() {
 	}
 }
 
+// GpuApi names the GPU API of `gpu_context`.
+pub enum GpuApi {
+	opengl
+	direct3d11
+	metal
+}
+
+// gpu_context starts Tracy's GPU timeline (Bevy's `tracy_gpu.rs`);
+// `gpu_now_ns` is the GPU clock now. Without Tracy it does nothing.
+pub fn gpu_context(api GpuApi, gpu_now_ns i64) {
+	$if volery_trace_tracy ? {
+		tracy.gpu_context(match api {
+			.opengl { tracy.GpuApi.opengl }
+			.direct3d11 { tracy.GpuApi.direct3d11 }
+			.metal { tracy.GpuApi.metal }
+		}, gpu_now_ns)
+	}
+}
+
+// gpu_zone records a finished GPU zone (GPU clock nanoseconds) on the
+// timeline from `gpu_context`.
+pub fn gpu_zone(name string, start_ns i64, end_ns i64) {
+	$if volery_trace_tracy ? {
+		tracy.gpu_zone(name, start_ns, end_ns)
+	}
+}
+
 // frame_mark ends a frame for profilers that track frames (Tracy's
 // `FrameMark`, which Bevy emits after each app update).
 pub fn frame_mark() {

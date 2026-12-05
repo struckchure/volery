@@ -498,6 +498,20 @@ fn (mut d RenderDevice) destroy_surfaces() {
 
 // swapchain returns `w`'s swapchain for its pass. On GL it first makes the
 // shared context current on the window.
+// frame_end_dependency is the native texture the frame's last pass wrote
+// (the last window's depth texture on Metal; nil elsewhere), which orders
+// the GPU timer's end mark after the frame.
+fn (d &RenderDevice) frame_end_dependency(windows []ExtractedWindow) voidptr {
+	if windows.len == 0 {
+		return unsafe { nil }
+	}
+	st := d.surfaces[windows.last().entity.to_bits()] or { return unsafe { nil } }
+	return match st.handles {
+		window.MetalSurface { sg.metal_surface_depth_texture(st.native) }
+		else { unsafe { nil } }
+	}
+}
+
 fn (d &RenderDevice) swapchain(w ExtractedWindow) sg.Swapchain {
 	st := d.surfaces[w.entity.to_bits()] or { return sg.Swapchain{} }
 	mut sc := sg.Swapchain{

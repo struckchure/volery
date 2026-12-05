@@ -32,9 +32,14 @@ fn test_native_probe_on_metal() {
 	assert res.exit_code == 0
 	assert !res.output.contains('\nfail ') && !res.output.starts_with('fail ')
 	for c in ['features', 'sokol handle', 'dispatch', 'copy from sokol buffer',
-		'encoders outside passes'] {
+		'encoders outside passes', 'gpu timer'] {
 		assert res.output.contains('ok ${c}\n'), c
 	}
 	assert res.output.contains('ray_query')
 	assert res.output.contains('mesh_shader')
+}
+
+// The dummy backend has no timestamp queries: no timer, CPU times only.
+fn test_gpu_timer_absent_on_dummy_backend() {
+	assert GpuTimer.new() == none
 }

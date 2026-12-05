@@ -23,6 +23,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/native_stub.c"
+	#include "@DIR/timer_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 } $else $if volery_gl ?|| linux {
 	#flag -DSOKOL_GLCORE
@@ -34,6 +35,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/native_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
+	#include "@DIR/timer_gl.c"
 } $else $if android {
 	// sokol's GLES3 backend on the OpenGL ES 3.0 context SDL creates
 	// (volery.pkg.sdl); sokol includes <GLES3/gl3.h> itself.
@@ -42,6 +44,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/native_stub.c"
+	#include "@DIR/timer_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
 } $else $if macos || ios {
@@ -63,6 +66,7 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_d3d11.c"
 	#include "@DIR/readback_d3d11.c"
+	#include "@DIR/timer_d3d11.c"
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/native_stub.c"
 } $else {

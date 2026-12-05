@@ -4,6 +4,8 @@
 #import <Metal/Metal.h>
 #include <string.h>
 
+void volery_timer_flush_held(void); // native_metal.m
+
 bool volery_mtl_read_image(const void* texture, int width, int height, unsigned char* out) {
     id<MTLTexture> tex = (__bridge id<MTLTexture>)texture;
     id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)sg_mtl_command_queue();
@@ -13,6 +15,7 @@ bool volery_mtl_read_image(const void* texture, int width, int height, unsigned 
     NSUInteger row_bytes = (NSUInteger)width * 4;
     id<MTLBuffer> buf = [tex.device newBufferWithLength:row_bytes * (NSUInteger)height
                                                 options:MTLResourceStorageModeShared];
+    volery_timer_flush_held();
     id<MTLCommandBuffer> cmd = [queue commandBuffer];
     id<MTLBlitCommandEncoder> blit = [cmd blitCommandEncoder];
     [blit copyFromTexture:tex sourceSlice:0 sourceLevel:0

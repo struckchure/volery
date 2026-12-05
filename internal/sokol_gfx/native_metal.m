@@ -22,6 +22,18 @@ enum {
     VOLERY_NATIVE_ARGUMENT_BUFFERS = 16,
 };
 
+// Timer start marks are enqueued before sokol's frame but committed after
+// it (see volery_timer_mark). Anything that waits for the GPU mid-frame
+// commits them first, or the wait would block on the uncommitted marker.
+static NSMutableArray<id<MTLCommandBuffer>>* volery_held_;
+
+void volery_timer_flush_held(void) {
+    for (id<MTLCommandBuffer> c in volery_held_) {
+        [c commit];
+    }
+    [volery_held_ removeAllObjects];
+}
+
 static id<MTLDevice> volery_native_dev(void) {
     return (__bridge id<MTLDevice>)sg_mtl_device();
 }
@@ -79,6 +91,9 @@ bool volery_native_submit(volery_native_cmd_fn f, void* user, bool wait) {
     id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)sg_mtl_command_queue();
     if (queue == nil) {
         return false;
+    }
+    if (wait) {
+        volery_timer_flush_held();
     }
     id<MTLCommandBuffer> cmd = [queue commandBuffer];
     f((__bridge void*)cmd, user);
@@ -171,4 +186,153 @@ void volery_native_copy_buffer(void* cmd, const void* src, void* dst, size_t siz
     [blit copyFromBuffer:(__bridge id<MTLBuffer>)src sourceOffset:0
                 toBuffer:(__bridge id<MTLBuffer>)dst destinationOffset:0 size:size];
     [blit endEncoding];
+}
+
+// GPU timer (T14b). Apple GPUs sample counters only at stage boundaries,
+// and sokol builds its own pass descriptors, so marks go in their own
+// command buffers between sokol's: each is a one-word blit whose encoder
+// start is sampled into the slot. Frame marks only (no spans inside sokol's
+// frame); see volery_timer_spans.
+//
+// Metal overlaps command buffers that share no resources, so a mark would
+// not wait for the frame before it (probed on the M4: 0.15 ms of marks
+// around 9 ms of compute). A mark with `after` (an id<MTLTexture> or
+// id<MTLBuffer> the preceding work wrote) copies a few bytes from it, and
+// hazard tracking orders the mark after that work.
+@interface VoleryGpuTimer : NSObject
+@property (nonatomic, strong) id<MTLCounterSampleBuffer> samples;
+@property (nonatomic, strong) id<MTLBuffer> scratch;
+@property (nonatomic) MTLTimestamp cpu0;
+@property (nonatomic) MTLTimestamp gpu0;
+@end
+
+@implementation VoleryGpuTimer
+@end
+
+static volatile int* volery_timer_ready_;
+static int volery_timer_slots_;
+
+void* volery_timer_create(int slots) {
+    id<MTLDevice> dev = volery_native_dev();
+    id<MTLCounterSet> set = dev != nil ? volery_native_timestamp_set(dev) : nil;
+    if (set == nil || ![dev supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary]) {
+        return NULL;
+    }
+    MTLCounterSampleBufferDescriptor* d = [[MTLCounterSampleBufferDescriptor alloc] init];
+    d.counterSet = set;
+    d.storageMode = MTLStorageModeShared;
+    d.sampleCount = (NSUInteger)slots;
+    NSError* e = nil;
+    VoleryGpuTimer* t = [[VoleryGpuTimer alloc] init];
+    t.samples = [dev newCounterSampleBufferWithDescriptor:d error:&e];
+    if (t.samples == nil) {
+        return NULL;
+    }
+    t.scratch = [dev newBufferWithLength:16 options:MTLResourceStorageModePrivate];
+    MTLTimestamp cpu = 0, gpu = 0;
+    [dev sampleTimestamps:&cpu gpuTimestamp:&gpu];
+    t.cpu0 = cpu;
+    t.gpu0 = gpu;
+    free((void*)volery_timer_ready_);
+    volery_timer_ready_ = (volatile int*)calloc((size_t)slots, sizeof(int));
+    volery_timer_slots_ = slots;
+    return (void*)CFBridgingRetain(t);
+}
+
+void volery_timer_destroy(void* timer) {
+    volery_timer_flush_held();
+    if (timer != NULL) {
+        CFBridgingRelease(timer);
+    }
+}
+
+int volery_timer_spans(void) { return 0; }
+
+// volery_timer_now is the GPU clock now, in volery_timer_read's nanoseconds.
+uint64_t volery_timer_now(void* timer) {
+    VoleryGpuTimer* t = (__bridge VoleryGpuTimer*)timer;
+    MTLTimestamp cpu = 0, gpu = 0;
+    [volery_native_dev() sampleTimestamps:&cpu gpuTimestamp:&gpu];
+    double scale = gpu > t.gpu0 ? (double)(cpu - t.cpu0) / (double)(gpu - t.gpu0) : 1.0;
+    return (uint64_t)((double)gpu * scale);
+}
+void volery_timer_frame_begin(void* timer, int frame) { (void)timer; (void)frame; }
+void volery_timer_frame_end(void* timer, int frame) { (void)timer; (void)frame; }
+
+// volery_timer_mark samples a timestamp into `slot` from its own command
+// buffer. With `hold` the buffer is enqueued now but committed only by
+// volery_timer_flush_held: the frame's start mark goes in the queue before
+// sokol's frame and runs when the frame is committed, so the GPU time does
+// not include the CPU time spent encoding the frame.
+bool volery_timer_mark(void* timer, int slot, const void* after, bool hold) {
+    VoleryGpuTimer* t = (__bridge VoleryGpuTimer*)timer;
+    id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)sg_mtl_command_queue();
+    if (queue == nil || slot < 0 || slot >= volery_timer_slots_) {
+        return false;
+    }
+    volery_timer_ready_[slot] = 0;
+    MTLBlitPassDescriptor* pd = [MTLBlitPassDescriptor blitPassDescriptor];
+    pd.sampleBufferAttachments[0].sampleBuffer = t.samples;
+    pd.sampleBufferAttachments[0].startOfEncoderSampleIndex = (NSUInteger)slot;
+    pd.sampleBufferAttachments[0].endOfEncoderSampleIndex = MTLCounterDontSample;
+    id<MTLCommandBuffer> cmd = [queue commandBuffer];
+    id<MTLBlitCommandEncoder> blit = [cmd blitCommandEncoderWithDescriptor:pd];
+    id dep = (__bridge id)after;
+    if (dep != nil && [dep conformsToProtocol:@protocol(MTLBuffer)]) {
+        [blit copyFromBuffer:(id<MTLBuffer>)dep sourceOffset:0 toBuffer:t.scratch destinationOffset:0 size:4];
+    } else if (dep != nil && [dep conformsToProtocol:@protocol(MTLTexture)]) {
+        id<MTLTexture> tex = (id<MTLTexture>)dep;
+        MTLBlitOption opt = MTLBlitOptionNone;
+        if (tex.pixelFormat == MTLPixelFormatDepth32Float_Stencil8) {
+            opt = MTLBlitOptionDepthFromDepthStencil;
+        }
+        [blit copyFromTexture:tex sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+                   sourceSize:MTLSizeMake(1, 1, 1) toBuffer:t.scratch destinationOffset:0
+          destinationBytesPerRow:4 destinationBytesPerImage:4 options:opt];
+    } else {
+        [blit fillBuffer:t.scratch range:NSMakeRange(0, 4) value:0];
+    }
+    [blit endEncoding];
+    volatile int* ready = volery_timer_ready_;
+    [cmd addCompletedHandler:^(id<MTLCommandBuffer> c) {
+        ready[slot] = c.status == MTLCommandBufferStatusCompleted ? 1 : -1;
+    }];
+    if (hold) {
+        if (volery_held_ == nil) {
+            volery_held_ = [NSMutableArray array];
+        }
+        [cmd enqueue];
+        [volery_held_ addObject:cmd];
+    } else {
+        [cmd commit];
+    }
+    return true;
+}
+
+// volery_timer_read: 1 with *ns set (nanoseconds, any origin), 0 while
+// the mark is pending, -1 if it failed.
+int volery_timer_read(void* timer, int slot, int frame, uint64_t* ns) {
+    (void)frame;
+    VoleryGpuTimer* t = (__bridge VoleryGpuTimer*)timer;
+    if (slot < 0 || slot >= volery_timer_slots_) {
+        return -1;
+    }
+    int r = volery_timer_ready_[slot];
+    if (r <= 0) {
+        return r;
+    }
+    NSData* data = [t.samples resolveCounterRange:NSMakeRange((NSUInteger)slot, 1)];
+    if (data == nil || data.length < sizeof(MTLCounterResultTimestamp)) {
+        return -1;
+    }
+    uint64_t ticks = ((const MTLCounterResultTimestamp*)data.bytes)[0].timestamp;
+    if (ticks == MTLCounterErrorValue || ticks == 0) {
+        return -1;
+    }
+    // GPU ticks to CPU nanoseconds, calibrated between creation and now.
+    MTLTimestamp cpu = 0, gpu = 0;
+    [volery_native_dev() sampleTimestamps:&cpu gpuTimestamp:&gpu];
+    double scale = gpu > t.gpu0 ? (double)(cpu - t.cpu0) / (double)(gpu - t.gpu0) : 1.0;
+    *ns = (uint64_t)((double)ticks * scale);
+    return 1;
 }

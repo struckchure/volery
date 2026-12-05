@@ -19,6 +19,64 @@ void main() {
 }
 '
 
+const slow_src = '#version 460
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) buffer Data {
+	float v[];
+};
+void main() {
+	float x = float(gl_GlobalInvocationID.x);
+	for (int i = 0; i < 20000; i++) {
+		x = sin(x) * 1.0001 + 0.5;
+	}
+	v[gl_GlobalInvocationID.x] = x;
+}
+'
+
+struct SlowJob {
+	pipeline render.NativeComputePipeline
+	data     render.NativeBuffer
+}
+
+fn record_slow(cmd voidptr, user voidptr) {
+	j := unsafe { &SlowJob(user) }
+	render.native_dispatch(cmd, &j.pipeline, [j.data.handle], [1024, 1, 1]!, [64, 1, 1]!)
+}
+
+// gpu_timer marks a frame around a slow native dispatch and reads it back.
+fn gpu_timer() {
+	mut t := render.GpuTimer.new() or {
+		println('fail gpu timer: no timer on this backend')
+		return
+	}
+	lib := render.NativeLibrary.compile(slow_src, .compute, 'slow') or { panic(err) }
+	j := &SlowJob{
+		pipeline: render.NativeComputePipeline.new(&lib) or { panic(err) }
+		data:     render.NativeBuffer.new(1024 * 64 * 4, []) or { panic(err) }
+	}
+	sw := time.new_stopwatch()
+	t.begin_frame(unsafe { nil })
+	render.native_submit(record_slow, j, false) or { panic(err) }
+	t.end_frame(j.data.handle)
+	mut times := []render.RenderStageTime{}
+	for _ in 0 .. 400 {
+		times = t.collect()
+		if times.len > 0 {
+			break
+		}
+		time.sleep(5 * time.millisecond)
+	}
+	wall := f64(sw.elapsed().microseconds()) / 1000.0
+	println('gpu frame ${times} wall ${wall:.2f} ms')
+	// The dispatch takes about 8 ms on an M4; the marks must cover it.
+	check('gpu timer', times.len == 1 && times[0].stage == 'frame' && times[0].ms > 1.0
+		&& times[0].ms <= wall, 'times ${times}, wall ${wall} ms')
+	t.destroy()
+	j.data.release()
+	j.pipeline.release()
+	lib.release()
+}
+
 struct Job {
 	pipeline render.NativeComputePipeline
 	data     render.NativeBuffer
@@ -95,6 +153,7 @@ fn main() {
 	check('copy from sokol buffer', copied == sokol_data, 'got ${copied[..16]}')
 	check('encoders outside passes', render.native_render_encoder() == unsafe { nil }
 		&& render.native_compute_encoder() == unsafe { nil }, 'an encoder is open')
+	gpu_timer()
 	j.data.release()
 	j.copy.release()
 	pipeline.release()

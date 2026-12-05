@@ -34,9 +34,9 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 86% (12/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
-| 14 | Experimental and gap register | **In progress** | 8% (1/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+| 14 | Experimental and gap register | **In progress** | 17% (2/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 93%** (13 of 15 phases done, Phase 12 at 86%, Phase 14 at 8%; 2026-12-05).
+**Overall: 94%** (13 of 15 phases done, Phase 12 at 86%, Phase 14 at 17%; 2026-12-05).
 
 ### Dependency graph
 
@@ -369,7 +369,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - AAC/MP4 decoder plugin.
 - WebGPU on the web (from Phase 12, 2026-12-05): Phase 12 ships WebGL2 only. WebGPU needs WGSL, which SPIRV-Cross cannot write, so it means vendoring Tint (Dawn's WGSL writer, C++) as a shader dialect beside sokol's WebGPU backend. Brings back on the web what Bevy's WebGPU build has over WebGL2: compute effects, storage buffers, the full D15 tier.
 
-**Status: In progress** (2026-12-05). Spec: [docs/phases/phase-14-experimental-and-gap-register.md](docs/phases/phase-14-experimental-and-gap-register.md); plan and todo: [tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md](tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md), [tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md](tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md). Decided 2026-12-05: keep timestamps, the Metal escape hatch, freestanding builds, AAC/MP4, mesh shaders, ray tracing and Solari's pathtracer; defer realtime Solari, meshlets and WebGPU; drop DLSS. T14a (escape hatch) done.
+**Status: In progress** (2026-12-05). Spec: [docs/phases/phase-14-experimental-and-gap-register.md](docs/phases/phase-14-experimental-and-gap-register.md); plan and todo: [tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md](tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md), [tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md](tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md). Decided 2026-12-05: keep timestamps, the Metal escape hatch, freestanding builds, AAC/MP4, mesh shaders, ray tracing and Solari's pathtracer; defer realtime Solari, meshlets and WebGPU; drop DLSS. T14a (escape hatch) and T14b (GPU timestamps) done.
 
 ---
 
@@ -709,7 +709,7 @@ Vendored sokol stays unpatched and nothing is sent upstream (Principle 5). Each 
 | Missing in sokol | What Bevy uses it for | Workaround | Cost |
 |---|---|---|---|
 | Indirect draw and dispatch | Default desktop path: GPU culling, two-phase occlusion culling, GPU light clustering; meshlets | CPU frustum culling, CPU batching and CPU clustering on every backend (Bevy's own GL path). Compute may still update per-instance data on the GPU (`PreprocessingOnly`) | No GPU occlusion culling; slower with very many objects. Meshlets only through the native-API escape hatch (Phase 14) |
-| Timestamp queries | GPU pass timings in diagnostics and Tracy | CPU-side timing; GPU timings later through native-handle glue | No per-pass GPU timings until then |
+| Timestamp queries | GPU pass timings in diagnostics and Tracy | Native-handle glue (Phase 14 T14b): GL and D3D11 queries per stage; on Metal one frame-wide time (stage-boundary sampling needs sokol's pass descriptors) | No per-pass GPU timings on Metal |
 | Cube-map arrays | Point-light shadows, reflection probes | 2D texture array with 6 layers per cube; the shader selects the face | A few lines of shader code |
 | Dual-source blending | Procedural sky over the scene | Ordinary alpha blending with grey transmittance (Bevy's fallback) | Slightly different sky colour at the horizon |
 | Depth clamp | Shadow casters behind a cascade's near plane | Write depth from the shader (Bevy's emulation without depth-clip control) | Loses early depth testing for shadow casters |

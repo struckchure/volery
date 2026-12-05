@@ -68,6 +68,12 @@ pub fn (mut ctx RenderContext) shutdown() {
 	ctx.pending_screenshots.clear()
 	ctx.pending_window_screenshots.clear()
 	ctx.pending_texture_screenshots.clear()
+	if ctx.diagnostics != unsafe { nil } {
+		// Queries belong to the device; a new device makes a new timer.
+		mut r := unsafe { ctx.diagnostics }
+		r.destroy_gpu()
+		r.gpu_off = false
+	}
 	sg.shutdown()
 	ctx.device.destroy_surfaces()
 	if surface := ctx.device.surface {

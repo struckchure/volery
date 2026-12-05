@@ -37,6 +37,36 @@ fn C.___tracy_emit_zone_text(ctx C.___tracy_c_zone_context, txt &char, size uint
 fn C.___tracy_emit_frame_mark(name &char)
 fn C.___tracy_set_thread_name(name &char)
 
+struct C.___tracy_gpu_time_data {
+	gpuTime i64
+	queryId u16
+	context u8
+}
+
+struct C.___tracy_gpu_zone_begin_data {
+	srcloc  u64
+	queryId u16
+	context u8
+}
+
+struct C.___tracy_gpu_zone_end_data {
+	queryId u16
+	context u8
+}
+
+struct C.___tracy_gpu_new_context_data {
+	gpuTime i64
+	period  f32
+	context u8
+	flags   u8
+	type    u8
+}
+
+fn C.___tracy_emit_gpu_new_context_serial(data C.___tracy_gpu_new_context_data)
+fn C.___tracy_emit_gpu_zone_begin_alloc_serial(data C.___tracy_gpu_zone_begin_data)
+fn C.___tracy_emit_gpu_zone_end_serial(data C.___tracy_gpu_zone_end_data)
+fn C.___tracy_emit_gpu_time_serial(data C.___tracy_gpu_time_data)
+
 // enabled reports whether this build sends zones to Tracy.
 pub const enabled = $if volery_trace_tracy ? { true } $else { false }
 
@@ -87,5 +117,65 @@ pub fn frame_mark() {
 pub fn set_thread_name(name string) {
 	$if volery_trace_tracy ? {
 		C.___tracy_set_thread_name(&char(name.str))
+	}
+}
+
+// GpuApi is the GPU context's API (Tracy's `GpuContextType`).
+pub enum GpuApi as u8 {
+	opengl     = 1
+	direct3d11 = 5
+	metal      = 6
+}
+
+struct GpuQueries {
+mut:
+	next u16
+}
+
+const gpu_queries = &GpuQueries{}
+
+// gpu_context creates GPU context 0 (Bevy's `new_tracy_gpu_context`):
+// `gpu_now_ns` is the GPU clock now, in the nanoseconds `gpu_zone` uses.
+pub fn gpu_context(api GpuApi, gpu_now_ns i64) {
+	$if volery_trace_tracy ? {
+		C.___tracy_emit_gpu_new_context_serial(C.___tracy_gpu_new_context_data{
+			gpuTime: gpu_now_ns
+			period:  1.0
+			context: 0
+			flags:   0
+			type:    u8(api)
+		})
+	}
+}
+
+// gpu_zone records a finished GPU zone on context 0, with times in the GPU
+// clock's nanoseconds.
+pub fn gpu_zone(name string, start_ns i64, end_ns i64) {
+	$if volery_trace_tracy ? {
+		file := 'gpu'
+		srcloc := C.___tracy_alloc_srcloc_name(0, &char(file.str), uint(file.len), &char(name.str),
+			uint(name.len), &char(name.str), uint(name.len), 0)
+		mut queries := unsafe { gpu_queries }
+		q := queries.next
+		queries.next += 2
+		C.___tracy_emit_gpu_zone_begin_alloc_serial(C.___tracy_gpu_zone_begin_data{
+			srcloc:  srcloc
+			queryId: q
+			context: 0
+		})
+		C.___tracy_emit_gpu_zone_end_serial(C.___tracy_gpu_zone_end_data{
+			queryId: q + 1
+			context: 0
+		})
+		C.___tracy_emit_gpu_time_serial(C.___tracy_gpu_time_data{
+			gpuTime: start_ns
+			queryId: q
+			context: 0
+		})
+		C.___tracy_emit_gpu_time_serial(C.___tracy_gpu_time_data{
+			gpuTime: end_ns
+			queryId: q + 1
+			context: 0
+		})
 	}
 }
