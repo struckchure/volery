@@ -15,7 +15,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
-| F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream PR prepared |
+| F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream in vlang/v#33308 (open) |
 | G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR being prepared |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 
@@ -115,7 +115,7 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)�
 
 **Checked** (2026-12-05, emscripten 6.0.13, node 26). Without `GLOBAL_BASE` the map repro prints `7` and `5` on wasm. `v test vlib/builtin`: 81 passed, 10 skipped, the same as without the patch.
 
-**Upstream.** A branch on the user's fork of vlang/v, against master, with the same change and test; the PR is not opened yet. Drop F when a pin includes it.
+**Upstream.** vlang/v#33308 (opened 2026-12-05 against master `704ce5b`, same change and test). Volery keeps F locally until a pin includes it; then drop F.
 
 ## G. Closures on wasm32 (vlang/v#33306)
 

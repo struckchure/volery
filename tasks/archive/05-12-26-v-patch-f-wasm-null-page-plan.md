@@ -1,7 +1,7 @@
 # Plan: compiler patch F — wasm32 null-page guard (vlang/v#33307)
 
 Written 2026-12-05. Todo: [05-12-26-v-patch-f-wasm-null-page-todo.md](05-12-26-v-patch-f-wasm-null-page-todo.md).
-Context: Phase 12 T12h ([todo](archive/05-12-26-phase-12-platform-breadth-todo.md)), [PATCHES.md](../PATCHES.md) A–E.
+Context: Phase 12 T12h ([todo](05-12-26-phase-12-platform-breadth-todo.md)), [PATCHES.md](../../PATCHES.md) A–E.
 Issue: [vlang/v#33307](https://github.com/vlang/v/issues/33307).
 
 ## Problem
