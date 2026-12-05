@@ -137,3 +137,56 @@ fn test_debug_strings() {
 	assert Key.named(.arrow_left).str() == 'ArrowLeft'
 	assert MouseMotion{math.vec2(1, -2.5)}.str() == 'MouseMotion { delta: Vec2(1.0, -2.5) }'
 }
+
+fn test_gamepad_systems() {
+	mut a := new_app()
+	mut w := a.world_mut()
+	pad := w.spawn_empty()
+	w.write_message(RawGamepadEvent(GamepadConnectionEvent.new(pad, GamepadConnected{
+		name:      'Pad'
+		vendor_id: 0x054c
+	})))
+	w.write_message(GamepadConnectionEvent.new(pad, GamepadConnected{
+		name:      'Pad'
+		vendor_id: 0x054c
+	}))
+	w.write_message(RawGamepadEvent(RawGamepadButtonChangedEvent.new(pad, .south, 1.0)))
+	w.write_message(RawGamepadEvent(RawGamepadAxisChangedEvent.new(pad, .left_stick_x, -0.5)))
+	a.update()
+	w = a.world_mut()
+	g := w.get[Gamepad](pad) or { panic('no gamepad') }
+	assert g.vendor_id() or { 0 } == 0x054c
+	assert g.product_id() == none
+	assert g.just_pressed(.south)
+	assert g.get(GamepadButton.south) or { 0 } == 1.0
+	assert g.left_stick().x == -0.5
+	assert w.get[GamepadSettings](pad) != none
+	assert (w.get[ecs.Name](pad) or { panic('no name') }).as_str() == 'Pad'
+	events := w.resource[ecs.Messages[GamepadEvent]]().iter_current_update_messages()
+	assert events.len == 3
+	assert events[0] is GamepadConnectionEvent
+	assert events[1] is GamepadButtonChangedEvent
+	assert events[2] is GamepadAxisChangedEvent
+}
+
+fn test_gamepad_debug_strings() {
+	assert GamepadButton.south.str() == 'South'
+	assert GamepadButton.@select.str() == 'Select'
+	assert GamepadButton.d_pad_right.str() == 'DPadRight'
+	assert GamepadButton.other(3).str() == 'Other(3)'
+	assert GamepadButton.other(3).other_code() or { 99 } == 3
+	assert GamepadButton.all().len == 19
+	assert GamepadAxis.right_z.str() == 'RightZ'
+	assert GamepadAxis.other(0).str() == 'Other(0)'
+	assert GamepadAxis.all().len == 6
+	assert debug_gamepad_input(GamepadAxis.left_stick_x) == 'Axis(LeftStickX)'
+	assert debug_gamepad_connection(GamepadConnected{ name: 'X', vendor_id: 1 }) == 'Connected { name: "X", vendor_id: Some(1), product_id: None }'
+	r := GamepadRumbleRequest(GamepadRumbleStop{})
+	assert r.gamepad() == ecs.Entity{}
+	assert gamepad_rumble_weak_max == GamepadRumbleIntensity.weak_motor(1.0)
+	err := AxisSettingsError{
+		kind:      .threshold
+		threshold: 3.0
+	}
+	assert err.msg() == 'invalid threshold 3, expected 0.0 <= threshold <= 2.0'
+}

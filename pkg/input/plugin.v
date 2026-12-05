@@ -1,7 +1,8 @@
 // Module input is Bevy's `bevy_input`: button and axis state, keyboard,
 // mouse, touch and gesture messages, the systems that turn the messages
-// into state once a frame, and run conditions on buttons. Gamepads arrive
-// in Phase 12. The window backend (`volery.sdl`) writes the messages.
+// into state once a frame, run conditions on buttons, and gamepads (as
+// entities with a `Gamepad`). The window backend (`volery.sdl`) writes the
+// messages.
 module input
 
 import volery.pkg.app
@@ -26,6 +27,15 @@ pub fn (p InputPlugin) build(mut a app.App) {
 	a.add_message[RotationGesture]()
 	a.add_message[DoubleTapGesture]()
 	a.add_message[PanGesture]()
+	a.add_message[GamepadEvent]()
+	a.add_message[GamepadConnectionEvent]()
+	a.add_message[GamepadButtonChangedEvent]()
+	a.add_message[GamepadButtonStateChangedEvent]()
+	a.add_message[GamepadAxisChangedEvent]()
+	a.add_message[RawGamepadEvent]()
+	a.add_message[RawGamepadAxisChangedEvent]()
+	a.add_message[RawGamepadButtonChangedEvent]()
+	a.add_message[GamepadRumbleRequest]()
 	a.add_message[TouchInput]()
 	a.init_resource[ButtonInput[KeyCode]]()
 	a.init_resource[ButtonInput[Key]]()
@@ -37,4 +47,6 @@ pub fn (p InputPlugin) build(mut a app.App) {
 	a.add_systems(app.pre_update, ecs.system(KeyboardInputSystem{}).in_set(set), ecs.system(MouseButtonInputSystem{}).in_set(set),
 		ecs.system(AccumulateMouseMotionSystem{}).in_set(set), ecs.system(AccumulateMouseScrollSystem{}).in_set(set),
 		ecs.system(TouchScreenInputSystem{}).in_set(set))
+	a.add_systems(app.pre_update, ecs.system(GamepadConnectionSystem{}).in_set(set),
+		ecs.system(GamepadEventProcessingSystem{}).in_set(set).after(ecs.system_set[GamepadConnectionSystem]()))
 }
