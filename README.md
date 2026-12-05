@@ -4,7 +4,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 
 ## Status
 
-**Overall: 93%** (13 of 15 roadmap phases done, Phase 13 at 91%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
+**Overall: 92%** (12 of 15 roadmap phases done, Phase 12 at 86%, Phase 13 at 91%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
 
 | Platform | Backend | Status |
 |---|---|---|
@@ -14,7 +14,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 | Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
 | iOS | Metal | Builds (simulator and device), not yet run |
 | Android | GLES3 | Builds (signed APKs), not yet run |
-| Web | WebGL2 | Not yet: V closures under wasm fixed by compiler patch G ([vlang/v#33306](https://github.com/vlang/v/issues/33306)) and the headless app runs under emscripten; the web build tool and runner (T12i) are next |
+| Web | WebGL2 | In progress (Phase 12 reopened for T12h, T12i): compiler patches F, G and H are on main and the headless app runs under emscripten; the web build tool and the canvas runner are being built |
 
 The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
 

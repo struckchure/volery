@@ -32,11 +32,11 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | **Done** | 100% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 12 | Platform breadth | **In progress** | 86% (12/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **In progress** | 91% (21/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 93%** (13 of 15 phases done, Phase 13 at 91%; 2026-12-05).
+**Overall: 92%** (12 of 15 phases done, Phase 12 at 86%, Phase 13 at 91%; 2026-12-05).
 
 ### Dependency graph
 
@@ -338,7 +338,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
 
-**Status: Done** on macOS (2026-12-05). Spec and report: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-report.md](tasks/05-12-26-phase-12-platform-breadth-report.md); plan and todo: [archive/05-12-26-phase-12-platform-breadth-plan.md](tasks/archive/05-12-26-phase-12-platform-breadth-plan.md), [archive/05-12-26-phase-12-platform-breadth-todo.md](tasks/archive/05-12-26-phase-12-platform-breadth-todo.md). Runner in SDL's main-callback shape and Bevy 0.20's update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3 (Bevy's 25 gamepad tests); gestures; iOS `.app`s and Android APKs built with `tools/platform.vsh` (runs owed by the user); a Wayland CI job (not yet dispatched); D15 ports of auto exposure, the atmosphere and generated environment maps to fragment shaders; compiler patch E. The web build (WebGL2) is parked in the gap register, waiting on upstream V (closures on wasm32; patches F and G in their own threads). Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
+**Status: In progress** (reopened 2026-12-05 for the web build, T12h and T12i, now that compiler patches F, G and H are on main; everything else done on macOS). Spec and report: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-report.md](tasks/05-12-26-phase-12-platform-breadth-report.md); plan and todo: [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Runner in SDL's main-callback shape and Bevy 0.20's update modes; monitors as entities; multiple windows; window extras; gamepads on SDL3 (Bevy's 25 gamepad tests); gestures; iOS `.app`s and Android APKs built with `tools/platform.vsh` (runs owed by the user); a Wayland CI job (not yet dispatched); D15 ports of auto exposure, the atmosphere and generated environment maps to fragment shaders; compiler patch E. The web build (WebGL2) is being finished: compiler patches F (wasm low addresses), G (closures on wasm32) and H (direct emscripten builds) landed in their own threads. Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
 
 ## Phase 13 — Tooling and content pipeline · M6
 
@@ -367,7 +367,6 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - Native-API escape hatch (Vulkan, Metal) for ray tracing → Solari, DLSS / DLSS-RR, mesh shaders.
 - `no_std`-style builds of `ecs`, `math`, `app` with V `-freestanding`.
 - AAC/MP4 decoder plugin.
-- The web build (WebGL2, from Phase 12 T12h/T12i, parked 2026-12-05 waiting on an upstream V discussion the user is raising): (1) V's closures have no wasm32 thunk (`vlib/builtin/closure/closure_d_cross.c.v` falls through to the PowerPC bytes), so every closure call traps under emscripten (fixed 2026-12-05 by compiler patch G, vlang/v#33306: trampoline pools per function type; PATCHES.md G; the headless app runs under node with `-gc none -d volery_single_threaded`); (2) V's `vmemcpy` and siblings skip copies at addresses at or below 0xFFFF, where wasm keeps its data and stack (fixed 2026-12-05 by compiler patch F, vlang/v#33307; PATCHES.md F). Compiler patch E (Boehm kept for emscripten, iOS and Android C output) is in and stays useful; under wasm the collector must run only between frames (locals are invisible to its scan), which T12i's runner has to arrange. Left for T12i: the web build in `tools/platform.vsh` (musl stdio streams in V's preamble, a single-threaded `sem_timedwait`), assets, shaders, and the runner.
 - WebGPU on the web (from Phase 12, 2026-12-05): Phase 12 ships WebGL2 only. WebGPU needs WGSL, which SPIRV-Cross cannot write, so it means vendoring Tint (Dawn's WGSL writer, C++) as a shader dialect beside sokol's WebGPU backend. Brings back on the web what Bevy's WebGPU build has over WebGL2: compute effects, storage buffers, the full D15 tier.
 
 **Status: Pending.**

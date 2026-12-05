@@ -1,8 +1,8 @@
 # Phase 12 — Platform breadth: report
 
 Spec: [docs/phases/phase-12-platform-breadth.md](../docs/phases/phase-12-platform-breadth.md).
-Plan and todo (archived): [plan](archive/05-12-26-phase-12-platform-breadth-plan.md),
-[todo](archive/05-12-26-phase-12-platform-breadth-todo.md). Done 2026-12-05 on macOS
+Plan and todo (archived): [plan](05-12-26-phase-12-platform-breadth-plan.md),
+[todo](05-12-26-phase-12-platform-breadth-todo.md). Done 2026-12-05 on macOS
 (Metal, and macOS GL 4.1 as the GLES3 / WebGL2 tier). iOS and Android are built, not
 run (decision 2: the user tests them). The web build (T12h, T12i) is parked, waiting
 on upstream V (see the gap register in the roadmap), and does not block closing.

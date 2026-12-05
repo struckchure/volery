@@ -1,6 +1,6 @@
 # Phase 12 — Platform breadth
 
-> **Status:** done 2026-12-05 on macOS ([report](../../tasks/05-12-26-phase-12-platform-breadth-report.md)); the web build is parked in the gap register · Mohammed. Builds on Phase 5 (window, input, render core; done on macOS 2026-11-13). Independent of Phase 11; runs beside Phases 11 and 13. Scope decisions in §8 answered 2026-12-05.
+> **Status:** reopened 2026-12-05 for the web build (T12h, T12i) after compiler patches F, G and H; the rest done on macOS ([report](../../tasks/05-12-26-phase-12-platform-breadth-report.md)) · Mohammed. Builds on Phase 5 (window, input, render core; done on macOS 2026-11-13). Independent of Phase 11; runs beside Phases 11 and 13. Scope decisions in §8 answered 2026-12-05.
 > **Roadmap:** [Phase 12](../../roadmap.md#phase-12--platform-breadth) · **Decisions exercised:** D2 (SDL3), D3 (vendored sokol), D5 (shaders), D7 (memory), D12 (task pool, single-threaded mode), D14 (sokol gaps), D15 (GLES3 / WebGL2 tier)
 > **Bevy reference:** `docs/bevy/08-math-media-platform.md` §8, §9, §15; `05-render-core.md` (surfaces)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_window` (`monitor.rs`, `window.rs`), `bevy_winit` (`state.rs`, `winit_config.rs`, `winit_monitors.rs`, `system.rs`), `bevy_input/src/gamepad.rs`, `bevy_input/src/gestures.rs`, `bevy_gilrs`, `bevy_android`, `bevy_asset/src/io/{wasm,android}.rs`, `examples/window`, `examples/input`, `examples/mobile`); SDL 3.4.20 (`vendor/bin/sdl3`, `vendor/SDL`); sokol `f3a4229` (`vendor/sokol`)
