@@ -111,6 +111,9 @@ int SDL_main(int argc, char* argv[]) {
     if (files) {
         volery_copy_assets(files);
         setenv("VOLERY_ASSET_ROOT", files, 1);
+        // An app on a phone is used by hand: run the examples interactively,
+        // not their scripted or bounded test mode.
+        setenv("VOLERY_INTERACTIVE", "1", 0);
         setenv("HOME", files, 1);
         if (chdir(files) != 0) {
             SDL_Log("volery: chdir %s: %s", files, strerror(errno));

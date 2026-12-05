@@ -23,6 +23,10 @@ int main(int argc, char** argv) {
     const char* base = SDL_GetBasePath();
     if (base) {
         setenv("VOLERY_ASSET_ROOT", base, 0);
+        // An app on a phone is used by hand: run the examples interactively,
+        // not their scripted or bounded test mode (a host-side variable can
+        // still override it).
+        setenv("VOLERY_INTERACTIVE", "1", 0);
     }
     const char* home = getenv("HOME");
     if (home) {

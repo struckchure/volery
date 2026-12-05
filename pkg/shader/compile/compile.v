@@ -257,6 +257,9 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 				opts << bool_opt(spvc.option_glsl_es_default_int_precision_highp, true)
 			}
 			c.set_options(opts)!
+			if es {
+				name_es_varyings(c)!
+			}
 			flatten_uniform_blocks(c)!
 			to_combined_image_samplers(c)!
 			fix_bind_slots(c, &b.slots, dialect)!
@@ -291,6 +294,25 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 			])!
 			fix_bind_slots(c, &b.slots, dialect)!
 			return c.compile()!
+		}
+	}
+}
+
+// name_es_varyings names the vertex outputs and fragment inputs after their
+// location (`volery_io_<n>`). GLSL ES 3.00 matches varyings between stages
+// by name only, and SPIRV-Cross flattens an interface block into
+// `<instance>_<member>` varyings there, so blocks whose instance names
+// differ per stage (`fullscreen_out` / `fullscreen`, `vertex_output` /
+// `mesh`) would not link. Desktop GL matches blocks by type name instead.
+fn name_es_varyings(c spvc.Compiler) ! {
+	typ := match c.execution_model() {
+		spvc.execution_model_vertex { spvc.ResourceType.stage_output }
+		spvc.execution_model_fragment { spvc.ResourceType.stage_input }
+		else { return }
+	}
+	for r in c.resources(typ)! {
+		if c.has_decoration(r.id, spvc.decoration_location) {
+			c.set_name(r.id, 'volery_io_${c.decoration(r.id, spvc.decoration_location)}')
 		}
 	}
 }
