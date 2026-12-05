@@ -27,7 +27,7 @@ The rest of Bevy 0.20's 3D feature table that sokol can carry: `ExtendedMaterial
 | Post-processing | `DepthOfField` (Gaussian and bokeh), `MotionBlur`, `AutoExposure` (compute histogram), the effect stack (`ChromaticAberration`, `Vignette`, `LensDistortion` as Bevy 0.20 has them), the `color_grading` and `post_processing` examples on the existing `ColorGrading`. |
 | Anti-aliasing | SMAA (presets, area and search LUTs), TAA (jitter, history, `TemporalAntiAliasing`), CAS (`ContrastAdaptiveSharpening`). |
 | GPU-driven, within D14 | `VisibilityRange` (CPU, with dithered cross-fade); compute mesh preprocessing (Bevy's `PreprocessingOnly`: per-instance data built on the GPU, CPU culls and draws) on compute backends. |
-| Debug views | Normals, cascades and clusters visualisers (`ShowLightClusters`-style), as Bevy's debug render modes. |
+| Debug views | Normals, cascades and clusters visualisers as Bevy 0.20 ships them: the render debug overlay (`RenderDebugOverlay`, its normals, depth, motion-vector and G-buffer modes) and the forward shader's `DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES` and `CLUSTERED_FORWARD_DEBUG_*` defs. |
 | testbed | Bevy's `testbed/3d` remaining scenes (Light, Bloom, Gltf, Animation, Gizmos, GltfCoordinateConversion, RenderLayers), moved here from Phase 7's G2. |
 
 **Out of scope:** GPU occlusion culling, GPU light clustering and indirect draws (D14: no indirect draws in sokol; CPU culling and clustering stay the path everywhere, a recorded divergence from Bevy's desktop default); bindless materials (`shader_material_bindless`, `extended_material_bindless`: D16 keeps Bevy's non-bindless path); meshlets, Solari, DLSS (Phase 14); WebGL2/GLES3 builds (Phase 12; the D15 switches this phase adds are reused there); `.glsl` hot reload (Phase 13).
@@ -160,7 +160,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T12 — post-processing** [T11aa–T11ad]; `3d/depth_of_field`, `3d/motion_blur`, `3d/auto_exposure`, `3d/color_grading`, `3d/post_processing`.
 - [x] **T13 — anti-aliasing** [T11ae–T11ag]; `3d/anti_aliasing` (all modes but DLSS).
 - [ ] **T14 — GPU-driven within D14** [T11ah, T11ai]; `3d/visibility_range`, `shader/automatic_instancing`.
-- [ ] **T15 — debug views** [T11aj].
+- [x] **T15 — debug views** [T11aj]; `3d/deferred_rendering` (the overlay's G-buffer normals).
 - [ ] **T16 — testbed/3d scenes, report** [T11ak, T11al].
 
 ## 6. Acceptance

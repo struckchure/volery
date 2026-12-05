@@ -131,6 +131,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `3d/deferred_rendering` self-check (G-buffer normals through the overlay;
   Metal and macOS GL 4.1 pass, 0 pixels differ); every overlay mode's
   `glsl430` program compiles in `render_debug_test.v`.
+- [ ] **Cascade and cluster debug views on GL 4.3 (Phase 11 T11aj):** the
+  forward program with `DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES` and the
+  `CLUSTERED_FORWARD_DEBUG_*` defs compiles in `pbr/debug_views_test.v`; no
+  example (Bevy has none), so a run needs a material extension that sets them.
 
 - [ ] **testbed/3d scenes on GL 4.3 (Phase 11 T11ak):** `testbed/3d`
   bounded run (every scene's self-check) and the per-scene comparison of
@@ -196,6 +200,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `3d/deferred_rendering` self-check (the G-buffer read as a `uint4`
   texture); every overlay mode's `hlsl5` program compiles in
   `render_debug_test.v` but has not run.
+- [ ] **Cascade and cluster debug views on D3D11 (Phase 11 T11aj):** the
+  `hlsl5` forward variants compile in `pbr/debug_views_test.v` but have not
+  run (no example; Bevy has none).
 - [ ] **Generated environment maps on D3D11 (Phase 11 T11u):**
   `3d/reflection_probes` generated-probe capture (`hlsl5` filters compile).
 - [ ] **Irradiance volumes on D3D11 (Phase 11 T11t):** the same three

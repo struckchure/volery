@@ -893,7 +893,7 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T15 — debug views
 
-- [ ] **T11aj — debug views.** Normals, cascades, clusters.
+- [x] **T11aj — debug views.** Normals, cascades, clusters.
   Normals done 2026-12-05: Bevy 0.20's normals view is the render debug
   overlay (`bevy_dev_tools::render_debug`), so `dev_tools.render_debug`
   ports it (pulled forward from Phase 13's dev_tools): `RenderDebugOverlayPlugin`,
@@ -927,6 +927,21 @@ The order of T11k–T11aj follows the plan's decision 2.
   areas go dark, as in Bevy (its debug colour is not in physical units).
   Metal and GL 4.1 within 1 level, 0 of 1,228,800 pixels over tolerance.
   K4: `3d_scene`, `3d_shapes`, `lighting` match their references (0 pixels).
+  Clusters done 2026-12-05: Bevy's `CLUSTERED_FORWARD_DEBUG_Z_SLICES`,
+  `_CLUSTER_COMPLEXITY` and `_CLUSTER_COHERENCY` defs (again no Rust switch,
+  no example) in `pbr_functions.glsl`: Bevy's `cluster_debug_visualization`
+  over Volery's CPU clusters (`lighting_cluster_cell`, factored out of
+  `lighting_cluster_texel` unchanged; the complexity count is the popcount of
+  the cluster's light masks; the coherency hash, Bevy's `rand_f` now in
+  `pbr::render::utils`, is of Bevy's cluster index). `debug_views_test.v`
+  compiles each def and all four together on every dialect, with no new
+  inputs. The same probe with 8 point lights shows the 10 % tints (z-slice
+  bands, per-cluster tiles, a green low-count tint), each changing 751 k of
+  1.23 M pixels by up to 36-57 levels; Metal and GL 4.1 within 1 level, 0
+  pixels over tolerance. `deferred_test.v` and `volumetric_fog_test.v`
+  (shaders importing the changed modules) pass. Bevy ships no example for
+  the cascade or cluster views, so none was added; the probe stayed
+  uncommitted.
 
 ## T16 — close
 

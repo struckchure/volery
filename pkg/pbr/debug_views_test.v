@@ -3,15 +3,20 @@ module pbr
 import volery.pkg.shader
 import volery.shaders.gen
 
-// Bevy's cascade debug view is a shader def of the forward program
-// (`DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES`), set by a material's
-// `specialize`. It
+// Bevy's cascade and cluster debug views are shader defs of the forward
+// program (`DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES`,
+// `CLUSTERED_FORWARD_DEBUG_*`), set by a material's `specialize`. Each
 // compiles on every dialect and reads nothing the plain program does not
 // (GL 4.1's image budget is unchanged).
 fn test_debug_view_defs_compile_without_new_inputs() {
 	t := gen.table()
 	debug_defs := [
 		['DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES'],
+		['CLUSTERED_FORWARD_DEBUG_Z_SLICES'],
+		['CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY'],
+		['CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY'],
+		['DIRECTIONAL_LIGHT_SHADOW_MAP_DEBUG_CASCADES', 'CLUSTERED_FORWARD_DEBUG_Z_SLICES',
+			'CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY', 'CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY'],
 	]
 	for d in shader.all_dialects() {
 		mut base := [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool('VERTEX_NORMALS',

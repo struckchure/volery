@@ -214,6 +214,13 @@ turns them on from its `specialize` (for StandardMaterial, an
   colour before the shadow factor. As in Bevy, the colour is not in physical
   units, so it is only visible with a high camera exposure (EV100 near 0) and
   a dim light; at the default exposure the lit areas turn dark.
+- `CLUSTERED_FORWARD_DEBUG_Z_SLICES`, `CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY`,
+  `CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY` (`pbr_functions.glsl`, Bevy's
+  `cluster_debug_visualization` after the exposed light, before fog): a 10 %
+  tint per z slice, by the number of lights in the fragment's cluster (the
+  popcount of Volery's CPU cluster masks; Bevy counts its point and spot
+  lights, Volery's masks also hold rect lights), or by a hash of Bevy's
+  cluster index. A view without clustering counts as one cluster.
 
 Bevy's normals, depth, motion-vector and G-buffer views are the render debug
 overlay, `volery.pkg.dev_tools.render_debug`.

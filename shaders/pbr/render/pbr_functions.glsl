@@ -22,6 +22,12 @@ import pbr::render::mesh_types::{MESH_FLAGS_SHADOW_RECEIVER_BIT, MESH_FLAGS_TRAN
 import pbr::render::physical_lighting_bindings::PhysicalLightingParams;
 import pbr::render::material_brdf::material_direct_brdf;
 import pbr::render::lighting_functions::{lighting_f_ab, lighting_pow5, lighting_cluster_texel, lighting_mask_contains};
+@if(CLUSTERED_FORWARD_DEBUG_Z_SLICES || CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY || CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY) {
+import pbr::render::lighting_functions::{lighting_cluster_cell, lighting_cluster_light_count};
+import pbr::render::utils::rand_f;
+import render::maths::PI_2;
+import render::color_operations::hsv_to_rgb;
+}
 import pbr::render::shadow_sampling::{shadow_visibility, cascade_debug_visualization};
 import pbr::render::environment::{environment_lighting_full, environment_apply_fog, environment_transmitted_light};
 @if(STANDARD_MATERIAL_DIFFUSE_OR_SPECULAR_TRANSMISSION)
@@ -76,6 +82,68 @@ float calculate_contact_shadow(vec3 world_position, vec2 frag_coord, vec3 light_
         return clamp((rm_result.hit_penetration_frac - 0.5) / (1.0 - 0.5), 0.0, 1.0);
     }
     return 1.0;
+}
+
+// cluster_debug_visualization is Bevy's (clustered_forward.wesl), on
+// Volery's CPU clusters: CLUSTERED_FORWARD_DEBUG_Z_SLICES tints each z
+// slice, CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY shades by the number
+// of clustered lights in the fragment's cluster (Bevy counts its point and
+// spot lights; Volery's cluster masks also hold rect lights), and
+// CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY colours each cluster by a hash
+// of Bevy's cluster index ((y from the top * x count + x) * z count + z).
+// A view without clustering (one light list) is one cluster.
+@if(CLUSTERED_FORWARD_DEBUG_Z_SLICES || CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY || CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY)
+vec4 cluster_debug_visualization(vec4 input_color, vec3 position) {
+    vec4 output_color = input_color;
+    ivec4 found = lighting_cluster_cell(position,view.clip_from_world,view.view_from_world,physical_lighting.grid,physical_lighting.depth);
+    ivec3 dims = found.w<0 ? ivec3(1) : ivec3(physical_lighting.grid.xyz);
+    ivec4 cell = max(found,ivec4(0));
+@if(CLUSTERED_FORWARD_DEBUG_Z_SLICES) {
+    // NOTE: This debug mode visualizes the z-slices
+    float cluster_overlay_alpha = 0.1;
+    uint z_slice = uint(cell.z);
+    // A hack to make the colors alternate a bit more
+    if ((z_slice & 1u) == 1u) {
+        z_slice = z_slice + uint(dims.z) / 2u;
+    }
+    vec3 slice_color_hsv = vec3(float(z_slice) / float(dims.z + 1) * PI_2, 1.0, 0.5);
+    vec3 slice_color = hsv_to_rgb(slice_color_hsv);
+    output_color = vec4((1.0 - cluster_overlay_alpha) * output_color.rgb + cluster_overlay_alpha * slice_color, output_color.a);
+}
+@if(CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY) {
+    // NOTE: This debug mode visualizes the number of clusterable objects within
+    // the cluster that contains the fragment. It shows a sort of cluster
+    // complexity measure.
+    float cluster_overlay_alpha = 0.1;
+    float max_complexity_per_cluster = 64.0;
+    int count = clamp(int(physical_lighting.ambient_count.w),0,256);
+    int object_count = 0;
+    if (found.w>=0) {
+        int texel = found.w*4;
+        vec4 m0 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(texel%1024,1+texel/1024),0);
+        vec4 m1 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2((texel+1)%1024,1+(texel+1)/1024),0);
+        vec4 m2 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2((texel+2)%1024,1+(texel+2)/1024),0);
+        vec4 m3 = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2((texel+3)%1024,1+(texel+3)/1024),0);
+        object_count = lighting_cluster_light_count(m0,m1,m2,m3);
+    } else if (physical_lighting.grid.w<0.5) {
+        for (int i=0;i<count;i++) {
+            if (texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4,0),0).w>0.5) object_count++;
+        }
+    }
+    output_color.r = (1.0 - cluster_overlay_alpha) * output_color.r + cluster_overlay_alpha *
+        smoothstep(0.0, max_complexity_per_cluster, float(object_count));
+    output_color.g = (1.0 - cluster_overlay_alpha) * output_color.g + cluster_overlay_alpha *
+        (1.0 - smoothstep(0.0, max_complexity_per_cluster, float(object_count)));
+}
+@if(CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY) {
+    // NOTE: Visualizes the cluster to which the fragment belongs
+    float cluster_overlay_alpha = 0.1;
+    uint rng = uint(((dims.y - 1 - cell.y) * dims.x + cell.x) * dims.z + cell.z);
+    vec3 cluster_color_hsv = vec3(rand_f(rng) * PI_2, 1.0, 0.5);
+    vec3 cluster_color = hsv_to_rgb(cluster_color_hsv);
+    output_color = vec4((1.0 - cluster_overlay_alpha) * output_color.rgb + cluster_overlay_alpha * cluster_color, output_color.a);
+}
+    return output_color;
 }
 
 // apply_pbr_lighting returns the exposed scene radiance of a lit material:
@@ -239,6 +307,8 @@ vec4 apply_pbr_lighting(PbrInput in_) {
 }
     radiance += transmitted_light;
     color.rgb = radiance*view.exposure+emission*mix(1.0,view.exposure,clamp(in_.material.emissive.a,0.0,1.0));
+@if(CLUSTERED_FORWARD_DEBUG_Z_SLICES || CLUSTERED_FORWARD_DEBUG_CLUSTER_COMPLEXITY || CLUSTERED_FORWARD_DEBUG_CLUSTER_COHERENCY)
+    color = cluster_debug_visualization(color,position);
     return color;
 }
 

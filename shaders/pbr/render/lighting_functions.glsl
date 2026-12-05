@@ -94,21 +94,42 @@ vec3 lighting_evaluate_light(vec4 p, vec4 d, vec4 r, vec4 s, vec3 position, vec3
     return lighting_direct_brdf(n,v,l,base,metallic,pr,reflectance,delta,p.w>0.5 ? s.w : 0.0)*r.rgb*attenuation;
 }
 
-// Returns the mask texel coordinate, with the required +1 row offset.
-// Called only for local lights when grid.w != 0. Disabled/invalid => (-1,-1).
-// Projected NDC avoids backend-dependent gl_FragCoord origins/viewport offsets.
-ivec2 lighting_cluster_texel(int id, int count, vec3 position, mat4 clip_from_world, mat4 view_from_world, vec4 grid, vec4 depth) {
-    if (id<0 || id>=count || id>=256 || grid.w<0.5) return ivec2(-1);
+// lighting_cluster_cell returns the cluster of `position`: its cell
+// (x from the left, y from the bottom, z slice from the near plane) and its
+// index in the cluster rows, or ivec4(-1) when clustering is off or the
+// position is outside the grid.
+ivec4 lighting_cluster_cell(vec3 position, mat4 clip_from_world, mat4 view_from_world, vec4 grid, vec4 depth) {
+    if (grid.w<0.5) return ivec4(-1);
     vec4 projected = clip_from_world*vec4(position,1.0);
-    if (abs(projected.w)<0.00000001) return ivec2(-1);
+    if (abs(projected.w)<0.00000001) return ivec4(-1);
     vec2 xy = clamp(projected.xy/projected.w*0.5+0.5,vec2(0.0),vec2(0.999999));
     float distance = -(view_from_world*vec4(position,1.0)).z;
     float z = depth.z>0.5 ? log(max(distance,depth.x)/depth.x)/log(depth.y/depth.x) : (distance-depth.x)/(depth.y-depth.x);
     ivec3 cell = ivec3(floor(vec3(xy,clamp(z,0.0,0.999999))*grid.xyz));
     int index = cell.x+int(grid.x)*(cell.y+int(grid.y)*cell.z);
-    if (index<0 || index>=int(depth.w)) return ivec2(-1);
-    int texel = index*4+id/64;
+    if (index<0 || index>=int(depth.w)) return ivec4(-1);
+    return ivec4(cell,index);
+}
+
+// Returns the mask texel coordinate, with the required +1 row offset.
+// Called only for local lights when grid.w != 0. Disabled/invalid => (-1,-1).
+// Projected NDC avoids backend-dependent gl_FragCoord origins/viewport offsets.
+ivec2 lighting_cluster_texel(int id, int count, vec3 position, mat4 clip_from_world, mat4 view_from_world, vec4 grid, vec4 depth) {
+    if (id<0 || id>=count || id>=256 || grid.w<0.5) return ivec2(-1);
+    ivec4 cell = lighting_cluster_cell(position,clip_from_world,view_from_world,grid,depth);
+    if (cell.w<0) return ivec2(-1);
+    int texel = cell.w*4+id/64;
     return ivec2(texel%1024,1+texel/1024);
+}
+
+// lighting_cluster_light_count counts the lights in a cluster's masks
+// (the four texels of a cluster row entry, 16 bits a channel).
+int lighting_cluster_light_count(vec4 m0, vec4 m1, vec4 m2, vec4 m3) {
+    int n = 0;
+    for (int c=0;c<4;c++) {
+        n += bitCount(uint(m0[c]))+bitCount(uint(m1[c]))+bitCount(uint(m2[c]))+bitCount(uint(m3[c]));
+    }
+    return n;
 }
 
 // Each fetched channel is an EXACT numeric u16, not an IEEE float bitcast.

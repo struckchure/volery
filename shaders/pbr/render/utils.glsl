@@ -12,3 +12,11 @@ float interleaved_gradient_noise(vec2 pixel_coordinates, uint frame) {
 vec4 porter_duff_over(vec4 bg, vec4 fg) {
     return vec4(mix(bg.rgb * bg.a, fg.rgb, fg.a), bg.a + fg.a * (1.0 - bg.a));
 }
+
+// rand_f is Bevy's PCG hash step: advances `state` and returns a float in
+// [0, 1].
+float rand_f(inout uint state) {
+    state = state * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return float((word >> 22u) ^ word) * uintBitsToFloat(0x2f800004u);
+}
