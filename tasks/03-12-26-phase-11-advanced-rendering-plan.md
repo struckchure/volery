@@ -14,7 +14,7 @@ elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 | 2 | Order of the feature groups after T11j | Dependency order (user, 2026-12-03): screen space → lights → materials → light probes → decals → fog and atmosphere → OIT → post-processing → anti-aliasing → GPU-driven → debug views. |
 | 3 | GL 4.1 | Bevy's WebGL2 rule (user, 2026-12-03): compute/storage and image-hungry effects off; raster effects on within 16 images; Bevy's no-storage skinning and morph path. |
 | 4 | testbed/3d references | Volery-reviewed Metal references only (user, 2026-12-03); no Bevy build. |
-| 5 | GL 4.1 skinning and morphs (T11i) | Deferred to the end of the phase (user, 2026-12-04): no free uniform block or vertex sampler on GL 4.1's forward shader; GL 4.1 draws them undeformed meanwhile. |
+| 5 | GL 4.1 skinning and morphs (T11i) | Deferred to the end of the phase (user, 2026-12-04): no free uniform block or vertex sampler on GL 4.1's forward shader. Done 2026-12-05: data textures in views 17–19 through sampler 3, freed by moving the lightmap (texelFetch only) to sampler 0. |
 | 6 | Blue noise (T11k) | Bevy's default path (user, 2026-12-04): NVIDIA's STBN texture is under a non-commercial licence, so it is not shipped; contact shadows use interleaved gradient noise, as Bevy does without its `bluenoise_texture` feature. View 7 stays free. |
 | 7 | Linux and Windows | Implemented, not yet tested (user, 2026-12-04): deferring Linux and Windows means writing their GL 4.3 and D3D11 paths and compiling their shader variants in tests, with the runs listed in `30-11-26-non-macos-verification-todo.md`. |
 | — | Bindless, occlusion culling, meshlets | Out (D14, D16, Phase 14). |

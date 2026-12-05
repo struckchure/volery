@@ -1,11 +1,12 @@
-// Port of bevy_pbr/src/render/skinning.wesl (Bevy 0.20.1), storage-buffer
-// path only: the joint matrices of every skinned mesh this frame in one
-// storage buffer at view slot 17 (Bevy's group 2 binding 1), indexed from
-// the mesh's `current_skin_index`. The uniform-buffer path
-// (SKINS_USE_UNIFORM_BUFFERS, Bevy's WebGL2 fallback; Volery's GL 4.1) and
-// the previous frame's matrices (motion vectors) are not ported.
+// Port of bevy_pbr/src/render/skinning.wesl (Bevy 0.20.1): the joint
+// matrices of every skinned mesh this frame, indexed from the mesh's
+// `current_skin_index`, in view slot 17 (Bevy's group 2 binding 1): a
+// storage buffer, or on GL 4.1 (SKINS_USE_UNIFORM_BUFFERS) a data texture
+// of the same matrices (pbr::render::deform_textures). The previous
+// frame's matrices (motion vectors) are in pbr::render::auxiliary_deform.
 
 import pbr::render::mesh_bindings::get_mesh;
+import pbr::render::deform_textures;
 
 // sokol needs a storage buffer to be a flexible array of a struct.
 @if(SKINNED)
@@ -13,18 +14,27 @@ struct JointMatrix {
     mat4 m;
 };
 
-@if(SKINNED)
+@if(SKINNED && !SKINS_USE_UNIFORM_BUFFERS)
 layout(binding = 17) readonly buffer JointMatrices {
     JointMatrix joint_matrices[];
 };
 
+// joint_matrix is the frame's joint matrix `index`.
+@if(SKINNED)
+mat4 joint_matrix(uint index) {
+@if(SKINS_USE_UNIFORM_BUFFERS)
+    return deform_textures::texture_joint_matrix(index);
+@else
+    return joint_matrices[index].m;
+}
+
 @if(SKINNED)
 mat4 skin_model(uvec4 indexes, vec4 weights, uint instance_index) {
     uint skin_index = get_mesh(instance_index).current_skin_index;
-    return weights.x * joint_matrices[skin_index + indexes.x].m
-        + weights.y * joint_matrices[skin_index + indexes.y].m
-        + weights.z * joint_matrices[skin_index + indexes.z].m
-        + weights.w * joint_matrices[skin_index + indexes.w].m;
+    return weights.x * joint_matrix(skin_index + indexes.x)
+        + weights.y * joint_matrix(skin_index + indexes.y)
+        + weights.z * joint_matrix(skin_index + indexes.z)
+        + weights.w * joint_matrix(skin_index + indexes.w);
 }
 
 @if(SKINNED)

@@ -51,7 +51,7 @@ A `render.RenderCapabilities` resource is filled from `sg_query_features()` / `s
 | ExtendedMaterial, transmission, rect lights, PCSS, light textures, forward decals, contact shadows, motion vectors, deferred, SSR, volumetric fog, DoF, motion blur, effect stack, SMAA, TAA, CAS, visibility ranges, debug views | On | On within the 16-image budget (§3.3) |
 | SSAO, generated environment maps, atmosphere, auto exposure, OIT, GPU preprocessing | On | Off (compute or storage) |
 | Clustered decals, multi-probe blending, irradiance volumes | On | Off (image budget; Bevy has them off on WebGL2) |
-| Skinning, morph targets | Storage buffers | Uniform joints, morph texture (§3.6) |
+| Skinning, morph targets | Storage buffers | Joint, weight and morph-target data textures (§3.6) |
 
 ### 3.3 Binding budget for new forward-shader inputs
 
@@ -111,6 +111,7 @@ w.spawn(pbr.MeshMaterial3d[pbr.ExtendedMaterial[pbr.StandardMaterial, MyExtensio
 - The prepass and shadow vertex stages import `skinning` and `morph` as the forward stage does; the mesh pipeline key's `SKINNED` / `MORPH_TARGETS` bits reach the shadow and prepass pipeline keys; shadow-casting skinned meshes use skinned bounds.
 - **Motion vectors**: the joint and weight buffers keep the previous frame's values (Bevy's `SkinUniforms` previous buffer, `MorphUniforms` previous weights), bound when `MOTION_VECTOR_PREPASS` is on.
 - **GL 4.1**: joints in a uniform array of 256 matrices (`MAX_JOINTS`, Bevy's uniform path) in the mesh block's free space or a dedicated data texture, and morph deltas in an `Rgba32Float` texture indexed by vertex and target (Bevy's morph texture). Closes the non-macOS todo's GL 4.1 item.
+- **GL 4.1, as built (T11i).** Data textures for all three: the joints, the morph weights (with their descriptors) and each mesh's displacements are `Rgba32Float` textures 1024 texels wide holding the storage buffers' bytes, in the same views 17–19 (the prepass's previous joints and weights in 16 and 15), read with `texelFetch` (`pbr::render::deform_textures`, under Bevy's `SKINS_USE_UNIFORM_BUFFERS`). Uniform joints do not fit: sokol's GL uniform blocks are plain uniforms, GL 4.1 gives a vertex stage 1024 vectors, and the 64-mesh batch in block 2 already takes 705. The vertex-stage sampler is slot 3, freed by reading the lightmap (only ever `texelFetch` and `textureSize`) through the group-0 nearest sampler 0.
 
 ### 3.7 Deferred (T11j)
 
@@ -147,7 +148,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 
 - [x] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
 - [x] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
-- [ ] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
+- [x] **T3 — skinning and morphs** in prepass, shadows, motion vectors; GL 4.1 path [T11f, T11i; previous-frame joints in T11h].
 - [x] **T4 — motion vectors and deferred** [T11h, T11j]; `3d/deferred_rendering`, `shader/shader_prepass`.
 - [x] **T5 — screen space**: blue noise, SSAO, contact shadows, SSR [T11k–T11m]; `3d/ssao`, `3d/contact_shadows`, `3d/ssr`.
 - [x] **T6 — lights**: rect lights, PCSS, light textures [T11n–T11p]; `3d/rect_light`, `3d/pcss`, `3d/light_textures`.

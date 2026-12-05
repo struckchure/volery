@@ -137,8 +137,6 @@ fn bind_view_fragment_block(key render.ViewKey, mut pass render.TrackedRenderPas
 // Finalize material/view/current-sampler/per-mesh data ONCE, after bind_view.
 // There is no per-view scratch uniform cache or duplicate per-draw byte clone.
 fn bind_standard_mesh(key render.ViewKey, inst &RenderMeshInstance, pm &PreparedMaterial, mut pass render.TrackedRenderPass) render.DrawResult {
-	st := physical_lighting_state() or { return .skip }
-	nearest := st.sampler or { return .skip }
 	ctx := render.context()
 	fallback := ctx.fallback or { return .skip }
 	mut texture := fallback.texture(.d2)
@@ -165,8 +163,9 @@ fn bind_standard_mesh(key render.ViewKey, inst &RenderMeshInstance, pm &Prepared
 		u.lightmap_info[1] = if lightmap.bicubic_sampling { f32(1) } else { f32(0) }
 		u.lightmap_info[3] = 1
 	}
+	// The lightmap reads through the view's nearest sampler (slot 0);
+	// sampler slot 3 is the GL 4.1 skinning and morph sampler.
 	pass.set_view(14, texture.view)
-	pass.set_sampler(3, nearest.handle)
 	// The owned setter copies synchronously if dirty; avoid an intermediate
 	// clone and keep cache hits allocation-free.
 	bytes := unsafe { (&u8(&u)).vbytes(int(sizeof(StandardMaterialUniform))) }

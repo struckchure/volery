@@ -118,14 +118,14 @@ vec2 material_parallax_uv(vec2 original_uv, vec3 Vt) {
 }
 
 vec3 material_lightmap_linear(vec2 uv) {
-    ivec2 size = textureSize(sampler2D(lightmap_tex,lightmap_smp),0);
+    ivec2 size = textureSize(sampler2D(lightmap_tex,view_nearest_sampler),0);
     vec2 p = uv*vec2(size)-0.5;
     ivec2 cell = ivec2(floor(p));
     vec2 f = fract(p);
-    vec3 a = texelFetch(sampler2D(lightmap_tex,lightmap_smp),clamp(cell,ivec2(0),size-1),0).rgb;
-    vec3 b = texelFetch(sampler2D(lightmap_tex,lightmap_smp),clamp(cell+ivec2(1,0),ivec2(0),size-1),0).rgb;
-    vec3 c = texelFetch(sampler2D(lightmap_tex,lightmap_smp),clamp(cell+ivec2(0,1),ivec2(0),size-1),0).rgb;
-    vec3 d = texelFetch(sampler2D(lightmap_tex,lightmap_smp),clamp(cell+ivec2(1,1),ivec2(0),size-1),0).rgb;
+    vec3 a = texelFetch(sampler2D(lightmap_tex,view_nearest_sampler),clamp(cell,ivec2(0),size-1),0).rgb;
+    vec3 b = texelFetch(sampler2D(lightmap_tex,view_nearest_sampler),clamp(cell+ivec2(1,0),ivec2(0),size-1),0).rgb;
+    vec3 c = texelFetch(sampler2D(lightmap_tex,view_nearest_sampler),clamp(cell+ivec2(0,1),ivec2(0),size-1),0).rgb;
+    vec3 d = texelFetch(sampler2D(lightmap_tex,view_nearest_sampler),clamp(cell+ivec2(1,1),ivec2(0),size-1),0).rgb;
     return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
 
@@ -138,7 +138,7 @@ float material_cubic_g0(float a) {
 vec3 material_lightmap_sample(vec2 uv) {
     if (standard_material.lightmap_info.y<0.5)
         return material_lightmap_linear(uv)*standard_material.lightmap_info.x;
-    vec2 size = vec2(textureSize(sampler2D(lightmap_tex,lightmap_smp),0));
+    vec2 size = vec2(textureSize(sampler2D(lightmap_tex,view_nearest_sampler),0));
     vec2 p = uv*size+0.5;
     vec2 i = floor(p), f = fract(p);
     vec2 g0 = vec2(material_cubic_g0(f.x),material_cubic_g0(f.y)), g1 = vec2(1.0)-g0;

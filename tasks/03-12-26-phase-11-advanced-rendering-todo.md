@@ -140,9 +140,28 @@ The order of T11k–T11aj follows the plan's decision 2.
   `3d_scene`, `animated_mesh` 0 pixels differ; skybox depth and normal
   prepasses pass. StandardMaterial does not read the prepass yet (T11k).
 
-- [ ] **T11i — skinning and morphs on GL 4.1.** *Deferred (user, 2026-12-04) to the end of Phase 11: the forward shader on GL 4.1 has no free uniform block or vertex-stage sampler for Bevy's WebGL2 path; GL 4.1 keeps drawing them undeformed.* Uniform joints (256) and the morph
+- [x] **T11i — skinning and morphs on GL 4.1.** *Deferred (user, 2026-12-04) to the end of Phase 11: the forward shader on GL 4.1 has no free uniform block or vertex-stage sampler for Bevy's WebGL2 path; GL 4.1 keeps drawing them undeformed.* Uniform joints (256) and the morph
   texture where storage buffers are missing. Check: `animation/morph_targets` and
   `animation/animated_mesh` animate on macOS GL; non-macOS todo item ticked.
+  Done 2026-12-05: without storage buffers `render.StorageData` writes an
+  `Rgba32Float` data texture (1024 texels wide, `write_transient`) of the same
+  bytes and `GpuMorphTargets` an immutable one; `pbr::render::deform_textures`
+  reads them with `texelFetch` in views 17–19 (prepass: last frame's in 16, 15)
+  under `SKINS_USE_UNIFORM_BUFFERS`, which the mesh, shadow and prepass pipelines
+  set on GL 4.1 for skinned or morphed layouts. Room: the vertex-stage sampler is
+  slot 3, freed by reading the lightmap (only `texelFetch`/`textureSize`) through
+  the nearest sampler 0; uniform joints were ruled out (sokol's GL blocks are
+  plain uniforms; the 64-mesh batch takes 705 of GL 4.1's 1024 vertex vectors).
+  GL 4.1: `morph_targets` frame 105 0 pixels differ from Metal; `animated_mesh`
+  frames 40 and 70 differ from Metal by 9 and 8 pixels, the bent strip's shadow
+  follows its pose, frames 40 vs 70 differ by 1.2 % (it animates; before, the
+  strip stood straight); with depth, normal and motion-vector prepasses added
+  (temporary copy, not committed) 0 pixels differ from without. Metal:
+  `morph_targets` 2412/3686400 pixels from its reference, the same as on main
+  without this change (within tolerance; GL matches it exactly). Tests:
+  `skin_morph_test.v` (new GL 4.1 test: texture views 17–19 and 15–16, vertex
+  sampler 3, lightmap on sampler 0, no storage buffers; storage dialects
+  unchanged), `prepass_test.v`, `lightmap_binding_test.v`.
 - [x] **T11j — deferred.** `DeferredPrepass`, `Rgba32Uint` G-buffer with Bevy's
   packing, lighting-pass id target, deferred lighting pass calling
   `apply_pbr_lighting`, `OpaqueRendererMethod`, `DefaultOpaqueRendererMethod`.

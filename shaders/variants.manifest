@@ -12,7 +12,7 @@ root pbr/render/shadow.glsl
 axis - | VERTEX_UVS_A
 axis - | VERTEX_UVS_B
 axis - | VERTEX_COLORS
-# Skinned and morphed casters (Phase 11 T11f; storage backends only).
+# Skinned and morphed casters (Phase 11 T11f; GL 4.1 adds SKINS_USE_UNIFORM_BUFFERS, T11i).
 axis - | SKINNED
 axis - | MORPH_TARGETS
 

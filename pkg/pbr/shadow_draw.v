@@ -126,14 +126,12 @@ fn (mut s ExtractShadows) run() ! {
 	st.meshes = snapshot_auxiliary_meshes(main, st.ids.auxiliary)
 	mut sm := st.skin_morph
 	sm.clear()
-	if storage_dialect() {
-		sm.init(main)
-		for i, m in st.meshes {
-			st.meshes[i] = AuxiliaryMesh{
-				...m
-				skin_index:  sm.extract_skin(main, m.entity)
-				morph_index: sm.extract_morph(main, m.entity, m.mesh_key)
-			}
+	sm.init(main)
+	for i, m in st.meshes {
+		st.meshes[i] = AuxiliaryMesh{
+			...m
+			skin_index:  sm.extract_skin(main, m.entity)
+			morph_index: sm.extract_morph(main, m.entity, m.mesh_key)
 		}
 	}
 	st.snapshots.clear()
@@ -173,9 +171,7 @@ fn (mut s PrepareShadows) run() ! {
 		st.views.delete(key)
 	}
 	st.draws.clear()
-	if storage_dialect() {
-		st.skin_morph.upload()!
-	}
+	st.skin_morph.upload()!
 	meshes := render.render_assets[render.GpuMesh]()
 	mut cache := render.pipeline_cache()
 	for mesh in st.meshes {
@@ -403,14 +399,15 @@ pub fn (mut st ShadowState) destroy() {
 }
 
 // append_deform_attributes adds the joint attributes and the SKINNED /
-// MORPH_TARGETS defs for an auxiliary (shadow or prepass) pipeline, on
-// backends with storage buffers (GL 4.1 draws them undeformed).
+// MORPH_TARGETS defs for an auxiliary (shadow or prepass) pipeline, with
+// SKINS_USE_UNIFORM_BUFFERS on GL 4.1.
 fn append_deform_attributes(gpu &render.GpuMesh, mut attributes []mesh.VertexAttributeDescriptor, mut defs []shader.ShaderDefVal) {
 	skinned := skinned_layout(&gpu.layout)
 	morphed := gpu.morph_targets != none
-	if !(skinned || morphed) || !storage_dialect() {
+	if !(skinned || morphed) {
 		return
 	}
+	defs << deform_dialect_defs()
 	if skinned {
 		attributes << mesh.attribute_joint_index.at_shader_location(u32(attributes.len))
 		attributes << mesh.attribute_joint_weight.at_shader_location(u32(attributes.len))

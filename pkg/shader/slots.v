@@ -12,7 +12,7 @@ module shader
 // |-------------------------|----------------|--------------------|------------------|----------|
 // | Uniform blocks (8)      | 0 vertex view, 1 globals, 6 lighting, 7 fragment view | 2 mesh batch / first instance | 3-5 | - |
 // | Views (32)              | 0-15           | 16-19              | 20-31            | -        |
-// | Samplers (12)           | 0-5            | -                  | 6-11             | -        |
+// | Samplers (12)           | 0-2, 4-5       | 3 (GL 4.1 vertex)  | 6-11             | -        |
 //
 // Phase 7's full view group (about 48 bindings in Bevy) does not fit in 16
 // views; packing it is a Phase 7 design task (the ranges may move before

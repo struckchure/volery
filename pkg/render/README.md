@@ -43,7 +43,7 @@ Each Bevy bind group owns a fixed range of every sokol slot kind, so a binding's
 |---|---|---|---|---|
 | Uniform blocks (8) | 0 view, 1 globals | 2 mesh batch / first instance | 3–5 | 6–7 |
 | Views: textures, storage buffers (32) | 0–15 (tonemapping LUT at 15) | 16–19 (mesh storage buffer at 16) | 20–31 | — |
-| Samplers (12) | 0–5 (LUT sampler at 5) | — | 6–11 | — |
+| Samplers (12) | 0–2, 4–5 (LUT sampler at 5) | 3 (GL 4.1 vertex stage: joint and morph data textures) | 6–11 | — |
 
 Phase 7's full view group (about 48 bindings in Bevy) does not fit in 16 views; packing it is a Phase 7 design task.
 
@@ -66,7 +66,8 @@ Phase 5 material slots:
 | Atmosphere transmittance LUT (`ATMOSPHERE`, views with `AtmosphereSettings`; not on GL 4.1); the planet's record in the light table's last row from texel 1016 | — | 13 / 2 |
 | Atmosphere passes only (`pbr::atmosphere::*`, T11x): parameters; light table; medium LUTs; transmittance, multiscattering, sky-view and aerial-view LUTs; sky depth; compute output | 3 | 0 / 0; 1, 2 / 1; 4–7 / 2; 8 / 0; 9 (storage) |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
-| Per-mesh lightmap | Material metadata | 14 / 3 |
+| Per-mesh lightmap (read with `texelFetch`) | Material metadata | 14 / 0 |
+| Joints, morph weights, morph targets (`SKINNED`, `MORPH_TARGETS`): storage buffers; on GL 4.1 (`SKINS_USE_UNIFORM_BUFFERS`, T11i) `Rgba32Float` data textures of the same bytes, 1024 texels wide, read in the vertex stage (`pbr::render::deform_textures`); the prepass adds last frame's joints and weights | — | 17, 18, 19 (prepass 16, 15) / GL 4.1: 3 (vertex stage) |
 | Visibility range (`VISIBILITY_RANGE_DITHER`, meshes with a crossfading `VisibilityRange`, T11ah): the margins as four halves in the mesh uniform's two padding words; Bevy's ranges table (mesh view binding 14) has no free view or uniform slot | Mesh instance data (block 2 / view 16) | — |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 | Light-texture array (`LIGHT_TEXTURES`, views with a textured light) | — | 9 / 2 |

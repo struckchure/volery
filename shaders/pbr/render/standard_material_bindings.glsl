@@ -24,6 +24,9 @@ layout(binding = 3) uniform StandardMaterialParams {
 // them, as Bevy's `pbr_anisotropy_texture`, `pbr_multi_layer_material_textures`
 // and `pbr_specular_textures` features gate them; a material without them
 // leaves five GL 4.1 image units free.
+// The lightmap is read with texelFetch, through the group-0 nearest sampler
+// (slot 0); sampler slot 3 is the mesh group's vertex-stage sampler on GL
+// 4.1 (pbr::render::deform_textures).
 layout(binding = 20) uniform texture2D base_tex;
 layout(binding = 21) uniform texture2D emissive_tex;
 layout(binding = 22) uniform texture2D metal_tex;
@@ -49,4 +52,3 @@ layout(binding = 9) uniform sampler normal_smp;
 layout(binding = 10) uniform sampler occlusion_smp;
 layout(binding = 11) uniform sampler specular_smp;
 layout(binding = 4) uniform sampler depth_smp;
-layout(binding = 3) uniform sampler lightmap_smp;

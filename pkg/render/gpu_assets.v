@@ -139,8 +139,7 @@ fn destroy_mesh(g &GpuMesh) {
 		buffer.destroy()
 	}
 	if m := g.morph_targets {
-		destroy_storage_view(m.view)
-		m.buffer.destroy()
+		m.destroy()
 	}
 }
 

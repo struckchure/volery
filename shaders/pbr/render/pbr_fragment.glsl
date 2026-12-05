@@ -19,7 +19,6 @@ import pbr::render::standard_material_functions;
 // extensions) gets them.
 @image_sample_type physical_light_texture unfilterable_float
 @image_sample_type lightmap_tex unfilterable_float
-@sampler_type lightmap_smp nonfiltering
 @image_sample_type anisotropy_tex unfilterable_float
 @image_sample_type clearcoat_tex unfilterable_float
 @image_sample_type clearcoat_roughness_tex unfilterable_float

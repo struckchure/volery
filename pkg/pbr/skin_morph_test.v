@@ -41,6 +41,55 @@ fn test_skinned_and_morphed_mesh_variants_compile() {
 	}
 }
 
+// GL 4.1 (SKINS_USE_UNIFORM_BUFFERS, T11i): the joints, weights and
+// targets are data textures in views 17-19 (last frame's joints and
+// weights in 16 and 15 for motion vectors), read in the vertex stage
+// through sampler 3, which no fragment stage uses; the lightmap reads
+// through sampler 0.
+fn test_gl41_skinned_and_morphed_variants_use_data_textures() {
+	t := gen.table()
+	gl := [shader.def_bool('SKINS_USE_UNIFORM_BUFFERS', true), shader.def_bool('SKINNED', true),
+		shader.def_bool('MORPH_TARGETS', true)]
+	batch := shader.def_uint('PER_OBJECT_BUFFER_BATCH_SIZE', 64)
+	mut forward := [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool('VERTEX_NORMALS', true),
+		shader.def_bool('VERTEX_UVS_A', true), shader.def_bool('VERTEX_UVS_B', true),
+		shader.def_bool('VERTEX_TANGENTS', true), batch]
+	forward << gl
+	mut prepass := [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool('VERTEX_UVS_A', true),
+		shader.def_bool('NORMAL_PREPASS', true), shader.def_bool('VERTEX_TANGENTS', true),
+		shader.def_bool('MOTION_VECTOR_PREPASS', true)]
+	prepass << gl
+	mut shadow := [shader.def_bool('VERTEX_POSITIONS', true), shader.def_bool('VERTEX_UVS_A', true)]
+	shadow << gl
+	for module_name, defs in {
+		'pbr::render::standard_material': forward
+		'pbr::render::mesh':              forward
+		'pbr::render::prepass':           prepass
+		'pbr::render::shadow':            shadow
+	} {
+		v := t.get(module_name, .glsl410, defs) or { panic('${module_name}: ${err}') }
+		mut slots := [17, 18, 19]
+		if module_name == 'pbr::render::prepass' {
+			slots << [15, 16]
+		}
+		for slot in slots {
+			assert v.views.any(it.slot == slot && it.kind == .texture && it.stage == .vertex), '${module_name} view ${slot}'
+			assert v.pairs.any(it.view_slot == slot && it.sampler_slot == 3 && it.stage == .vertex), '${module_name} pair ${slot}'
+		}
+		assert v.samplers.filter(it.slot == 3).all(it.stage == .vertex), module_name
+		assert !v.views.any(it.kind == .storage_buffer), module_name
+	}
+	// Without skinning the GL 4.1 forward shader samples the lightmap (view
+	// 14) through sampler 0 and leaves sampler 3 unused.
+	plain := t.get('pbr::render::standard_material', .glsl410, [
+		shader.def_bool('VERTEX_POSITIONS', true),
+		shader.def_bool('VERTEX_UVS_B', true),
+		batch,
+	]) or { panic(err) }
+	assert plain.pairs.any(it.view_slot == 14 && it.sampler_slot == 0)
+	assert !plain.samplers.any(it.slot == 3)
+}
+
 fn translate(x f32) math.Mat4 {
 	return math.mat4_from_translation(math.vec3(x, 0, 0))
 }

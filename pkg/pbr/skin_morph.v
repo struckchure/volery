@@ -17,8 +17,9 @@ import volery.pkg.transform
 // uniform's `current_skin_index` / `morph_descriptor_index` point into
 // them, so instances of one mesh still batch. A mesh's displacements are
 // its own storage buffer (`render.GpuMorphTargets`, view 19). GL 4.1 has
-// no storage buffers: there skinned and morphed meshes draw undeformed
-// (Bevy's uniform and texture fallback is not ported).
+// no storage buffers: there the same bytes are data textures in the same
+// views, read in the vertex stage through a nearest sampler in slot 3
+// (SKINS_USE_UNIFORM_BUFFERS, pbr::render::deform_textures).
 
 // no_index is u32::MAX, "no skin" / "no morph weights" in the mesh uniform.
 pub const no_index = u32(0xffff_ffff)
@@ -50,6 +51,8 @@ mut:
 	frame_weights      map[u64][]f32
 	prev_joint_buffer  &render.StorageData = render.StorageData.new('skin_previous_joint_matrices')
 	prev_weight_buffer &render.StorageData = render.StorageData.new('morph_previous_weights')
+	// sampler reads the data textures on GL 4.1 (sampler slot 3).
+	sampler ?render.Sampler
 }
 
 fn (mut d SkinMorphData) init(main &ecs.World) {
@@ -168,6 +171,13 @@ fn f32_bits(u u32) f32 {
 // drawing an instance without a skin or weights this frame still has
 // valid bindings; the shader then leaves the vertex as it is.
 fn (mut d SkinMorphData) upload() ! {
+	if !storage_dialect() && d.sampler == none {
+		d.sampler = render.create_sampler(render.SamplerDescriptor{
+			min_filter:    .nearest
+			mag_filter:    .nearest
+			mipmap_filter: .nearest
+		})!
+	}
 	if d.joints.len == 0 {
 		d.joints << math.mat4_identity
 	}
@@ -191,23 +201,28 @@ fn (mut d SkinMorphData) upload() ! {
 // bind sets views 17-19 for an instance: the joint buffer for a skinned
 // layout, the weights and the mesh's displacements for a mesh with morph
 // targets, or empty views, as sokol needs the bindings to match the
-// pipeline exactly.
+// pipeline exactly. On GL 4.1 they are data textures, read through the
+// sampler in slot 3.
 fn (d &SkinMorphData) bind(mut pass render.TrackedRenderPass, gm &render.GpuMesh) {
 	mut joints := render.StorageData{}.view()
 	mut weights := joints
 	mut targets := joints
-	if storage_dialect() {
-		if skinned_layout(&gm.layout) {
-			joints = d.joint_buffer.view()
-		}
-		if t := gm.morph_targets {
-			weights = d.weight_buffer.view()
-			targets = t.view
-		}
+	skinned := skinned_layout(&gm.layout)
+	if skinned {
+		joints = d.joint_buffer.view()
+	}
+	if t := gm.morph_targets {
+		weights = d.weight_buffer.view()
+		targets = t.view
 	}
 	pass.set_view(17, joints)
 	pass.set_view(18, weights)
 	pass.set_view(19, targets)
+	if skinned || gm.morph_targets != none {
+		if s := d.sampler {
+			pass.set_sampler(deform_sampler_slot, s.handle)
+		}
+	}
 }
 
 // bind_previous sets last frame's joints (view 16) and morph weights (view
@@ -215,7 +230,7 @@ fn (d &SkinMorphData) bind(mut pass render.TrackedRenderPass, gm &render.GpuMesh
 fn (d &SkinMorphData) bind_previous(mut pass render.TrackedRenderPass, gm &render.GpuMesh) {
 	mut joints := render.StorageData{}.view()
 	mut weights := joints
-	if d.track_previous && storage_dialect() {
+	if d.track_previous {
 		if skinned_layout(&gm.layout) {
 			joints = d.prev_joint_buffer.view()
 		}
@@ -232,6 +247,10 @@ fn (mut d SkinMorphData) release() {
 	d.weight_buffer.destroy()
 	d.prev_joint_buffer.destroy()
 	d.prev_weight_buffer.destroy()
+	if s := d.sampler {
+		s.destroy()
+	}
+	d.sampler = none
 }
 
 // skinned_layout reports whether a vertex layout has joint indices and

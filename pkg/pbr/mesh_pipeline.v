@@ -48,9 +48,9 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 			descriptors << attr.at_shader_location(u32(i))
 		}
 	}
-	// Skinning and morph targets (Bevy's `setup_morph_and_skinning_defs`),
-	// on the storage-buffer backends only.
-	if storage_dialect() && (skinned_layout(layout) || k.has(mesh_key_morph_targets)) {
+	// Skinning and morph targets (Bevy's `setup_morph_and_skinning_defs`).
+	if skinned_layout(layout) || k.has(mesh_key_morph_targets) {
+		defs << deform_dialect_defs()
 		if skinned_layout(layout) {
 			defs << shader.def_bool('SKINNED', true)
 			descriptors << mesh.attribute_joint_index.at_shader_location(6)
@@ -184,6 +184,20 @@ pub fn (p &MeshPipeline) per_object_buffer_defs() []shader.ShaderDefVal {
 		}
 	}
 	return []
+}
+
+// deform_sampler_slot is the vertex-stage sampler of the GL 4.1 joint and
+// morph data textures (pbr::render::deform_textures).
+const deform_sampler_slot = 3
+
+// deform_dialect_defs returns SKINS_USE_UNIFORM_BUFFERS on GL 4.1 (Bevy
+// sets it on devices without storage buffers), for skinned or morphed
+// pipelines: joints and morph data come from data textures there.
+fn deform_dialect_defs() []shader.ShaderDefVal {
+	if storage_dialect() {
+		return []
+	}
+	return [shader.def_bool('SKINS_USE_UNIFORM_BUFFERS', true)]
 }
 
 // storage_dialect reports whether the device's shaders have storage

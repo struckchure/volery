@@ -44,9 +44,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Phases 9–10 screenshots on GL:** `picking/mesh_picking`,
   `ui/standard_widgets`, `ui/feathers_gallery`, `animation/morph_targets`
   against their Metal references.
-- [ ] **Skinning and morph targets on GL 4.1 (Phase 10 T10n):** joints and morph
+- [x] **Skinning and morph targets on GL 4.1 (Phase 10 T10n):** joints and morph
   deltas live in storage buffers, which GL 4.1 lacks; Bevy uses textures there.
-  Until that path exists, skinned and morphed meshes do not animate on GL.
+  Done 2026-12-05 (Phase 11 T11i): data textures in views 17–19, sampler 3;
+  `animation/morph_targets` and `animation/animated_mesh` animate on macOS GL 4.1
+  and match Metal. GL 4.3 (Linux) and D3D11 keep the storage path.
 - [ ] **Clipboard and cursors on Linux (Phase 9):** `v -W test pkg/clipboard`
   under X11 and Wayland (the tests use SDL's dummy video driver; a real
   session checks the system clipboard), and `window/custom_cursor_image`.
