@@ -9445,6 +9445,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: "MultisampleState is the sample count (wgpu's `MultisampleState`)."
 			}
 		}
+		'render::NativeBlas' {
+			TypeDocs{
+				docs: "NativeBlas is a bottom-level acceleration structure over one mesh's\ntriangles (Bevy's `Blas`)."
+			}
+		}
 		'render::NativeBuffer' {
 			TypeDocs{
 				docs: "NativeBuffer is a CPU-visible buffer outside sokol (id<MTLBuffer>,\nshared storage), for data the hatch's own pipelines read and write."
@@ -9481,6 +9486,16 @@ fn type_docs(path string) ?TypeDocs {
 				fields: {
 					'payload_bytes': "payload_bytes is the task payload's size; max_mesh_groups caps the\nmesh workgroups one task workgroup may launch (Metal allows 1024)."
 				}
+			}
+		}
+		'render::NativeTlas' {
+			TypeDocs{
+				docs: "NativeTlas is a top-level acceleration structure (Bevy's `Tlas`)."
+			}
+		}
+		'render::NativeTlasInstance' {
+			TypeDocs{
+				docs: "NativeTlasInstance places a BLAS in a TLAS. `user_id` is what GLSL's\n`rayQueryGetIntersectionInstanceCustomIndexEXT` returns."
 			}
 		}
 		'render::OpenViewPass' {
@@ -9997,6 +10012,11 @@ fn type_docs(path string) ?TypeDocs {
 		'sdl::RawKey' {
 			TypeDocs{
 				docs: 'RawKey is a key press or release.'
+			}
+		}
+		'sdl::RawLifecycle' {
+			TypeDocs{
+				docs: "RawLifecycle is the OS moving the app to or from the background (iOS,\nAndroid: SDL's `WILL_ENTER_BACKGROUND` ... `DID_ENTER_FOREGROUND`)."
 			}
 		}
 		'sdl::RawMouseButton' {

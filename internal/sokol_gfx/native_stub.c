@@ -3,6 +3,7 @@
 // check `native_features` and fall back.
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 int volery_native_features(void) { return 0; }
 
@@ -56,4 +57,24 @@ bool volery_native_draw_mesh(void* pipeline, const void* bytes, int len, int gx,
     (void)pipeline; (void)bytes; (void)len; (void)gx; (void)gy; (void)gz; (void)object_threads;
     (void)mesh_threads;
     return false;
+}
+
+void* volery_native_blas(const float* positions, int vertex_count, const uint32_t* indices, int index_count,
+                         char** err) {
+    (void)positions; (void)vertex_count; (void)indices; (void)index_count;
+    *err = NULL;
+    return NULL;
+}
+
+void* volery_native_tlas(void** blas, const float* transforms, const uint32_t* user_ids, const uint8_t* masks,
+                         int count, char** err) {
+    (void)blas; (void)transforms; (void)user_ids; (void)masks; (void)count;
+    *err = NULL;
+    return NULL;
+}
+
+void volery_native_dispatch_tlas(void* cmd, void* pipeline, void** buffers, int n, void* tlas, int tlas_index,
+                                 int gx, int gy, int gz, int tx, int ty, int tz) {
+    (void)cmd; (void)pipeline; (void)buffers; (void)n; (void)tlas; (void)tlas_index;
+    (void)gx; (void)gy; (void)gz; (void)tx; (void)ty; (void)tz;
 }

@@ -433,3 +433,139 @@ bool volery_native_draw_mesh(void* pipeline, const void* bytes, int len, int gx,
     sg_reset_state_cache();
     return true;
 }
+
+// Ray tracing (T14f): acceleration structures for ray queries (Bevy's
+// Solari `BlasManager` and TLAS). Builds run on their own command buffer
+// and wait, so they finish before any frame that uses them.
+@interface VoleryAccel : NSObject
+@property (nonatomic, strong) id<MTLAccelerationStructure> accel;
+@property (nonatomic, strong) NSArray<id<MTLAccelerationStructure>>* blases; // a TLAS's instances
+@end
+
+@implementation VoleryAccel
+@end
+
+static id<MTLAccelerationStructure> volery_native_build_accel(MTLAccelerationStructureDescriptor* d, char** err) {
+    id<MTLDevice> dev = volery_native_dev();
+    id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)sg_mtl_command_queue();
+    if (dev == nil || queue == nil) {
+        *err = volery_native_strdup(@"no Metal device");
+        return nil;
+    }
+    MTLAccelerationStructureSizes sizes = [dev accelerationStructureSizesWithDescriptor:d];
+    id<MTLAccelerationStructure> accel = [dev newAccelerationStructureWithSize:sizes.accelerationStructureSize];
+    id<MTLBuffer> scratch = [dev newBufferWithLength:(sizes.buildScratchBufferSize > 0 ? sizes.buildScratchBufferSize : 16)
+                                             options:MTLResourceStorageModePrivate];
+    if (accel == nil || scratch == nil) {
+        *err = volery_native_strdup(@"cannot allocate the acceleration structure");
+        return nil;
+    }
+    volery_timer_flush_held();
+    id<MTLCommandBuffer> cmd = [queue commandBuffer];
+    id<MTLAccelerationStructureCommandEncoder> enc = [cmd accelerationStructureCommandEncoder];
+    [enc buildAccelerationStructure:accel descriptor:d scratchBuffer:scratch scratchBufferOffset:0];
+    [enc endEncoding];
+    [cmd commit];
+    [cmd waitUntilCompleted];
+    if (cmd.status != MTLCommandBufferStatusCompleted) {
+        *err = volery_native_strdup(cmd.error.localizedDescription);
+        return nil;
+    }
+    return accel;
+}
+
+// volery_native_blas builds a bottom-level structure over indexed triangles
+// (float3 positions, u32 indices), opaque.
+void* volery_native_blas(const float* positions, int vertex_count, const uint32_t* indices, int index_count,
+                         char** err) {
+    *err = NULL;
+    id<MTLDevice> dev = volery_native_dev();
+    if (dev == nil || vertex_count <= 0 || index_count < 3) {
+        *err = volery_native_strdup(@"no device or no triangles");
+        return NULL;
+    }
+    id<MTLBuffer> vb = [dev newBufferWithBytes:positions length:(NSUInteger)vertex_count * 12
+                                       options:MTLResourceStorageModeShared];
+    id<MTLBuffer> ib = [dev newBufferWithBytes:indices length:(NSUInteger)index_count * 4
+                                       options:MTLResourceStorageModeShared];
+    MTLAccelerationStructureTriangleGeometryDescriptor* g = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+    g.vertexBuffer = vb;
+    g.vertexStride = 12;
+    g.vertexFormat = MTLAttributeFormatFloat3;
+    g.indexBuffer = ib;
+    g.indexType = MTLIndexTypeUInt32;
+    g.triangleCount = (NSUInteger)(index_count / 3);
+    g.opaque = YES;
+    MTLPrimitiveAccelerationStructureDescriptor* d = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+    d.geometryDescriptors = @[ g ];
+    VoleryAccel* a = [[VoleryAccel alloc] init];
+    a.accel = volery_native_build_accel(d, err);
+    if (a.accel == nil) {
+        return NULL;
+    }
+    return (void*)CFBridgingRetain(a);
+}
+
+// volery_native_tlas builds a top-level structure over `count` instances:
+// blas[i] (VoleryAccel handles), transforms[i] (12 floats: 3x3 columns then
+// translation, MTLPackedFloat4x3), user ids and masks.
+void* volery_native_tlas(void** blas, const float* transforms, const uint32_t* user_ids, const uint8_t* masks,
+                         int count, char** err) {
+    *err = NULL;
+    id<MTLDevice> dev = volery_native_dev();
+    if (dev == nil || count <= 0) {
+        *err = volery_native_strdup(@"no device or no instances");
+        return NULL;
+    }
+    NSMutableArray<id<MTLAccelerationStructure>>* list = [NSMutableArray array];
+    id<MTLBuffer> ib = [dev newBufferWithLength:sizeof(MTLAccelerationStructureUserIDInstanceDescriptor) * (NSUInteger)count
+                                        options:MTLResourceStorageModeShared];
+    MTLAccelerationStructureUserIDInstanceDescriptor* inst = (MTLAccelerationStructureUserIDInstanceDescriptor*)ib.contents;
+    for (int i = 0; i < count; i++) {
+        id<MTLAccelerationStructure> b = ((__bridge VoleryAccel*)blas[i]).accel;
+        NSUInteger idx = [list indexOfObject:b];
+        if (idx == NSNotFound) {
+            idx = list.count;
+            [list addObject:b];
+        }
+        memcpy(&inst[i].transformationMatrix, transforms + i * 12, 48);
+        inst[i].options = MTLAccelerationStructureInstanceOptionOpaque;
+        inst[i].mask = masks[i];
+        inst[i].intersectionFunctionTableOffset = 0;
+        inst[i].accelerationStructureIndex = (uint32_t)idx;
+        inst[i].userID = user_ids[i];
+    }
+    MTLInstanceAccelerationStructureDescriptor* d = [MTLInstanceAccelerationStructureDescriptor descriptor];
+    d.instancedAccelerationStructures = list;
+    d.instanceCount = (NSUInteger)count;
+    d.instanceDescriptorBuffer = ib;
+    d.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeUserID;
+    VoleryAccel* a = [[VoleryAccel alloc] init];
+    a.accel = volery_native_build_accel(d, err);
+    if (a.accel == nil) {
+        return NULL;
+    }
+    a.blases = list;
+    return (void*)CFBridgingRetain(a);
+}
+
+// volery_native_dispatch_tlas is volery_native_dispatch with a TLAS bound at
+// buffer `tlas_index` (its instances made resident with useResource).
+void volery_native_dispatch_tlas(void* cmd, void* pipeline, void** buffers, int n, void* tlas, int tlas_index,
+                                 int gx, int gy, int gz, int tx, int ty, int tz) {
+    id<MTLCommandBuffer> c = (__bridge id<MTLCommandBuffer>)cmd;
+    id<MTLComputeCommandEncoder> enc = [c computeCommandEncoder];
+    [enc setComputePipelineState:(__bridge id<MTLComputePipelineState>)pipeline];
+    for (int i = 0; i < n; i++) {
+        if (buffers[i] != NULL) {
+            [enc setBuffer:(__bridge id<MTLBuffer>)buffers[i] offset:0 atIndex:(NSUInteger)i];
+        }
+    }
+    VoleryAccel* t = (__bridge VoleryAccel*)tlas;
+    [enc setAccelerationStructure:t.accel atBufferIndex:(NSUInteger)tlas_index];
+    for (id<MTLAccelerationStructure> b in t.blases) {
+        [enc useResource:b usage:MTLResourceUsageRead];
+    }
+    [enc dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
+    [enc endEncoding];
+}

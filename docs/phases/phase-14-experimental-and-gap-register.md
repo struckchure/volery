@@ -187,14 +187,25 @@ example logs a warning and shows the scene.
 
 ### 3.6 Ray tracing and Solari's pathtracer
 
-`RaytracingScene` (Bevy `solari/scene`): a BLAS per `Mesh` (built once, compacted), a
-TLAS rebuilt per frame from `RaytracingMesh3d` entities, both through
-`pre_frame_commands`. Scene bindings: vertex and index buffers and material textures
-for every mesh. Bevy uses binding arrays; Metal argument buffers (tier 2 on the M4) through
-SPIRV-Cross's `argument_buffers` option give the same thing on the escape-hatch path
-(D16's substitute is for the sokol path). Shaders: GLSL with `GL_EXT_ray_query`;
-`solari/pathtracer` ported (progressive accumulation, `SolariPathTracer` camera
-component). The `3d/solari` example runs with the pathtracer on macOS.
+Native layer, built in T14f (`pkg/render/raytracing.v`, Metal glue in `native_metal.m`):
+
+| Volery | Bevy | Metal |
+|---|---|---|
+| `NativeBlas.build(positions, indices)` | `Blas` (BlasManager) | primitive acceleration structure over indexed float3 triangles, opaque, built on its own command buffer (waits) |
+| `NativeTlas.build([NativeTlasInstance{blas, transform, user_id, mask}])` | `Tlas` | instance structure with `UserID` descriptors; `math.Affine3` is `MTLPackedFloat4x3` as is |
+| `native_dispatch_with_tlas(cmd, pipeline, buffers, tlas, index, ...)` | ray-query compute passes | `setAccelerationStructure` plus `useResource` for every instanced BLAS |
+| GLSL `GL_EXT_ray_query` through `NativeLibrary.compile` | WESL `ray_query` | MSL `raytracing::intersection_query` (SPIRV-Cross) |
+
+Ray-query results map as Bevy's shaders expect: `rayQueryGetIntersectionInstanceCustomIndexEXT`
+is the instance's `user_id`, `...InstanceIdEXT` its index in the TLAS.
+
+Scene layer and pathtracer (T14g): `RaytracingMesh3d` (Bevy `solari/scene`): a BLAS per mesh
+asset (built once), a TLAS rebuilt per frame from `RaytracingMesh3d` entities, and the scene's
+vertex, index and material data for the shaders. Bevy uses binding arrays; Metal argument buffers
+(tier 2 on the M4) through SPIRV-Cross's `argument_buffers` option give the same thing on the
+escape-hatch path (D16's substitute is for the sokol path). `solari/pathtracer` ported
+(progressive accumulation, `SolariPathTracer` camera component); `3d/solari` runs with the
+pathtracer on macOS.
 
 ## 4. C dependencies
 
@@ -211,7 +222,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | T14c ✓ | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
 | T14d ✓ | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
 | T14e ✓ | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
-| T14f | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
+| T14f ✓ | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
 | T14g | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
 | T14h | Solari realtime | — | Deferred: ~6–10 h, 50–80 cycles |
 | T14i | Meshlets | — | Deferred: ~8–14 h, 80–120 cycles |

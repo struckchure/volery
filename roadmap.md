@@ -34,9 +34,9 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 87% (13/15) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
-| 14 | Experimental and gap register | **In progress** | 42% (5/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+| 14 | Experimental and gap register | **In progress** | 50% (6/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 95%** (13 of 15 phases done, Phase 12 at 87%, Phase 14 at 42%; 2026-12-05).
+**Overall: 96%** (13 of 15 phases done, Phase 12 at 87%, Phase 14 at 50%; 2026-12-05).
 
 ### Dependency graph
 
@@ -369,7 +369,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - AAC/MP4 decoder plugin.
 - WebGPU on the web (from Phase 12, 2026-12-05): Phase 12 ships WebGL2 only. WebGPU needs WGSL, which SPIRV-Cross cannot write, so it means vendoring Tint (Dawn's WGSL writer, C++) as a shader dialect beside sokol's WebGPU backend. Brings back on the web what Bevy's WebGPU build has over WebGL2: compute effects, storage buffers, the full D15 tier.
 
-**Status: In progress** (2026-12-05). Spec: [docs/phases/phase-14-experimental-and-gap-register.md](docs/phases/phase-14-experimental-and-gap-register.md); plan and todo: [tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md](tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md), [tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md](tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md). Decided 2026-12-05: keep timestamps, the Metal escape hatch, freestanding builds, AAC/MP4, mesh shaders, ray tracing and Solari's pathtracer; defer realtime Solari, meshlets and WebGPU; drop DLSS. T14a (escape hatch), T14b (GPU timestamps) and T14c (freestanding `ecs`/`math`/`app`, compiler patch I) T14d (AAC/MP4, symphonia's tables under the MPL-2.0 by the user's decision) and T14e (Metal mesh shaders, `mesh_shader_intro`) done.
+**Status: In progress** (2026-12-05). Spec: [docs/phases/phase-14-experimental-and-gap-register.md](docs/phases/phase-14-experimental-and-gap-register.md); plan and todo: [tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md](tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md), [tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md](tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md). Decided 2026-12-05: keep timestamps, the Metal escape hatch, freestanding builds, AAC/MP4, mesh shaders, ray tracing and Solari's pathtracer; defer realtime Solari, meshlets and WebGPU; drop DLSS. T14a (escape hatch), T14b (GPU timestamps) and T14c (freestanding `ecs`/`math`/`app`, compiler patch I) T14d (AAC/MP4, symphonia's tables under the MPL-2.0 by the user's decision) T14e (Metal mesh shaders, `mesh_shader_intro`) and T14f (Metal acceleration structures and ray queries) done.
 
 ---
 

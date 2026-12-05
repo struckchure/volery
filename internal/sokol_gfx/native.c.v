@@ -151,3 +151,37 @@ pub fn native_draw_mesh(pipeline voidptr, bytes []u8, groups [3]int, object_thre
 	return C.volery_native_draw_mesh(pipeline, bytes.data, bytes.len, groups[0], groups[1],
 		groups[2], object_threads, mesh_threads)
 }
+
+fn C.volery_native_blas(positions &f32, vertex_count int, indices &u32, index_count int, err &&char) voidptr
+fn C.volery_native_tlas(blas &voidptr, transforms &f32, user_ids &u32, masks &u8, count int, err &&char) voidptr
+fn C.volery_native_dispatch_tlas(cmd voidptr, pipeline voidptr, buffers &voidptr, n int, tlas voidptr, tlas_index int, gx int, gy int, gz int, tx int, ty int, tz int)
+
+// native_blas builds a bottom-level acceleration structure over indexed
+// triangles (`positions` as x, y, z triples).
+pub fn native_blas(positions []f32, indices []u32) !voidptr {
+	mut err := &char(unsafe { nil })
+	h := C.volery_native_blas(positions.data, positions.len / 3, indices.data, indices.len, &err)
+	if h == unsafe { nil } {
+		return native_error(err, 'native BLAS')
+	}
+	return h
+}
+
+// native_tlas builds a top-level acceleration structure; `transforms` holds
+// 12 floats per instance (3x3 columns, then the translation).
+pub fn native_tlas(blas []voidptr, transforms []f32, user_ids []u32, masks []u8) !voidptr {
+	mut err := &char(unsafe { nil })
+	h := C.volery_native_tlas(blas.data, transforms.data, user_ids.data, masks.data, blas.len,
+		&err)
+	if h == unsafe { nil } {
+		return native_error(err, 'native TLAS')
+	}
+	return h
+}
+
+// native_dispatch_tlas encodes a compute dispatch with `tlas` at buffer
+// index `tlas_index` (nil entries in `buffers` leave a slot unset).
+pub fn native_dispatch_tlas(cmd voidptr, pipeline voidptr, buffers []voidptr, tlas voidptr, tlas_index int, groups [3]int, threads [3]int) {
+	C.volery_native_dispatch_tlas(cmd, pipeline, buffers.data, buffers.len, tlas, tlas_index,
+		groups[0], groups[1], groups[2], threads[0], threads[1], threads[2])
+}

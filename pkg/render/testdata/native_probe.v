@@ -7,6 +7,8 @@ module main
 import os
 import time
 import encoding.binary
+import math as stdmath
+import volery.pkg.math
 import volery.pkg.render
 
 const compute_src = '#version 460
@@ -117,6 +119,92 @@ fn mesh_pipeline() {
 	frag.release()
 }
 
+const rt_src = '#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x = 4) in;
+layout(binding = 0) uniform accelerationStructureEXT scene;
+layout(std430, binding = 1) buffer Hits {
+	vec4 hits[];
+};
+void main() {
+	uint i = gl_GlobalInvocationID.x;
+	float xs[4] = float[](0.0, 3.0, 10.0, 0.5);
+	rayQueryEXT q;
+	rayQueryInitializeEXT(q, scene, gl_RayFlagsOpaqueEXT, 0xff, vec3(xs[i], 0.0, 0.0), 0.001,
+		vec3(0.0, 0.0, 1.0), 100.0);
+	while (rayQueryProceedEXT(q)) {
+	}
+	if (rayQueryGetIntersectionTypeEXT(q, true) == gl_RayQueryCommittedIntersectionTriangleEXT) {
+		hits[i] = vec4(rayQueryGetIntersectionTEXT(q, true),
+			float(rayQueryGetIntersectionInstanceCustomIndexEXT(q, true)),
+			float(rayQueryGetIntersectionInstanceIdEXT(q, true)), 1.0);
+	} else {
+		hits[i] = vec4(-1.0);
+	}
+}
+'
+
+struct RtJob {
+	pipeline render.NativeComputePipeline
+	tlas     render.NativeTlas
+	out      render.NativeBuffer
+}
+
+fn record_rt(cmd voidptr, user voidptr) {
+	j := unsafe { &RtJob(user) }
+	render.native_dispatch_with_tlas(cmd, &j.pipeline, [unsafe { nil }, j.out.handle], &j.tlas,
+		0, [1, 1, 1]!, [4, 1, 1]!)
+}
+
+// ray_query traces four rays at a quad instanced twice (T14f).
+fn ray_query() {
+	quad := [math.vec3(-1, -1, 0), math.vec3(1, -1, 0), math.vec3(1, 1, 0), math.vec3(-1, 1, 0)]
+	blas := render.NativeBlas.build(quad, [u32(0), 1, 2, 2, 3, 0]) or {
+		println('fail ray query: ${err}')
+		return
+	}
+	a := render.NativeTlasInstance{
+		blas:      &blas
+		transform: math.affine3_from_translation(math.vec3(0, 0, 5))
+		user_id:   7
+	}
+	b := render.NativeTlasInstance{
+		blas:      &blas
+		transform: math.affine3_from_translation(math.vec3(3, 0, 10))
+		user_id:   9
+	}
+	tlas := render.NativeTlas.build([a, b]) or {
+		println('fail ray query: ${err}')
+		return
+	}
+	lib := render.NativeLibrary.compile(rt_src, .compute, 'ray_query') or {
+		println('fail ray query: ${err}')
+		return
+	}
+	j := &RtJob{
+		pipeline: render.NativeComputePipeline.new(&lib) or { panic(err) }
+		tlas:     tlas
+		out:      render.NativeBuffer.new(64, []) or { panic(err) }
+	}
+	render.native_submit(record_rt, j, true) or { panic(err) }
+	raw := j.out.bytes()
+	mut v := []f32{len: 16}
+	for i in 0 .. 16 {
+		v[i] = stdmath.f32_from_bits(binary.little_endian_u32_at(raw, i * 4))
+	}
+	println('ray hits ${v}')
+	near := fn (a f32, b f32) bool {
+		return a - b < 1e-3 && b - a < 1e-3
+	}
+	check('ray query', near(v[0], 5) && v[1] == 7 && v[2] == 0 && near(v[4], 10) && v[5] == 9
+		&& v[6] == 1 && v[8] == -1 && near(v[12], 5) && v[13] == 7, 'hits ${v}')
+	j.out.release()
+	j.pipeline.release()
+	lib.release()
+	tlas.release()
+	blas.release()
+}
+
 struct Job {
 	pipeline render.NativeComputePipeline
 	data     render.NativeBuffer
@@ -195,6 +283,7 @@ fn main() {
 		&& render.native_compute_encoder() == unsafe { nil }, 'an encoder is open')
 	gpu_timer()
 	mesh_pipeline()
+	ray_query()
 	j.data.release()
 	j.copy.release()
 	pipeline.release()

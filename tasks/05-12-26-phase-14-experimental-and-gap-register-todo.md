@@ -67,7 +67,14 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   checks the red and green ones (`MESH_SHADER_INTRO_PASS`); recipe in
   `examples/ci/pending/mesh_shader_intro.ron`. `glslang.compile_native` now names the fix
   (`tools/deps.vsh`) when an old glue object ignores the native target (found by Phase 12).
-- [ ] **T14f — Ray-tracing scene.** BLAS/TLAS, ray queries in GLSL → MSL. Test: ray-query hits.
+- [x] **T14f — Ray-tracing scene.** BLAS/TLAS, ray queries in GLSL → MSL. Test: ray-query hits.
+  Done 2026-12-05: `pkg/render/raytracing.v` (`NativeBlas`, `NativeTlas`,
+  `NativeTlasInstance`, `native_dispatch_with_tlas`), Metal acceleration-structure glue.
+  Metal probe: a quad BLAS instanced twice, four rays from GLSL `GL_EXT_ray_query`: hits at
+  t = 5 (user id 7, instance 0) and t = 10 (id 9, instance 1), a miss, a second hit on the
+  first quad. Dummy backend: `NativeBlas.build` reports no `ray_query`. The ECS scene layer
+  (`RaytracingMesh3d`, BLAS per mesh, TLAS per frame) moves to T14g with the pathtracer that
+  defines its bindings.
 - [ ] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.
 - [ ] **T14h — Solari realtime** (deferred, decision 1).
 - [ ] **T14i — Meshlets** (deferred, decision 1).
