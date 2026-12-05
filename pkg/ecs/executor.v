@@ -96,9 +96,12 @@ fn (mut s Schedule) build_exec_plan() ! {
 		}
 	}
 	s.plan = plan
-	s.jobs = []tasks.JobFn{cap: n}
+	s.jobs = []&ExecJob{cap: n}
 	for i in 0 .. n {
-		s.jobs << s.exec_job(i)
+		s.jobs << &ExecJob{
+			s: s
+			i: i
+		}
 	}
 	s.run_ticks = []u32{len: n}
 	if s.settings.ambiguity_detection != .ignore {
@@ -294,7 +297,7 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 		st.mu.unlock()
 		for k, i in launched {
 			s.run_ticks[i] = ticks[k]
-			pool.spawn(s.jobs[i])
+			pool.spawn_data(exec_job, s.jobs[i])
 		}
 		if local >= 0 {
 			mut sys := s.executable[local]
@@ -315,16 +318,23 @@ fn (mut s Schedule) run_multi_threaded(mut w World, mut pool tasks.TaskPool) {
 	s.apply_finished(mut st, mut w)
 }
 
-// exec_job is the pool job that runs executable system `i` in the current
-// multi-threaded run.
-fn (mut s Schedule) exec_job(i int) tasks.JobFn {
-	return fn [mut s, i] (_ int) {
-		mut sys := s.executable[i]
-		mut st := s.run_state
-		mut w := s.run_world
-		sys.run_at(mut w, s.run_ticks[i]) or { s.error_handler(err, sys.meta.name) }
-		st.finish(i, s.succ[i], sys.meta.has_deferred)
-	}
+// ExecJob is the pool job's data for executable system `i`: made with the
+// plan and reused by every run (a function and data, not a closure).
+struct ExecJob {
+	s &Schedule
+	i int
+}
+
+// exec_job runs executable system `job.i` in the current multi-threaded run.
+fn exec_job(data voidptr, _ int) {
+	job := unsafe { &ExecJob(data) }
+	mut s := job.s
+	i := job.i
+	mut sys := s.executable[i]
+	mut st := s.run_state
+	mut w := s.run_world
+	sys.run_at(mut w, s.run_ticks[i]) or { s.error_handler(err, sys.meta.name) }
+	st.finish(i, s.succ[i], sys.meta.has_deferred)
 }
 
 fn compute_pool_threads() int {

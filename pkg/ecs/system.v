@@ -3,10 +3,12 @@ module ecs
 import volery.pkg.log as vlog
 
 // Type-erased systems. `ecs.system(S{})` keeps a heap copy of the system
-// struct and two closures over it, which are the only generic code per
-// system type: `init` (classify fields, record access) and `run` (fetch
-// params, call `run()`). Everything else (ticks, error handling, the
-// executor) is shared code.
+// struct and four plain generic functions that take it, which are the only
+// generic code per system type: `init` (classify fields, record access),
+// `run` (fetch params, call `run()`), and setting an `In` or `On` field.
+// Everything else (ticks, error handling, the executor) is shared code.
+// No closures: on wasm32 each live closure holds one slot of a fixed pool
+// (PATCHES.md G), and systems live as long as the program.
 
 // BoxedSystem is a system ready for a schedule (Bevy's `BoxedSystem`).
 @[heap]
@@ -16,14 +18,26 @@ pub mut:
 	initialized bool
 	type_idx    int // typeof[S]().idx, for `system_set[S]()`
 mut:
-	init_fn  fn (mut w World, mut meta SystemMeta) ! @[required]
-	run_fn   fn (mut w World, meta &SystemMeta) !    @[required]
-	apply_fn ?fn (mut w World)
-pub mut:
-	// input_fn sets the system's `In` field (one-shot `run_system_with`).
-	input_fn ?fn (p voidptr)
-	// trigger_fn gives an observer its trigger (its `On[E]` field).
-	trigger_fn ?fn (p voidptr)
+	state      voidptr
+	init_fn    fn (state voidptr, mut w World, mut meta SystemMeta) ! @[required]
+	run_fn     fn (state voidptr, mut w World, meta &SystemMeta) !    @[required]
+	input_fn   fn (state voidptr, p voidptr) = unsafe { nil }
+	trigger_fn fn (state voidptr, p voidptr) = unsafe { nil }
+}
+
+// set_input sets the system's `In` field from `p` (one-shot
+// `run_system_with`).
+pub fn (s &BoxedSystem) set_input(p voidptr) {
+	if s.input_fn != unsafe { nil } {
+		s.input_fn(s.state, p)
+	}
+}
+
+// set_trigger gives an observer its trigger (its `On[E]` field).
+pub fn (s &BoxedSystem) set_trigger(p voidptr) {
+	if s.trigger_fn != unsafe { nil } {
+		s.trigger_fn(s.state, p)
+	}
 }
 
 // name returns the system's name (its V type name).
@@ -48,7 +62,7 @@ pub mut:
 // take the values given (defaults for the rest); params are initialised
 // when the system is first run or added to a schedule.
 pub fn system[S](s S) SystemConfig {
-	mut state := &S{
+	state := &S{
 		...s
 	}
 	return SystemConfig{
@@ -57,21 +71,34 @@ pub fn system[S](s S) SystemConfig {
 				name: S.name
 			}
 			type_idx:   typeof[S]().idx
-			init_fn:    fn [mut state] (mut w World, mut meta SystemMeta) ! {
-				init_params(mut state, mut w, mut meta, '')!
-			}
-			run_fn:     fn [mut state] (mut w World, meta &SystemMeta) ! {
-				fetch_params(mut state, mut w, meta, '')!
-				state.run()!
-			}
-			input_fn:   fn [mut state] [S](p voidptr) {
-				set_system_input(mut state, p)
-			}
-			trigger_fn: fn [mut state] [S](p voidptr) {
-				set_observer_trigger(mut state, p)
-			}
+			state:      voidptr(state)
+			init_fn:    system_init[S]
+			run_fn:     system_run[S]
+			input_fn:   system_input[S]
+			trigger_fn: system_trigger[S]
 		}
 	}
+}
+
+fn system_init[S](state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut sp := unsafe { &S(state) }
+	init_params(mut sp, mut w, mut meta, '')!
+}
+
+fn system_run[S](state voidptr, mut w World, meta &SystemMeta) ! {
+	mut sp := unsafe { &S(state) }
+	fetch_params(mut sp, mut w, meta, '')!
+	sp.run()!
+}
+
+fn system_input[S](state voidptr, p voidptr) {
+	mut sp := unsafe { &S(state) }
+	set_system_input(mut sp, p)
+}
+
+fn system_trigger[S](state voidptr, p voidptr) {
+	mut sp := unsafe { &S(state) }
+	set_observer_trigger(mut sp, p)
 }
 
 // initialize classifies the system's params and records its access; it
@@ -87,7 +114,7 @@ pub fn (mut s BoxedSystem) initialize(mut w World) ! {
 	// The first run sees every existing change (Bevy starts `last_run`
 	// `MAX_CHANGE_AGE` behind).
 	s.meta.last_run = w.change_tick - max_change_age
-	s.init_fn(mut w, mut s.meta)!
+	s.init_fn(s.state, mut w, mut s.meta)!
 	s.initialized = true
 }
 
@@ -121,10 +148,10 @@ pub fn (mut s BoxedSystem) run_at(mut w World, tick u32) ! {
 		defer {
 			w.last_change_tick = saved
 		}
-		s.run_fn(mut w, &s.meta)!
+		s.run_fn(s.state, mut w, &s.meta)!
 		return
 	}
-	s.run_fn(mut w, &s.meta)!
+	s.run_fn(s.state, mut w, &s.meta)!
 }
 
 // apply_deferred applies the system's queued commands, if it has any.
@@ -141,7 +168,7 @@ pub fn (mut s BoxedSystem) apply_deferred(mut w World) {
 		q.apply(mut w)
 	}
 	for b in s.meta.buffers {
-		b(mut w)
+		b.apply(mut w)
 	}
 }
 

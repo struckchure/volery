@@ -33,15 +33,19 @@ pub enum PluginsState {
 // `Box<dyn Plugin>`; V's interfaces cannot have optional methods, so the
 // entry holds a closure per method instead.
 struct PluginEntry {
-	key        string // the plugin's type (the identity used by groups and `is_plugin_added`)
-	name       string // `name()`, or the type name
-	type_idx   int    // typeof[P]().idx; -1 for a function plugin
-	data       voidptr
-	unique     bool             = true
-	build_fn   fn (mut a App)   = unsafe { nil }
-	ready_fn   fn (a &App) bool = unsafe { nil }
-	finish_fn  fn (mut a App)   = unsafe { nil }
-	cleanup_fn fn (mut a App)   = unsafe { nil }
+	key      string // the plugin's type (the identity used by groups and `is_plugin_added`)
+	name     string // `name()`, or the type name
+	type_idx int    // typeof[P]().idx; -1 for a function plugin
+	data     voidptr
+	unique   bool = true
+	// The plugin's methods as plain functions of `data` (no closures: on
+	// wasm32 each live closure holds one slot of a fixed pool); a function
+	// plugin is `plugin_fn`.
+	plugin_fn  PluginFn                       = unsafe { nil }
+	build_fn   fn (data voidptr, mut a App)   = unsafe { nil }
+	ready_fn   fn (data voidptr, a &App) bool = unsafe { nil }
+	finish_fn  fn (data voidptr, mut a App)   = unsafe { nil }
+	cleanup_fn fn (data voidptr, mut a App)   = unsafe { nil }
 }
 
 // plugin_key returns the identity of plugin type `P`; for a function, the
@@ -65,17 +69,14 @@ fn type_key[P]() string {
 // plugin_entry erases plugin `p` into an entry.
 fn plugin_entry[P](p P) PluginEntry {
 	$if P is $function {
-		f := PluginFn(p)
 		return PluginEntry{
-			key:      plugin_key(p)
-			name:     plugin_key(p)
-			type_idx: -1
-			build_fn: fn [f] (mut a App) {
-				f(mut a)
-			}
+			key:       plugin_key(p)
+			name:      plugin_key(p)
+			type_idx:  -1
+			plugin_fn: PluginFn(p)
 		}
 	} $else {
-		mut state := &P{
+		state := &P{
 			...p
 		}
 		mut e := PluginEntry{
@@ -83,23 +84,15 @@ fn plugin_entry[P](p P) PluginEntry {
 			name:     P.name
 			type_idx: typeof[P]().idx
 			data:     voidptr(state)
-			build_fn: fn [mut state] [P](mut a App) {
-				state.build(mut a)
-			}
+			build_fn: plugin_build[P]
 		}
 		$for m in P.methods {
 			$if m.name == 'ready' {
-				e.ready_fn = fn [mut state] [P](a &App) bool {
-					return state.ready(a)
-				}
+				e.ready_fn = plugin_ready[P]
 			} $else $if m.name == 'finish' {
-				e.finish_fn = fn [mut state] [P](mut a App) {
-					state.finish(mut a)
-				}
+				e.finish_fn = plugin_finish[P]
 			} $else $if m.name == 'cleanup' {
-				e.cleanup_fn = fn [mut state] [P](mut a App) {
-					state.cleanup(mut a)
-				}
+				e.cleanup_fn = plugin_cleanup[P]
 			} $else $if m.name == 'name' {
 				e.name = state.name()
 			} $else $if m.name == 'is_unique' {
@@ -110,25 +103,54 @@ fn plugin_entry[P](p P) PluginEntry {
 	}
 }
 
+fn plugin_build[P](data voidptr, mut a App) {
+	mut p := unsafe { &P(data) }
+	p.build(mut a)
+}
+
+fn plugin_ready[P](data voidptr, a &App) bool {
+	mut p := unsafe { &P(data) }
+	return p.ready(a)
+}
+
+fn plugin_finish[P](data voidptr, mut a App) {
+	mut p := unsafe { &P(data) }
+	p.finish(mut a)
+}
+
+fn plugin_cleanup[P](data voidptr, mut a App) {
+	mut p := unsafe { &P(data) }
+	p.cleanup(mut a)
+}
+
+// build runs the plugin's `build`.
+fn (e &PluginEntry) build(mut a App) {
+	if e.plugin_fn != unsafe { nil } {
+		e.plugin_fn(mut a)
+	} else if e.build_fn != unsafe { nil } {
+		e.build_fn(e.data, mut a)
+	}
+}
+
 // ready reports whether the plugin is ready to finish.
 fn (e &PluginEntry) ready(a &App) bool {
 	if e.ready_fn == unsafe { nil } {
 		return true
 	}
-	return e.ready_fn(a)
+	return e.ready_fn(e.data, a)
 }
 
 // finish runs the plugin's `finish`, if it has one.
 fn (e &PluginEntry) finish(mut a App) {
 	if e.finish_fn != unsafe { nil } {
-		e.finish_fn(mut a)
+		e.finish_fn(e.data, mut a)
 	}
 }
 
 // cleanup runs the plugin's `cleanup`, if it has one.
 fn (e &PluginEntry) cleanup(mut a App) {
 	if e.cleanup_fn != unsafe { nil } {
-		e.cleanup_fn(mut a)
+		e.cleanup_fn(e.data, mut a)
 	}
 }
 

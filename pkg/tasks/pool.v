@@ -13,6 +13,26 @@ import time
 // (the caller helping in a scope). It replaces thread-local storage.
 pub type JobFn = fn (worker int)
 
+// DataJobFn is a job given as a plain function and its data (`spawn_data`):
+// long-lived jobs use it instead of a closure, since on wasm32 each live
+// closure holds one slot of a fixed pool.
+pub type DataJobFn = fn (data voidptr, worker int)
+
+// Job is a queued job: a closure, or a function and its data.
+struct Job {
+	f      JobFn     = unsafe { nil }
+	data_f DataJobFn = unsafe { nil }
+	data   voidptr
+}
+
+fn (j Job) run(worker int) {
+	if j.data_f != unsafe { nil } {
+		j.data_f(j.data, worker)
+	} else {
+		j.f(worker)
+	}
+}
+
 // TaskPool owns `n` threads created once (V's `spawn` makes one OS thread
 // per call, so jobs never spawn threads).
 @[heap]
@@ -22,7 +42,7 @@ pub:
 mut:
 	mu      &sync.Mutex
 	work    &sync.Semaphore
-	queue   []JobFn
+	queue   []Job
 	head    int
 	ids     []u64
 	threads []thread
@@ -67,7 +87,7 @@ fn worker_loop(mut p TaskPool, index int, mut ready sync.Semaphore) {
 			break
 		}
 		if job := p.try_pop() {
-			job(index)
+			job.run(index)
 		}
 	}
 }
@@ -94,14 +114,14 @@ pub fn (mut p TaskPool) current_worker() int {
 	return p.n
 }
 
-fn (mut p TaskPool) push(job JobFn) {
+fn (mut p TaskPool) push(job Job) {
 	p.mu.lock()
 	p.queue << job
 	p.mu.unlock()
 	p.work.post()
 }
 
-fn (mut p TaskPool) try_pop() ?JobFn {
+fn (mut p TaskPool) try_pop() ?Job {
 	p.mu.lock()
 	defer {
 		p.mu.unlock()
@@ -125,7 +145,7 @@ fn (mut p TaskPool) try_pop() ?JobFn {
 // empty.
 pub fn (mut p TaskPool) help(worker int) bool {
 	if job := p.try_pop() {
-		job(worker)
+		job.run(worker)
 		return true
 	}
 	return false
@@ -138,7 +158,21 @@ pub fn (mut p TaskPool) spawn(f JobFn) {
 		f(p.n)
 		return
 	}
-	p.push(f)
+	p.push(Job{
+		f: f
+	})
+}
+
+// spawn_data is `spawn` with a plain function and its data.
+pub fn (mut p TaskPool) spawn_data(f DataJobFn, data voidptr) {
+	if p.n == 0 {
+		f(data, p.n)
+		return
+	}
+	p.push(Job{
+		data_f: f
+		data:   data
+	})
 }
 
 // shutdown stops the workers after the jobs they are running (Bevy drops
@@ -189,13 +223,15 @@ pub fn (mut s Scope) spawn(f fn (worker int) !) {
 	st.errs << none
 	st.mu.unlock()
 	stdatomic.add_i64(&st.pending, 1)
-	s.pool.push(fn [mut st, idx, f] (worker int) {
-		f(worker) or {
-			st.mu.lock()
-			st.errs[idx] = err
-			st.mu.unlock()
+	s.pool.push(Job{
+		f: fn [mut st, idx, f] (worker int) {
+			f(worker) or {
+				st.mu.lock()
+				st.errs[idx] = err
+				st.mu.unlock()
+			}
+			st.finish()
 		}
-		st.finish()
 	})
 }
 

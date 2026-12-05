@@ -67,3 +67,4 @@ symphonia under the MPL-2.0 (one file).
 | AAC | AAC Main/SSR/LTP, 960-sample frames, coupling and program config elements, more than two channels, fragmented MP4 | Spec §3.4 |
 | Freestanding on Windows | V has no `windows_bare` runtime | V upstream |
 | Compiler patch I upstream | Local only; an upstream PR needs the user's go-ahead | PATCHES.md |
+| Short-lived closures on the web | Long-lived records are closure-free (CF1), but queued closure commands, `Scope.spawn` and `par_for` closures are never freed, and each holds a slot of a 256-slot wasm pool (patch G) until then; typed command records or `--closure-pool` | PATCHES.md G |

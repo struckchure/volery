@@ -33,8 +33,8 @@ pub mut:
 	has_deferred bool
 	// queues are the command queues of the system's `Commands` params.
 	queues []&CommandQueue
-	// buffers are `Deferred` params' apply functions.
-	buffers []fn (mut w World)
+	// buffers are the system's `Deferred` params.
+	buffers []SystemBuffer
 	// main_thread makes the multi-threaded executor run the system on the
 	// thread that runs the schedule (Bevy's `NonSend` params).
 	main_thread bool
@@ -154,4 +154,15 @@ pub fn (e ParamValidationError) msg() string {
 
 fn field_suffix(field string) string {
 	return if field == '' { '' } else { '::${field}' }
+}
+
+// SystemBuffer is a `Deferred` param: its apply function and the param.
+pub struct SystemBuffer {
+	apply_fn fn (data voidptr, mut w World) @[required]
+	data     voidptr
+}
+
+// apply applies the buffer to `w`.
+pub fn (b SystemBuffer) apply(mut w World) {
+	b.apply_fn(b.data, mut w)
 }

@@ -23,7 +23,7 @@
 //   v run tools/deps.vsh --web                            # once: the web libraries
 //   v run tools/platform.vsh web examples/window/clear_color.v
 //   --debug                 # -O0 -g instead of -O2, with emscripten's assertions
-//   --closure-pool <n>      # closures per function type (default 1024, see build_web)
+//   --closure-pool <n>      # closures per function type (default 256, see build_web)
 //   --precompiled-shaders   # ship the variants the program uses, compiled for
 //                           # WebGL2, and leave the shader compiler out
 //                           # (-d volery_precompiled_shaders; see build_web)
@@ -880,12 +880,13 @@ fn android_manifest(pkg string, label string) string {
 // and the collector runs only between frames (`web_frame`).
 // default_closure_pool is the web's closures per function type. wasm32
 // cannot write code at run time, so V gives each closure type a fixed pool
-// of trampolines (`-d closure_pool_size`). The engine's systems hold four
-// closures each for the program's life: 3d_scene, with 178 systems, needs
-// 277 of one type before its first frame, so the web uses 1024 (the user's
-// decision, 2026-12-05) until T12n makes systems closure-free and V's 256
-// suffices. Each slot costs about 1.9 KB of wasm over all closure types.
-const default_closure_pool = 1024
+// of trampolines (`-d closure_pool_size`). The engine's long-lived records
+// (systems, conditions, plugins, executor jobs, component claims) hold a
+// state pointer and plain functions, not closures, so V's default of 256
+// fits `3d_scene` and `sprites`. Each slot costs about 1.9 KB of wasm over
+// all closure types; `--closure-pool <n>` raises it for a program that
+// keeps more closures alive.
+const default_closure_pool = 256
 
 // record_shader_keys finds the shader variants `program` uses: it builds
 // the program for this Mac on GL 4.1 (no storage buffers, so the same

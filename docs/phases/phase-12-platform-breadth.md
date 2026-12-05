@@ -229,7 +229,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [x] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
 - [x] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
 - [x] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
-- **Moved — closure-free systems moved out of Phase 12 (user, 2026-12-05): Root started the thread "Closure-free ECS systems (web pool 256)", which tracks it in its own plan and the roadmap gap register and puts `platform.vsh web` back to 256 closures per type when done.**
+- **Moved — closure-free systems moved out of Phase 12 (user, 2026-12-05): Root started the thread "Closure-free ECS systems (web pool 256)", which tracks it in its own plan and the roadmap gap register and puts `platform.vsh web` back to 256 closures per type when done.** Done 2026-12-05 (CF1, [tasks/archive/05-12-26-closure-free-systems-todo.md](../../tasks/archive/05-12-26-closure-free-systems-todo.md)): the web is back to 256.
 - [x] **T12n — Report**: module READMEs, `docs/modules.md`, examples README, gates ticked, roadmap status, plan and todo archived.
 
 ## 6. Acceptance

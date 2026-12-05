@@ -52,10 +52,9 @@ Every todo entry lists its commits, divergences and evidence; this is the summar
   `clear_color`, `touch_input`, `3d_scene`, `move_sprite` and `sprites` run in
   headless Chrome and in the user's browser.
 - **Closures off desktop**: `ecs.ComponentClaim` and `ecs.Required` no longer make
-  closures (an asset claim leaked one per insert, on desktop too). Web builds take
-  1024 closures per function type for the systems' closures; the "Closure-free ECS
-  systems (web pool 256)" thread, started by Root at the user's request, removes
-  those and goes back to 256.
+  closures (an asset claim leaked one per insert, on desktop too). Systems,
+  conditions, plugins and executor jobs followed (CF1, the "Closure-free ECS systems
+  (web pool 256)" thread), so web builds use V's default 256 closures per type.
 - **Lifecycle**: `AppLifecycle` from the SDL runner: startup as Bevy's winit runner,
   iOS / Android background events, the web page's visibility.
 - **Wayland (T12l)**: a `linux-wayland` CI job (weston headless, SDL's Wayland
@@ -95,7 +94,6 @@ Every todo entry lists its commits, divergences and evidence; this is the summar
 
 ## Open
 
-- Closure-free systems: the "Closure-free ECS systems (web pool 256)" thread.
 - Web: canvas resize and device-pixel ratio beyond SDL's own handling; ANSI colour
   codes in the web log (the page strips them).
 - Physical iPhone and Android phone runs (tasks/30-11-26-non-macos-verification-todo.md).

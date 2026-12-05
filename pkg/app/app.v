@@ -294,7 +294,7 @@ fn (mut a App) add_entry(e PluginEntry) ! {
 		name: 'PlaceholderPlugin'
 	}
 	a.s.plugin_build_depth++
-	e.build_fn(mut a)
+	e.build(mut a)
 	a.s.plugin_names[e.key] = true
 	a.s.plugin_build_depth--
 	a.s.plugin_registry[index] = e

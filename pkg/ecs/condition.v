@@ -7,15 +7,17 @@ module ecs
 // is a factory, so the same condition can be given to many systems
 // (`distributive_run_if`) and each gets its own state.
 
-// BoxedCondition is an initialised condition instance.
+// BoxedCondition is an initialised condition instance: a state pointer and
+// plain functions that take it (no closures; see system.v).
 @[heap]
 pub struct BoxedCondition {
 pub mut:
 	meta        SystemMeta
 	initialized bool
 mut:
-	init_fn fn (mut w World, mut meta SystemMeta) !  @[required]
-	eval_fn fn (mut w World, meta &SystemMeta) !bool @[required]
+	state   voidptr
+	init_fn fn (state voidptr, mut w World, mut meta SystemMeta) ! = unsafe { nil }
+	eval_fn fn (state voidptr, mut w World, meta &SystemMeta) !bool @[required]
 }
 
 // initialize records the condition's access.
@@ -25,7 +27,9 @@ pub fn (mut c BoxedCondition) initialize(mut w World) ! {
 	}
 	c.meta.world_id = w.id
 	c.meta.last_run = w.change_tick - max_change_age
-	c.init_fn(mut w, mut c.meta)!
+	if c.init_fn != unsafe { nil } {
+		c.init_fn(c.state, mut w, mut c.meta)!
+	}
 	c.initialized = true
 }
 
@@ -36,63 +40,87 @@ pub fn (mut c BoxedCondition) eval(mut w World) !bool {
 	defer {
 		c.meta.last_run = c.meta.this_run
 	}
-	return c.eval_fn(mut w, &c.meta)!
+	return c.eval_fn(c.state, mut w, &c.meta)!
 }
 
-// Condition makes condition instances.
+// Condition makes condition instances: `make(proto)` returns a fresh one.
 pub struct Condition {
 pub:
 	name string
 mut:
-	make fn () &BoxedCondition @[required]
+	proto voidptr
+	make  fn (proto voidptr) &BoxedCondition @[required]
 }
 
 // instance returns a fresh condition instance.
 pub fn (c Condition) instance() &BoxedCondition {
-	return c.make()
+	return c.make(c.proto)
 }
 
 // condition wraps a struct condition: a struct with param fields and
 // `fn (mut c K) run() !bool`.
 pub fn condition[K](c K) Condition {
+	proto := &K{
+		...c
+	}
 	return Condition{
-		name: K.name
-		make: fn [c] [K]() &BoxedCondition {
-			mut state := &K{
-				...c
-			}
-			return &BoxedCondition{
-				meta:    SystemMeta{
-					name: K.name
-				}
-				init_fn: fn [mut state] [K](mut w World, mut meta SystemMeta) ! {
-					init_params(mut state, mut w, mut meta, '')!
-				}
-				eval_fn: fn [mut state] [K](mut w World, meta &SystemMeta) !bool {
-					fetch_params(mut state, mut w, meta, '')!
-					return state.run()!
-				}
-			}
-		}
+		name:  K.name
+		proto: voidptr(proto)
+		make:  condition_make[K]
 	}
 }
 
-// condition_fn wraps a closure with no params.
+fn condition_make[K](proto voidptr) &BoxedCondition {
+	state := &K{
+		...unsafe { *&K(proto) }
+	}
+	return &BoxedCondition{
+		meta:    SystemMeta{
+			name: K.name
+		}
+		state:   voidptr(state)
+		init_fn: condition_init[K]
+		eval_fn: condition_eval[K]
+	}
+}
+
+fn condition_init[K](state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut sp := unsafe { &K(state) }
+	init_params(mut sp, mut w, mut meta, '')!
+}
+
+fn condition_eval[K](state voidptr, mut w World, meta &SystemMeta) !bool {
+	mut sp := unsafe { &K(state) }
+	fetch_params(mut sp, mut w, meta, '')!
+	return sp.run()!
+}
+
+// condition_fn wraps a function with no params.
 pub fn condition_fn(name string, f fn () bool) Condition {
 	return Condition{
-		name: name
-		make: fn [f] () &BoxedCondition {
-			return &BoxedCondition{
-				meta:    SystemMeta{
-					name: 'condition_fn'
-				}
-				init_fn: fn (mut _ World, mut _ SystemMeta) ! {}
-				eval_fn: fn [f] (mut _ World, _ &SystemMeta) !bool {
-					return f()
-				}
-			}
-		}
+		name:  name
+		proto: &FnCondition{f}
+		make:  fn_condition_make
 	}
+}
+
+struct FnCondition {
+	f fn () bool @[required]
+}
+
+fn fn_condition_make(proto voidptr) &BoxedCondition {
+	return &BoxedCondition{
+		meta:    SystemMeta{
+			name: 'condition_fn'
+		}
+		state:   proto
+		eval_fn: fn_condition_eval
+	}
+}
+
+fn fn_condition_eval(state voidptr, mut _ World, _ &SystemMeta) !bool {
+	c := unsafe { &FnCondition(state) }
+	return c.f()
 }
 
 enum CombineOp {
@@ -104,35 +132,65 @@ enum CombineOp {
 	xnor
 }
 
+// CombineProto makes combined conditions; CombineState is one instance.
+struct CombineProto {
+	a  Condition
+	b  Condition
+	op CombineOp
+}
+
+@[heap]
+struct CombineState {
+mut:
+	ca &BoxedCondition
+	cb &BoxedCondition
+	op CombineOp
+}
+
 fn combine(a Condition, b Condition, op CombineOp, name string) Condition {
 	return Condition{
-		name: name
-		make: fn [a, b, op] () &BoxedCondition {
-			mut ca := a.instance()
-			mut cb := b.instance()
-			return &BoxedCondition{
-				meta:    SystemMeta{
-					name: '${a.name} ${op} ${b.name}'
-				}
-				init_fn: fn [mut ca, mut cb] (mut w World, mut meta SystemMeta) ! {
-					ca.initialize(mut w)!
-					cb.initialize(mut w)!
-					meta.access.extend(ca.meta.access)
-					meta.access.extend(cb.meta.access)
-				}
-				eval_fn: fn [mut ca, mut cb, op] (mut w World, _ &SystemMeta) !bool {
-					// Short-circuits like Bevy's combinators.
-					return match op {
-						.and { ca.eval(mut w)! && cb.eval(mut w)! }
-						.or { ca.eval(mut w)! || cb.eval(mut w)! }
-						.nand { !(ca.eval(mut w)! && cb.eval(mut w)!) }
-						.nor { !(ca.eval(mut w)! || cb.eval(mut w)!) }
-						.xor { ca.eval(mut w)! != cb.eval(mut w)! }
-						.xnor { ca.eval(mut w)! == cb.eval(mut w)! }
-					}
-				}
-			}
+		name:  name
+		proto: &CombineProto{a, b, op}
+		make:  combine_make
+	}
+}
+
+fn combine_make(proto voidptr) &BoxedCondition {
+	p := unsafe { &CombineProto(proto) }
+	return &BoxedCondition{
+		meta:    SystemMeta{
+			name: '${p.a.name} ${p.op} ${p.b.name}'
 		}
+		state:   &CombineState{
+			ca: p.a.instance()
+			cb: p.b.instance()
+			op: p.op
+		}
+		init_fn: combine_init
+		eval_fn: combine_eval
+	}
+}
+
+fn combine_init(state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut sp := unsafe { &CombineState(state) }
+	sp.ca.initialize(mut w)!
+	sp.cb.initialize(mut w)!
+	meta.access.extend(sp.ca.meta.access)
+	meta.access.extend(sp.cb.meta.access)
+}
+
+fn combine_eval(state voidptr, mut w World, _ &SystemMeta) !bool {
+	mut sp := unsafe { &CombineState(state) }
+	mut ca := sp.ca
+	mut cb := sp.cb
+	// Short-circuits like Bevy's combinators.
+	return match sp.op {
+		.and { ca.eval(mut w)! && cb.eval(mut w)! }
+		.or { ca.eval(mut w)! || cb.eval(mut w)! }
+		.nand { !(ca.eval(mut w)! && cb.eval(mut w)!) }
+		.nor { !(ca.eval(mut w)! || cb.eval(mut w)!) }
+		.xor { ca.eval(mut w)! != cb.eval(mut w)! }
+		.xnor { ca.eval(mut w)! == cb.eval(mut w)! }
 	}
 }
 
@@ -169,23 +227,35 @@ pub fn (a Condition) xnor(b Condition) Condition {
 // not inverts a condition (Bevy's `not(c)`).
 pub fn not(c Condition) Condition {
 	return Condition{
-		name: '!${c.name}'
-		make: fn [c] () &BoxedCondition {
-			mut inner := c.instance()
-			return &BoxedCondition{
-				meta:    SystemMeta{
-					name: '!${c.name}'
-				}
-				init_fn: fn [mut inner] (mut w World, mut meta SystemMeta) ! {
-					inner.initialize(mut w)!
-					meta.access.extend(inner.meta.access)
-				}
-				eval_fn: fn [mut inner] (mut w World, _ &SystemMeta) !bool {
-					return !inner.eval(mut w)!
-				}
-			}
+		name:  '!${c.name}'
+		proto: &Condition{
+			...c
 		}
+		make:  not_make
 	}
+}
+
+fn not_make(proto voidptr) &BoxedCondition {
+	c := unsafe { &Condition(proto) }
+	return &BoxedCondition{
+		meta:    SystemMeta{
+			name: '!${c.name}'
+		}
+		state:   c.instance()
+		init_fn: not_init
+		eval_fn: not_eval
+	}
+}
+
+fn not_init(state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut inner := unsafe { &BoxedCondition(state) }
+	inner.initialize(mut w)!
+	meta.access.extend(inner.meta.access)
+}
+
+fn not_eval(state voidptr, mut w World, _ &SystemMeta) !bool {
+	mut inner := unsafe { &BoxedCondition(state) }
+	return !inner.eval(mut w)!
 }
 
 // Common conditions (Bevy's `common_conditions`).

@@ -14,7 +14,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 | Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
 | iOS | Metal | Runs on the iOS simulator (user-tested); physical devices not yet run |
 | Android | GLES3 | Runs on the Android emulator (user-tested); physical devices not yet run |
-| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v>`, optional `--precompiled-shaders`); builds use 1024 closures per type until the closure-free systems thread lands |
+| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v>`, optional `--precompiled-shaders`) |
 
 The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
 

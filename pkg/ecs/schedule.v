@@ -814,9 +814,10 @@ mut:
 	plan       ExecPlan
 	changed    bool = true
 	// One pool job per executable system, made with the plan and reused by
-	// every run: a closure made per launch would never be freed. A run
+	// every run: a function and data, not a closure (closures are never
+	// freed, and on wasm32 each holds a slot of a fixed pool). A run
 	// stores its state, world and launch ticks here for the jobs.
-	jobs      []tasks.JobFn
+	jobs      []&ExecJob
 	run_state &ExecState = unsafe { nil }
 	run_world &World     = unsafe { nil }
 	run_ticks []u32

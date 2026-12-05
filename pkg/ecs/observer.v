@@ -239,7 +239,6 @@ mut:
 	key        u64
 	watching   []Entity
 	conditions []&BoxedCondition
-	set_ctx    fn (ctx voidptr) = unsafe { nil }
 }
 
 fn (o &ObserverState) on_remove(mut w DeferredWorld, ctx HookContext) {
@@ -250,7 +249,6 @@ fn (o &ObserverState) on_remove(mut w DeferredWorld, ctx HookContext) {
 pub struct ObserverConfig {
 mut:
 	runner     &BoxedSystem
-	set_ctx    fn (ctx voidptr)     @[required]
 	key_fn     fn (mut w World) u64 @[required]
 	conditions []Condition
 	watching   []Entity
@@ -299,16 +297,13 @@ pub fn observer[S](s S) ObserverConfig {
 		}
 	}
 	return ObserverConfig{
-		runner:  sys
-		set_ctx: sys.trigger_fn or { fn (_ voidptr) {} }
-		key_fn:  key_fn
+		runner: sys
+		key_fn: key_fn
 	}
 }
 
 fn observer_key_fn[E](_ On[E]) fn (mut w World) u64 {
-	return fn [E](mut w World) u64 {
-		return event_key_of[E](mut w)
-	}
+	return event_key_of[E]
 }
 
 struct ObserverList {
@@ -336,7 +331,6 @@ pub fn (mut w World) add_observer(o ObserverConfig) Entity {
 		key:        key
 		watching:   o.watching
 		conditions: conds
-		set_ctx:    o.set_ctx
 	})
 	mut list := w.observers.lists[key] or { ObserverList{} }
 	if o.watching.len == 0 {
@@ -412,7 +406,7 @@ fn (mut w World) run_observer(obs Entity, mut ctx TriggerCtx) {
 			return
 		}
 	}
-	st.set_ctx(voidptr(&ctx))
+	runner.set_trigger(voidptr(&ctx))
 	runner.run(mut w) or {
 		w.observer_error(err, runner.meta.name)
 	}
@@ -422,7 +416,7 @@ fn (mut w World) run_observer(obs Entity, mut ctx TriggerCtx) {
 		w.hook_queue.append(mut q)
 	}
 	for b in runner.meta.buffers {
-		b(mut w)
+		b.apply(mut w)
 	}
 }
 

@@ -47,17 +47,19 @@ fn set_system_input[S](mut s S, p voidptr) bool {
 // pair is one system: its access is the union of both, and it runs as a
 // unit.
 pub fn pipe[A, B](a A, b B) SystemConfig {
-	mut sa := &A{
-		...a
-	}
-	mut sb := &B{
-		...b
-	}
-	mut ma := &SystemMeta{
-		name: A.name
-	}
-	mut mb := &SystemMeta{
-		name: B.name
+	state := &PipeState[A, B]{
+		a:  &A{
+			...a
+		}
+		b:  &B{
+			...b
+		}
+		ma: &SystemMeta{
+			name: A.name
+		}
+		mb: &SystemMeta{
+			name: B.name
+		}
 	}
 	return SystemConfig{
 		system: &BoxedSystem{
@@ -65,29 +67,53 @@ pub fn pipe[A, B](a A, b B) SystemConfig {
 				name: '${A.name} | ${B.name}'
 			}
 			type_idx: typeof[B]().idx
-			init_fn:  fn [mut sa, mut sb, mut ma, mut mb] [A, B](mut w World, mut meta SystemMeta) ! {
-				init_params(mut sa, mut w, mut ma, '')!
-				init_params(mut sb, mut w, mut mb, '')!
-				meta.access.extend(ma.access)
-				meta.access.extend(mb.access)
-				meta.has_deferred = ma.has_deferred || mb.has_deferred
-				meta.queues << ma.queues
-				meta.queues << mb.queues
-				meta.buffers << ma.buffers
-				meta.buffers << mb.buffers
-				meta.main_thread = ma.main_thread || mb.main_thread
-			}
-			run_fn:   fn [mut sa, mut sb, mut ma, mut mb] [A, B](mut w World, meta &SystemMeta) ! {
-				ma.last_run, ma.this_run = meta.last_run, meta.this_run
-				mb.last_run, mb.this_run = meta.last_run, meta.this_run
-				fetch_params(mut sa, mut w, ma, '')!
-				out := sa.run()!
-				set_system_input(mut sb, &out)
-				fetch_params(mut sb, mut w, mb, '')!
-				sb.run()!
-			}
+			state:    voidptr(state)
+			init_fn:  pipe_init[A, B]
+			run_fn:   pipe_run[A, B]
 		}
 	}
+}
+
+// PipeState is a piped pair's state: both systems and their metas.
+struct PipeState[A, B] {
+mut:
+	a  &A
+	b  &B
+	ma &SystemMeta
+	mb &SystemMeta
+}
+
+fn pipe_init[A, B](state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut p := unsafe { &PipeState[A, B](state) }
+	mut sa := p.a
+	mut sb := p.b
+	mut ma := p.ma
+	mut mb := p.mb
+	init_params(mut sa, mut w, mut ma, '')!
+	init_params(mut sb, mut w, mut mb, '')!
+	meta.access.extend(ma.access)
+	meta.access.extend(mb.access)
+	meta.has_deferred = ma.has_deferred || mb.has_deferred
+	meta.queues << ma.queues
+	meta.queues << mb.queues
+	meta.buffers << ma.buffers
+	meta.buffers << mb.buffers
+	meta.main_thread = ma.main_thread || mb.main_thread
+}
+
+fn pipe_run[A, B](state voidptr, mut w World, meta &SystemMeta) ! {
+	mut p := unsafe { &PipeState[A, B](state) }
+	mut sa := p.a
+	mut sb := p.b
+	mut ma := p.ma
+	mut mb := p.mb
+	ma.last_run, ma.this_run = meta.last_run, meta.this_run
+	mb.last_run, mb.this_run = meta.last_run, meta.this_run
+	fetch_params(mut sa, mut w, ma, '')!
+	out := sa.run()!
+	set_system_input(mut sb, &out)
+	fetch_params(mut sb, mut w, mb, '')!
+	sb.run()!
 }
 
 // Deferred holds a system-local buffer applied at the next sync point
@@ -105,12 +131,15 @@ pub fn (_ Deferred[T]) system_param() {}
 pub fn (mut d Deferred[T]) init_param(mut _ World, mut meta SystemMeta, _ FieldInfo) ! {
 	p := unsafe { &Deferred[T](&d) }
 	meta.has_deferred = true
-	meta.buffers << fn [p] [T](mut w World) {
-		unsafe {
-			mut dp := p
-			dp.value.apply(mut w)
-		}
+	meta.buffers << SystemBuffer{
+		apply_fn: deferred_apply[T]
+		data:     voidptr(p)
 	}
+}
+
+fn deferred_apply[T](data voidptr, mut w World) {
+	mut d := unsafe { &Deferred[T](data) }
+	d.value.apply(mut w)
 }
 
 // fetch_param does nothing; the buffer lives in the system.
@@ -234,9 +263,7 @@ fn (mut w World) run_system_input(id SystemId, input voidptr) ! {
 		}
 	}
 	if input != unsafe { nil } {
-		if f := sys.input_fn {
-			f(input)
-		}
+		sys.set_input(input)
 	}
 	sys.run(mut w) or {
 		sys.apply_deferred(mut w)

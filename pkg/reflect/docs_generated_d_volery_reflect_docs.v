@@ -511,7 +511,10 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'app::PluginEntry' {
 			TypeDocs{
-				docs: "PluginEntry is a type-erased plugin: its key, its value and the\noptional methods `plugin_entry` found by comptime. Bevy keeps a\n`Box<dyn Plugin>`; V's interfaces cannot have optional methods, so the\nentry holds a closure per method instead."
+				docs:   "PluginEntry is a type-erased plugin: its key, its value and the\noptional methods `plugin_entry` found by comptime. Bevy keeps a\n`Box<dyn Plugin>`; V's interfaces cannot have optional methods, so the\nentry holds a closure per method instead."
+				fields: {
+					'plugin_fn': "The plugin's methods as plain functions of `data` (no closures: on\nwasm32 each live closure holds one slot of a fixed pool); a function\nplugin is `plugin_fn`."
+				}
 			}
 		}
 		'app::PluginFn' {
@@ -2789,16 +2792,12 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ecs::BoxedCondition' {
 			TypeDocs{
-				docs: 'BoxedCondition is an initialised condition instance.'
+				docs: 'BoxedCondition is an initialised condition instance: a state pointer and\nplain functions that take it (no closures; see system.v).'
 			}
 		}
 		'ecs::BoxedSystem' {
 			TypeDocs{
-				docs:   "BoxedSystem is a system ready for a schedule (Bevy's `BoxedSystem`)."
-				fields: {
-					'input_fn':   "input_fn sets the system's `In` field (one-shot `run_system_with`)."
-					'trigger_fn': 'trigger_fn gives an observer its trigger (its `On[E]` field).'
-				}
+				docs: "BoxedSystem is a system ready for a schedule (Bevy's `BoxedSystem`)."
 			}
 		}
 		'ecs::Bundle' {
@@ -2864,6 +2863,11 @@ fn type_docs(path string) ?TypeDocs {
 		'ecs::ColumnView' {
 			TypeDocs{
 				docs: 'ColumnView is one component of one entity, for `reset`: its value and\ntick pointers (nil when absent) and the ticks of the run.'
+			}
+		}
+		'ecs::CombineProto' {
+			TypeDocs{
+				docs: 'CombineProto makes combined conditions; CombineState is one instance.'
 			}
 		}
 		'ecs::CommandQueue' {
@@ -2941,7 +2945,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ecs::Condition' {
 			TypeDocs{
-				docs: 'Condition makes condition instances.'
+				docs: 'Condition makes condition instances: `make(proto)` returns a fresh one.'
 			}
 		}
 		'ecs::ConflictSnapshot' {
@@ -3111,6 +3115,11 @@ fn type_docs(path string) ?TypeDocs {
 		'ecs::EventTraversal' {
 			TypeDocs{
 				docs: "EventTraversal is a propagating event with its own route (Bevy's\n`Traversal`, given with `#[entity_event(propagate = T, auto_propagate)]`):\nbesides the marker it has `fn (e &E) traverse(w &World, current Entity)\n?Entity`, returning the next entity or none to stop. Such an event\npropagates without `@[Propagate]`. Other `@[Propagate]` events follow\n`ChildOf`."
+			}
+		}
+		'ecs::ExecJob' {
+			TypeDocs{
+				docs: "ExecJob is the pool job's data for executable system `i`: made with the\nplan and reused by every run (a function and data, not a closure)."
 			}
 		}
 		'ecs::ExecutorKind' {
@@ -3331,6 +3340,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'PipeInput is implemented by `In[T]`, which has `set_input(p voidptr)`;\nthe input is passed as a pointer. It is a marker, like SystemParam: only\n`pipe_input`, which nothing calls, is declared.'
 			}
 		}
+		'ecs::PipeState' {
+			TypeDocs{
+				docs: "PipeState is a piped pair's state: both systems and their metas."
+			}
+		}
 		'ecs::Populated' {
 			TypeDocs{
 				docs: "Populated is a query that skips the system when nothing matches (Bevy's\n`Populated`). Use `query()` for everything a `Query` offers."
@@ -3502,7 +3516,7 @@ fn type_docs(path string) ?TypeDocs {
 					'exec_conds':    'Per executable system: its own conditions, and the sets (indices\ninto set_conds) whose conditions gate it.'
 					'executor':      "executor picks the executor (Bevy's `ExecutorKind`); the\nmulti-threaded one falls back to single-threaded when the compute\npool has no workers (`-d volery_single_threaded`)."
 					'fallback_fn':   "The wrapper around the world's `FallbackErrorHandler`, made once per\nhandler rather than once per run."
-					'jobs':          'One pool job per executable system, made with the plan and reused by\nevery run: a closure made per launch would never be freed. A run\nstores its state, world and launch ticks here for the jobs.'
+					'jobs':          'One pool job per executable system, made with the plan and reused by\nevery run: a function and data, not a closure (closures are never\nfreed, and on wasm32 each holds a slot of a fixed pool). A run\nstores its state, world and launch ticks here for the jobs.'
 				}
 			}
 		}
@@ -3653,6 +3667,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: "SystemBehavior is a system's stepping behaviour."
 			}
 		}
+		'ecs::SystemBuffer' {
+			TypeDocs{
+				docs: 'SystemBuffer is a `Deferred` param: its apply function and the param.'
+			}
+		}
 		'ecs::SystemConfig' {
 			TypeDocs{
 				docs: 'SystemConfig is a system plus its scheduling options: the sets it is in\nand the sets it runs before and after (schedule.v).'
@@ -3676,7 +3695,7 @@ fn type_docs(path string) ?TypeDocs {
 				docs:   'SystemMeta is what the scheduler knows about a system: its name, access\nand change ticks.'
 				fields: {
 					'ambiguous_with_all': 'ambiguous_with_all hides the system from ambiguity reports.'
-					'buffers':            "buffers are `Deferred` params' apply functions."
+					'buffers':            "buffers are the system's `Deferred` params."
 					'has_deferred':       'has_deferred is set by params that queue work for later (`Commands`).'
 					'main_thread':        "main_thread makes the multi-threaded executor run the system on the\nthread that runs the schedule (Bevy's `NonSend` params)."
 					'queues':             "queues are the command queues of the system's `Commands` params."
@@ -11305,6 +11324,16 @@ fn type_docs(path string) ?TypeDocs {
 		'state::TransitionState' {
 			TypeDocs{
 				docs: 'TransitionState runs `OnTransition`.'
+			}
+		}
+		'tasks::DataJobFn' {
+			TypeDocs{
+				docs: 'DataJobFn is a job given as a plain function and its data (`spawn_data`):\nlong-lived jobs use it instead of a closure, since on wasm32 each live\nclosure holds one slot of a fixed pool.'
+			}
+		}
+		'tasks::Job' {
+			TypeDocs{
+				docs: 'Job is a queued job: a closure, or a function and its data.'
 			}
 		}
 		'tasks::JobFn' {
