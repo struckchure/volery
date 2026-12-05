@@ -31,12 +31,12 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 8 | Text and UI | **Done** | 100% | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
-| 11 | Advanced rendering | **In progress** | 97% (37/38) | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
+| 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 14% (2/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **In progress** | 17% (4/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 82%** (11 of 15 phases done, Phase 11 at 97%, Phase 12 at 14%, Phase 13 at 17%; 2026-12-05).
+**Overall: 82%** (12 of 15 phases done, Phase 12 at 14%, Phase 13 at 17%; 2026-12-05).
 
 ### Dependency graph
 
@@ -323,7 +323,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `3d/deferred_rendering`, `3d/ssao`, `3d/ssr`, `3d/fog`, `3d/volumetric_fog`, `3d/atmosphere`, `3d/order_independent_transparency`, `3d/transmission`, `3d/depth_of_field`, `3d/motion_blur`, `3d/irradiance_volumes`, `3d/decal`, `3d/contact_shadows`, `3d/rect_light`, `3d/pcss`. Several need Bevy feature flags (`bluenoise_texture` for SSR and contact shadows, `area_light_luts`, `experimental_pbr_pcss`); clustered decals and light textures need binding arrays.
 
-**Status: In progress** (started 2026-12-03). Spec, plan and todo: [docs/phases/phase-11-advanced-rendering.md](docs/phases/phase-11-advanced-rendering.md), [tasks/03-12-26-phase-11-advanced-rendering-plan.md](tasks/03-12-26-phase-11-advanced-rendering-plan.md), [tasks/03-12-26-phase-11-advanced-rendering-todo.md](tasks/03-12-26-phase-11-advanced-rendering-todo.md). Scope now also covers `ExtendedMaterial` (from Phase 7) and skinning and morph targets in prepass and shadows (from Phase 10). Decided with the user: dependency order after those carry-overs; on macOS GL 4.1 Bevy's WebGL2 rule (compute, storage and image-hungry effects off); `testbed/3d` checked against Volery-reviewed references, not Bevy's screenshots.
+**Status: Done** on macOS (2026-12-05); reviewed Metal references owed. Report: [tasks/05-12-26-phase-11-advanced-rendering-report.md](tasks/05-12-26-phase-11-advanced-rendering-report.md); spec [docs/phases/phase-11-advanced-rendering.md](docs/phases/phase-11-advanced-rendering.md); plan and todo in [tasks/archive/](tasks/archive/03-12-26-phase-11-advanced-rendering-todo.md). Every scope item above landed except GPU occlusion culling and GPU light clustering (no indirect draws, D14): deferred, SSAO, SSR, contact shadows, rect lights, PCSS, light textures, transmission and the remaining StandardMaterial features, reflection probes, irradiance volumes, generated environment maps, decals, volumetric fog, the atmosphere, OIT, the remaining post-processing and AA, visibility ranges, GPU mesh preprocessing, debug views, `ExtendedMaterial` in 3D and 2D, and skinning and morphs in every pass and on GL 4.1. All 36 acceptance examples and the eight `testbed/3d` scenes pass their own checks on Metal, and on macOS GL 4.1 where Bevy's WebGL2 rule keeps the feature on. Closed with the 38 screenshot recipes in `examples/ci/pending/` unreviewed (user, 2026-12-05); GL 4.3 and D3D11 runs are owed with the non-macOS todo.
 
 ## Phase 12 — Platform breadth
 

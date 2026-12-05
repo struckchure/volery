@@ -271,5 +271,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] Camera controllers driven by real mouse and keyboard
   (`free_camera_controller`, `pan_orbit_camera_cad` with `VOLERY_INTERACTIVE=1`).
 - [ ] Wuffs vs vlib decoder benchmarks (c-libraries todo W5).
+- [ ] **Phase 11 Metal references (gates K2, K3):** review the 38 recipes in
+  `examples/ci/pending/` (the 36 acceptance examples, `testbed/3d` per scene,
+  `extended_material_2d`), move them to `examples/ci/` and write the references
+  with `tools/screenshots.vsh --update`. Phase 11 closed without them (user,
+  2026-12-05).
 - [ ] Tracy GUI attached to a `-d volery_trace_tracy` build (Phase 13 T13b):
   zones for frames, schedules and systems, frame marks.

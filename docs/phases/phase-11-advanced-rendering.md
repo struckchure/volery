@@ -1,6 +1,6 @@
 # Phase 11 — Advanced rendering
 
-> **Status:** draft · 2026-12-03 · Mohammed. Builds on Phase 7 (done on macOS 2026-12-03, including C7: GL renders top row first) and Phase 10 (skinning, morph targets).
+> **Status:** done on macOS 2026-12-05 (reviewed Metal references owed; [report](../../tasks/05-12-26-phase-11-advanced-rendering-report.md)) · 2026-12-03 · Mohammed. Builds on Phase 7 (done on macOS 2026-12-03, including C7: GL renders top row first) and Phase 10 (skinning, morph targets).
 > **Roadmap:** [Phase 11](../../roadmap.md#phase-11--advanced-rendering) · **Decisions exercised:** D14 (sokol gaps), D15 (GLES3 / reduced tier), D16 (binding arrays), D17 (OIT), D18 (GL clip space)
 > **Bevy reference:** `docs/bevy/06-pbr-lighting-effects.md` (§3.2, §4, §8–§16, §18–§21), `05-render-core.md`
 > **Upstream sources:** `.ref/bevy/crates/bevy_pbr` (`render/pbr_*.wesl`, `extended_material.rs`, `deferred`, `ssao`, `ssr`, `contact_shadows.rs`, `ltc`, `bluenoise`, `light_probe`, `decal`, `volumetric_fog`, `atmosphere`, `transmission`), `bevy_core_pipeline` (`oit`, `prepass`), `bevy_post_process` (`dof`, `motion_blur`, `auto_exposure`, `effect_stack`), `bevy_anti_alias` (`smaa`, `taa`, `contrast_adaptive_sharpening`), `bevy_sprite_render/src/mesh2d/extended_material.rs`, `examples/3d`, `examples/shader`, `examples/testbed/3d.rs`
@@ -144,7 +144,7 @@ Phase 7 (forward PBR, shadows, prepass, bloom, FXAA), Phase 10 (skinning, morphs
 
 ## 5. Tasks
 
-Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-rendering-plan.md) and [todo](../../tasks/03-12-26-phase-11-advanced-rendering-todo.md) (todo ids in brackets).
+Slices and their order are in the [plan](../../tasks/archive/03-12-26-phase-11-advanced-rendering-plan.md) and [todo](../../tasks/archive/03-12-26-phase-11-advanced-rendering-todo.md) (todo ids in brackets).
 
 - [x] **T1 — foundations**: standard shader split, backend tiers, GL 4.1 image budget [T11a–T11c].
 - [x] **T2 — ExtendedMaterial** 3D forward, shadows and prepass for any material, 2D [T11d, T11e, T11g]; `shader/extended_material`.
@@ -161,7 +161,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 - [x] **T13 — anti-aliasing** [T11ae–T11ag]; `3d/anti_aliasing` (all modes but DLSS).
 - [x] **T14 — GPU-driven within D14** [T11ah, T11ai]; `3d/visibility_range`, `shader/automatic_instancing`.
 - [x] **T15 — debug views** [T11aj]; `3d/deferred_rendering` (the overlay's G-buffer normals).
-- [ ] **T16 — testbed/3d scenes, report** [T11ak, T11al].
+- [x] **T16 — testbed/3d scenes, report** [T11ak, T11al].
 
 ## 6. Acceptance
 
@@ -171,7 +171,7 @@ Slices and their order are in the [plan](../../tasks/03-12-26-phase-11-advanced-
 | K2 — screenshots | Each acceptance example matches a reviewed Metal reference (`tools/screenshots.vsh`); GL 4.1 runs where §3.2 keeps the feature on; GL 4.3 and D3D11 recorded in the non-macOS todo |
 | K3 — testbed (exit) | The `testbed/3d` scenes match Volery's reviewed Metal references (§8 Q3) |
 | K4 — no regressions | The Phase 7 references and white furnaces pass after T11a and after every slice touching the forward shader |
-| K5 — checks | `tools/check.vsh` green |
+| K5 — checks | ~~`tools/check.vsh` green~~ Replaced 2026-12-05 (user): focused tests and the affected examples per commit |
 
 Examples (names checked against Bevy 0.20.1's `examples/`): `shader/extended_material`, `shader/shader_prepass`, `shader/automatic_instancing`, and in `3d/`: `deferred_rendering`, `ssao`, `ssr`, `contact_shadows`, `rect_light`, `pcss`, `light_textures`, `transmission`, `anisotropy`, `clearcoat`, `specular_tint`, `parallax_mapping`, `reflection_probes`, `pccm`, `irradiance_volumes`, `light_probe_blending`, `rotate_environment_map`, `mixed_lighting`, `decal`, `clustered_decals`, `clustered_decal_maps`, `volumetric_fog`, `fog_volumes`, `scrolling_fog`, `atmosphere`, `order_independent_transparency`, `depth_of_field`, `motion_blur`, `auto_exposure`, `color_grading`, `post_processing`, `anti_aliasing`, `visibility_range`; `testbed/3d`. Not ported: `occlusion_culling` (D14), `meshlet`, `solari`, `solari_reflections` (Phase 14), `*_bindless` (D16).
 

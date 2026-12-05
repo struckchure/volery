@@ -1,7 +1,7 @@
 # Plan: Phase 11 — Advanced rendering
 
 Written 2026-12-03. Todo: [03-12-26-phase-11-advanced-rendering-todo.md](03-12-26-phase-11-advanced-rendering-todo.md).
-Spec: [docs/phases/phase-11-advanced-rendering.md](../docs/phases/phase-11-advanced-rendering.md).
+Spec: [docs/phases/phase-11-advanced-rendering.md](../../docs/phases/phase-11-advanced-rendering.md).
 Start: `main` at `1431a77` (Phases 8–10 done on macOS; Phases 6–7 closing out
 elsewhere — their close-out files are not touched here). Bevy 0.20.1 source:
 `.ref/bevy/`.

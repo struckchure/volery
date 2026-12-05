@@ -1,7 +1,7 @@
 # Todo: Phase 11 — Advanced rendering
 
 Written 2026-12-03. [Plan and decisions](03-12-26-phase-11-advanced-rendering-plan.md).
-Spec: [phase-11-advanced-rendering.md](../docs/phases/phase-11-advanced-rendering.md).
+Spec: [phase-11-advanced-rendering.md](../../docs/phases/phase-11-advanced-rendering.md).
 Tick each item here and in the spec's task list (§5) in the same commit.
 The order of T11k–T11aj follows the plan's decision 2.
 
@@ -1021,5 +1021,9 @@ The order of T11k–T11aj follows the plan's decision 2.
   (its one-pixel bounding-box lines). `examples/ci/pending/3d.ron`
   (per-scene references in `examples/ci/reference/3d/`) awaits review; the
   GL 4.3 and D3D11 runs are in the non-macOS todo.
-- [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
+- [x] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
   ticked, non-macOS todo updated, plan and todo archived.
+  Done 2026-12-05: [report](../05-12-26-phase-11-advanced-rendering-report.md);
+  roadmap Phase 11 Done (100%), spec T16 ticked, plan and todo archived. Closed
+  with the reviewed Metal references owed (user, 2026-12-05): the 38 recipes in
+  `examples/ci/pending/`, listed in the non-macOS todo's macOS section.
