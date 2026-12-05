@@ -20,7 +20,14 @@ pub:
 	infinite_camera_culling_far f32 = 1000
 	unbounded_light_range       ?f32
 	cameras_active              bool
+	// convert_coordinates is the default coordinate conversion (Bevy's
+	// `GltfPlugin::convert_coordinates`); a load's settings override it.
+	convert_coordinates gltf.GltfConvertCoordinates
 }
+
+// gltf_conversion_rotation is the half turn about Y that converts glTF's
+// +Z forward to -Z (Bevy's `CONVERSION_TRANSFORM`).
+const gltf_conversion_rotation = math.quat_from_xyzw(0, 1, 0, 0)
 
 // SceneRoot identifies the synthetic parent of one instantiated glTF scene.
 pub struct SceneRoot {
@@ -209,7 +216,11 @@ fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAsset
 		mesh_owners << meshes.retain(handle)!
 	}
 	root := world.spawn(SceneRoot{scene_index, g.scenes[scene_index].name})
-	world.insert(root, transform.identity)!
+	world.insert(root, if options.convert_coordinates.rotate_scene_entity {
+		transform.from_rotation(gltf_conversion_rotation)
+	} else {
+		transform.identity
+	})!
 	world.insert(root, camera.Visibility.inherited)!
 	mut nodes := map[int]ecs.Entity{}
 	mut primitives := []PrimitiveEntity{}
@@ -255,7 +266,14 @@ fn spawn_scene_assets(g &gltf.Gltf, scene_index int, converted &pbr.GltfPbrAsset
 			}
 			// A single primitive uses the node itself; multiple primitives get
 			// identity children so the node's local transform is applied once.
-			primitive_entity := if g.meshes[node.mesh].primitives.len == 1 {
+			// Converted meshes always get a child (Bevy's mesh entities) that
+			// turns them back into the node's frame.
+			primitive_entity := if options.convert_coordinates.rotate_meshes {
+				child := world.spawn(bundle)
+				world.insert(child, transform.from_rotation(gltf_conversion_rotation))!
+				world.insert(child, ecs.ChildOf{entity})!
+				child
+			} else if g.meshes[node.mesh].primitives.len == 1 {
 				world.insert(entity, bundle)!
 				entity
 			} else {

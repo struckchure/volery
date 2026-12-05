@@ -31,12 +31,12 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 8 | Text and UI | **Done** | 100% | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
 | 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
-| 11 | Advanced rendering | **In progress** | 95% (36/38) | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
+| 11 | Advanced rendering | **In progress** | 97% (37/38) | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 0% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **In progress** | 4% (1/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 80%** (11 of 15 phases done, Phase 11 at 95%, Phase 13 at 4%; 2026-12-05).
+**Overall: 80%** (11 of 15 phases done, Phase 11 at 97%, Phase 13 at 4%; 2026-12-05).
 
 ### Dependency graph
 

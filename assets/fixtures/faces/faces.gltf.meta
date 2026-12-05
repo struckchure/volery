@@ -1,0 +1,12 @@
+(
+    meta_format_version: "1.0",
+    asset: Load(
+        loader: "volery::gltf_scene::GltfSceneLoader",
+        settings: (
+            convert_coordinates: (
+                rotate_scene_entity: true,
+                rotate_meshes: true,
+            ),
+        ),
+    ),
+)

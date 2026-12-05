@@ -128,6 +128,14 @@ explicitly removed: other consumers may still use them.
   `MeshMaterial3d[StandardMaterial]` directly to its node.
   Multiple primitives get identity-transform child entities. `primitives`
   maps source node/mesh/primitive indices to the actual drawable entities.
+- Coordinate conversion (Bevy's `GltfConvertCoordinates`): from
+  `SpawnOptions.convert_coordinates` (the plugin default) or a load's
+  `GltfLoaderSettings.convert_coordinates` in its `.meta` file (applied
+  when either flag is set). `rotate_scene_entity` turns the `SceneRoot`
+  half about Y; `rotate_meshes` negates x and z of the prepared meshes
+  (positions, normals, tangents, morph targets) and right-multiplies the
+  inverse bind poses by the same flip, and every primitive then gets its own
+  child entity turned back half about Y, as Bevy's mesh entities.
 - TRS and column-major affine matrices use existing transform decomposition.
   Nonfinite values, invalid quaternion norms, singular matrices and matrices
   whose shear cannot round-trip through `Transform` are rejected. Zero scale

@@ -58,11 +58,13 @@ enum Scene {
 	gltf
 	animation
 	gizmos
+	gltf_coordinate_conversion
 	white_furnaces
 	render_layers
 }
 
-const all_scenes = [Scene.light, .bloom, .gltf, .animation, .gizmos, .white_furnaces, .render_layers]
+const all_scenes = [Scene.light, .bloom, .gltf, .animation, .gizmos, .gltf_coordinate_conversion,
+	.white_furnaces, .render_layers]
 
 // name is the scene's name in Bevy (and its screenshot's).
 fn (s Scene) name() string {
@@ -72,6 +74,7 @@ fn (s Scene) name() string {
 		.gltf { 'Gltf' }
 		.animation { 'Animation' }
 		.gizmos { 'Gizmos' }
+		.gltf_coordinate_conversion { 'GltfCoordinateConversion' }
 		.white_furnaces { 'WhiteFurnaces' }
 		.render_layers { 'RenderLayers' }
 	}
@@ -142,6 +145,8 @@ fn main() {
 	a.add_systems(state.on_enter(Scene.animation), ecs.system(AnimationSetup{}))
 	a.add_systems(state.on_enter(Scene.gizmos), ecs.system(GizmosSetup{}))
 	a.add_systems(app.update, ecs.system(DrawGizmos{}).run_if(state.in_state(Scene.gizmos)))
+	a.add_systems(state.on_enter(Scene.gltf_coordinate_conversion), ecs.system(ConversionSetup{}))
+	a.add_systems(app.update, ecs.system(DrawAxes{}).run_if(state.in_state(Scene.gltf_coordinate_conversion)))
 	a.add_systems(state.on_enter(Scene.white_furnaces), ecs.system(FurnaceSetup{}))
 	a.add_systems(state.on_enter(Scene.render_layers), ecs.system(RenderLayersSetup{}))
 	a.add_systems(app.update, ecs.system(SwitchScene{}), ecs.system(FurnaceViews{}),
@@ -301,6 +306,7 @@ fn check_scene(scene Scene, img &image.Image, views []ViewProbe) ! {
 		.gltf { check_gltf(img, views[0])! }
 		.animation { check_animation(img, views[0])! }
 		.gizmos { check_gizmos(img, views[0])! }
+		.gltf_coordinate_conversion { check_conversion(img, views[0])! }
 		.white_furnaces { check_furnaces(img)! }
 		.render_layers { check_render_layers(img, views)! }
 	}
@@ -713,6 +719,121 @@ fn check_gizmos(img &image.Image, v ViewProbe) ! {
 	}
 	if text < 200 {
 		return error('no text gizmo strokes around its anchor (${text} white pixels)')
+	}
+}
+
+// ---------------------------------------------------------------------------
+// GltfCoordinateConversion: a glTF loaded with Bevy's coordinate
+// conversion (its `.meta` file sets `convert_coordinates`), lit by a blue,
+// a red and a green light along +Z, +X and -Y, with black bounding boxes
+// and the world axes. Bevy loads models/Faces/faces.glb, which the
+// repository does not have: the faces fixture stands in, a white cube
+// with a magenta nose on glTF's +Z and a yellow fin on +X; converted, both
+// face the camera on the -X, -Z side.
+
+const conversion_fixture = 'fixtures/faces/faces.gltf'
+
+struct ConversionSetup {
+mut:
+	commands ecs.Commands
+	server   ecs.Res[asset.AssetServer]
+}
+
+fn (mut s ConversionSetup) run() ! {
+	sc := Scene.gltf_coordinate_conversion
+	s.commands.spawn(camera.Camera3d{})
+		.insert(transform.from_xyz(-4, 4, -5).looking_at(math.Vec3{}, math.vec3_y))
+		.insert(scoped(sc))
+	lights := [
+		LightTo{color.srgb(0, 0, 1), math.vec3_z, math.vec3_y},
+		LightTo{color.srgb(1, 0, 0), math.vec3_x, math.vec3_y},
+		LightTo{color.srgb(0, 1, 0), math.vec3_neg_y, math.vec3_x},
+	]
+	for l in lights {
+		s.commands.spawn(light.DirectionalLight{
+			color: l.tint
+		})
+			.insert(transform.Transform{}.looking_to(l.dir, l.up))
+			.insert(scoped(sc))
+	}
+	server := s.server.get()
+	server.load[gltf_scene.GltfSceneAsset](conversion_fixture)
+	s.commands.spawn(world_serialization.WorldAssetRoot{server.load[world_serialization.WorldAsset]('${conversion_fixture}#Scene0')})
+		.insert(scoped(sc))
+		.observe(ecs.observer(ShowAabbs{}))
+}
+
+struct LightTo {
+	tint color.Color
+	dir  math.Vec3
+	up   math.Vec3
+}
+
+// ShowAabbs is Bevy's `show_aabbs` observer: black bounding boxes on
+// every mesh of the spawned scene.
+struct ShowAabbs {
+mut:
+	ready ecs.On[world_serialization.WorldInstanceReady]
+	world ecs.WorldAccess
+}
+
+fn (mut o ShowAabbs) run() ! {
+	root := o.ready.event().entity
+	mut w := o.world.get_mut()
+	mesh_id := w.register_component[mesh.Mesh3d]()
+	for child in w.descendants(root) {
+		if _ := w.get_by_id(child, mesh_id) {
+			w.insert(child, gizmos.ShowAabbGizmo{ color: color.color_black })!
+		}
+	}
+}
+
+// DrawAxes is the scene's `draw_gizmos`: the world axes.
+struct DrawAxes {
+mut:
+	gizmos gizmos.Gizmos
+}
+
+fn (mut s DrawAxes) run() ! {
+	s.gizmos.axes(math.Vec3{}, 1)
+}
+
+fn check_conversion(img &image.Image, v ViewProbe) ! {
+	// Converted, the nose (glTF +Z) points to -Z and the fin (glTF +X) to
+	// -X, towards the camera; unconverted, the body would hide them.
+	nose := v.pixel(img, math.Vec3{0, 0.1, -1})
+	if int(nose[0]) < 150 || int(nose[2]) < 150 || int(nose[1]) > 110 {
+		return error('the magenta nose is not at -Z (${nose})')
+	}
+	fin := v.pixel(img, math.Vec3{-0.8, 0, 0})
+	if int(fin[0]) < 150 || int(fin[1]) < 150 || int(fin[2]) > 110 {
+		return error('the yellow fin is not at -X (${fin})')
+	}
+	// The body's faces towards the camera: -Z lit blue, -X red, +Y green.
+	front := v.pixel(img, math.Vec3{-0.4, 0.35, -0.5})
+	if int(front[2]) < int(front[0]) + 30 || int(front[2]) < int(front[1]) + 30 {
+		return error('the body -Z face ${front} is not blue')
+	}
+	side := v.pixel(img, math.Vec3{-0.5, 0.35, 0.35})
+	if int(side[0]) < int(side[1]) + 30 || int(side[0]) < int(side[2]) + 30 {
+		return error('the body -X face ${side} is not red')
+	}
+	top := v.pixel(img, math.Vec3{0.3, 0.5, 0.3})
+	if int(top[1]) < int(top[0]) + 30 || int(top[1]) < int(top[2]) + 30 {
+		return error('the body top ${top} is not green')
+	}
+	// Black bounding boxes around the meshes.
+	mut black := 0
+	for y in 0 .. int(img.height) {
+		for x in 0 .. int(img.width) {
+			p := img.pixel_rgba8(u32(x), u32(y))
+			if p[0] < 12 && p[1] < 12 && p[2] < 12 {
+				black++
+			}
+		}
+	}
+	if black < 150 {
+		return error('no black bounding boxes (${black} black pixels)')
 	}
 }
 

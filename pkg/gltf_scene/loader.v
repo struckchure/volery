@@ -42,12 +42,22 @@ pub fn (_ &GltfSceneLoader) extensions() []string {
 }
 
 // load stages typed WorldAsset labels only after static scene conversion.
-pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mut ctx asset.LoadContext) !GltfSceneAsset {
+pub fn (loader &GltfSceneLoader) load(bytes []u8, settings &gltf.GltfLoaderSettings, mut ctx asset.LoadContext) !GltfSceneAsset {
 	mut g := gltf.read_asset(bytes, loader.handlers, mut ctx)!
+	options := SpawnOptions{
+		...loader.options
+		convert_coordinates: if settings.convert_coordinates.rotate_scene_entity
+			|| settings.convert_coordinates.rotate_meshes {
+			settings.convert_coordinates
+		} else {
+			loader.options.convert_coordinates
+		}
+	}
+	rotate_meshes := options.convert_coordinates.rotate_meshes
 	// Reject unsupported static content before staging any scene labels.
 	mut prepared_scenes := [][]PreparedNode{}
 	for index, _ in g.scenes {
-		prepared_scenes << prepare_nodes(&g, index, loader.options)!
+		prepared_scenes << prepare_nodes(&g, index, options)!
 	}
 	materials := publish_gltf_materials(&g, mut ctx, loader.material_handlers)!
 	mut meshes := map[string]asset.Handle[mesh.Mesh]{}
@@ -64,7 +74,10 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 			} else {
 				g.materials[primitive.material]
 			}
-			render_mesh := prepare_render_mesh(&primitive.mesh, material)!
+			mut render_mesh := prepare_render_mesh(&primitive.mesh, material)!
+			if rotate_meshes {
+				convert_mesh_coordinates(mut render_mesh)
+			}
 			meshes[label] = ctx.add_labeled_asset[mesh.Mesh](label, render_mesh)
 		}
 	}
@@ -79,7 +92,11 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 	mut skins := []asset.Handle[mesh.SkinnedMeshInverseBindposes]{}
 	for index, skin in g.skins {
 		skins << ctx.add_labeled_asset[mesh.SkinnedMeshInverseBindposes]('InverseBindMatrices${index}',
-			mesh.SkinnedMeshInverseBindposes{inverse_bindposes(skin)})
+			mesh.SkinnedMeshInverseBindposes{if rotate_meshes {
+				inverse_bindposes(skin).map(it.mul_mat4(gltf_conversion_mat4))
+			} else {
+				inverse_bindposes(skin)
+			}})
 	}
 	clips, clip_names := animation_clips(&g)!
 	mut animations := []asset.Handle[animation.AnimationClip]{}
@@ -126,7 +143,7 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, _ &gltf.GltfLoaderSettings, mu
 			blueprint:    GltfBlueprint{
 				source:           blueprint_source(&g, index, prepared_scenes[index])
 				index:            index
-				options:          loader.options
+				options:          options
 				materials:        materials
 				meshes:           scene_meshes
 				default_material: implicit

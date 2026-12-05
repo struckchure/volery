@@ -387,3 +387,68 @@ fn test_scene_material_handlers_cannot_alias_temporary_texture_ids() {
 	}
 	assert false
 }
+
+// Bevy's `GltfConvertCoordinates`, from a `.meta` file: the converted
+// mesh has x and z negated, the scene root and the mesh entity turn half
+// about Y; a load without settings is unchanged.
+fn test_convert_coordinates_from_meta_settings() ! {
+	dir := os.join_path(os.vtmp_dir(), 'volery_gltf_convert_${os.getpid()}')
+	os.mkdir_all(dir)!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	fixture := os.read_file(os.join_path(os.dir(@FILE), '..', 'gltf', 'testdata', 'triangle.gltf'))!
+	os.write_file(os.join_path(dir, 'converted.gltf'), fixture)!
+	os.write_file(os.join_path(dir, 'converted.gltf.meta'), '(meta_format_version: "1.0", asset: Load(loader: "volery::gltf_scene::GltfSceneLoader", settings: (convert_coordinates: (rotate_scene_entity: true, rotate_meshes: true))))')!
+	os.write_file(os.join_path(dir, 'plain.gltf'), fixture)!
+	mut application := app.App.new()
+	application.add_plugins(asset.AssetPlugin{ file_path: dir })
+	application.add_plugins(GltfScenePlugin{})
+	server := application.world().resource[asset.AssetServer]()
+	mut world := application.world_mut()
+	mut models := asset.Assets[GltfSceneAsset]{ store: world.resource[asset.Assets[GltfSceneAsset]]().store }
+	mut positions := map[string][][3]f32{}
+	mut roots := map[string]ecs.Entity{}
+	mut owners := []asset.StrongHandle[GltfSceneAsset]{}
+	for name in ['converted.gltf', 'plain.gltf'] {
+		parent := server.load[GltfSceneAsset](name)
+		owners << models.retain(parent)!
+		wait_scene_asset(mut application, server, name)!
+		handle := server.get_handle[mesh.Mesh]('${name}#Mesh0/Primitive0')?
+		prepared := world.resource[asset.Assets[mesh.Mesh]]().get_handle(handle)?
+		positions[name] = prepared.attribute(mesh.attribute_position)?.as_float3()?
+		if name == 'converted.gltf' {
+			for n in prepared.attribute(mesh.attribute_normal)?.as_float3()? {
+				assert n[2] == -1
+			}
+		}
+		roots[name] = world.spawn(world_serialization.WorldAssetRoot{models.get_handle(parent)?.scenes[0]})
+	}
+	application.update()
+	for i, p in positions['plain.gltf'] {
+		assert positions['converted.gltf'][i] == [-p[0], p[1], -p[2]]!
+	}
+	half_turn := math.quat_from_xyzw(0, 1, 0, 0)
+	for name, root in roots {
+		converted := name == 'converted.gltf'
+		scene_root := world.get[world_serialization.WorldInstance](root)?.entities[0]
+		assert world.get[transform.Transform](scene_root)?.rotation == if converted {
+			half_turn
+		} else {
+			math.quat_identity
+		}
+		node := world.children(scene_root)[0]
+		if converted {
+			// The mesh moves to a child that turns it back.
+			assert world.get[mesh.Mesh3d](node) == none
+			child := world.children(node)[0]
+			assert world.get[mesh.Mesh3d](child) != none
+			assert world.get[transform.Transform](child)?.rotation == half_turn
+		} else {
+			assert world.get[mesh.Mesh3d](node) != none
+		}
+	}
+	for owner in owners {
+		owner.release()!
+	}
+}

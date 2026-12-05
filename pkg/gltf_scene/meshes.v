@@ -1,6 +1,7 @@
 module gltf_scene
 
 import volery.pkg.gltf
+import volery.pkg.math
 import volery.pkg.mesh
 
 // Rendering preparation is deliberately separate from the pure reader. Mesh
@@ -118,5 +119,33 @@ fn generate_tangents_for_channel(mut target mesh.Mesh, channel int) ! {
 		target.insert_attribute(mesh.attribute_uv_0, selected)
 		target.generate_tangents()!
 		target.remove_attribute(mesh.attribute_uv_0.id)
+	}
+}
+
+// gltf_conversion_mat4 is the half turn about Y as a matrix (Bevy's
+// `GltfConvertCoordinates::conversion_mat4`).
+const gltf_conversion_mat4 = math.mat4_from_scale(math.Vec3{-1, 1, -1})
+
+// convert_mesh_coordinates turns a mesh asset half a turn about Y (Bevy's
+// `ConvertCoordinates` on positions, normals, tangents and morph targets):
+// x and z are negated, a tangent's handedness kept.
+fn convert_mesh_coordinates(mut m mesh.Mesh) {
+	for attr in [mesh.attribute_position, mesh.attribute_normal] {
+		if values := m.attribute(attr) {
+			if v := values.as_float3() {
+				m.insert_attribute(attr, mesh.float32x3(v.map([-it[0], it[1], -it[2]]!)))
+			}
+		}
+	}
+	if values := m.attribute(mesh.attribute_tangent) {
+		if v := values.as_float4() {
+			m.insert_attribute(mesh.attribute_tangent, mesh.float32x4(v.map([-it[0], it[1], -it[2],
+				it[3]]!)))
+		}
+	}
+	for mut t in m.morph_targets {
+		t.position = math.Vec3{-t.position.x, t.position.y, -t.position.z}
+		t.normal = math.Vec3{-t.normal.x, t.normal.y, -t.normal.z}
+		t.tangent = math.Vec3{-t.tangent.x, t.tangent.y, -t.tangent.z}
 	}
 }

@@ -6,9 +6,29 @@ import volery.pkg.asset
 import volery.pkg.image
 import volery.pkg.mesh
 
-// GltfLoaderSettings has no serialized settings. Runtime handlers belong to
-// the loader/plugin, not .meta files.
-pub struct GltfLoaderSettings {}
+// GltfConvertCoordinates converts glTF's coordinates (+Z forward) to
+// Volery's (-Z forward), as Bevy's: `rotate_scene_entity` turns the scene
+// root 180° about Y; `rotate_meshes` negates x and z of the mesh assets
+// (positions, normals, tangents, morph targets and inverse bind poses) and
+// gives the mesh entities the opposite turn, so they keep their place in
+// the node hierarchy.
+pub struct GltfConvertCoordinates {
+pub:
+	rotate_scene_entity bool
+	rotate_meshes       bool
+}
+
+// GltfLoaderSettings are a load's settings (Bevy's, as far as Volery's
+// loader reads them; from the asset's `.meta` file). Runtime handlers
+// belong to the loader/plugin.
+pub struct GltfLoaderSettings {
+pub:
+	// convert_coordinates overrides the plugin's default conversion when
+	// either flag is set. Bevy's is an `Option` (`None`: the plugin's
+	// default); Volery's reflect reads no optional structs, so a load
+	// cannot turn a plugin-wide conversion off.
+	convert_coordinates GltfConvertCoordinates
+}
 
 pub struct GltfLoader {
 pub:

@@ -976,7 +976,7 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T16 — close
 
-- [ ] **T11ak — testbed/3d.** Light, Bloom, Gltf, Animation, Gizmos,
+- [x] **T11ak — testbed/3d.** Light, Bloom, Gltf, Animation, Gizmos,
   GltfCoordinateConversion and RenderLayers scenes; references per plan
   decision 4.
   Progress 2026-12-05: `examples/testbed/3d.v` is Bevy's scene switcher
@@ -1005,5 +1005,21 @@ The order of T11k–T11aj follows the plan's decision 2.
   loader leaves at 0, so glTF emission dimmed with the exposure
   (`gltf_test.v`; `gltf/gltf_materials` passes). All seven scenes pass on
   Metal and GL 4.1, at most 2 pixels differ per scene.
+  GltfCoordinateConversion scene: Bevy's `GltfConvertCoordinates`
+  (`GltfLoaderSettings.convert_coordinates` from a `.meta` file, or the
+  `SpawnOptions` default; Volery's reflect reads no optional structs, so a
+  load's settings apply when either flag is set): the scene root turns
+  half about Y, meshes have x and z negated (positions, normals, tangents,
+  morph targets; inverse bind poses times the flip) and every primitive
+  gets a child turned back, as Bevy's mesh entities (`loader_test.v`). A
+  new CC0 fixture `assets/fixtures/faces/` (generated) stands in for
+  faces.glb; `show_aabbs` and the axes gizmo as in Bevy.
+  Done 2026-12-05: all eight scenes (Light, Bloom, Gltf, Animation,
+  Gizmos, GltfCoordinateConversion, the white furnaces, RenderLayers) pass
+  their checks in one bounded run on Metal and GL 4.1; GL 4.1 against
+  Metal: at most 2 pixels differ per scene, 15 in GltfCoordinateConversion
+  (its one-pixel bounding-box lines). `examples/ci/pending/3d.ron`
+  (per-scene references in `examples/ci/reference/3d/`) awaits review; the
+  GL 4.3 and D3D11 runs are in the non-macOS todo.
 - [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
   ticked, non-macOS todo updated, plan and todo archived.
