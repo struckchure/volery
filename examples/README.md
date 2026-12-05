@@ -356,7 +356,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 |---|---|---|
 | [`custom_cursor_image.v`](window/custom_cursor_image.v) | Bevy's window/custom_cursor_image: an animated cursor from an atlas of generated crosshairs; T, X, Y and C toggle the atlas, flips and image sections. | window, interactive |
 | [`monitor_info.v`](window/monitor_info.v) | Bevy's window/monitor_info: a window per monitor showing its name, size, refresh rate, position and scale; Escape closes one. Fullscreen when interactive, windowed and captured in bounded runs. | window |
-| [`multi_window_text.v`](window/multi_window_text.v) | Bevy's window/multi_window_text: `Text2d` in two windows with scale-factor overrides 1 and 2 and render layers; checks the second capture is twice the first's size. | window |
+| [`multi_window_text.v`](window/multi_window_text.v) | Bevy's window/multi_window_text: UI text and `Text2d` in two windows with scale-factor overrides 1 and 2 and render layers; checks the second capture is twice the first's size. | window |
 | [`multiple_windows.v`](window/multiple_windows.v) | Bevy's window/multiple_windows: a torus seen from two windows, each with its own camera and UI label; captures both windows and checks them. | window |
 | [`low_power.v`](window/low_power.v) | Bevy's window/low_power: Space cycles `game()`, `desktop_app()`, and `desktop_app()` with `RequestRedraw` or an `EventLoopProxy` wake-up every frame; the text shows the mode and frame count. | window, scripted |
 | [`window_resizing.v`](window/window_resizing.v) | Bevy's window/window_resizing: keys 1–3 set the window size; the text shows each `WindowResized`. | window, interactive |

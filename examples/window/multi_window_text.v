@@ -1,13 +1,9 @@
-// multi_window_text (Bevy's `examples/window/multi_window_text.rs`):
-// `Text2d` in two windows with different scale-factor overrides (1 and 2).
-// The secondary window's 2D camera sees render layer 1; one `Text2d` is on
-// layer 0, one on layer 1 and one on both. Bevy also draws a UI label per
-// window; here the labels are `Text2d` too: with `ui_render` and
-// `sprite_render` in one build, the pinned V miscompiles a `pbr` generic
-// (undeclared `math__affine2_identity`; see the Phase 12 todo).
-// `window/multiple_windows` covers UI per window. Bounded run: at frame 12
-// it captures both windows and checks the secondary one (scale 2) is
-// twice the primary's physical size, then exits.
+// multi_window_text (Bevy's `examples/window/multi_window_text.rs`): UI
+// text and `Text2d` in two windows with different scale-factor overrides
+// (1 and 2). The secondary window's 2D camera sees render layer 1; one
+// `Text2d` is on layer 0, one on layer 1 and one on both. Bounded run: at
+// frame 12 it captures both windows and checks the secondary one (scale 2)
+// is twice the primary's physical size, then exits.
 import os
 import volery
 import volery.pkg.app
@@ -25,6 +21,8 @@ import volery.pkg.sdl
 import volery.pkg.sprite_render
 import volery.pkg.text
 import volery.pkg.transform
+import volery.pkg.ui
+import volery.pkg.ui_render
 import volery.pkg.window
 
 const captures = ['build/multi_window_text_primary.png', 'build/multi_window_text_secondary.png']
@@ -55,6 +53,8 @@ fn main() {
 		.add_plugins(camera.CameraPlugin{})
 		.add_plugins(render.RenderPlugin{})
 	a.add_plugins(sprite_render.Text2dPlugin{})
+		.add_plugins(ui.UiPlugin{})
+		.add_plugins(ui_render.UiRenderPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.add_systems(app.startup, ecs.system(SetupScene{}))
 		.add_systems(app.update, ecs.system(Capture{}))
@@ -85,21 +85,25 @@ fn (mut s SetupScene) run() ! {
 		resolution: logical(640, 360, 2)
 	}).id()
 	s.windows.get_mut().secondary = secondary_window
-	s.commands.spawn(camera.Camera2d{})
+	secondary_window_camera := s.commands.spawn(camera.Camera2d{})
 		.insert(camera.RenderLayers.layer(1))
 		.insert(camera.render_target_window(secondary_window))
+		.id()
 	text_font := text.TextFont{
 		font_size: text.FontSize.px(30)
 	}
-	s.commands.spawn(sprite_render.Text2d{'Label Primary Window'})
+	primary_ui := s.commands.spawn(node()).id()
+	s.commands.spawn(ui.Text{'UI Text Primary Window'})
 		.insert(text_font)
-		.insert(sprite_render.Text2dShadow{})
-		.insert(transform.from_translation(math.vec3(0, 100, 0)))
-	s.commands.spawn(sprite_render.Text2d{'Label Secondary Window'})
+		.insert(ui.TextShadow{})
+		.insert(ecs.ChildOf{primary_ui})
+	secondary_ui := s.commands.spawn(node())
+		.insert(ui.UiTargetCamera{secondary_window_camera})
+		.id()
+	s.commands.spawn(ui.Text{'UI Text Secondary Window'})
 		.insert(text_font)
-		.insert(sprite_render.Text2dShadow{})
-		.insert(camera.RenderLayers.layer(1))
-		.insert(transform.from_translation(math.vec3(0, 100, 0)))
+		.insert(ui.TextShadow{})
+		.insert(ecs.ChildOf{secondary_ui})
 	s.commands.spawn(sprite_render.Text2d{'Text2d Primary Window'})
 		.insert(text.TextColor{color.Color(css.yellow)})
 		.insert(text_font)
@@ -115,6 +119,14 @@ fn (mut s SetupScene) run() ! {
 		.insert(sprite_render.Text2dShadow{})
 		.insert(camera.RenderLayers.from_layers([0, 1]))
 		.insert(transform.from_translation(math.vec3(0, -50, 0)))
+}
+
+fn node() ui.Node {
+	return ui.Node{
+		position_type: .absolute
+		top:           ui.px(12)
+		left:          ui.px(12)
+	}
 }
 
 // logical is a resolution of `w` × `h` logical pixels with a scale-factor

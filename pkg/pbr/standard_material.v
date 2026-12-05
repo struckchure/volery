@@ -46,11 +46,22 @@ pub enum UvChannel {
 // MaterialTexture pairs an image asset with its mesh UV attribute. Apply this
 // slot's transform first, then StandardMaterial.uv_transform. Keeping transforms
 // per slot is necessary for glTF materials with independently mapped textures.
+// identity_uv_transform is `math.affine2_identity` written out: as a field
+// default, the pinned V emitted the math constant with a short C prefix
+// (undeclared `math__affine2_identity`) in builds with both `ui_render` and
+// `sprite_render`.
+const identity_uv_transform = math.Affine2{
+	matrix2: math.Mat2{
+		x_axis: math.Vec2{1, 0}
+		y_axis: math.Vec2{0, 1}
+	}
+}
+
 pub struct MaterialTexture {
 pub:
 	handle    asset.Handle[image.Image]
 	channel   UvChannel
-	transform math.Affine2 = math.affine2_identity
+	transform math.Affine2 = identity_uv_transform
 }
 
 pub enum ParallaxMappingMethod {
@@ -127,7 +138,7 @@ pub mut:
 	max_parallax_layer_count    f32          = 16
 	relief_mapping_search_steps u32          = 5
 	lightmap_exposure           f32          = 1
-	uv_transform                math.Affine2 = math.affine2_identity
+	uv_transform                math.Affine2 = identity_uv_transform
 }
 
 // transmission_no_attenuation is Bevy's default `attenuation_distance`
