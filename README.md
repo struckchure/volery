@@ -2,6 +2,22 @@
 
 A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](https://vlang.io), rendering through [sokol_gfx](https://github.com/floooh/sokol) (Metal, D3D11, GL) with windows and input from SDL3. The design follows Bevy's architecture (ECS, schedules, plugins, render sub-app, materials); see [spec.md](spec.md), [roadmap.md](roadmap.md) and the phase specs in [docs/phases](docs/phases).
 
+## Status
+
+**Overall: 92%** (13 of 15 roadmap phases done, Phase 13 at 74%; 2026-12-05). [roadmap.md](roadmap.md) has the per-phase table; "done" means finished and verified on macOS.
+
+| Platform | Backend | Status |
+|---|---|---|
+| macOS | Metal | Supported: every phase is verified here, with screenshot references |
+| macOS | GL 4.1 | Supported: verified, used as the GLES3 / WebGL2 tier |
+| Linux (X11, Wayland) | GL | Implemented, not yet verified (runs owed in CI) |
+| Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
+| iOS | Metal | Builds (simulator and device), not yet run |
+| Android | GLES3 | Builds (signed APKs), not yet run |
+| Web | WebGL2 | Not yet: blocked on V closures under wasm ([vlang/v#33306](https://github.com/vlang/v/issues/33306)), fix in progress |
+
+The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
+
 ## Setup
 
 ### 1. Check out as `volery`
