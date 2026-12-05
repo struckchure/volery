@@ -24,6 +24,11 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 ## New targets
 
 - [ ] **T12h — web spike.** `-os wasm32_emscripten`: hello world, headless app with the single-threaded pool, then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded.
+  Findings so far (2026-12-05), blocked on a decision:
+  - The pinned V's emscripten link step is unusable (it links host-built runtime objects and copies only the `.js`), so the web tool will take V's single-file C output (`-o x.c`, complete apart from V's helper C files) and run emcc itself with `vlib/builtin/gc_boehm_helpers.c`, `thirdparty/libgc/gc.c` and a no-op `v_install_segfault_handler`.
+  - **The pinned V drops the GC for every cross target** (`vlib/v/driver/gc.v`, `v3_gc_is_disabled`: only macOS→Linux amd64 keeps Boehm; `-d gcboehm` is refused; `-gc vgc` has no emscripten platform code and traps). That covers the web, iOS and Android alike; without a change they would run with `-gc none` (never freeing), against D7.
+  - With a 10-line driver change on a private copy of the compiler (`v3_gc_target_toolchain_builds_boehm`: keep Boehm for `wasm32_emscripten`, `ios`, `android` C output, whose build compiles `gc.c` with the target toolchain), Boehm works under emscripten: a stress test allocating 4000 MB in total runs in 53 MB with surviving data intact (node 26).
+  - wasm locals are invisible to the conservative scan and emscripten 6.0.13's `--spill-pointers` pass crashes, so on the web the runner collects only at the start of each main-loop callback (GC disabled during the frame) and keeps itself reachable from a C global root.
 - [ ] **T12i — web build.** `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, D15 tier, preloaded assets, `-d volery_precompiled_shaders`, lifecycle; cross-platform set in headless Chrome.
 - [ ] **T12j — iOS.** `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; cross-platform set builds for simulator and device; run steps for the user.
 - [ ] **T12k — Android.** `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager, lifecycle, back button; APKs build; run steps for the user.
