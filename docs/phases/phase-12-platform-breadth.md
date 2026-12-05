@@ -179,7 +179,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
 - [ ] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples build for simulator and device.
 - [ ] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
-- [ ] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
+- [x] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
 - [ ] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
 - [ ] **T12n — Report**: module READMEs, `docs/modules.md`, examples README, gates ticked, roadmap status, plan and todo archived.
 

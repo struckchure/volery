@@ -203,6 +203,114 @@ jobs:
           path: readback-*.png
           if-no-files-found: warn
 
+  # Wayland (Phase 12 T12l): the same GL path under weston's headless
+  # backend with its GL renderer on Mesa llvmpipe, SDL3 built with Wayland,
+  # and SDL_VIDEO_DRIVER=wayland. Checks the window backend (sizes, scale,
+  # monitors, multiple windows), not screenshots. Manual dispatch only.
+  linux-wayland:
+    name: Graphics (Linux, Wayland)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      XDG_RUNTIME_DIR: /tmp/volery-xdg
+      WAYLAND_DISPLAY: volery-wayland
+      SDL_VIDEO_DRIVER: wayland
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install vvm
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/struckchure/vvm/$VVM_VERSION/install.sh" | VVM_BIN_DIR="$HOME/.local/bin" sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the pinned V
+        uses: actions/cache@v4
+        with:
+          path: ~/.vvm/projects
+          key: vvm-${{ runner.os }}-${{ hashFiles('.v-version', '.v-patches/**') }}
+
+      - name: Build the pinned V
+        run: |
+          vvm install
+          compiler="$(vvm which --strict)"
+          echo "VOLERY_V=$compiler" >> "$GITHUB_ENV"
+          dirname "$compiler" >> "$GITHUB_PATH"
+
+      - name: Install GL, Wayland and weston packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config \
+            libgl-dev libegl-dev libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
+            libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
+            libx11-dev libxext-dev \
+            weston
+
+      - name: Read pinned SDL commit
+        id: sdl-pin
+        run: echo "sha=$(git rev-parse HEAD:vendor/SDL)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache SDL3 build
+        id: cache-sdl3
+        uses: actions/cache@v4
+        with:
+          path: vendor/bin/sdl3
+          key: sdl3-${{ runner.os }}-${{ steps.sdl-pin.outputs.sha }}-wayland
+
+      - name: Build SDL3 from vendor/SDL (Wayland and X11)
+        if: steps.cache-sdl3.outputs.cache-hit != 'true'
+        env:
+          SDL3_CMAKE_ARGS: -DSDL_WAYLAND=ON -DSDL_X11=ON
+        run: |
+          git submodule update --init --checkout --depth 1 vendor/SDL
+          v run tools/deps.vsh --sdl3-path
+
+      - name: Start weston (headless, GL renderer)
+        run: |
+          mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+          weston --backend=headless --renderer=gl --socket="$WAYLAND_DISPLAY" \
+            --width=1280 --height=1024 --idle-time=0 > weston.log 2>&1 &
+          for i in $(seq 1 50); do
+            [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break
+            sleep 0.2
+          done
+          test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || { cat weston.log; exit 1; }
+
+      - name: Libraries
+        run: |
+          "$VOLERY_V" run tools/deps.vsh
+
+      # The scripted tests force SDL's dummy driver unless SDL_VIDEO_DRIVER is
+      # set; here it is, so they open real Wayland windows.
+      - name: SDL3 and window backend tests (Wayland)
+        run: |
+          "$VOLERY_V" -W test internal/sdl3
+          "$VOLERY_V" -W test pkg/sdl
+
+      - name: Window examples (Wayland, bounded)
+        run: |
+          mkdir -p build/wayland
+          for ex in multiple_windows multi_window_text monitor_info transparent_window; do
+            "$VOLERY_V" -d volery_gl -o "build/wayland/$ex" "examples/window/$ex.v"
+            timeout 120 "build/wayland/$ex"
+          done
+          "$VOLERY_V" -d volery_gl -o build/wayland/render_window_reopen examples/3d/render_window_reopen.v
+          timeout 120 build/wayland/render_window_reopen
+
+      - name: Upload captures and weston log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-wayland
+          path: |
+            build/*.png
+            weston.log
+          if-no-files-found: warn
+
   # Graphics on Windows (T13c, T14b): the SDL3 + sokol spike on D3D11 and GL.
   # GitHub's Windows runners have no GPU: D3D11 falls back to WARP inside
   # the glue, and GL runs on Mesa's llvmpipe (opengl32.dll next to the

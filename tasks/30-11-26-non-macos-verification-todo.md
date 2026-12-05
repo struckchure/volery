@@ -142,6 +142,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (`tools/screenshots.vsh` compares each `screenshot-<Scene>.png` with
   `reference/3d/<Scene>.png`).
 
+- [ ] **Phase 12 T12l (Linux Wayland):** first run of the `linux-wayland` CI job (manual dispatch, needs the user's go-ahead); fix weston or package names if the runner image differs.
 - [ ] **Phase 12 T12f (Linux):** `v -W test pkg/sdl/gamepad_test.v` (virtual gamepads); a real gamepad with `input/gamepad_input` and `gamepad_rumble` (`VOLERY_INTERACTIVE=1`).
 - [ ] **Phase 12 T12d (Linux):** `window/window_drag_move` interactively under X11 (move and resize through `_NET_WM_MOVERESIZE`) and Wayland (logs unsupported); `window/transparent_window` on a compositing desktop.
 - [ ] **Phase 12 T12c (Linux GL):** `window/multiple_windows`, `window/multi_window_text` and `window/monitor_info` bounded runs (shared GL context, make-current per window, vsync on the last present only); `3d/render_window_reopen`.

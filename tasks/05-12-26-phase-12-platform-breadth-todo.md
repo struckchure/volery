@@ -32,7 +32,8 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 - [ ] **T12i — web build.** `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, D15 tier, preloaded assets, `-d volery_precompiled_shaders`, lifecycle; cross-platform set in headless Chrome.
 - [ ] **T12j — iOS.** `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; cross-platform set builds for simulator and device; run steps for the user.
 - [ ] **T12k — Android.** `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager, lifecycle, back button; APKs build; run steps for the user.
-- [ ] **T12l — Wayland.** Linux CI job with weston headless and `SDL_VIDEO_DRIVER=wayland`; first run with the user's go-ahead.
+- [x] **T12l — Wayland.** Linux CI job with weston headless and `SDL_VIDEO_DRIVER=wayland`; first run with the user's go-ahead.
+  Done 2026-12-05 (implemented, not yet run): `linux-wayland` in `.github/workflows/ci.yml`, manual dispatch only. SDL3 built with Wayland and X11 (its own cache key), weston `--backend=headless --renderer=gl` on Mesa llvmpipe, then `internal/sdl3` and `pkg/sdl` tests (real Wayland windows: the scripts only force the dummy driver when `SDL_VIDEO_DRIVER` is unset) and bounded GL runs of `multiple_windows`, `multi_window_text`, `monitor_info`, `transparent_window` and `3d/render_window_reopen`. Its first run waits for the user's go-ahead (listed in the non-macOS todo).
 - [ ] **T12m — D15 revisit.** After Phase 11 is Done: GLES3 gap table, then fragment-shader ports.
 
 ## Close
