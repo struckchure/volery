@@ -251,3 +251,49 @@ vec4 main_pass_post_lighting_processing(PbrInput pbr_input, vec4 input_color) {
     if (mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD) color.a = 0.0;
     return color;
 }
+
+// This is the standard 4x4 ordered dithering pattern from [1], packed into
+// bytes as Bevy packs it.
+//
+// [1]: https://en.wikipedia.org/wiki/Ordered_dithering#Threshold_map
+@if(VISIBILITY_RANGE_DITHER)
+const uvec4 DITHER_THRESHOLD_MAP = uvec4(
+    0x0a020800u,
+    0x060e040cu,
+    0x09010b03u,
+    0x050d070fu
+);
+
+// Processes a visibility range dither value and discards the fragment if
+// needed.
+//
+// Visibility ranges, also known as HLODs, are crossfades between different
+// levels of detail.
+//
+// The `dither` value ranges from [-16, 16]. When zooming out, positive values
+// are used for meshes that are in the process of disappearing, while negative
+// values are used for meshes that are in the process of appearing. In other
+// words, when the camera is moving backwards, the `dither` value counts up from
+// -16 to 0 when the object is fading in, stays at 0 while the object is
+// visible, and then counts up to 16 while the object is fading out.
+// Distinguishing between negative and positive values allows the dither
+// patterns for different LOD levels of a single mesh to mesh together properly.
+@if(VISIBILITY_RANGE_DITHER && VOLERY_FRAGMENT)
+void visibility_range_dither(vec4 frag_coord, int dither) {
+    // If `dither` is 0, the object is visible.
+    if (dither == 0) {
+        return;
+    }
+
+    // If `dither` is less than -15 or greater than 15, the object is culled.
+    if (dither <= -16 || dither >= 16) {
+        discard;
+    }
+
+    // Otherwise, check the dither pattern.
+    uvec2 coords = uvec2(floor(frag_coord.xy)) % 4u;
+    int threshold = int((DITHER_THRESHOLD_MAP[coords.y] >> (coords.x * 8u)) & 0xffu);
+    if ((dither >= 0 && dither + threshold >= 16) || (dither < 0 && 1 + dither + threshold <= 0)) {
+        discard;
+    }
+}

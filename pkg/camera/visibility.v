@@ -346,6 +346,7 @@ struct CullIds {
 	gt   ecs.ComponentId
 	nfc  ecs.ComponentId
 	ncc  ecs.ComponentId
+	vr   ecs.ComponentId
 }
 
 fn (mut s CheckVisibility) run() ! {
@@ -363,7 +364,9 @@ fn (mut s CheckVisibility) run() ! {
 		gt:   w.register_component[transform.GlobalTransform]()
 		nfc:  w.register_component[NoFrustumCulling]()
 		ncc:  w.register_component[NoCpuCulling]()
+		vr:   w.register_component[VisibilityRange]()
 	}
+	ranges := w.get_resource[VisibleEntityRanges]() or { &VisibleEntityRanges{} }
 	for view in w.entities_with_id(cam_id) {
 		cp := w.get_by_id(view, cam_id) or { continue }
 		if !unsafe { (&Camera(cp)).is_active } {
@@ -381,7 +384,7 @@ fn (mut s CheckVisibility) run() ! {
 			RenderLayers{}
 		}
 		no_cpu_view := w.get_by_id(view, ids.ncc) != none
-		found := cull_view(mut w, fr, view_mask, no_cpu_view, ids)
+		found := cull_view(mut w, view, ranges, fr, view_mask, no_cpu_view, ids)
 		vp := w.get_mut_by_id(view, ve_id) or { continue }
 		mut ve := unsafe { &VisibleEntities(vp) }
 		ve.clear_all()
@@ -393,7 +396,7 @@ fn (mut s CheckVisibility) run() ! {
 	}
 }
 
-fn cull_view(mut w ecs.World, fr Frustum, view_mask RenderLayers, no_cpu_view bool, ids CullIds) map[int][]ecs.Entity {
+fn cull_view(mut w ecs.World, view ecs.Entity, ranges &VisibleEntityRanges, fr Frustum, view_mask RenderLayers, no_cpu_view bool, ids CullIds) map[int][]ecs.Entity {
 	mut found := map[int][]ecs.Entity{}
 	for e in w.entities_with_id(ids.vv) {
 		if _ := w.get_by_id(e, ids.ncc) {
@@ -411,6 +414,12 @@ fn cull_view(mut w ecs.World, fr Frustum, view_mask RenderLayers, no_cpu_view bo
 			}
 		} else if !view_mask.intersects(RenderLayers{}) {
 			continue
+		}
+		// Bevy's visibility-range check, before frustum culling.
+		if _ := w.get_by_id(e, ids.vr) {
+			if !ranges.entity_is_in_range_of_view(e, view) {
+				continue
+			}
 		}
 		no_fc := w.get_by_id(e, ids.nfc) != none
 		if !no_fc && !no_cpu_view {
@@ -683,7 +692,10 @@ pub fn (p VisibilityPlugin) build(mut a app.App) {
 		vset(.mark_newly_hidden_entities_invisible).after(vset(.check_visibility)))
 	a.add_systems(app.post_update, ecs.system(CalculateBounds{}).in_set(vset(.calculate_bounds)),
 		ecs.chain([ecs.system(VisibilityPropagate{}), ecs.system(ResetViewVisibility{})]).in_set(vset(.visibility_propagate)),
-		ecs.system(CheckVisibility{}).in_set(vset(.check_visibility)), ecs.system(MarkNewlyHiddenEntitiesInvisible{}).in_set(vset(.mark_newly_hidden_entities_invisible)))
+		ecs.chain([ecs.system(CheckVisibilityRanges{}), ecs.system(CheckVisibility{})]).in_set(vset(.check_visibility)),
+		ecs.system(MarkNewlyHiddenEntitiesInvisible{}).in_set(vset(.mark_newly_hidden_entities_invisible)))
+	// Bevy's `VisibilityRangePlugin`.
+	a.init_resource[VisibleEntityRanges]()
 	mut w := a.world_mut()
 	mesh3d_class := visibility_class_id[mesh.Mesh3d]()
 	mesh2d_class := visibility_class_id[mesh.Mesh2d]()

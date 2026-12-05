@@ -54,8 +54,18 @@ pub:
 	// morph weights this frame (`no_index` without).
 	skin_index  u32 = no_index
 	morph_index u32 = no_index
+	// visibility_range is the entity's `camera.VisibilityRange`.
+	visibility_range ?camera.VisibilityRange
 pub mut:
 	material_slot u16
+}
+
+// has_crossfading_visibility_range reports whether the instance's
+// visibility range dithers (Bevy's
+// `RenderVisibilityRanges::entity_has_crossfading_visibility_ranges`).
+pub fn (inst &RenderMeshInstance) has_crossfading_visibility_range() bool {
+	r := inst.visibility_range or { return false }
+	return !r.is_abrupt()
 }
 
 // MeshInstanceSelection explicitly keeps/replaces or suppresses a draw.
@@ -196,6 +206,7 @@ mut:
 	transmitted_shadow  ecs.ComponentId
 	transmission        ecs.ComponentId
 	lightmap            ecs.ComponentId
+	visibility_range    ecs.ComponentId
 	class               int
 	class_2d            int
 }
@@ -265,6 +276,7 @@ pub fn (p MeshMaterialPlugin) build(mut a app.App) {
 	st.transmitted_shadow = w.register_component[light.TransmittedShadowReceiver]()
 	st.transmission = w.register_component[ScreenSpaceTransmission]()
 	st.lightmap = w.register_component[Lightmap]()
+	st.visibility_range = w.register_component[camera.VisibilityRange]()
 	st.class = camera.visibility_class_id[mesh.Mesh3d]()
 	st.class_2d = camera.visibility_class_id[mesh.Mesh2d]()
 	mut phases := render.render_phases()
@@ -420,6 +432,12 @@ fn (mut s ExtractMeshMaterials) run() ! {
 					...inst
 					skin_index:  sm.extract_skin(main, e)
 					morph_index: sm.extract_morph(main, e, mesh_key)
+				}
+			}
+			if rp := main.get_by_id(e, st.visibility_range) {
+				inst = RenderMeshInstance{
+					...inst
+					visibility_range: *unsafe { &camera.VisibilityRange(rp) }
 				}
 			}
 			if lp := main.get_by_id(e, st.lightmap) {
@@ -664,6 +682,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 		index)) | u64(key_from_alpha_mode(pm.alpha_mode)))
 	if _ := gm.morph_targets {
 		key = MeshPipelineKey(u64(key) | u64(mesh_key_morph_targets))
+	}
+	if inst.has_crossfading_visibility_range() {
+		key = MeshPipelineKey(u64(key) | u64(mesh_key_visibility_range_dither))
 	}
 	if deferred {
 		// The G-buffer pass writes material inputs only; the view's lighting
@@ -994,6 +1015,9 @@ fn (st &MeshMaterialState) write_uniform_for(core render.CorePipeline, main_enti
 	}
 	u.current_skin_index = inst.skin_index
 	u.morph_descriptor_index = inst.morph_index
+	if r := inst.visibility_range {
+		u.set_visibility_range(r)
+	}
 	unsafe { vmemcpy(out.data, &u, mesh_uniform_size) }
 	return true
 }

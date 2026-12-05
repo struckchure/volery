@@ -1,6 +1,5 @@
-// Port of the Phase 5 part of bevy_pbr/src/render/mesh_functions.wesl
-// (Bevy 0.20.1). Visibility-range dithering, metadata and meshlets come
-// with Phase 7 and 11.
+// Port of bevy_pbr/src/render/mesh_functions.wesl (Bevy 0.20.1) without
+// metadata and meshlets.
 
 import pbr::render::{
     mesh_bindings::{get_mesh, mesh_instance_index},
@@ -8,6 +7,7 @@ import pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import render::maths::{affine3_to_square, mat2x4_f32_to_mat3x3_unpack};
+import pbr::render::mesh_view_bindings::view;
 
 mat4 get_world_from_local(uint instance_index) {
     return affine3_to_square(get_mesh(instance_index).world_from_local);
@@ -106,4 +106,49 @@ vec4 mesh_tangent_local_to_world(mat4 world_from_local, vec4 vertex_tangent, uin
 
 uint get_tag(uint instance_index) {
     return get_mesh(instance_index).tag;
+}
+
+// half_to_float decodes an IEEE half as the CPU packs it (subnormals
+// flushed): GLSL 4.1 has no `unpackHalf2x16`.
+@if(VISIBILITY_RANGE_DITHER)
+float half_to_float(uint h) {
+    uint exponent = (h >> 10u) & 0x1fu;
+    uint sign_bit = (h & 0x8000u) << 16u;
+    if (exponent == 0u) {
+        return uintBitsToFloat(sign_bit);
+    }
+    if (exponent == 31u) {
+        return uintBitsToFloat(sign_bit | 0x7f800000u);
+    }
+    return uintBitsToFloat(sign_bit | ((exponent + 112u) << 23u) | ((h & 0x3ffu) << 13u));
+}
+
+// Returns an appropriate dither level for the current mesh instance.
+//
+// Bevy looks the LOD range up in its `visibility_ranges` table; here it is
+// the instance's own `visibility_range` halves (pkg/pbr/mesh_uniform.v).
+@if(VISIBILITY_RANGE_DITHER)
+int get_visibility_range_dither_level(uint instance_index, vec4 world_position) {
+    uvec2 packed_range = get_mesh(instance_index).visibility_range;
+    vec4 lod_range = vec4(
+        half_to_float(packed_range.x & 0xffffu), half_to_float(packed_range.x >> 16u),
+        half_to_float(packed_range.y & 0xffffu), half_to_float(packed_range.y >> 16u));
+    float camera_distance = length(view.lod_view_world_position.xyz - world_position.xyz);
+
+    // This encodes the following mapping:
+    //
+    //     `lod_range.`          x        y        z        w           camera distance
+    //                   <-------+--------+--------+--------+-------->
+    //     Dither Level  -16    -16       0        0        16      16  Dither Level
+    bool fading_out = camera_distance >= lod_range.z;
+    int offset = fading_out ? 0 : -16;
+    vec2 bounds = fading_out ? lod_range.zw : lod_range.xy;
+    // WGSL saturates the float-to-int conversion of an abrupt margin's
+    // infinite quotient; GLSL leaves it undefined, so an empty margin is
+    // stepped explicitly and the level is clamped as a float.
+    float level = camera_distance >= bounds.y ? 16.0 : 0.0;
+    if (bounds.y > bounds.x) {
+        level = clamp(round((camera_distance - bounds.x) / (bounds.y - bounds.x) * 16.0), 0.0, 16.0);
+    }
+    return offset + int(level);
 }

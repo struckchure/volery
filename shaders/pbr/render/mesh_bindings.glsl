@@ -65,6 +65,7 @@ Mesh get_mesh(uint instance_index) {
     m.tag = uint(w9.w);
     m.morph_descriptor_index = uint(w10.x);
     m.metadata_index = uint(w10.y);
+    m.visibility_range = uvec2(w10.zw);
     return m;
 }
 @else

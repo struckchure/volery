@@ -316,7 +316,7 @@ fn (mut st ShadowState) render_view(view &render.ExtractedView, mut ctx render.R
 	for layer in 0 .. count {
 		mut pass := target.begin_layer(layer)!
 		if layer < plan.count {
-			st.draw_layer(mut pass, &plan, layer, snapshot.layers, mut ctx) or {
+			st.draw_layer(mut pass, &plan, layer, snapshot.layers, view.world_position, mut ctx) or {
 				pass.end()
 				return err
 			}
@@ -328,12 +328,17 @@ fn (mut st ShadowState) render_view(view &render.ExtractedView, mut ctx render.R
 	state.ready = true
 }
 
-fn (st &ShadowState) draw_layer(mut pass render.TrackedRenderPass, plan &ShadowPlan, layer int, view_layers camera.RenderLayers, mut ctx render.RenderContext) ! {
+fn (st &ShadowState) draw_layer(mut pass render.TrackedRenderPass, plan &ShadowPlan, layer int, view_layers camera.RenderLayers, view_position math.Vec3, mut ctx render.RenderContext) ! {
 	fallback := ctx.fallback or { return error('shadow: canonical fallback image unavailable') }
 	meshes := render.render_assets[render.GpuMesh]()
 	images := render.render_assets[render.GpuImage]()
 	for draw in st.draws {
 		if !draw.mesh.layers.intersects(&view_layers) || !draw.mesh.layers.intersects(&plan.caster_layers[layer]) {
+			continue
+		}
+		// Visibility ranges are measured from the view's camera (Bevy's
+		// `VisibleEntityRanges` for the camera the shadow views belong to).
+		if !draw.mesh.in_visibility_range(view_position) {
 			continue
 		}
 		gpu := meshes.get_by_key(draw.mesh.mesh_key) or { continue }

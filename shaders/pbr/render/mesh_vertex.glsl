@@ -81,4 +81,10 @@ void mesh_vertex() {
 
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     vertex_output.instance_index = instance_index;
+
+    // The mesh's own origin, not the skinned transform's (Bevy's
+    // `mesh_world_from_local[3]`).
+@if(VISIBILITY_RANGE_DITHER)
+    vertex_output.visibility_range_dither = mesh_functions::get_visibility_range_dither_level(
+        instance_index, mesh_functions::get_world_from_local(instance_index)[3]);
 }

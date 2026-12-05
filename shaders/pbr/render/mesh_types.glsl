@@ -26,6 +26,11 @@ struct Mesh {
     uint tag;
     uint morph_descriptor_index;
     uint metadata_index;
+    // The `VisibilityRange` margins as halves: (start.start, start.end),
+    // (end.start, end.end). Bevy indexes a table of ranges with the low 16
+    // bits of `flags`; the forward shader has no slot left for the table, so
+    // the range fills the struct's padding (pkg/pbr/mesh_uniform.v).
+    uvec2 visibility_range;
 };
 
 // [2^0, 2^16)

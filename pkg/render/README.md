@@ -67,6 +67,7 @@ Phase 5 material slots:
 | Atmosphere passes only (`pbr::atmosphere::*`, T11x): parameters; light table; medium LUTs; transmittance, multiscattering, sky-view and aerial-view LUTs; sky depth; compute output | 3 | 0 / 0; 1, 2 / 1; 4–7 / 2; 8 / 0; 9 (storage) |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
+| Visibility range (`VISIBILITY_RANGE_DITHER`, meshes with a crossfading `VisibilityRange`, T11ah): the margins as four halves in the mesh uniform's two padding words; Bevy's ranges table (mesh view binding 14) has no free view or uniform slot | Mesh instance data (block 2 / view 16) | — |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |
 | Light-texture array (`LIGHT_TEXTURES`, views with a textured light) | — | 9 / 2 |
 | View transmission texture (`VIEW_TRANSMISSION_TEXTURE`, transmissive items of views with `ScreenSpaceTransmission`) | — | 10 / 2 |

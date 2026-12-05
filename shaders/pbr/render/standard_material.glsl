@@ -19,6 +19,8 @@ import pbr::render::pbr_types::{STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS
 import core_pipeline::oit::draw::oit_draw;
 import pbr::render::pbr_fragment::{pbr_input_from_standard_material, pbr_input_from_standard_material_at};
 import pbr::render::pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing};
+@if(VISIBILITY_RANGE_DITHER)
+import pbr::render::pbr_functions::visibility_range_dither;
 @if(DEFERRED_PREPASS)
 import pbr::deferred::functions::{deferred_gbuffer_from_pbr_input, DEFAULT_PBR_DEFERRED_LIGHTING_PASS_ID};
 @if(FORWARD_DECAL)
@@ -40,6 +42,10 @@ layout(location = 1) out uint frag_deferred_lighting_pass_id;
 layout(early_fragment_tests) in;
 
 void main() {
+    // If we're in the crossfade section of a visibility range, conditionally
+    // discard the fragment according to the visibility pattern.
+@if(VISIBILITY_RANGE_DITHER)
+    visibility_range_dither(gl_FragCoord, mesh.visibility_range_dither);
 @if(FORWARD_DECAL)
     ForwardDecalInformation forward_decal_info = get_forward_decal_info();
 @if(FORWARD_DECAL)

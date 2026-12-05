@@ -833,8 +833,41 @@ The order of T11k–T11aj follows the plan's decision 2.
 
 ## T14 — GPU-driven within D14
 
-- [ ] **T11ah — visibility ranges.** `VisibilityRange` with dithered cross-fade;
+- [x] **T11ah — visibility ranges.** `VisibilityRange` with dithered cross-fade;
   `3d/visibility_range`.
+  Done 2026-12-05: `camera.VisibilityRange` (`start_margin` /
+  `end_margin` as `camera.DistanceRange`, `use_aabb`, Bevy's `abrupt`,
+  `is_abrupt`, `is_visible_at_all`, `is_culled`), the
+  `VisibleEntityRanges` resource and `CheckVisibilityRanges` (Bevy's
+  `check_visibility_ranges`, up to 32 cameras) chained before
+  `CheckVisibility`, which skips entities out of range of the view. Render
+  side: the instance's range, `MeshPipelineKey::VISIBILITY_RANGE_DITHER`
+  for crossfading ranges (`VISIBILITY_RANGE_DITHER`), Bevy's
+  `get_visibility_range_dither_level` in the vertex stage (from
+  `lod_view_world_position` and the mesh's own origin, a flat
+  `visibility_range_dither` output) and `visibility_range_dither` (Bevy's
+  4x4 threshold map) at the start of the standard fragment, forward and
+  deferred G-buffer. Shadows and prepasses skip meshes out of range of the
+  view's camera (Bevy's prepass fragment does not dither, so neither does
+  Volery's). Divergence: Bevy reads the range from a table in mesh view
+  binding 14 indexed by the low 16 bits of the mesh flags; every forward
+  view and uniform slot is taken (§3.3), so the margins ride as four halves
+  in `MeshUniform`'s two padding words (`visibility_range`, decoded by
+  hand: GLSL 4.1 has no `unpackHalf2x16`); WGSL's saturating conversion of
+  an empty margin's infinite quotient is an explicit step. Tests:
+  `camera/visibility_range_test.v` (predicates; range culling by camera
+  distance, origin and AABB centre), `pbr/visibility_range_test.v` (half
+  packing with ties to even, the uniform words and AABB flag, crossfading
+  key, auxiliary-mesh range filter, the dithered standard and mesh
+  programs on Metal, GLSL 4.1 (uniform batch), GLSL 4.3 and HLSL 5 with no
+  extra binding). Example `3d/visibility_range` (generated 64 x 32 and
+  8 x 4 spheres coloured by level for the FlightHelmet models; Bevy's keys,
+  menu on stdout): Metal captures high/low pixels near 69 851/0, crossfade
+  at 3.5 units 11 273/10 470, far 0/7 180, culled 0/0, mode 2 7 673/0,
+  prepass 69 851/0; macOS GL 4.1 passes the same self-check and every
+  capture matches Metal (0 of 1 228 800 pixels over tolerance 2, max
+  delta 1). Recipe `examples/ci/pending/visibility_range.ron` awaits
+  review.
 - [ ] **T11ai — GPU mesh preprocessing.** Per-instance data built by compute on
   compute backends (`PreprocessingOnly`); `shader/automatic_instancing`. CPU path
   unchanged elsewhere.

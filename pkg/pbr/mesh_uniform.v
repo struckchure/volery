@@ -1,5 +1,7 @@
 module pbr
 
+import math as stdmath
+import volery.pkg.camera
 import volery.pkg.math
 import volery.pkg.render
 
@@ -7,6 +9,9 @@ import volery.pkg.render
 // ported shaders declare it (shaders/pbr/render/mesh_types.glsl and
 // shaders/render/view.glsl).
 
+// mesh_flags_aabb_based_visibility_range_bit is Bevy's
+// `MeshFlags::AABB_BASED_VISIBILITY_RANGE`.
+pub const mesh_flags_aabb_based_visibility_range_bit = u32(1) << 27
 // mesh_flags_shadow_receiver_bit is Bevy's `MeshFlags::SHADOW_RECEIVER`.
 pub const mesh_flags_shadow_receiver_bit = u32(1) << 29
 // mesh_flags_transmitted_shadow_receiver_bit is Bevy's
@@ -36,7 +41,13 @@ pub mut:
 	tag                                   u32
 	morph_descriptor_index                u32 = 0xffff_ffff
 	metadata_index                        u32
-	pad                                   [2]u32
+	// visibility_range is the instance's `VisibilityRange` (start margin,
+	// end margin) as four halves, read by `get_visibility_range_dither_level`.
+	// Bevy keeps a table of ranges in mesh view binding 14 indexed by the
+	// low 16 bits of `flags`; the forward shader has no view or uniform slot
+	// left for it (phase 11 spec §3.3), so the range rides in the uniform's
+	// two padding words instead.
+	visibility_range [2]u32
 }
 
 // mesh_uniform_size is the byte size the shaders expect.
@@ -80,6 +91,45 @@ pub fn MeshUniform.new(world_from_local math.Affine3A, previous math.Affine3A, m
 		flags:                                 flags
 		material_and_lightmap_bind_group_slot: material_slot
 	}
+}
+
+// set_visibility_range stores a `VisibilityRange` in the uniform (Bevy's
+// `MeshFlags::from_components` and the ranges buffer entry).
+pub fn (mut u MeshUniform) set_visibility_range(r camera.VisibilityRange) {
+	if r.use_aabb {
+		u.flags |= mesh_flags_aabb_based_visibility_range_bit
+	}
+	u.visibility_range = [
+		u32(f32_to_f16_bits(r.start_margin.start)) | u32(f32_to_f16_bits(r.start_margin.end)) << 16,
+		u32(f32_to_f16_bits(r.end_margin.start)) | u32(f32_to_f16_bits(r.end_margin.end)) << 16,
+	]!
+}
+
+// f32_to_f16_bits converts to IEEE half precision as the shaders'
+// `half_to_float` reads it: rounded to nearest, infinity past the largest
+// half, subnormals flushed to zero.
+fn f32_to_f16_bits(v f32) u16 {
+	bits := stdmath.f32_bits(v)
+	sign := u16((bits >> 16) & 0x8000)
+	exp := int((bits >> 23) & 0xff)
+	mant := bits & 0x7f_ffff
+	if exp == 0xff {
+		return sign | 0x7c00 | if mant != 0 { u16(0x200) } else { u16(0) }
+	}
+	e := exp - 127 + 15
+	if e <= 0 {
+		return sign
+	}
+	// Round the mantissa to 10 bits, nearest even; a carry bumps the exponent.
+	mut h := u32(e) << 10 | (mant >> 13)
+	rest := mant & 0x1fff
+	if rest > 0x1000 || (rest == 0x1000 && h & 1 != 0) {
+		h++
+	}
+	if h >= 0x7c00 {
+		return sign | 0x7c00
+	}
+	return sign | u16(h)
 }
 
 // view_uniform_size is the byte size of the shaders' `View` block.

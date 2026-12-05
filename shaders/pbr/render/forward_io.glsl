@@ -88,6 +88,8 @@ layout(location = 0) out VertexOutput {
     vec4 color;
     @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     flat uint instance_index;
+    @if(VISIBILITY_RANGE_DITHER)
+    flat int visibility_range_dither;
 } vertex_output;
 
 @if(VOLERY_FRAGMENT)
@@ -104,4 +106,6 @@ layout(location = 0) in VertexOutput {
     vec4 color;
     @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     flat uint instance_index;
+    @if(VISIBILITY_RANGE_DITHER)
+    flat int visibility_range_dither;
 } mesh;

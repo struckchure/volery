@@ -27,6 +27,18 @@ pub:
 	// weight buffers this frame (`no_index`: undeformed).
 	skin_index  u32 = no_index
 	morph_index u32 = no_index
+	// visibility_range is the entity's `camera.VisibilityRange`, measured
+	// from `range_position`.
+	visibility_range ?camera.VisibilityRange
+	range_position   math.Vec3A
+}
+
+// in_visibility_range reports whether the mesh has no visibility range or is
+// in range of a camera at `view_position` (Bevy's shadow and prepass views
+// draw only the entities in range of their camera).
+pub fn (m &AuxiliaryMesh) in_visibility_range(view_position math.Vec3) bool {
+	r := m.visibility_range or { return true }
+	return r.is_visible_at_all((math.vec3a(view_position.x, view_position.y, view_position.z) - m.range_position).length())
 }
 
 // PrepassMaterialSource is one material type that shadows and prepasses draw
@@ -82,6 +94,8 @@ pub struct AuxiliaryMeshIds {
 	inherited  ecs.ComponentId
 	visibility ecs.ComponentId
 	not_caster ecs.ComponentId
+	range      ecs.ComponentId
+	aabb       ecs.ComponentId
 }
 
 // register_auxiliary_mesh_ids registers the main-world component/resource IDs
@@ -95,6 +109,8 @@ pub fn register_auxiliary_mesh_ids(mut world ecs.World) AuxiliaryMeshIds {
 		inherited:  world.register_component[camera.InheritedVisibility]()
 		visibility: world.register_component[camera.Visibility]()
 		not_caster: world.register_component[light.NotShadowCaster]()
+		range:      world.register_component[camera.VisibilityRange]()
+		aabb:       world.register_component[camera.Aabb]()
 	}
 }
 
@@ -144,6 +160,18 @@ pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []Auxil
 		} else {
 			true
 		}
+		mut range := ?camera.VisibilityRange(none)
+		mut range_position := gt.affine.translation
+		if p := world.get_by_id(entity, ids.range) {
+			r := unsafe { *&camera.VisibilityRange(p) }
+			aabb := if ap := world.get_by_id(entity, ids.aabb) {
+				?camera.Aabb(unsafe { *&camera.Aabb(ap) })
+			} else {
+				?camera.Aabb(none)
+			}
+			range = r
+			range_position = r.position(&gt, aabb)
+		}
 		out << AuxiliaryMesh{
 			entity:           entity
 			mesh_key:         render.asset_key(unsafe { &mesh.Mesh3d(mesh_ptr) }.handle.id)
@@ -152,6 +180,8 @@ pub fn snapshot_auxiliary_meshes(world &ecs.World, ids AuxiliaryMeshIds) []Auxil
 			material:         material
 			casts_shadows:    casts
 			prepass:          source.prepass
+			visibility_range: range
+			range_position:   range_position
 		}
 	}
 	return out

@@ -415,6 +415,7 @@ fn (st &PrepassState) draw_geometry(view &render.ExtractedView, request PrepassR
 	fallback := ctx.fallback or { return error('prepass: canonical fallback image unavailable') }
 	for draw in draws {
 		if !draw.mesh.layers.intersects(&request.layers) { continue }
+		if !draw.mesh.in_visibility_range(view.world_position) { continue }
 		gpu := meshes.get_by_key(draw.mesh.mesh_key) or { continue }
 		// Bevy's SetItemPipeline: an item whose pipeline is not ready is skipped.
 		if !pass.set_cached_pipeline(render.pipeline_cache(), draw.pipeline) { continue }
