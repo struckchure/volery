@@ -1,0 +1,179 @@
+# Phase 14 — Experimental and gap register
+
+> **Status:** draft 2026-12-05, scope decisions in §8 waiting for Mohammed.
+> **Roadmap:** [Phase 14](../../roadmap.md#phase-14--experimental-and-gap-register) · **Decisions exercised:** D14 (sokol gaps), D15 (GLES3/compute tiers), D16 (binding arrays), D21 (audio)
+> **Bevy reference:** `docs/bevy/05-render-core.md` (§ sokol gaps, timestamp queries, mesh shaders, ray tracing), `06-pbr-lighting-effects.md` (meshlets, Solari), `08-math-media-platform.md` (audio decoders)
+> **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_render/src/diagnostic/{internal.rs,tracy_gpu.rs}`, `crates/bevy_solari`, `crates/bevy_pbr/src/meshlet`, `crates/bevy_anti_alias/src/dlss`, `examples/{3d/solari.rs,3d/meshlet.rs,shader_advanced/mesh_shader_intro.rs,no_std/library}`, `crates/bevy_audio/Cargo.toml` (`aac`, `mp4` through symphonia))
+
+## 1. Goal
+
+The features Bevy itself marks experimental, plus the hard gaps the earlier phases
+recorded. Every item is its own small spec (§5) and can be dropped or deferred on its
+own; the phase is done when each item is built, dropped or deferred with a reason. At
+the end a Volery developer gets GPU times in render diagnostics, Metal-only features
+(ray queries, mesh shaders) through a documented native-API escape hatch, a
+`-freestanding` build of `ecs`, `math` and `app`, and AAC/MP4 audio. WebGPU on the web
+waits for Phase 12's web build.
+
+## 2. Scope
+
+| Item | What | Bevy source | Proposed |
+|---|---|---|---|
+| Native-API escape hatch | Metal glue in our own code: device, queue, the open encoder, raw resource handles (`sg_mtl_query_*`), a pre-frame command buffer on sokol's queue, `sg_reset_state_cache` after native calls; MSL from our GLSL through glslang → SPIRV-Cross with the extension flags | wgpu `as_hal` | Keep (foundation) |
+| GPU timestamp queries | GPU times in `RenderDiagnosticsPlugin` (`render/<span>/elapsed_gpu`) and Tracy GPU zones | `diagnostic/internal.rs`, `tracy_gpu.rs` | Keep |
+| Freestanding builds | `ecs`, `math`, `app` built with V `-freestanding`; Bevy's `no_std/library` example | `examples/no_std` | Keep |
+| AAC/MP4 | MP4 (ISO BMFF) demuxer and AAC-LC decoder as an audio source | `bevy_audio` `aac`, `mp4` (symphonia: LC only) | Keep |
+| Mesh shaders | Task (object) and mesh shaders on Metal 3; `shader_advanced/mesh_shader_intro` | `MeshPipelineDescriptor`, `TaskState` | Keep |
+| Ray tracing | Metal acceleration structures (BLAS per mesh, TLAS per frame) and GLSL `GL_EXT_ray_query` → MSL | `solari/scene` | Keep |
+| Solari pathtracer | Solari's reference pathtracer (`PathtracingPlugin`) | `solari/pathtracer` | Keep |
+| Solari realtime | ReSTIR DI/GI, world cache, specular, denoising (~2.5k lines WESL + ~1.3k lines Rust) | `solari/realtime` | Defer |
+| Meshlets | Virtual geometry: meshoptimizer + METIS build, software raster with 64-bit atomics, visibility buffer, two-pass occlusion culling, indirect dispatch (~5.9k lines Rust + shaders) | `pbr/meshlet` | Defer |
+| DLSS / DLSS-RR | NVIDIA SDK on Vulkan/D3D12 | `anti_alias/dlss` | Drop |
+| WebGPU on the web | sokol's WebGPU backend, WGSL from Tint (vendored C++) | wgpu WebGPU | Defer until Phase 12's web build lands |
+
+**Out of scope:** pipeline-statistics queries (no Metal counter set on Apple GPUs);
+patching sokol for any of the above (D14).
+
+## 3. Design
+
+### 3.1 Native-API escape hatch (`pkg/render/native`)
+
+Bevy reaches the backend through wgpu's `as_hal`. sokol exposes the same handles:
+`sg_mtl_device`, `sg_mtl_command_queue`, `sg_mtl_render_command_encoder`,
+`sg_mtl_compute_command_encoder`, `sg_mtl_query_{buffer,image,shader,pipeline}_info`
+(and `sg_d3d11_*`, `sg_wgpu_*`, GL ids). The hatch is Objective-C glue beside
+`internal/sokol_gfx/glue_metal.m` with a small V API:
+
+```v
+// volery.pkg.render.native
+pub fn backend() render.Backend
+pub fn supports(f NativeFeature) bool        // .timestamps, .ray_query, .mesh_shader, .atomic64
+pub fn pre_frame_commands(f fn (cmd voidptr))   // own command buffer, committed before sokol's frame
+pub fn in_render_pass(f fn (encoder voidptr))   // inside an open sokol pass; resets sokol's state cache after
+pub fn in_compute_pass(f fn (encoder voidptr))
+pub fn mtl_buffer(b render.Buffer) voidptr      // raw id<MTLBuffer>
+pub fn mtl_texture(i render.GpuImage) voidptr
+pub fn compile_msl(src string, stage ShaderStage, defs []string) !voidptr  // id<MTLLibrary>
+```
+
+Ordering rule: work submitted through `pre_frame_commands` (acceleration-structure
+builds, timestamp markers) runs before the frame, because sokol enqueues its frame
+command buffer only at `sg_commit`. Work inside a pass uses sokol's open encoder and
+leaves sokol's caches reset. Other backends: D3D11 and GL get the same entry points
+where the API allows (timestamps); ray queries and mesh shaders report unsupported.
+
+### 3.2 GPU timestamps
+
+Bevy writes timestamps at pass and encoder boundaries (`TIMESTAMP_QUERY_INSIDE_*`).
+Per backend:
+
+| Backend | How | Granularity |
+|---|---|---|
+| Metal (Apple GPUs) | Probed on the M4: counter sampling only `AtStageBoundary`, which needs `sampleBufferAttachments` on the pass descriptor sokol builds. So: an empty blit encoder with a sample buffer in a marker command buffer before the frame and one after `sg_commit` | Whole frame (`render/frame/elapsed_gpu`) |
+| GL 4.3 | `glQueryCounter(GL_TIMESTAMP)` around each `time_span`, read two frames later | Per span (untested here) |
+| D3D11 | `D3D11_QUERY_TIMESTAMP` + `TIMESTAMP_DISJOINT` | Per span (untested here) |
+
+`RenderTimeSpan` gains the GPU side; spans without GPU support record CPU time only,
+as now. Tracy GPU zones (`tracy_gpu.rs`) use the same values behind
+`-d volery_trace_tracy`.
+
+### 3.3 Freestanding builds
+
+Bevy's `no_std` means no OS (no threads, file system or clock) but with `alloc`. V
+equivalent: `-freestanding` plus `$if freestanding` gates. `math` already builds;
+`ecs` passes the checker and fails in C on a clashing `write` declaration. `ecs` runs
+single-threaded (the D12 task pool's inline executor), `app` takes the time source from
+the host (Bevy's `TimeUpdateStrategy::ManualInstant` shape), and logging goes to a
+user sink. Ported example: `no_std/library` as `examples/no_std/library` with a host
+program that drives it.
+
+### 3.4 AAC/MP4
+
+New `pkg/audio` source: `mp4.v` (ftyp/moov/trak/mdia/minf/stbl/stsd/esds, stsz/stco/
+co64/stsc/stts; the first AAC track) and `aac.v` (AAC-LC: ADTS and raw access units,
+section/scalefactor/spectral Huffman decoding, inverse quantisation, M/S and intensity
+stereo, PNS, TNS, IMDCT with sine and KBD windows, window switching). Same scope as
+symphonia (LC only; no HE-AAC/SBR/PS). Written in V from ISO/IEC 14496-3, not
+ported from symphonia (MPL-2.0). Registered for `.aac`, `.m4a`, `.mp4` behind
+`AudioPlugin` like the other decoders.
+
+### 3.5 Mesh shaders
+
+GLSL `GL_EXT_mesh_shader` task and mesh stages → glslang → SPIR-V → SPIRV-Cross MSL
+(object/mesh functions, present in the vendored version). Pipelines are
+`MTLMeshRenderPipelineDescriptor`s built with the pass's colour and depth formats;
+draws go through `in_render_pass` with `drawMeshThreadgroups`. The material side
+mirrors Bevy's `MeshPipelineDescriptor { task, mesh, fragment }`.
+
+### 3.6 Ray tracing and Solari's pathtracer
+
+`RaytracingScene` (Bevy `solari/scene`): a BLAS per `Mesh` (built once, compacted), a
+TLAS rebuilt per frame from `RaytracingMesh3d` entities, both through
+`pre_frame_commands`. Scene bindings: vertex and index buffers and material textures
+for every mesh. Bevy uses binding arrays; Metal argument buffers (tier 2 on the M4) through
+SPIRV-Cross's `argument_buffers` option give the same thing on the escape-hatch path
+(D16's substitute is for the sokol path). Shaders: GLSL with `GL_EXT_ray_query`;
+`solari/pathtracer` ported (progressive accumulation, `SolariPathTracer` camera
+component). The `3d/solari` example runs with the pathtracer on macOS.
+
+## 4. C dependencies
+
+None new for the items proposed to keep. Metal, QuartzCore and Foundation are already linked.
+Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets, Tint
+(Apache-2.0, part of Dawn) for WebGPU; DLSS needs NVIDIA's proprietary SDK.
+
+## 5. Tasks
+
+| Id | Task | Test | Estimate (agent) |
+|---|---|---|---|
+| T14a | Native-API escape hatch (§3.1) | Unit tests: probe features, raw handles round-trip, a pre-frame command buffer runs before the frame (readback) | ~1 h, 6–10 build/test cycles |
+| T14b | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
+| T14c | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
+| T14d | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
+| T14e | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
+| T14f | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
+| T14g | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
+| T14h | Solari realtime | — | Deferred: ~6–10 h, 50–80 cycles |
+| T14i | Meshlets | — | Deferred: ~8–14 h, 80–120 cycles |
+| T14j | DLSS / DLSS-RR | — | Dropped |
+| T14k | WebGPU on the web | — | Deferred: ~4–8 h, 20–40 cycles after Phase 12 web |
+| T14z | Phase report, roadmap and gap register updated | — | ~20 min |
+
+Proposed order: T14a → T14b → T14c → T14d → T14e → T14f → T14g → T14z. The hatch
+first because timestamps, mesh shaders and ray tracing all sit on it; timestamps
+first after it because it is the smallest real user of the hatch; then the two items with
+no GPU risk; then the GPU-heavy ones in increasing size.
+
+## 6. Acceptance
+
+- Bevy examples: `shader_advanced/mesh_shader_intro`, `3d/solari` (pathtracer only),
+  `no_std/library`, `diagnostics/log_diagnostics` with GPU times. Not ported:
+  `3d/meshlet`, `stress_tests/many_meshlet_materials`, `3d/solari_reflections`
+  (realtime Solari), DLSS paths in `anti_alias`.
+- Unit tests per task (§5), all on macOS; GL 4.3 and D3D11 timestamp code is compiled
+  and its runs go to `tasks/30-11-26-non-macos-verification-todo.md`.
+
+## 7. Rust-shaped designs replaced
+
+| Bevy | Why Rust | Volery |
+|---|---|---|
+| `#![no_std]` + `std` feature on every crate | Rust's crate-level `core`/`alloc`/`std` split | V `-freestanding` and `$if freestanding` gates in the three modules |
+| wgpu `as_hal` closures with backend generics | Type-safe access to the HAL behind one API | Plain functions over sokol's native getters; backend picked at compile time as everywhere else |
+
+## 8. Decisions for Mohammed
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Keep, defer or drop each item | Keep T14a–T14g; defer realtime Solari, meshlets, WebGPU; drop DLSS |
+| 2 | Order | §5 order |
+| 3 | Timestamps on Metal: whole-frame only, or patch sokol for per-pass | Whole-frame (D14 stays); per-pass on GL and D3D11 |
+| 4 | Hardware/OS this Mac lacks | DLSS (NVIDIA, Windows/Linux); the Vulkan side of the hatch (Linux/Windows; sokol's Vulkan backend is not one we ship); GL/D3D11 timestamp runs. Everything kept runs on the M4 |
+
+## 9. Risks and open questions
+
+- V `-freestanding` may need a compiler patch (`.v-patches`, user's go for upstream).
+- SPIRV-Cross's MSL output for ray queries and mesh shaders is less used than its
+  other paths; a shader-compiler bug would be worked around in GLSL, not patched.
+- Raw Metal work inside sokol's encoder depends on `sg_reset_state_cache` covering
+  every binding we touch (D14).
+- Solari's scene bindings on argument buffers (D16) are the largest unknown in T14g.

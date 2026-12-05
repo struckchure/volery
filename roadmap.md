@@ -34,7 +34,7 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 86% (12/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
 | 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
-| 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+| 14 | Experimental and gap register | **In progress** | 0% (0/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
 **Overall: 92%** (13 of 15 phases done, Phase 12 at 86%; 2026-12-05).
 
@@ -369,7 +369,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - AAC/MP4 decoder plugin.
 - WebGPU on the web (from Phase 12, 2026-12-05): Phase 12 ships WebGL2 only. WebGPU needs WGSL, which SPIRV-Cross cannot write, so it means vendoring Tint (Dawn's WGSL writer, C++) as a shader dialect beside sokol's WebGPU backend. Brings back on the web what Bevy's WebGPU build has over WebGL2: compute effects, storage buffers, the full D15 tier.
 
-**Status: Pending.**
+**Status: In progress** (scoping, 2026-12-05). Spec: [docs/phases/phase-14-experimental-and-gap-register.md](docs/phases/phase-14-experimental-and-gap-register.md); plan and todo: [tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md](tasks/05-12-26-phase-14-experimental-and-gap-register-plan.md), [tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md](tasks/05-12-26-phase-14-experimental-and-gap-register-todo.md). Keep, defer and drop decisions are with the user.
 
 ---
 
