@@ -77,6 +77,46 @@ fn gpu_timer() {
 	lib.release()
 }
 
+// mesh_pipeline builds the mesh_shader_intro example's pipeline (T14e).
+fn mesh_pipeline() {
+	dir := os.join_path(os.dir(@FILE), '..', '..', '..', 'assets', 'shaders', 'mesh_shader_intro')
+	task := render.NativeLibrary.compile(os.read_file(os.join_path(dir, 'task.glsl')) or {
+		panic(err)
+	}, .task, 'task') or {
+		println('fail mesh pipeline: ${err}')
+		return
+	}
+	mesh := render.NativeLibrary.compile(os.read_file(os.join_path(dir, 'mesh.glsl')) or {
+		panic(err)
+	}, .mesh, 'mesh') or {
+		println('fail mesh pipeline: ${err}')
+		return
+	}
+	frag := render.NativeLibrary.compile(os.read_file(os.join_path(dir, 'fragment.glsl')) or {
+		panic(err)
+	}, .fragment, 'fragment') or {
+		println('fail mesh pipeline: ${err}')
+		return
+	}
+	p := render.NativeMeshPipeline.new(render.NativeMeshPipelineDescriptor{
+		task:     &task
+		mesh:     &mesh
+		fragment: &frag
+		color:    .rgba16_float
+		depth:    .depth24_plus_stencil8
+	}) or {
+		println('fail mesh pipeline: ${err}')
+		return
+	}
+	check('mesh pipeline', p.handle != unsafe { nil }, 'nil pipeline')
+	check('mesh draw outside a pass', !render.native_draw_mesh_tasks(&p, []u8{len: 80},
+		[1, 1, 1]!, 1, 1), 'drew without a pass')
+	p.release()
+	task.release()
+	mesh.release()
+	frag.release()
+}
+
 struct Job {
 	pipeline render.NativeComputePipeline
 	data     render.NativeBuffer
@@ -154,6 +194,7 @@ fn main() {
 	check('encoders outside passes', render.native_render_encoder() == unsafe { nil }
 		&& render.native_compute_encoder() == unsafe { nil }, 'an encoder is open')
 	gpu_timer()
+	mesh_pipeline()
 	j.data.release()
 	j.copy.release()
 	pipeline.release()

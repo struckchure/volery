@@ -107,7 +107,12 @@ pub fn compile(stage Stage, source string, name string) !Result {
 // Glue objects built before Phase 14 ignore the flag, so these extensions
 // then fail with glslang's message; `tools/deps.vsh` rebuilds the glue.
 pub fn compile_native(stage Stage, source string, name string) !Result {
-	return compile_stage(int(stage) | native_flag, source, name)
+	return compile_stage(int(stage) | native_flag, source, name) or {
+		if err.msg().contains('for this stage') {
+			return error('${err.msg()}\n(if this stage is right, the glslang glue object predates Phase 14 T14a and ignores the native target: run `v run tools/deps.vsh`)')
+		}
+		return err
+	}
 }
 
 fn compile_stage(stage int, source string, name string) !Result {

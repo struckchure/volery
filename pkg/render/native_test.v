@@ -32,7 +32,7 @@ fn test_native_probe_on_metal() {
 	assert res.exit_code == 0
 	assert !res.output.contains('\nfail ') && !res.output.starts_with('fail ')
 	for c in ['features', 'sokol handle', 'dispatch', 'copy from sokol buffer',
-		'encoders outside passes', 'gpu timer'] {
+		'encoders outside passes', 'gpu timer', 'mesh pipeline', 'mesh draw outside a pass'] {
 		assert res.output.contains('ok ${c}\n'), c
 	}
 	assert res.output.contains('ray_query')

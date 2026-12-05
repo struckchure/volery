@@ -169,7 +169,7 @@ Main app (PostUpdate)                                            Render sub-app
 | Device lost / OOM / validation errors | None. `sg_query_*_state` gives FAILED per resource | `RenderErrorPolicy::Recover` = `sg_shutdown`+`sg_setup`, then re-run `RenderStartup` (Bevy's design already supports this) |
 | `Depth32Float`, reverse-Z (`GreaterEqual`, clear 0) | `SG_PIXELFORMAT_DEPTH`, `SG_COMPAREFUNC_GREATER_EQUAL` | vlib sokol never calls `glClipControl` (grep: no match). On GL the [0,1] clip-z of Bevy's projections maps into [0.5,1] window depth, which loses precision. Needs a shader-side remap or a sokol patch **(effect on precision unverified)** |
 | `VertexFormat::Uint16x4` (joint indices, `bevy_mesh/src/mesh.rs:402`) | vlib has `SHORT4`/`USHORT4N`/`UBYTE4` and V-patched `UINT4` | Widen to `UINT4` or `UBYTE4` at upload |
-| Multiview, mesh shaders, ray tracing | None | Gap register |
+| Multiview, mesh shaders, ray tracing | None | Phase 14: mesh shaders through the native-API escape hatch on Metal (T14e), ray tracing next (T14f); multiview not planned |
 
 ### 2.6 V-way optimisation opportunities
 - **Flat render world.** Phase items, bins and instance data in `[]T` of plain structs (no strings, no maps of pointers). The GC never scans them (D7). Keys are `u64` and sorting is radix.

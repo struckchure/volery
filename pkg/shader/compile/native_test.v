@@ -1,5 +1,7 @@
 module compile
 
+import os
+
 const ray_query_src = '#version 460
 #extension GL_EXT_ray_query : require
 layout(local_size_x = 1) in;
@@ -70,4 +72,16 @@ fn test_native_reports_errors() {
 		return
 	}
 	assert false
+}
+
+// The mesh_shader_intro example's task, mesh and fragment shaders reach MSL
+// as object, mesh and fragment functions.
+fn test_native_mesh_shader_intro_stages() {
+	dir := os.join_path(os.dir(@FILE), '..', '..', '..', 'assets', 'shaders', 'mesh_shader_intro')
+	task := native_msl(os.read_file(os.join_path(dir, 'task.glsl'))!, .task, 'task')!
+	assert task.msl.contains('[[object]]')
+	mesh := native_msl(os.read_file(os.join_path(dir, 'mesh.glsl'))!, .mesh, 'mesh')!
+	assert mesh.msl.contains('[[mesh]]')
+	frag := native_msl(os.read_file(os.join_path(dir, 'fragment.glsl'))!, .fragment, 'fragment')!
+	assert frag.msl.contains('fragment ')
 }

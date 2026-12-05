@@ -332,6 +332,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`custom_phase_item.v`](shader_advanced/custom_phase_item.v) | It enqueues custom draw commands in a render phase. | window |
 | [`custom_shader_instancing.v`](shader_advanced/custom_shader_instancing.v) | A shader that renders a mesh many times in one draw call. | window |
 | [`custom_vertex_attribute.v`](shader_advanced/custom_vertex_attribute.v) | A shader that reads a mesh's custom vertex attribute. | window |
+| [`mesh_shader_intro.v`](shader_advanced/mesh_shader_intro.v) | Bevy's shader_advanced/mesh_shader_intro: a task shader launches time³ mesh workgroups that each output a coloured cube, culled by a sine wave. Metal mesh shaders through the native-API escape hatch (Phase 14); other backends show the scene only. Bounded run checks a red and a green cube. | window |
 | [`specialized_mesh_pipeline.v`](shader_advanced/specialized_mesh_pipeline.v) | A custom specialiser over the mesh pipeline with its own draw function. | window |
 
 ### `state/`

@@ -336,3 +336,100 @@ int volery_timer_read(void* timer, int slot, int frame, uint64_t* ns) {
     *ns = (uint64_t)((double)ticks * scale);
     return 1;
 }
+
+// Mesh shaders (T14e, Bevy's `MeshPipelineDescriptor` / `draw_mesh_tasks`):
+// a Metal mesh render pipeline (object, mesh and fragment functions) for a
+// pass's formats, drawn through sokol's open render encoder.
+@interface VoleryMeshPipeline : NSObject
+@property (nonatomic, strong) id<MTLRenderPipelineState> pso;
+@property (nonatomic, strong) id<MTLDepthStencilState> depth;
+@end
+
+@implementation VoleryMeshPipeline
+@end
+
+static id<MTLFunction> volery_native_fn(void* lib, const char* entry, char** err) {
+    if (lib == NULL) {
+        return nil;
+    }
+    id<MTLFunction> f = [(__bridge id<MTLLibrary>)lib newFunctionWithName:[NSString stringWithUTF8String:entry]];
+    if (f == nil) {
+        *err = volery_native_strdup([NSString stringWithFormat:@"no function `%s` in the library", entry]);
+    }
+    return f;
+}
+
+// volery_native_mesh_pipeline: `object_lib` may be NULL (no task shader).
+// Formats are sg_pixel_format values; depth SG_PIXELFORMAT_NONE for none.
+// Depth testing is reverse-Z (greater-equal, writes on), as Bevy's.
+void* volery_native_mesh_pipeline(void* object_lib, const char* object_entry, void* mesh_lib,
+                                  const char* mesh_entry, void* frag_lib, const char* frag_entry,
+                                  int color_format, int depth_format, int samples, int payload_bytes,
+                                  int max_mesh_groups, char** err) {
+    *err = NULL;
+    MTLMeshRenderPipelineDescriptor* d = [[MTLMeshRenderPipelineDescriptor alloc] init];
+    if (object_lib != NULL) {
+        d.objectFunction = volery_native_fn(object_lib, object_entry, err);
+        if (d.objectFunction == nil) {
+            return NULL;
+        }
+        d.payloadMemoryLength = (NSUInteger)payload_bytes;
+        d.maxTotalThreadgroupsPerMeshGrid = (NSUInteger)max_mesh_groups;
+    }
+    d.meshFunction = volery_native_fn(mesh_lib, mesh_entry, err);
+    d.fragmentFunction = volery_native_fn(frag_lib, frag_entry, err);
+    if (d.meshFunction == nil || d.fragmentFunction == nil) {
+        return NULL;
+    }
+    d.colorAttachments[0].pixelFormat = _sg_mtl_pixel_format((sg_pixel_format)color_format);
+    if (depth_format != SG_PIXELFORMAT_NONE) {
+        MTLPixelFormat df = _sg_mtl_pixel_format((sg_pixel_format)depth_format);
+        d.depthAttachmentPixelFormat = df;
+        if (df == MTLPixelFormatDepth32Float_Stencil8) {
+            d.stencilAttachmentPixelFormat = df;
+        }
+    }
+    d.rasterSampleCount = (NSUInteger)(samples > 0 ? samples : 1);
+    NSError* e = nil;
+    VoleryMeshPipeline* p = [[VoleryMeshPipeline alloc] init];
+    p.pso = [volery_native_dev() newRenderPipelineStateWithMeshDescriptor:d
+                                                                  options:MTLPipelineOptionNone
+                                                               reflection:nil
+                                                                    error:&e];
+    if (p.pso == nil) {
+        *err = volery_native_strdup(e.localizedDescription);
+        return NULL;
+    }
+    MTLDepthStencilDescriptor* ds = [[MTLDepthStencilDescriptor alloc] init];
+    ds.depthCompareFunction = depth_format != SG_PIXELFORMAT_NONE ? MTLCompareFunctionGreaterEqual
+                                                                  : MTLCompareFunctionAlways;
+    ds.depthWriteEnabled = depth_format != SG_PIXELFORMAT_NONE;
+    p.depth = [volery_native_dev() newDepthStencilStateWithDescriptor:ds];
+    return (void*)CFBridgingRetain(p);
+}
+
+// volery_native_draw_mesh dispatches `gx*gy*gz` object (or mesh, without a
+// task shader) threadgroups inside the open sokol render pass, with `bytes`
+// at buffer 0 of every stage, then resets sokol's state cache.
+bool volery_native_draw_mesh(void* pipeline, const void* bytes, int len, int gx, int gy, int gz,
+                             int object_threads, int mesh_threads) {
+    id<MTLRenderCommandEncoder> enc = (__bridge id<MTLRenderCommandEncoder>)sg_mtl_render_command_encoder();
+    if (enc == nil || pipeline == NULL) {
+        return false;
+    }
+    VoleryMeshPipeline* p = (__bridge VoleryMeshPipeline*)pipeline;
+    [enc setRenderPipelineState:p.pso];
+    [enc setDepthStencilState:p.depth];
+    [enc setFrontFacingWinding:MTLWindingCounterClockwise];
+    [enc setCullMode:MTLCullModeBack];
+    if (len > 0) {
+        [enc setObjectBytes:bytes length:(NSUInteger)len atIndex:0];
+        [enc setMeshBytes:bytes length:(NSUInteger)len atIndex:0];
+        [enc setFragmentBytes:bytes length:(NSUInteger)len atIndex:0];
+    }
+    [enc drawMeshThreadgroups:MTLSizeMake((NSUInteger)gx, (NSUInteger)gy, (NSUInteger)gz)
+       threadsPerObjectThreadgroup:MTLSizeMake((NSUInteger)object_threads, 1, 1)
+         threadsPerMeshThreadgroup:MTLSizeMake((NSUInteger)mesh_threads, 1, 1)];
+    sg_reset_state_cache();
+    return true;
+}

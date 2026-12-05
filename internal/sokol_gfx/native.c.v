@@ -120,3 +120,34 @@ pub fn native_compute_encoder() voidptr {
 pub fn native_reset_state() {
 	C.sg_reset_state_cache()
 }
+
+fn C.volery_native_mesh_pipeline(object_lib voidptr, object_entry &char, mesh_lib voidptr, mesh_entry &char, frag_lib voidptr, frag_entry &char, color_format int, depth_format int, samples int, payload_bytes int, max_mesh_groups int, err &&char) voidptr
+fn C.volery_native_draw_mesh(pipeline voidptr, bytes voidptr, len int, gx int, gy int, gz int, object_threads int, mesh_threads int) bool
+
+// NativeMeshStage is one stage of a mesh pipeline: a library and its entry.
+pub struct NativeMeshStage {
+pub:
+	lib   voidptr
+	entry string
+}
+
+// native_mesh_pipeline makes a mesh render pipeline (object stage optional)
+// for a pass's colour and depth formats (depth `.none` for none).
+pub fn native_mesh_pipeline(object ?NativeMeshStage, mesh NativeMeshStage, fragment NativeMeshStage, color PixelFormat, depth PixelFormat, samples int, payload_bytes int, max_mesh_groups int) !voidptr {
+	mut err := &char(unsafe { nil })
+	obj := object or { NativeMeshStage{} }
+	p := C.volery_native_mesh_pipeline(obj.lib, &char(obj.entry.str), mesh.lib, &char(mesh.entry.str),
+		fragment.lib, &char(fragment.entry.str), int(color), int(depth), samples, payload_bytes,
+		max_mesh_groups, &err)
+	if p == unsafe { nil } {
+		return native_error(err, 'native mesh pipeline')
+	}
+	return p
+}
+
+// native_draw_mesh dispatches mesh work inside the open render pass with
+// `bytes` at buffer 0 of every stage; false outside a pass or without Metal.
+pub fn native_draw_mesh(pipeline voidptr, bytes []u8, groups [3]int, object_threads int, mesh_threads int) bool {
+	return C.volery_native_draw_mesh(pipeline, bytes.data, bytes.len, groups[0], groups[1],
+		groups[2], object_threads, mesh_threads)
+}

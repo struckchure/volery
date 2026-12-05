@@ -47,7 +47,7 @@ Bevy reaches the backend through wgpu's `as_hal`. sokol exposes the same handles
 |---|---|---|
 | Objective-C glue | `internal/sokol_gfx/native_metal.m` (`native_stub.c` elsewhere) | feature probe, command buffers on sokol's queue, raw handles, MSL libraries, compute pipelines, shared buffers, dispatch and copy |
 | V binding | `internal/sokol_gfx/native.c.v` | `native_*` wrappers |
-| Shaders | `pkg/shader/compile/native.v` | `native_msl(source, stage, name)`: GLSL (`#version 460`, Vulkan rules) → glslang with Vulkan 1.3 / SPIR-V 1.4 (`glslang.compile_native`; task and mesh stages added) → SPIRV-Cross MSL 3.1, bindings kept |
+| Shaders | `pkg/shader/compile/native_notd_volery_precompiled_shaders.v` (types in `native_types.v`; a stub under `-d volery_precompiled_shaders`, Phase 12) | `native_msl(source, stage, name)`: GLSL (`#version 460`, Vulkan rules) → glslang with Vulkan 1.3 / SPIR-V 1.4 (`glslang.compile_native`; task and mesh stages added) → SPIRV-Cross MSL 3.1, bindings kept |
 | Engine API | `pkg/render/native.v` | `NativeFeature`, `native_supports`, `native_submit`, `native_render_encoder`, `native_compute_encoder`, `native_reset_state`, `GpuBuffer.native_handle`, `Texture.native_handle`, `NativeLibrary`, `NativeComputePipeline`, `NativeBuffer`, `native_dispatch`, `native_copy_buffer` |
 
 It lives in `render` rather than a submodule because `render`'s own diagnostics
@@ -168,11 +168,22 @@ in 0.57 s (`-prod`).
 
 ### 3.5 Mesh shaders
 
-GLSL `GL_EXT_mesh_shader` task and mesh stages → glslang → SPIR-V → SPIRV-Cross MSL
-(object/mesh functions, present in the vendored version). Pipelines are
-`MTLMeshRenderPipelineDescriptor`s built with the pass's colour and depth formats;
-draws go through `in_render_pass` with `drawMeshThreadgroups`. The material side
-mirrors Bevy's `MeshPipelineDescriptor { task, mesh, fragment }`.
+Built in T14e. GLSL task and mesh stages (`GL_EXT_mesh_shader`, `taskPayloadSharedEXT`,
+`perprimitiveEXT`, `gl_CullPrimitiveEXT`) go through `native_msl` to MSL object, mesh and
+fragment functions (the vendored SPIRV-Cross handles all three). `render.NativeMeshPipeline`
+(Bevy's `MeshPipelineDescriptor`: optional task, mesh, fragment; colour and depth formats and
+sample count of the pass; reverse-Z greater-equal; back-face culling) is a Metal
+`MTLMeshRenderPipelineDescriptor`; sokol pixel formats map through sokol's own
+`_sg_mtl_pixel_format`, which is in the same C translation unit (sokol unpatched).
+`render.native_draw_mesh_tasks` (Bevy's `draw_mesh_tasks`) draws from a view draw hook through
+sokol's open render encoder, with the uniforms set by `set{Object,Mesh,Fragment}Bytes` at
+buffer 0, then resets sokol's state cache.
+
+`examples/shader_advanced/mesh_shader_intro.v` ports Bevy's example; shaders in
+`assets/shaders/mesh_shader_intro/*.glsl`. Divergence: Bevy lets the workgroup count grow past
+the GPU limit, where every cube vanishes; Metal rejects mesh grids over 1024 workgroups, so the
+task shader launches none past 10³, which looks the same. Without Metal mesh shaders the
+example logs a warning and shows the scene.
 
 ### 3.6 Ray tracing and Solari's pathtracer
 
@@ -199,7 +210,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | T14b ✓ | GPU timestamps (§3.2), Tracy GPU zones | `render/frame/elapsed_gpu` > 0 and < CPU frame in a headless-window test; GL/D3D11 compiled only | ~1–1.5 h, 8–12 cycles |
 | T14c ✓ | Freestanding `ecs`/`math`/`app` (§3.3), `no_std/library` example | `-freestanding` builds of the three modules in a focused test script; the example's host runs | ~1–2 h, 10–20 cycles (V `-freestanding` is thin, may need a compiler patch) |
 | T14d ✓ | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
-| T14e | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
+| T14e ✓ | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
 | T14f | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
 | T14g | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
 | T14h | Solari realtime | — | Deferred: ~6–10 h, 50–80 cycles |

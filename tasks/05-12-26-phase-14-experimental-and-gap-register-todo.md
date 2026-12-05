@@ -58,7 +58,15 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   against afconvert (FFmpeg agrees with afconvert), truncated and corrupted streams fail with
   `aac:` errors. `aac_formats_test.v` with and without the flags; `pkg/audio` (11 files)
   passes; `audio/audio` builds. 60 s stereo decodes in 0.57 s (`-prod`).
-- [ ] **T14e — Mesh shaders.** Task/mesh GLSL → MSL, mesh pipelines, `mesh_shader_intro`.
+- [x] **T14e — Mesh shaders.** Task/mesh GLSL → MSL, mesh pipelines, `mesh_shader_intro`.
+  Done 2026-12-05: `render.NativeMeshPipeline`, `render.native_draw_mesh_tasks` (Metal mesh
+  pipeline glue in `native_metal.m`), `examples/shader_advanced/mesh_shader_intro.v` with
+  `assets/shaders/mesh_shader_intro/{task,mesh,fragment}.glsl`. `compile/native_test.v`: the
+  three stages reach MSL `[[object]]`, `[[mesh]]` and fragment functions; the Metal probe builds
+  the pipeline and refuses a draw outside a pass; the example's bounded run draws the cubes and
+  checks the red and green ones (`MESH_SHADER_INTRO_PASS`); recipe in
+  `examples/ci/pending/mesh_shader_intro.ron`. `glslang.compile_native` now names the fix
+  (`tools/deps.vsh`) when an old glue object ignores the native target (found by Phase 12).
 - [ ] **T14f — Ray-tracing scene.** BLAS/TLAS, ray queries in GLSL → MSL. Test: ray-query hits.
 - [ ] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.
 - [ ] **T14h — Solari realtime** (deferred, decision 1).

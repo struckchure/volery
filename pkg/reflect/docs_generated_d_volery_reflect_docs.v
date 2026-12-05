@@ -9470,6 +9470,19 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'NativeLibrary is a compiled native shader stage (id<MTLLibrary>).'
 			}
 		}
+		'render::NativeMeshPipeline' {
+			TypeDocs{
+				docs: 'NativeMeshPipeline is a mesh-shader render pipeline outside sokol.'
+			}
+		}
+		'render::NativeMeshPipelineDescriptor' {
+			TypeDocs{
+				docs:   "NativeMeshPipelineDescriptor describes a mesh-shader pipeline (Bevy's\n`MeshPipelineDescriptor`: optional task stage, mesh stage, fragment\nstage). Formats and sample count must match the pass it draws in (a\nview's `format`). Depth testing is reverse-Z greater-equal with writes,\nculling back faces (counter-clockwise front), as Bevy's defaults."
+				fields: {
+					'payload_bytes': "payload_bytes is the task payload's size; max_mesh_groups caps the\nmesh workgroups one task workgroup may launch (Metal allows 1024)."
+				}
+			}
+		}
 		'render::OpenViewPass' {
 			TypeDocs{
 				docs: "OpenViewPass is the view main pass the draw hooks run in: its\nattachments, the texture that holds its resolved colour after the pass,\nand the view's viewport."

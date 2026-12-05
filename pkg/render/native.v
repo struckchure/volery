@@ -171,3 +171,63 @@ pub fn native_dispatch(cmd voidptr, p &NativeComputePipeline, buffers []voidptr,
 pub fn native_copy_buffer(cmd voidptr, src voidptr, dst voidptr, size int) {
 	sg.native_copy_buffer(cmd, src, dst, size)
 }
+
+// NativeMeshPipelineDescriptor describes a mesh-shader pipeline (Bevy's
+// `MeshPipelineDescriptor`: optional task stage, mesh stage, fragment
+// stage). Formats and sample count must match the pass it draws in (a
+// view's `format`). Depth testing is reverse-Z greater-equal with writes,
+// culling back faces (counter-clockwise front), as Bevy's defaults.
+pub struct NativeMeshPipelineDescriptor {
+pub:
+	task     ?&NativeLibrary
+	mesh     &NativeLibrary
+	fragment &NativeLibrary
+	color    TextureFormat
+	depth    ?TextureFormat
+	samples  int = 1
+	// payload_bytes is the task payload's size; max_mesh_groups caps the
+	// mesh workgroups one task workgroup may launch (Metal allows 1024).
+	payload_bytes   int = 256
+	max_mesh_groups int = 1024
+}
+
+// NativeMeshPipeline is a mesh-shader render pipeline outside sokol.
+pub struct NativeMeshPipeline {
+pub:
+	handle voidptr
+}
+
+// NativeMeshPipeline.new builds the pipeline; it needs `.mesh_shader`.
+pub fn NativeMeshPipeline.new(d NativeMeshPipelineDescriptor) !NativeMeshPipeline {
+	if !native_supports(.mesh_shader) {
+		return error('render: this device has no mesh shaders (native feature `mesh_shader`)')
+	}
+	task := if t := d.task {
+		?sg.NativeMeshStage(sg.NativeMeshStage{
+			lib:   t.handle
+			entry: t.entry
+		})
+	} else {
+		?sg.NativeMeshStage(none)
+	}
+	depth := if f := d.depth { f.pixel_format() } else { sg.PixelFormat.none }
+	h := sg.native_mesh_pipeline(task, sg.NativeMeshStage{d.mesh.handle, d.mesh.entry},
+		sg.NativeMeshStage{d.fragment.handle, d.fragment.entry}, d.color.pixel_format(), depth,
+		d.samples, d.payload_bytes, d.max_mesh_groups)!
+	return NativeMeshPipeline{
+		handle: h
+	}
+}
+
+// release frees the pipeline.
+pub fn (p &NativeMeshPipeline) release() {
+	sg.native_release(p.handle)
+}
+
+// native_draw_mesh_tasks dispatches `groups` task workgroups (mesh
+// workgroups without a task stage) inside the open render pass (a view
+// draw hook), with `uniforms` at binding 0 of every stage (Bevy's
+// `draw_mesh_tasks`). Returns false outside a pass or without Metal.
+pub fn native_draw_mesh_tasks(p &NativeMeshPipeline, uniforms []u8, groups [3]int, task_threads int, mesh_threads int) bool {
+	return sg.native_draw_mesh(p.handle, uniforms, groups, task_threads, mesh_threads)
+}

@@ -68,6 +68,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 
 | Example | Build memory | Notes |
 |---|---|---|
+| `shader_advanced/mesh_shader_intro.v` | — | Phase 14 T14e, 2026-12-05: Metal mesh shaders; checks the red (1, 0, 0) and green (0, 1, 0) cubes at frame 150. Recipe in `ci/pending/` for review. |
 | `no_std/library.v` | — | Phase 14 T14c, 2026-12-05: exits 0 built normally and with `-freestanding` (macOS); Linux `-freestanding` in the CI `checks` job. |
 | `2d/color_material.v` | 8.6 | Checks captured colours and alpha. |
 | `2d/sprites.v` | 8.8 | Writes `build/phase6-sprites.png` for inspection. |

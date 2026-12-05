@@ -39,3 +39,21 @@ void volery_native_dispatch(void* cmd, void* pipeline, void** buffers, int n, in
 void volery_native_copy_buffer(void* cmd, const void* src, void* dst, size_t size) {
     (void)cmd; (void)src; (void)dst; (void)size;
 }
+
+void* volery_native_mesh_pipeline(void* object_lib, const char* object_entry, void* mesh_lib,
+                                  const char* mesh_entry, void* frag_lib, const char* frag_entry,
+                                  int color_format, int depth_format, int samples, int payload_bytes,
+                                  int max_mesh_groups, char** err) {
+    (void)object_lib; (void)object_entry; (void)mesh_lib; (void)mesh_entry; (void)frag_lib;
+    (void)frag_entry; (void)color_format; (void)depth_format; (void)samples; (void)payload_bytes;
+    (void)max_mesh_groups;
+    *err = NULL;
+    return NULL;
+}
+
+bool volery_native_draw_mesh(void* pipeline, const void* bytes, int len, int gx, int gy, int gz,
+                             int object_threads, int mesh_threads) {
+    (void)pipeline; (void)bytes; (void)len; (void)gx; (void)gy; (void)gz; (void)object_threads;
+    (void)mesh_threads;
+    return false;
+}
