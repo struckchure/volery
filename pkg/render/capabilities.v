@@ -49,7 +49,10 @@ pub:
 // RenderCapabilities.from maps sokol's features and limits.
 pub fn RenderCapabilities.from(backend sg.Backend, f sg.Features, l sg.Limits) RenderCapabilities {
 	mut c := Capability.zero()
-	if f.compute {
+	// On GLES3 the shaders are GLSL ES 3.00 (`dialect_for`), which has no
+	// compute or storage even where the device runs ES 3.1+ and sokol
+	// reports `compute`.
+	if f.compute && backend != .gles3 {
 		// sokol's `compute` covers compute shaders, storage buffers in every
 		// stage (written from fragment shaders too) and storage images.
 		c.set(.compute | .storage_buffers | .fragment_storage_write | .storage_images)

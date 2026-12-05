@@ -4,9 +4,9 @@
 // The backend is chosen at compile time, as in sokol (not at run time, as
 // in wgpu). Tests and `-d volery_sokol_dummy` use sokol's dummy backend,
 // which needs no GPU or window. Otherwise: Metal on macOS and iOS (`glue_metal.m`),
-// D3D11 on Windows (`glue_d3d11.c`), GL on Linux, and GL anywhere with
-// `-d volery_gl` (4.1 core on macOS, 4.3 core elsewhere; the window side
-// owns the context).
+// D3D11 on Windows (`glue_d3d11.c`), GL on Linux, OpenGL ES 3.0 on Android,
+// and GL anywhere with `-d volery_gl` (4.1 core on macOS, 4.3 core
+// elsewhere; the window side owns the context).
 //
 // Linking this module together with vlib's `sokol` or `gg` is unsupported:
 // both compile sokol_gfx. `volery_sokol.h` stops the build with an #error
@@ -28,6 +28,15 @@ $if test || volery_sokol_dummy ? {
 	#flag darwin -DGL_SILENCE_DEPRECATION -framework OpenGL
 	#flag linux -lGL
 	#flag windows -lopengl32 -lgdi32
+	#include "@DIR/volery_sokol.c"
+	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/glue_d3d11_stub.c"
+	#include "@DIR/readback_gl.c"
+} $else $if android {
+	// sokol's GLES3 backend on the OpenGL ES 3.0 context SDL creates
+	// (volery.pkg.sdl); sokol includes <GLES3/gl3.h> itself.
+	#flag -DSOKOL_GLES3
+	#flag -lGLESv3 -lEGL
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"

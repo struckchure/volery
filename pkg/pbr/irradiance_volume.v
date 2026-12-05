@@ -293,7 +293,7 @@ fn pack_irradiance_volumes(volumes []IrradianceVolumeRecord, mut row []f32) !int
 // with packed irradiance volumes, except on GL 4.1 (Bevy's WebGL2 rule).
 fn irradiance_volume_view_key(view u64) MeshPipelineKey {
 	if dialect := render.context().shader_dialect() {
-		if dialect == .glsl410 {
+		if !dialect.has_storage() {
 			return mesh_key_none
 		}
 	}

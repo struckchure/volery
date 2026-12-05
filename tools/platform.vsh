@@ -1,16 +1,23 @@
 #!/usr/bin/env -S v run
 
 // platform.vsh builds a program for a platform the V compiler does not
-// link for itself. iOS for now (Phase 12, docs/phases/phase-12-platform-breadth.md
-// §3.4): an arm64 `.app` for the iOS Simulator, or with `--device` for an
-// iPhone or iPad. It only builds; installing and running are printed at the
-// end.
+// link for itself (Phase 12, docs/phases/phase-12-platform-breadth.md §3.4):
+// iOS, an arm64 `.app` for the iOS Simulator, or with `--device` for an
+// iPhone or iPad; Android, an arm64-v8a debug APK. It only builds;
+// installing and running are printed at the end.
 //
 //   v run tools/deps.vsh --ios                            # once: the iOS libraries
 //   v run tools/platform.vsh ios examples/input/touch_input.v
 //   v run tools/platform.vsh ios examples/3d/3d_scene.v --device
 //   --debug                 # -O0 -g instead of -O2
 //   --bundle-id <id>        # instead of org.volery.examples.<name>
+//
+//   v run tools/deps.vsh --android                        # once: the Android libraries
+//   v run tools/platform.vsh android examples/input/touch_input.v
+//   --debug                 # -O0 -g, not stripped
+//   --package <name>        # instead of org.volery.examples.<name>
+//
+// Android output: build/android/<name>/<name>.apk (see build_android below).
 //
 // Output: build/ios/<name>[-device]/<Name>.app (and the intermediate files
 // beside it). Device builds are signed when VOLERY_IOS_SIGN_IDENTITY names a
@@ -39,24 +46,52 @@
 //    at the same relative places (VOLERY_ASSET_ROOT and the shader tables
 //    resolve there; volery.pkg.shader `VariantTable.from_sources`).
 // 5. The simulator build is signed ad hoc; the device build as above.
+//
+// How (Android): steps 1 and 2 as for iOS (`v -os android`; libraries from
+// vendor/bin/<lib>/<id>/android-arm64/, `deps.vsh --android`), compiled
+// with the NDK's clang for aarch64, API 26+, and linked as the shared
+// library libmain.so (libc++ linked statically). V's `main` becomes
+// `volery_app_main`, called by tools/android/main.c's `SDL_main`, which
+// SDL's Java activity calls after loading libSDL3.so and libmain.so. That
+// glue first copies the APK's assets/ and shaders/ (listed in
+// volery_assets.txt) into the app's internal storage, which becomes the
+// working directory and VOLERY_ASSET_ROOT. The APK is put together without
+// Gradle: SDL's Java classes and a VoleryActivity subclass (javac, d8), a
+// manifest (aapt2 link, assets with -A), lib/arm64-v8a/ (libmain.so,
+// libSDL3.so), zipalign and apksigner with a debug key
+// (build/android/debug.keystore, made once with keytool) or
+// VOLERY_ANDROID_KEYSTORE (with VOLERY_ANDROID_KEYSTORE_PASS,
+// VOLERY_ANDROID_KEY_ALIAS, VOLERY_ANDROID_KEY_PASS).
 import os
+import crypto.sha256
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const vendor_bin = os.join_path(root, 'vendor', 'bin')
 const sdl3_version = '3.4.20' // tools/deps.vsh, internal/sdl3/sdl3.c.v
 const ios_min_version = '15.0' // tools/deps.vsh
 
-struct IosTarget {
-	name     string // vendor/bin directory: ios, ios-simulator
+// The Android pins (tools/deps.vsh keeps android_api and the NDK the same).
+const android_api = '26' // minSdk
+const android_target_sdk = '36'
+const android_ndk_version = '29.0.14206865'
+const android_build_tools = '36.0.0'
+
+struct Target {
+	name     string // vendor/bin directory: ios, ios-simulator, android-arm64
 	sdk      string // xcrun -sdk
 	min      string // deployment target flag
 	platform string // CFBundleSupportedPlatforms
+	deps     string // the tools/deps.vsh switch that builds its libraries
 }
 
-const ios_device = IosTarget{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', 'iPhoneOS'}
-const ios_simulator = IosTarget{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', 'iPhoneSimulator'}
+const ios_device = Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', 'iPhoneOS', '--ios'}
+const ios_simulator = Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', 'iPhoneSimulator', '--ios'}
+const android_arm64 = Target{'android-arm64', '', '', 'android', '--android'}
 
-fn (t IosTarget) cc() []string {
+fn (t Target) cc() []string {
+	if t.platform == 'android' {
+		return [os.join_path(ndk_bin() or { panic(err) }, 'aarch64-linux-android${android_api}-clang')]
+	}
 	return ['xcrun', '-sdk', t.sdk, 'clang', '-arch', 'arm64', t.min]
 }
 
@@ -69,23 +104,36 @@ fn run(args []string) ! {
 
 fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v> [--device] [--debug] [--bundle-id <id>]')
+	eprintln('       v run tools/platform.vsh android <program.v> [--debug] [--package <name>]')
 	exit(2)
+}
+
+// option_value is the value after `name` in `args`, or '' without one.
+fn option_value(args []string, name string) string {
+	i := args.index(name)
+	if i < 0 {
+		return ''
+	}
+	if i + 1 >= args.len {
+		usage()
+	}
+	return args[i + 1]
 }
 
 fn main() {
 	args := os.args[1..]
-	if args.len < 2 || args[0] != 'ios' {
+	if args.len < 2 || args[0] !in ['ios', 'android'] {
 		usage()
 	}
-	mut bundle_id := ''
-	i := args.index('--bundle-id')
-	if i >= 0 {
-		if i + 1 >= args.len {
-			usage()
+	if args[0] == 'android' {
+		build_android(os.real_path(args[1]), '--debug' in args, option_value(args, '--package')) or {
+			eprintln('platform: ${err}')
+			exit(1)
 		}
-		bundle_id = args[i + 1]
+		return
 	}
-	build_ios(os.real_path(args[1]), '--device' in args, '--debug' in args, bundle_id) or {
+	build_ios(os.real_path(args[1]), '--device' in args, '--debug' in args, option_value(args,
+		'--bundle-id')) or {
 		eprintln('platform: ${err}')
 		exit(1)
 	}
@@ -131,33 +179,13 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 	os.rm(c_file) or {}
 	os.rm(flags_file) or {}
 
-	// 1. V: the C file and its flags.
-	println('platform: v -os ios ${program.replace(root + '/', '')}')
-	os.chdir(root)!
-	v := os.getenv_opt('VEXE') or { 'v' }
-	res := os.exec([v, '-os', 'ios', '-dump-c-flags', flags_file, '-o', c_file, program])
-	if !os.exists(c_file) || !os.exists(flags_file) {
-		return error('V did not write the C output:\n${res.output}')
-	}
-	if res.exit_code != 0 && !res.output.contains('failed to build C object') {
-		return error('V failed:\n${res.output}')
-	}
-	vroot := vroot_of(v)!
+	// 1. V: the C file and its flags; 3. the entry point.
+	vroot := v_to_c(program, 'ios', c_file, flags_file)!
 
 	// 2. The flags, for the target.
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
 	f.compile << ['-I', os.join_path(vroot, 'thirdparty', 'libgc', 'include'), '-I',
 		os.join_path(root, 'tools', 'ios', 'include')]
-
-	// 3. The entry point.
-	mut csrc := os.read_file(c_file)!
-	main_sig := 'int main(int argc, char** argv) {'
-	if csrc.count(main_sig) != 1 {
-		return error('expected one `${main_sig}` in ${c_file}')
-	}
-	csrc = csrc.replace(main_sig, 'int volery_app_main(int argc, char** argv) {')
-	os.write_file(c_file, csrc)!
-	unsafe { csrc.free() }
 
 	// 4. Compile and link.
 	opt := if debug { ['-O0', '-g'] } else { ['-O2'] }
@@ -256,6 +284,33 @@ Install and run in a booted simulator:
 	}
 }
 
+// v_to_c writes `program` as one C file for `target_os` with the C flags V
+// would use, renames its `main` to `volery_app_main` (started by the
+// platform's entry glue) and returns V's root directory. V then tries to
+// build its helper objects for the host and fails; the dump is written
+// before that, so the failure is expected and ignored.
+fn v_to_c(program string, target_os string, c_file string, flags_file string) !string {
+	println('platform: v -os ${target_os} ${program.replace(root + '/', '')}')
+	os.chdir(root)!
+	v := os.getenv_opt('VEXE') or { 'v' }
+	res := os.exec([v, '-os', target_os, '-dump-c-flags', flags_file, '-o', c_file, program])
+	if !os.exists(c_file) || !os.exists(flags_file) {
+		return error('V did not write the C output:\n${res.output}')
+	}
+	if res.exit_code != 0 && !res.output.contains('failed to build C object') {
+		return error('V failed:\n${res.output}')
+	}
+	mut csrc := os.read_file(c_file)!
+	main_sig := 'int main(int argc, char** argv) {'
+	if csrc.count(main_sig) != 1 {
+		return error('expected one `${main_sig}` in ${c_file}')
+	}
+	csrc = csrc.replace(main_sig, 'int volery_app_main(int argc, char** argv) {')
+	os.write_file(c_file, csrc)!
+	unsafe { csrc.free() }
+	return vroot_of(v)
+}
+
 // vroot_of is the directory of the V compiler `v` runs: VEXE when set (as
 // `v run` does), else what the vvm shim resolves for this project.
 fn vroot_of(v string) !string {
@@ -272,7 +327,7 @@ fn vroot_of(v string) !string {
 
 // target_flags turns V's dumped flags (host builds) into the target's
 // (step 2 above).
-fn target_flags(lines []string, t IosTarget) !Flags {
+fn target_flags(lines []string, t Target) !Flags {
 	mut f := Flags{}
 	mut i := 0
 	for i < lines.len {
@@ -297,6 +352,10 @@ fn target_flags(lines []string, t IosTarget) !Flags {
 		}
 		if line.starts_with('-framework') || line.starts_with('-l') {
 			f.link << line.fields()
+			continue
+		}
+		if line.starts_with('-L') {
+			f.link << '-L' + line[2..].trim_space().trim('"')
 			continue
 		}
 		if line.starts_with('-F') {
@@ -339,19 +398,19 @@ fn target_flags(lines []string, t IosTarget) !Flags {
 
 // target_lib maps a host build vendor/bin/<lib>/<id>/<rest> to the target's
 // vendor/bin/<lib>/<id>/<target>/<rest>.
-fn target_lib(path string, t IosTarget) !string {
+fn target_lib(path string, t Target) !string {
 	parts := path[vendor_bin.len + 1..].split('/')
 	if parts.len < 3 {
 		return error('unexpected library path ${path}')
 	}
 	mapped := os.join_path(vendor_bin, parts[0], parts[1], t.name, parts[2..].join('/'))
 	if !os.exists(mapped) {
-		return error('${mapped} is missing; run `v run tools/deps.vsh --ios`')
+		return error('${mapped} is missing; run `v run tools/deps.vsh ${t.deps}`')
 	}
 	return mapped
 }
 
-fn info_plist(exe string, bundle_id string, t IosTarget) string {
+fn info_plist(exe string, bundle_id string, t Target) string {
 	return '<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -421,7 +480,7 @@ fn info_plist(exe string, bundle_id string, t IosTarget) string {
 // VOLERY_IOS_SIGN_IDENTITY (and VOLERY_IOS_PROFILE's entitlements, a
 // wildcard app id narrowed to `bundle_id`, as Xcode does), else not at
 // all. Returns whether the bundle is signed.
-fn sign(bundle string, framework string, bundle_id string, t IosTarget, work string) !bool {
+fn sign(bundle string, framework string, bundle_id string, t Target, work string) !bool {
 	if t.name == 'ios-simulator' {
 		run(['codesign', '--force', '--sign', '-', '--timestamp=none', framework])!
 		run(['codesign', '--force', '--sign', '-', '--timestamp=none', bundle])!
@@ -454,4 +513,312 @@ fn sign(bundle string, framework string, bundle_id string, t IosTarget, work str
 	app_args << bundle
 	run(app_args)!
 	return true
+}
+
+// ndk_root is the Android NDK: $ANDROID_NDK_HOME, else
+// $ANDROID_HOME/ndk/<android_ndk_version> (as tools/deps.vsh).
+fn ndk_root() !string {
+	if ndk := os.getenv_opt('ANDROID_NDK_HOME') {
+		return ndk
+	}
+	ndk := os.join_path(android_sdk()!, 'ndk', android_ndk_version)
+	if !os.is_dir(ndk) {
+		return error('${ndk} is missing; install NDK ${android_ndk_version} or set ANDROID_NDK_HOME')
+	}
+	return ndk
+}
+
+// ndk_bin is the NDK's LLVM toolchain bin/ directory for this host.
+fn ndk_bin() !string {
+	host := $if macos {
+		'darwin-x86_64' // a universal build, arm64 included
+	} $else $if windows {
+		'windows-x86_64'
+	} $else {
+		'linux-x86_64'
+	}
+	return os.join_path(ndk_root()!, 'toolchains', 'llvm', 'prebuilt', host, 'bin')
+}
+
+// android_sdk is the Android SDK: $ANDROID_HOME, else $ANDROID_SDK_ROOT.
+fn android_sdk() !string {
+	return os.getenv_opt('ANDROID_HOME') or {
+		os.getenv_opt('ANDROID_SDK_ROOT') or {
+			return error('set ANDROID_HOME to the Android SDK')
+		}
+	}
+}
+
+// android_package turns `3d_scene` into a valid Java package segment:
+// letters, digits and `_`, starting with a letter (`x3d_scene`).
+fn android_package(name string) string {
+	mut seg := name.replace('-', '_').to_lower()
+	if seg == '' || !seg[0].is_letter() {
+		seg = 'x' + seg
+	}
+	return 'org.volery.examples.${seg}'
+}
+
+// build_android builds `program` as an arm64-v8a debug APK in
+// build/android/<name>/<name>.apk (the file header says how).
+fn build_android(program string, debug bool, package_arg string) ! {
+	if !os.is_file(program) {
+		return error('no such program: ${program}')
+	}
+	t := android_arm64
+	name := os.file_name(program).all_before_last('.v')
+	pkg := if package_arg != '' { package_arg } else { android_package(name) }
+	sdk := android_sdk()!
+	bt := os.join_path(sdk, 'build-tools', android_build_tools)
+	android_jar := os.join_path(sdk, 'platforms', 'android-${android_target_sdk}', 'android.jar')
+	for p in [bt, android_jar] {
+		if !os.exists(p) {
+			return error('${p} is missing; install build-tools ${android_build_tools} and platform android-${android_target_sdk} with sdkmanager')
+		}
+	}
+	sdl_dir := os.join_path(vendor_bin, 'sdl3', sdl3_version, t.name)
+	sdl_so := os.join_path(sdl_dir, 'lib', 'libSDL3.so')
+	if !os.exists(sdl_so) {
+		return error('${sdl_so} is missing; run `v run tools/deps.vsh --android`')
+	}
+	sdl_java := os.join_path(root, 'vendor', 'SDL', 'android-project', 'app', 'src', 'main',
+		'java', 'org', 'libsdl', 'app')
+	if !os.is_dir(sdl_java) {
+		return error('${sdl_java} is missing; check out vendor/SDL (`git submodule update --init --checkout vendor/SDL`)')
+	}
+	work := os.join_path(root, 'build', 'android', name)
+	obj_dir := os.join_path(work, 'obj')
+	os.mkdir_all(obj_dir)!
+	c_file := os.join_path(work, 'app.c')
+	flags_file := os.join_path(work, 'flags.txt')
+	os.rm(c_file) or {}
+	os.rm(flags_file) or {}
+
+	// 1-3. V's C output, its flags for the target, the entry point.
+	vroot := v_to_c(program, 'android', c_file, flags_file)!
+	mut f := target_flags(os.read_lines(flags_file)!, t)!
+	f.compile << ['-I', os.join_path(vroot, 'thirdparty', 'libgc', 'include'), '-I',
+		os.join_path(sdl_dir, 'include')]
+	// Bionic's libc holds pthreads and rt; the NDK has no libraries by those names.
+	f.link = f.link.filter(it !in ['-lpthread', '-lrt'])
+
+	// 4. Compile, and link libmain.so.
+	opt := if debug { ['-O0', '-g'] } else { ['-O2'] }
+	cc := t.cc()
+	mut objs := []string{}
+	app_obj := os.join_path(obj_dir, 'app.o')
+	println('platform: compiling app.c (android-${android_api}, arm64-v8a)')
+	mut app_args := cc.clone()
+	app_args << opt
+	app_args << ['-fPIC', '-w', '-fwrapv', '-Wno-incompatible-function-pointer-types',
+		'-Wno-typedef-redefinition', '-Wno-int-conversion', '-include', os.join_path(root,
+			'tools', 'android', 'include', 'volery_android_prelude.h')]
+	app_args << f.compile
+	app_args << ['-c', c_file, '-o', app_obj]
+	run(app_args)!
+	objs << app_obj
+	mut extra := f.sources.clone()
+	if f.gc {
+		extra << os.join_path(vroot, 'thirdparty', 'libgc', 'gc.c')
+	}
+	extra << os.join_path(root, 'tools', 'android', 'main.c')
+	for i, src in extra {
+		obj := os.join_path(obj_dir, '${i}_${os.file_name(src).all_before_last('.')}.o')
+		mut a := cc.clone()
+		a << opt
+		// The logcat tag of V's println (vlib/builtin/android_print.c).
+		a << ['-fPIC', '-w', '-DV_ANDROID_LOG_TAG=volery']
+		a << f.compile
+		a << ['-c', src, '-o', obj]
+		run(a)!
+		objs << obj
+	}
+	stage := os.join_path(work, 'apk')
+	os.rmdir_all(stage) or {}
+	lib_dir := os.join_path(stage, 'lib', 'arm64-v8a')
+	os.mkdir_all(lib_dir)!
+	libmain := os.join_path(lib_dir, 'libmain.so')
+	println('platform: linking libmain.so')
+	// clang++ for libc++ (glslang, SPIRV-Cross, HarfBuzz), linked statically.
+	mut link_args := [
+		os.join_path(ndk_bin()!, 'aarch64-linux-android${android_api}-clang++'),
+		'-shared',
+		'-fPIC',
+		'-static-libstdc++',
+		'-Wl,--no-undefined',
+		'-Wl,-z,max-page-size=16384',
+		'-Wl,--build-id',
+		'-o',
+		libmain,
+	]
+	link_args << objs
+	link_args << '-Wl,--start-group'
+	link_args << f.link
+	link_args << '-Wl,--end-group'
+	link_args << ['-llog', '-landroid', '-lm', '-ldl']
+	if debug {
+		link_args << '-g'
+	}
+	run(link_args)!
+	if !debug {
+		run([os.join_path(ndk_bin()!, 'llvm-strip'), '--strip-unneeded', libmain])!
+	}
+	os.cp(sdl_so, os.join_path(lib_dir, 'libSDL3.so'))!
+	// CMake's Release build keeps the symbol tables: a third of the size.
+	run([os.join_path(ndk_bin()!, 'llvm-strip'), '--strip-unneeded', os.join_path(lib_dir,
+		'libSDL3.so')])!
+
+	// 5. Assets: assets/ and shaders/ (without shaders/gen/) as APK assets,
+	// with their list for tools/android/main.c.
+	asset_dir := os.join_path(work, 'assets')
+	os.rmdir_all(asset_dir) or {}
+	os.mkdir_all(asset_dir)!
+	for dir in ['assets', 'shaders'] {
+		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
+			os.join_path(root, dir) + '/', os.join_path(asset_dir, dir) + '/'])!
+	}
+	mut files := os.walk_ext(asset_dir, '').map(it[asset_dir.len + 1..])
+	files.sort()
+	mut h := sha256.new()
+	for rel in files {
+		h.write(rel.bytes())!
+		h.write(os.read_bytes(os.join_path(asset_dir, rel))!)!
+	}
+	stamp := h.sum([]u8{}).hex()
+	os.write_file(os.join_path(asset_dir, 'volery_assets.txt'), stamp + '\n' + files.join('\n') +
+		'\n')!
+
+	// 6. Java: SDL's classes and the activity, to classes.dex.
+	java_dir := os.join_path(work, 'java')
+	os.rmdir_all(java_dir) or {}
+	act_dir := os.join_path(java_dir, pkg.replace('.', '/'))
+	os.mkdir_all(act_dir)!
+	act_file := os.join_path(act_dir, 'VoleryActivity.java')
+	os.write_file(act_file, 'package ${pkg};
+
+// Generated by tools/platform.vsh: SDL\'s activity loads libSDL3.so and
+// libmain.so and runs SDL_main (tools/android/main.c).
+public class VoleryActivity extends org.libsdl.app.SDLActivity {
+}
+')!
+	mut java_srcs := os.ls(sdl_java)!.filter(it.ends_with('.java')).map(os.join_path(sdl_java,
+		it))
+	java_srcs << act_file
+	classes := os.join_path(work, 'classes')
+	os.rmdir_all(classes) or {}
+	os.mkdir_all(classes)!
+	println('platform: javac, d8')
+	mut javac := ['javac', '--release', '17', '-nowarn', '-Xlint:none', '-classpath', android_jar,
+		'-d', classes]
+	javac << java_srcs
+	run(javac)!
+	dex_dir := os.join_path(work, 'dex')
+	os.rmdir_all(dex_dir) or {}
+	os.mkdir_all(dex_dir)!
+	mut d8 := [os.join_path(bt, 'd8'), '--min-api', android_api, '--lib', android_jar, '--output',
+		dex_dir]
+	if !debug {
+		d8 << '--release'
+	}
+	d8 << os.walk_ext(classes, '.class')
+	run(d8)!
+	os.cp(os.join_path(dex_dir, 'classes.dex'), os.join_path(stage, 'classes.dex'))!
+
+	// 7. The APK: manifest and assets (aapt2), dex and libraries (zip),
+	// aligned and signed.
+	manifest := os.join_path(work, 'AndroidManifest.xml')
+	os.write_file(manifest, android_manifest(pkg, name))!
+	unsigned := os.join_path(work, '${name}.unsigned.apk')
+	aligned := os.join_path(work, '${name}.aligned.apk')
+	apk := os.join_path(work, '${name}.apk')
+	for p in [unsigned, aligned, apk] {
+		os.rm(p) or {}
+	}
+	println('platform: aapt2 link, zip, zipalign, apksigner')
+	run([os.join_path(bt, 'aapt2'), 'link', '-o', unsigned, '-I', android_jar, '--manifest', manifest,
+		'-A', asset_dir, '--min-sdk-version', android_api, '--target-sdk-version', android_target_sdk,
+		'--version-code', '1', '--version-name', '0.0.0'])!
+	os.chdir(stage)!
+	run(['zip', '-q', '-r', unsigned, 'classes.dex', 'lib'])!
+	os.chdir(root)!
+	run([os.join_path(bt, 'zipalign'), '-P', '16', '-f', '4', unsigned, aligned])!
+	ks := debug_keystore()!
+	run([os.join_path(bt, 'apksigner'), 'sign', '--ks', ks.path, '--ks-pass', 'pass:${ks.pass}',
+		'--ks-key-alias', ks.alias, '--key-pass', 'pass:${ks.key_pass}', '--out', apk, aligned])!
+	os.rm(unsigned) or {}
+	os.rm(aligned) or {}
+	size := os.exec(['du', '-h', apk]).output.fields()[0] or { '?' }
+	println('platform: built ${apk.replace(root + '/', '')} (${size}, package ${pkg})')
+	println('
+Install and run on a connected device (USB debugging on) or a running emulator:
+  adb install -r ${apk}
+  adb shell am start -n ${pkg}/.VoleryActivity
+  adb logcat | grep -E "SDL|volery"   # the log (V\'s println is tagged volery)')
+}
+
+struct Keystore {
+	path     string
+	pass     string
+	alias    string
+	key_pass string
+}
+
+// debug_keystore is VOLERY_ANDROID_KEYSTORE (with its passwords and alias
+// from VOLERY_ANDROID_KEYSTORE_PASS, VOLERY_ANDROID_KEY_ALIAS and
+// VOLERY_ANDROID_KEY_PASS), else build/android/debug.keystore, created once
+// like Android Studio's debug key.
+fn debug_keystore() !Keystore {
+	if path := os.getenv_opt('VOLERY_ANDROID_KEYSTORE') {
+		pass := os.getenv_opt('VOLERY_ANDROID_KEYSTORE_PASS') or { 'android' }
+		return Keystore{
+			path:     path
+			pass:     pass
+			alias:    os.getenv_opt('VOLERY_ANDROID_KEY_ALIAS') or { 'androiddebugkey' }
+			key_pass: os.getenv_opt('VOLERY_ANDROID_KEY_PASS') or { pass }
+		}
+	}
+	ks := Keystore{os.join_path(root, 'build', 'android', 'debug.keystore'), 'android', 'androiddebugkey', 'android'}
+	if !os.exists(ks.path) {
+		println('platform: creating ${ks.path.replace(root + '/', '')}')
+		run(['keytool', '-genkeypair', '-keystore', ks.path, '-storepass', ks.pass, '-alias', ks.alias,
+			'-keypass', ks.key_pass, '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
+			'-dname', 'CN=Android Debug,O=Android,C=US'])!
+	}
+	return ks
+}
+
+fn android_manifest(pkg string, label string) string {
+	return '<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${pkg}"
+    android:installLocation="auto">
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.type.pc" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application android:label="${label}"
+        android:hasCode="true"
+        android:debuggable="true"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+        android:enableOnBackInvokedCallback="false"
+        android:hardwareAccelerated="true">
+        <activity android:name=".VoleryActivity"
+            android:label="${label}"
+            android:alwaysRetainTaskState="true"
+            android:launchMode="singleInstance"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:preferMinimalPostProcessing="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+'
 }

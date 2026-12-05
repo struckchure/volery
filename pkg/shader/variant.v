@@ -11,15 +11,21 @@ pub enum Dialect {
 	hlsl5       // D3D11
 	glsl430     // GL 4.3 (Linux, Windows)
 	glsl410     // GL 4.1 (macOS)
+	glsl300es   // OpenGL ES 3.0 (Android); compiled at run time only
 }
 
-// all_dialects lists every dialect the build compiles.
+// all_dialects lists every dialect the build compiles. glsl300es is not
+// among them: only Android runs it, and it compiles its variants there
+// (`VariantTable.from_sources`).
 pub fn all_dialects() []Dialect {
 	return [.metal_macos, .hlsl5, .glsl430, .glsl410]
 }
 
 // dialect_from returns the dialect named `slang` (sokol-shdc's name).
 pub fn dialect_from(slang string) ?Dialect {
+	if slang == Dialect.glsl300es.str() {
+		return .glsl300es
+	}
 	for d in all_dialects() {
 		if d.str() == slang {
 			return d
@@ -31,7 +37,14 @@ pub fn dialect_from(slang string) ?Dialect {
 // is_gl reports whether the dialect is a GL one (D18's depth remap and
 // y-flip apply).
 pub fn (d Dialect) is_gl() bool {
-	return d in [.glsl430, .glsl410]
+	return d in [.glsl430, .glsl410, .glsl300es]
+}
+
+// has_storage reports whether the dialect has storage buffers and images:
+// not GL 4.1 (macOS) or GLSL ES 3.00 (Android), which take the uniform-batch
+// and data-texture paths instead.
+pub fn (d Dialect) has_storage() bool {
+	return d !in [.glsl410, .glsl300es]
 }
 
 // ShaderStage is a pipeline stage of a variant.

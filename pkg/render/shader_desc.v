@@ -10,6 +10,7 @@ import volery.internal.sokol_gfx as sg
 // dialect_for returns the shader dialect a backend runs: GL on macOS stops
 // at 4.1. iOS devices and the simulator run the Metal dialect too; its MSL
 // is generated for the iOS platform there (`volery.pkg.shader.compile`).
+// Android's OpenGL ES 3.0 runs GLSL ES 3.00, compiled on the device.
 pub fn dialect_for(b sg.Backend) !shader.Dialect {
 	return match b {
 		.metal_macos, .metal_ios, .metal_simulator { .metal_macos }
@@ -21,6 +22,7 @@ pub fn dialect_for(b sg.Backend) !shader.Dialect {
 				shader.Dialect.glsl430
 			}
 		}
+		.gles3 { .glsl300es }
 		else { error('render: no shader dialect for backend ${b}') }
 	}
 }

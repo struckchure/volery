@@ -34,8 +34,10 @@ pub:
 
 // storage_buffers_supported reports whether the backend has storage
 // buffers (not GL 4.1 or the dummy backend; Bevy's WebGL2 limits apply).
+// On GLES3 the shaders are GLSL ES 3.00, without storage buffers, whatever
+// ES version the device runs.
 pub fn storage_buffers_supported() bool {
-	return sg.query_features().compute
+	return sg.query_features().compute && sg.query_backend() != .gles3
 }
 
 fn check_kind(kind BufferKind, label string) ! {

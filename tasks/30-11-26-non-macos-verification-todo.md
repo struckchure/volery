@@ -290,6 +290,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Still owed on macOS (needs a person, not another OS)
 
+- [ ] Phase 12 T12k (user, Android): `adb install -r build/android/<name>/<name>.apk; adb shell am start -n <package>/.VoleryActivity` for `input/touch_input`, `window/clear_color`, `3d/3d_scene` (`adb logcat | grep -E "SDL|volery"`): asset copy, first-run shader compilation, GLES limits, rotation, background and resume.
 - [ ] Phase 12 T12j (user, iOS): install and run `build/ios/<name>/*.app` in the simulator (`xcrun simctl install booted …; xcrun simctl launch --console-pty booted org.volery.examples.<name>`) and on a device (sign with `VOLERY_IOS_SIGN_IDENTITY`, `VOLERY_IOS_PROFILE`; `xcrun devicectl device install app …`) for `input/touch_input`, `window/clear_color`, `3d/3d_scene`.
 - [ ] Phase 12 T12g: trackpad pinch, rotate and double tap reach `PinchGesture`, `RotationGesture` and `DoubleTapGesture` (a small logging app with `VOLERY_INTERACTIVE=1`).
 - [ ] Phase 12 T12f: a real gamepad (Bluetooth or USB) with `input/gamepad_input`, `gamepad_input_events` and `gamepad_rumble` under `VOLERY_INTERACTIVE=1`; rumble felt on both motors.

@@ -13,6 +13,8 @@
 //   an rpath.
 // - iOS: the release's xcframework slices (`deps.vsh --ios`), built and
 //   bundled by tools/platform.vsh.
+// - Android: libSDL3.so built from the vendor/SDL submodule with the NDK
+//   (`deps.vsh --android`), packed into the APK by tools/platform.vsh.
 // - Windows: the official mingw build; SDL3.dll is in its bin/ and must be
 //   next to the program or on PATH.
 // - Linux: built from the vendor/SDL submodule, found through an rpath.
@@ -41,6 +43,12 @@ $if volery_system_sdl3 ? {
 	// builds, and embeds the framework in the app bundle.
 	#flag -F@DIR/../../vendor/bin/sdl3/3.4.20/ios
 	#flag -framework SDL3
+} $else $if android {
+	// libSDL3.so built for arm64-v8a (`deps.vsh --android`);
+	// tools/platform.vsh packs it into the APK beside the app's libmain.so.
+	#flag -I @DIR/../../vendor/bin/sdl3/3.4.20/android-arm64/include
+	#flag -L @DIR/../../vendor/bin/sdl3/3.4.20/android-arm64/lib
+	#flag -lSDL3
 } $else $if windows {
 	#flag windows -I @DIR/../../vendor/bin/sdl3/3.4.20/windows/include
 	#flag windows -L @DIR/../../vendor/bin/sdl3/3.4.20/windows/lib

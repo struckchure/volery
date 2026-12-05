@@ -238,7 +238,7 @@ pub fn build_clustered_decal_layers(images []&image.Image, key string) !Clustere
 // WebGL 2).
 fn clustered_decals_usable() bool {
 	if dialect := render.context().shader_dialect() {
-		return dialect != .glsl410
+		return dialect.has_storage()
 	}
 	return true
 }

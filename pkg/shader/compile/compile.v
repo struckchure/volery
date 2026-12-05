@@ -60,6 +60,9 @@ pub fn compile(source string, dialect shader.Dialect, name string) ![]shader.Sha
 	mut out := []shader.ShaderVariant{}
 	for p in inp.programs {
 		if p.cs_name != '' {
+			if dialect == .glsl300es {
+				return error('${name} (program ${p.name}): OpenGL ES 3.0 has no compute shaders')
+			}
 			cs := inp.snippet(p.cs_name) or { return error('${name}: ${p.cs_name} missing') }
 			out << compute_variant(p.name, refls[cs], sources[cs], dialect) or {
 				return error('${name} (program ${p.name}): ${err.msg()}')
@@ -73,6 +76,9 @@ pub fn compile(source string, dialect shader.Dialect, name string) ![]shader.Sha
 		check_image_units(variant, dialect) or {
 			return error('${name} (program ${p.name}): ${err.msg()}')
 		}
+		check_es3_storage(variant, dialect) or {
+			return error('${name} (program ${p.name}): ${err.msg()}')
+		}
 		out << variant
 	}
 	return out
@@ -84,7 +90,7 @@ fn merge_source(inp &Input, sn &Snippet, dialect shader.Dialect) string {
 	mut b := []string{cap: sn.lines.len + 3}
 	b << '#version 450'
 	b << match dialect {
-		.glsl410, .glsl430 { '#define SOKOL_GLSL (1)' }
+		.glsl410, .glsl430, .glsl300es { '#define SOKOL_GLSL (1)' }
 		.hlsl5 { '#define SOKOL_HLSL (1)' }
 		.metal_macos { '#define SOKOL_MSL (1)' }
 	}
@@ -229,17 +235,28 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 		x.free()
 	}
 	match dialect {
-		.glsl410, .glsl430 {
+		.glsl410, .glsl430, .glsl300es {
 			c := x.compiler(b.words, .glsl)!
-			c.set_options([
+			es := dialect == .glsl300es
+			mut opts := [
 				bool_opt(spvc.option_emit_line_directives, false),
-				uint_opt(spvc.option_glsl_version, if dialect == .glsl410 { 410 } else { 430 }),
-				bool_opt(spvc.option_glsl_es, false),
+				uint_opt(spvc.option_glsl_version, match dialect {
+					.glsl410 { 410 }
+					.glsl300es { 300 }
+					else { 430 }
+				}),
+				bool_opt(spvc.option_glsl_es, es),
 				bool_opt(spvc.option_glsl_vulkan_semantics, false),
 				bool_opt(spvc.option_glsl_emit_ubo_as_plain_uniforms, true),
 				bool_opt(spvc.option_glsl_enable_420pack, false),
 				bool_opt(spvc.option_glsl_support_nonzero_base_instance, false),
-			])!
+			]
+			if es {
+				// sokol-shdc's glsl300es: highp by default in fragment shaders.
+				opts << bool_opt(spvc.option_glsl_es_default_float_precision_highp, true)
+				opts << bool_opt(spvc.option_glsl_es_default_int_precision_highp, true)
+			}
+			c.set_options(opts)!
 			flatten_uniform_blocks(c)!
 			to_combined_image_samplers(c)!
 			fix_bind_slots(c, &b.slots, dialect)!
@@ -278,20 +295,37 @@ fn cross_compile(b Blob, dialect shader.Dialect) !string {
 	}
 }
 
+// check_es3_storage rejects a GLSL ES 3.00 variant with storage buffers or
+// storage images, which OpenGL ES 3.0 lacks (they came with ES 3.1).
+// SPIRV-Cross writes them anyway, and the device's GL compiler would refuse
+// them at pipeline creation; this names them at variant compile time.
+fn check_es3_storage(v shader.ShaderVariant, dialect shader.Dialect) ! {
+	if dialect != .glsl300es {
+		return
+	}
+	storage := v.views.filter(it.kind != .texture)
+	if storage.len > 0 {
+		names := storage.map('${it.name} (${it.kind})').join(', ')
+		return error('OpenGL ES 3.0 has no storage buffers or images: ${names}')
+	}
+}
+
 // gl41_image_units is GL 4.1's per-stage texture image unit count on macOS
 // (GL_MAX_TEXTURE_IMAGE_UNITS), sokol's portable limit too.
 pub const gl41_image_units = 16
 
-// check_image_units rejects a GLSL 410 variant whose fragment stage needs more
-// than GL 4.1's sixteen image units. On GL every texture-sampler pair is a
-// combined sampler and takes one unit, so the pairs are counted.
+// check_image_units rejects a GLSL 410 or GLSL ES 300 variant whose fragment
+// stage needs more than sixteen image units (GL 4.1 on macOS; the OpenGL ES
+// 3.0 minimum). On GL every texture-sampler pair is a combined sampler and
+// takes one unit, so the pairs are counted.
 fn check_image_units(v shader.ShaderVariant, dialect shader.Dialect) ! {
-	if dialect != .glsl410 {
+	if dialect !in [.glsl410, .glsl300es] {
 		return
 	}
 	pairs := v.pairs.filter(it.stage == .fragment)
 	if pairs.len > gl41_image_units {
 		names := pairs.map(it.glsl_name).join(', ')
-		return error('the fragment stage samples ${pairs.len} images, GL 4.1 allows ${gl41_image_units}: ${names}')
+		api := if dialect == .glsl300es { 'GLES 3.0' } else { 'GL 4.1' }
+		return error('the fragment stage samples ${pairs.len} images, ${api} allows ${gl41_image_units}: ${names}')
 	}
 }

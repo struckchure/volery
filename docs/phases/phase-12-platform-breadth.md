@@ -149,7 +149,7 @@ Bevy's 0.20 design is kept: a gamepad is an entity; `Gamepad` holds digital and 
 |---|---|---|---|---|---|---|
 | web | `-os wasm32_emscripten` | emcc 6.0 (Homebrew) | built from `vendor/SDL` with emcmake | `SOKOL_GLES3` (WebGL2) | `glsl300es` | single (D12) |
 | iOS | `-os ios` | `xcrun -sdk iphoneos/iphonesimulator clang` | release xcframework, iOS slices | Metal | MSL (iOS) | pool |
-| Android | `-os android` | NDK 29 clang, API 26+ | release `.aar` (`.so` + Java) | `SOKOL_GLES3` | `glsl300es` | pool |
+| Android | `-os android` | NDK 29 clang, API 26+ | built from `vendor/SDL` with the NDK (`.so`; Java from `android-project/`) | `SOKOL_GLES3` | `glsl300es` | pool |
 
 `tools/deps.vsh` gains `--web`, `--ios`, `--android` to fetch or build SDL3, the SPIR-V libraries and the text and image libraries for each target into `vendor/bin/<lib>/<id>/<target>/`. `tools/platform.vsh` builds an example for a target, bundles `assets/` and launches it (browser, simulator, emulator) with a watchdog, then exits.
 
@@ -176,6 +176,31 @@ How it works:
 - **Bundle.** `<Name>.app/` holds the executable (rpath `@executable_path/Frameworks`), `Info.plist` (`UILaunchScreen`, iPhone and iPad, arm64), `Frameworks/SDL3.framework`, and the checkout's `assets/` and `shaders/` (without `gen/`) at the same relative places. Shader tables name checkout paths (`@FILE`), so on iOS `VariantTable.from_sources` maps them into the bundle and keeps the variant cache in `Library/Caches/volery/`; variants compile on first use on the device, as on desktop, with SPIRV-Cross's iOS MSL platform.
 - **Signing.** Simulator builds are signed ad hoc. Device builds are signed when `VOLERY_IOS_SIGN_IDENTITY` names a code-signing identity (`security find-identity -v -p codesigning`); with `VOLERY_IOS_PROFILE` (a `.mobileprovision` for the bundle id, a wildcard one works) the profile is embedded and its entitlements used, a wildcard app id narrowed to the bundle id. Otherwise the app is left unsigned and the commands to sign it are printed. Install on a device with `xcrun devicectl device install app --device <id> <app>`.
 
+#### Android
+
+Build only: `tools/platform.vsh` makes a signed debug APK for arm64-v8a; installing and running it are printed for the user (no emulator or device is started by the tools). Needs the Android SDK at `$ANDROID_HOME` (NDK `29.0.14206865` unless `$ANDROID_NDK_HOME` names one, build-tools `36.0.0`, platform `android-36`), JDK 17 (`javac`, `keytool`) and the `vendor/SDL` submodule checked out (`git submodule update --init --checkout vendor/SDL`; it has `update = none`). No Gradle.
+
+```sh
+v run tools/deps.vsh --android                                     # once (~10 min: SDL3 and the SPIR-V libraries with CMake)
+VJOBS=1 v run tools/platform.vsh android examples/input/touch_input.v  # build/android/touch_input/touch_input.apk
+adb install -r build/android/touch_input/touch_input.apk
+adb shell am start -n org.volery.examples.touch_input/.VoleryActivity
+adb logcat | grep -E "SDL|volery"
+```
+
+Options: `--debug` (`-O0 -g`, libraries not stripped), `--package <name>` (default `org.volery.examples.<name>`, with an `x` in front of a name that starts with a digit: `3d_scene` → `org.volery.examples.x3d_scene`). minSdk 26, targetSdk 36.
+
+How it works:
+
+- **Libraries.** `deps.vsh --android` builds `libSDL3.so` from `vendor/SDL` with CMake and the NDK's `android.toolchain.cmake` (`arm64-v8a`, API 26, no `SDL3.jar`) into `vendor/bin/sdl3/3.4.20/android-arm64/` (`include/`, `lib/`), and cross-compiles the C glue, the text libraries and the SPIR-V libraries with their C++ glue with `aarch64-linux-android26-clang` (the toolchain file, `ANDROID_STL=c++_static`, for the SPIR-V libraries) into `vendor/bin/<lib>/<id>/android-arm64/`.
+- **Bindings.** `internal/sdl3` links `android-arm64/` under `$if android`; `internal/sokol_gfx` takes sokol's `SOKOL_GLES3` backend with the GL readback (`-lGLESv3 -lEGL`); `pkg/sdl` asks SDL for an OpenGL ES 3.0 context (`SDL_GL_CONTEXT_PROFILE_ES`); `volery_sdl_platform.c` gives Android (which defines `__linux__` too) the stubs, not the X11 code; `internal/coretext` compiles to its non-Apple stub (no system fonts). V's `$if linux` is false on Android.
+- **Shaders.** `pkg/render` maps sokol's `gles3` backend to the `glsl300es` dialect; `volery.pkg.shader.compile` emits GLSL ES 3.00 (SPIRV-Cross version 300, `es`, highp defaults as sokol-shdc) and refuses compute programs, storage buffers and storage images, which ES 3.0 lacks, and more than 16 fragment images. `glsl300es` is compiled at run time only (not in `all_dialects`). `RenderCapabilities` reports no compute or storage on `gles3`, even where the device runs ES 3.1+ and sokol reports `compute`; instances take the uniform-batch path. `Dialect.has_storage()` is false for `glsl410` and `glsl300es`: modules that choose the storage path by dialect must use it (as on GL 4.1: `PER_OBJECT_BUFFER_BATCH_SIZE`, `SKINS_USE_UNIFORM_BUFFERS`).
+- **Program.** As on iOS: `v -os android -dump-c-flags`, V's helper objects (`android_print.c` with logcat tag `volery`, GC helpers, segfault handler, threads) compiled again for the target, `-lgc` as V's `gc.c`, `-lpthread` dropped (bionic), `tools/android/include/volery_android_prelude.h` declaring `android_print`. Everything is linked with the NDK's clang++ into `libmain.so` (`-shared`, libc++ static, `-Wl,--no-undefined`, 16 KiB pages).
+- **Entry point.** SDL's `SDLActivity` loads `libSDL3.so` and `libmain.so` and calls `SDL_main` on its own thread: `tools/android/main.c` defines it and calls the program's `main`, renamed `volery_app_main`.
+- **Assets.** The engine reads `assets/` and `shaders/` with file APIs, which cannot see inside the APK. The APK carries both (without `shaders/gen/`) as APK assets with `volery_assets.txt` (a sha256 of the files, then their paths). On start, `main.c` copies them with `SDL_LoadFile` (SDL reads APK assets for relative paths) into the app's internal storage (`SDL_GetAndroidInternalStoragePath()`), skipped when `.volery_stamp` there holds the same hash; then `VOLERY_ASSET_ROOT`, `HOME` and the working directory are that directory and `XDG_CACHE_HOME` the app's cache directory. `VariantTable.from_sources` maps the checkout's shader directories under `VOLERY_ASSET_ROOT` and keeps compiled variants in `$XDG_CACHE_HOME/volery/`.
+- **APK.** SDL's Java classes (`vendor/SDL/android-project/.../org/libsdl/app`) and a generated `<package>.VoleryActivity extends SDLActivity` are compiled with `javac --release 17` against `android.jar` and dexed with `d8`; `aapt2 link` writes the manifest (GLES 3.0 `uses-feature`, `hasCode`, debuggable, any orientation, `VIBRATE`) and the assets (`-A`); `classes.dex` and `lib/arm64-v8a/{libmain.so,libSDL3.so}` (stripped) are added with `zip`; then `zipalign -P 16 4` and `apksigner sign` (v2 and v3).
+- **Signing.** With the debug key `build/android/debug.keystore` (alias `androiddebugkey`, password `android`), made once with `keytool`, or `VOLERY_ANDROID_KEYSTORE` with `VOLERY_ANDROID_KEYSTORE_PASS`, `VOLERY_ANDROID_KEY_ALIAS` and `VOLERY_ANDROID_KEY_PASS`.
+
 ## 4. Dependencies
 
 | Library | Version | Binding | Licence |
@@ -198,10 +223,10 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [x] **T12e — Gamepad core**: §3.3 in `pkg/input`; the 25 `gamepad.rs` tests.
 - [x] **T12f — Gamepad backend**: SDL3 gamepads, rumble, virtual joysticks for scripts; `input/gamepad_input`, `gamepad_input_events`, `gamepad_rumble`; `rumble.rs` tests.
 - [x] **T12g — Gestures**: pinch from SDL, rotation / double tap / pan recognisers; scripted test.
-- [ ] **T12h — Web spike**: `hello_world` and a headless app under `-os wasm32_emscripten` (GC, single-threaded pool), then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded before T12i.
-- [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
+- [ ] **T12h — Web spike** (parked: waiting on upstream V; see the todo and the gap register): `hello_world` and a headless app under `-os wasm32_emscripten` (GC, single-threaded pool), then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded before T12i.
+- [ ] **T12i — Web build** (parked with T12h): `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
 - [x] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples build for simulator and device.
-- [ ] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
+- [x] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
 - [x] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
 - [ ] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
 - [ ] **T12n — Report**: module READMEs, `docs/modules.md`, examples README, gates ticked, roadmap status, plan and todo archived.

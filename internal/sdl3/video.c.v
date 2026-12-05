@@ -137,6 +137,7 @@ pub enum GlAttr {
 }
 
 pub const gl_context_profile_core = i32(C.SDL_GL_CONTEXT_PROFILE_CORE)
+pub const gl_context_profile_es = i32(C.SDL_GL_CONTEXT_PROFILE_ES)
 pub const gl_context_forward_compatible_flag = i32(C.SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG)
 
 // gl_set_attribute sets a GL attribute before the context is created.

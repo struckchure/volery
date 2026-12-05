@@ -179,7 +179,7 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 // mesh bindings need it.
 pub fn (p &MeshPipeline) per_object_buffer_defs() []shader.ShaderDefVal {
 	if dialect := render.context().shader_dialect() {
-		if dialect == .glsl410 {
+		if !dialect.has_storage() {
 			return [shader.def_uint('PER_OBJECT_BUFFER_BATCH_SIZE', 64)]
 		}
 	}
@@ -205,7 +205,7 @@ fn deform_dialect_defs() []shader.ShaderDefVal {
 // before the device exists.
 fn storage_dialect() bool {
 	if dialect := render.context().shader_dialect() {
-		return dialect != .glsl410
+		return dialect.has_storage()
 	}
 	return false
 }

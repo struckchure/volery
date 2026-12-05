@@ -32,7 +32,11 @@ pub enum InstancePath {
 // instance_path returns the path the backend supports.
 pub fn instance_path() InstancePath {
 	f := sg.query_features()
-	return if f.compute && f.draw_base_instance { .storage } else { .uniform_batch }
+	return if storage_buffers_supported() && f.draw_base_instance {
+		.storage
+	} else {
+		.uniform_batch
+	}
 }
 
 // uniform_batch_size returns the elements per uniform batch for

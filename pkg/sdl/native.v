@@ -10,8 +10,9 @@ import log
 // creating, updating and destroying OS windows, cursors and surfaces.
 
 // use_gl mirrors the render side's backend choice: GL on Linux and with
-// `-d volery_gl`, Metal on macOS and iOS, D3D11 on Windows.
-const use_gl = $if volery_gl ?|| linux { true } $else { false }
+// `-d volery_gl`, OpenGL ES 3.0 on Android, Metal on macOS and iOS, D3D11
+// on Windows.
+const use_gl = $if volery_gl ?|| linux || android { true } $else { false }
 
 // NativeWindow is an OS window owned by the runner (Bevy's `WinitWindows`
 // entry), on the main thread.
@@ -204,11 +205,18 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 	}
 	if s.surfaces {
 		if use_gl {
-			minor := $if macos { 1 } $else { 3 }
-			sdl3.gl_set_attribute(.context_major_version, 4)
-			sdl3.gl_set_attribute(.context_minor_version, minor)
-			sdl3.gl_set_attribute(.context_profile_mask, sdl3.gl_context_profile_core)
-			sdl3.gl_set_attribute(.context_flags, sdl3.gl_context_forward_compatible_flag)
+			$if android {
+				// sokol's GLES3 backend: an OpenGL ES 3.0 context.
+				sdl3.gl_set_attribute(.context_major_version, 3)
+				sdl3.gl_set_attribute(.context_minor_version, 0)
+				sdl3.gl_set_attribute(.context_profile_mask, sdl3.gl_context_profile_es)
+			} $else {
+				minor := $if macos { 1 } $else { 3 }
+				sdl3.gl_set_attribute(.context_major_version, 4)
+				sdl3.gl_set_attribute(.context_minor_version, minor)
+				sdl3.gl_set_attribute(.context_profile_mask, sdl3.gl_context_profile_core)
+				sdl3.gl_set_attribute(.context_flags, sdl3.gl_context_forward_compatible_flag)
+			}
 			sdl3.gl_set_attribute(.doublebuffer, 1)
 			sdl3.gl_set_attribute(.depth_size, 24)
 			sdl3.gl_set_attribute(.stencil_size, 8)

@@ -163,6 +163,10 @@ pub const option_glsl_es = 9 | 0x2000000
 
 pub const option_glsl_vulkan_semantics = 10 | 0x2000000
 
+pub const option_glsl_es_default_float_precision_highp = 11 | 0x2000000
+
+pub const option_glsl_es_default_int_precision_highp = 12 | 0x2000000
+
 pub const option_glsl_enable_420pack = 7 | 0x2000000
 
 pub const option_glsl_support_nonzero_base_instance = 5 | 0x2000000

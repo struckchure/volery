@@ -1350,7 +1350,7 @@ fn (st &MeshMaterialState) variant_within_budget(mut ctx render.RenderContext, p
 		return v
 	} else {
 		dialect := ctx.shader_dialect() or { return err }
-		if dialect != .glsl410 {
+		if dialect.has_storage() {
 			return err
 		}
 		mut last := err

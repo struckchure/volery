@@ -142,7 +142,8 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
 void volery_sdl_install_gesture_monitor(void) {}
 
-#elif defined(__linux__)
+// Android defines __linux__ too, but has no X11: it takes the stubs below.
+#elif defined(__linux__) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #include <string.h>
 #include <X11/Xlib.h>

@@ -35,6 +35,7 @@
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
 //   v run tools/deps.vsh --ios       # macOS only: the iOS builds for tools/platform.vsh (below)
+//   v run tools/deps.vsh --android   # the Android (arm64-v8a) builds for tools/platform.vsh (below)
 //
 // `--ios` sets up the same libraries for iOS devices and the simulator
 // (arm64, iOS 15+), each in a `ios/` or `ios-simulator/` directory beside
@@ -42,6 +43,13 @@
 // and the C glue, text libraries and SPIR-V libraries cross-compiled with
 // Xcode's clang (`xcrun -sdk iphoneos|iphonesimulator`; CMake's iOS
 // toolchain for the SPIR-V libraries). tools/platform.vsh links them.
+//
+// `--android` sets up the same libraries for Android on arm64-v8a (API 26+)
+// in an `android-arm64/` directory beside the host build, cross-compiled
+// with the NDK's clang ($ANDROID_NDK_HOME, else the pinned NDK under
+// $ANDROID_HOME/ndk/), and libSDL3.so built with CMake and the NDK's
+// toolchain file from the vendor/SDL submodule (which must be checked out)
+// into vendor/bin/sdl3/<version>/android-arm64/ (include/, lib/).
 //
 // What is already there with the right hash or commit is not fetched or
 // built again. On Linux, SDL3_CMAKE_ARGS adds CMake options (CI:
@@ -53,12 +61,13 @@ const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const vendor_bin = os.join_path(root, 'vendor', 'bin')
 
 // Target is what a library is built for: the host (empty name; the
-// default), or an iOS device or simulator (`--ios`), whose builds go in a
-// `<name>/` directory beside the host build.
+// default), an iOS device or simulator (`--ios`) or Android (`--android`),
+// whose builds go in a `<name>/` directory beside the host build.
 struct Target {
-	name string // directory: ios, ios-simulator
-	sdk  string // xcrun -sdk name, also CMAKE_OSX_SYSROOT
-	min  string // deployment target flag
+	name    string // directory: ios, ios-simulator, android-arm64
+	sdk     string // xcrun -sdk name, also CMAKE_OSX_SYSROOT
+	min     string // deployment target flag
+	android bool   // built with the Android NDK
 }
 
 const host_target = Target{}
@@ -68,9 +77,50 @@ const host_target = Target{}
 const ios_min_version = '15.0'
 
 const ios_targets = [
-	Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}'},
-	Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}'},
+	Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', false},
+	Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', false},
 ]
+
+// android_api is the oldest Android API level (minSdk) the Android builds
+// run on, and android_ndk_version the NDK used unless ANDROID_NDK_HOME names
+// one (tools/platform.vsh keeps both the same).
+const android_api = '26'
+const android_ndk_version = '29.0.14206865'
+
+const android_target = Target{
+	name:    'android-arm64'
+	android: true
+}
+
+// ndk_root is the Android NDK: $ANDROID_NDK_HOME, else
+// $ANDROID_HOME/ndk/<android_ndk_version>.
+fn ndk_root() !string {
+	if ndk := os.getenv_opt('ANDROID_NDK_HOME') {
+		return ndk
+	}
+	home := os.getenv_opt('ANDROID_HOME') or {
+		os.getenv_opt('ANDROID_SDK_ROOT') or {
+			return error('set ANDROID_HOME (the Android SDK) or ANDROID_NDK_HOME')
+		}
+	}
+	ndk := os.join_path(home, 'ndk', android_ndk_version)
+	if !os.is_dir(ndk) {
+		return error('${ndk} is missing; install NDK ${android_ndk_version} or set ANDROID_NDK_HOME')
+	}
+	return ndk
+}
+
+// ndk_bin is the NDK's LLVM toolchain bin/ directory for this host.
+fn ndk_bin() !string {
+	host := $if macos {
+		'darwin-x86_64' // a universal build, arm64 included
+	} $else $if windows {
+		'windows-x86_64'
+	} $else {
+		'linux-x86_64'
+	}
+	return os.join_path(ndk_root()!, 'toolchains', 'llvm', 'prebuilt', host, 'bin')
+}
 
 fn (t Target) is_host() bool {
 	return t.name == ''
@@ -93,6 +143,11 @@ fn (t Target) compiler(cxx bool) []string {
 			[os.getenv_opt('CC') or { default_cc }]
 		}
 	}
+	if t.android {
+		bin := ndk_bin() or { panic(err) }
+		tool := if cxx { 'clang++' } else { 'clang' }
+		return [os.join_path(bin, 'aarch64-linux-android${android_api}-${tool}')]
+	}
 	return ['xcrun', '-sdk', t.sdk, if cxx { 'clang++' } else { 'clang' }, '-arch', 'arm64', t.min]
 }
 
@@ -100,6 +155,10 @@ fn (t Target) compiler(cxx bool) []string {
 fn (t Target) archiver() []string {
 	if t.is_host() {
 		return [os.getenv_opt('AR') or { 'ar' }]
+	}
+	if t.android {
+		bin := ndk_bin() or { panic(err) }
+		return [os.join_path(bin, 'llvm-ar')]
 	}
 	return ['xcrun', '-sdk', t.sdk, 'ar']
 }
@@ -581,7 +640,9 @@ fn spirv_cmake(name string, work string, prefix string, opts []string, t Target)
 	if os.exists_in_system_path('ninja') {
 		cfg << ['-G', 'Ninja']
 	}
-	if !t.is_host() {
+	if t.android {
+		cfg << android_cmake_args()!
+	} else if !t.is_host() {
 		cfg << ['-DCMAKE_SYSTEM_NAME=iOS', '-DCMAKE_OSX_SYSROOT=${t.sdk}',
 			'-DCMAKE_OSX_ARCHITECTURES=arm64', '-DCMAKE_OSX_DEPLOYMENT_TARGET=${ios_min_version}']
 	}
@@ -594,6 +655,18 @@ fn spirv_cmake(name string, work string, prefix string, opts []string, t Target)
 		run(['cmake', '--build', build, '--parallel', '2'])!
 	}
 	run(['cmake', '--install', build])!
+}
+
+// android_cmake_args are the CMake options of an Android arm64-v8a build:
+// the NDK's toolchain file, with libc++ linked statically.
+fn android_cmake_args() ![]string {
+	ndk := ndk_root()!
+	return [
+		'-DCMAKE_TOOLCHAIN_FILE=${os.join_path(ndk, 'build', 'cmake', 'android.toolchain.cmake')}',
+		'-DANDROID_ABI=arm64-v8a',
+		'-DANDROID_PLATFORM=${android_api}',
+		'-DANDROID_STL=c++_static',
+	]
 }
 
 // build_spirv builds the four libraries (build_spirv_libs) and the C++ glue
@@ -734,6 +807,61 @@ fn build_ios() ![]string {
 	return out
 }
 
+// build_android sets up everything tools/platform.vsh links for Android
+// (arm64-v8a): libSDL3.so, the C glue, the text libraries and the SPIR-V
+// libraries with their glue. Returns what it built.
+fn build_android() ![]string {
+	t := android_target
+	mut out := [build_sdl3_android()!]
+	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
+		out << build_glue(g, t)!
+	}
+	out << build_text(t)!
+	out << build_spirv(t)!
+	return out
+}
+
+// build_sdl3_android builds libSDL3.so for arm64-v8a from the vendor/SDL
+// submodule with CMake and the NDK's toolchain file into
+// vendor/bin/sdl3/<version>/android-arm64/ (include/, lib/), unless that
+// holds a build of `sdl3_commit` (`.commit`). SDL's Java classes are not
+// built here: tools/platform.vsh compiles them into each APK.
+fn build_sdl3_android() !string {
+	dest := os.join_path(vendor_bin, 'sdl3', sdl3_version, android_target.name)
+	marker := os.join_path(dest, '.commit')
+	if os.exists(marker) && os.read_file(marker)!.trim_space() == sdl3_commit {
+		return dest
+	}
+	src := os.join_path(root, 'vendor', 'SDL')
+	if !os.exists(os.join_path(src, 'CMakeLists.txt')) {
+		return error('vendor/SDL is not checked out; run `git submodule update --init --checkout --depth 1 vendor/SDL`')
+	}
+	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+	if head != sdl3_commit {
+		return error('vendor/SDL is at ${head}, want ${sdl3_commit} (release-${sdl3_version}); run `git submodule update --checkout vendor/SDL`')
+	}
+	build := dest + '.build'
+	out := dest + '.part'
+	os.rmdir_all(build) or {}
+	os.rmdir_all(out) or {}
+	mut cfg := ['cmake', '-S', src, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+		'-DCMAKE_INSTALL_PREFIX=${out}', '-DCMAKE_INSTALL_LIBDIR=lib', '-DSDL_SHARED=ON',
+		'-DSDL_STATIC=OFF', '-DSDL_TEST_LIBRARY=OFF', '-DSDL_TESTS=OFF', '-DSDL_EXAMPLES=OFF',
+		'-DSDL_ANDROID_JAR=OFF']
+	cfg << android_cmake_args()!
+	if os.exists_in_system_path('ninja') {
+		cfg << ['-G', 'Ninja']
+	}
+	run(cfg)!
+	run(['cmake', '--build', build, '--parallel', '2'])!
+	run(['cmake', '--install', build])!
+	os.write_file(os.join_path(out, '.commit'), sdl3_commit + '\n')!
+	os.rmdir_all(dest) or {}
+	os.mv(out, dest)!
+	os.rmdir_all(build) or {}
+	return dest
+}
+
 // fetch_sdl3_ios unpacks the iOS slices of the release dmg's xcframework
 // (the same dmg as macOS): `ios-arm64` into vendor/bin/sdl3/<version>/ios/
 // and `ios-arm64_x86_64-simulator` into .../ios-simulator/, each as
@@ -838,6 +966,15 @@ fn main() {
 			exit(1)
 		} {
 			println('ok   ios: ${p.replace(root + '/', '')}')
+		}
+		return
+	}
+	if '--android' in os.args {
+		for p in build_android() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		} {
+			println('ok   android: ${p.replace(root + '/', '')}')
 		}
 		return
 	}

@@ -110,6 +110,13 @@ pub fn VariantTable.from_sources(dirs []SourceDir, cache_dir string, compiler Va
 		src_dirs = dirs.map(SourceDir{bundle_path(it.dir), it.prefix})
 		cache = os.join_path(os.home_dir(), 'Library', 'Caches', 'volery',
 			checkout_relative(cache_dir))
+	} $else $if android {
+		// An Android app cannot see the checkout either: tools/android/main.c
+		// copies assets/ and shaders/ out of the APK into the app's internal
+		// storage (VOLERY_ASSET_ROOT, also the working directory), and the
+		// cache goes to the app's cache directory (XDG_CACHE_HOME there).
+		src_dirs = dirs.map(SourceDir{asset_root_path(it.dir), it.prefix})
+		cache = os.join_path(os.cache_dir(), 'volery', checkout_relative(cache_dir))
 	}
 	return VariantTable{
 		src: &SourceVariants{
@@ -138,6 +145,14 @@ fn checkout_relative(path string) string {
 // holding the running executable (an iOS app bundle).
 fn bundle_path(path string) string {
 	return os.join_path(os.dir(os.executable()), checkout_relative(path))
+}
+
+// asset_root_path maps a checkout path to the same place under
+// VOLERY_ASSET_ROOT (else the working directory): where an Android app's
+// copy of the checkout's files is.
+fn asset_root_path(path string) string {
+	base := os.getenv_opt('VOLERY_ASSET_ROOT') or { os.getwd() }
+	return os.join_path(base, checkout_relative(path))
 }
 
 // library loads the sources once and returns them; read-only afterwards.

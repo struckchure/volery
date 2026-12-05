@@ -128,6 +128,27 @@ fn test_variant_is_a_shader_variant() {
 	assert v.vertex.source.starts_with('#version 430')
 }
 
+// Android's GLES3 runs GLSL ES 3.00, highp by default in fragment shaders
+// (sokol-shdc's glsl300es).
+// It has no storage buffers: a variant with one is refused by name.
+fn test_glsl300es_variant() {
+	if _ := compile(source, .glsl300es, 'test.glsl') {
+		assert false, 'GLSL ES 3.00 has no storage buffers'
+	} else {
+		assert err.msg().contains('OpenGL ES 3.0 has no storage buffers or images: Items')
+	}
+	es_source := source.replace('layout(binding = 4) readonly buffer Items { Item items[]; };',
+		'').replace(' + items[index.x].pos', '')
+	v := compile(es_source, .glsl300es, 'test.glsl')![0]
+	assert v.dialect == shader.Dialect.glsl300es
+	assert v.vertex.source.starts_with('#version 300 es')
+	assert v.fragment.source.starts_with('#version 300 es')
+	assert v.fragment.source.contains('precision highp float;')
+	assert shader.dialect_from('glsl300es')? == .glsl300es
+	assert shader.Dialect.glsl300es.is_gl()
+	assert !shader.Dialect.glsl300es.has_storage()
+}
+
 // A module imported by both stages repeats its sample-type annotations; an
 // identical repeat is accepted, a conflicting one is not.
 fn test_sample_type_annotations_may_repeat_identically() ! {

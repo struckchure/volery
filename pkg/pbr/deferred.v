@@ -367,7 +367,7 @@ fn (mut st DeferredState) within_budget(defs_in []shader.ShaderDefVal) []shader.
 		return defs
 	} else {
 		dialect := ctx.shader_dialect() or { return defs }
-		if dialect != .glsl410 {
+		if dialect.has_storage() {
 			return defs
 		}
 		for name in optional_view_defs {
