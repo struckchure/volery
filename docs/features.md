@@ -202,7 +202,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `raw_vulkan_init` | off | n/a | Forces the wgpu instance to be initialized using the raw Vulkan HAL, enabling additional configuration; wgpu-specific |
 | `reflect_auto_register` | on | n/a | Enable automatic reflect registration; Registration on first use plus `register[T]()` (D13) |
 | `reflect_auto_register_static` | off | n/a | Enable automatic reflect registration without inventory; See `reflect_auto_register` |
-| `reflect_documentation` | off | n/a | Enables `bevy_reflect` to access documentation comments of Rust code at runtime; Doc comments are not visible to V comptime (to verify in Phase 4) |
+| `reflect_documentation` | off | `-d volery_reflect_docs` | Enables `bevy_reflect` to access documentation comments of Rust code at runtime; V comptime has no doc comments, so `tools/reflect_docs.vsh` generates the table of the engine types' comments (`TypeInfo.docs`, field and variant docs, `registry.schema` descriptions) |
 | `reflect_functions` | off | `-d volery_reflect_functions` | Enable function reflection; Phase 4 decides whether V comptime can describe function signatures |
 | `render_dev_tools` | off | `-d volery_render_dev_tools` | Enable systems that allow for renderable dev tools |
 | `schedule_data` | off | `-d volery_schedule_data` | Enable collecting schedule data from the app |

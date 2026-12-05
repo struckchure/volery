@@ -84,6 +84,12 @@ fn type_schema(mut w ecs.World, reg &reflect.TypeRegistration) json2.Any {
 		obj['crateName'] = json2.Any(path.all_before('::'))
 	}
 	obj['reflectTypes'] = str_list(reflect_types(reg))
+	// The doc comment as JSON Schema's `description`, with
+	// `-d volery_reflect_docs` (Bevy's schema has no docs; without the flag
+	// the output is Bevy's).
+	if info.docs != '' {
+		obj['description'] = json2.Any(info.docs)
+	}
 	mut kind := 'Value'
 	mut schema_type := primitive_schema_type(info.name)
 	mut properties := map[string]json2.Any{}

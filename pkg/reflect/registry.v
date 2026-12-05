@@ -45,6 +45,8 @@ pub:
 	size      int
 	type_idx  int
 	type_name string
+	// docs is the field's doc comment (`-d volery_reflect_docs`).
+	docs string
 }
 
 // TypeInfo describes a registered type.
@@ -58,6 +60,10 @@ pub:
 	size       int
 	fields     []FieldInfo
 	variants   []string // enum variants or sum-type variant names
+	// docs and variant_docs (parallel to `variants`) are the doc comments
+	// (`-d volery_reflect_docs`; Bevy's `documentation` feature).
+	docs         string
+	variant_docs []string
 }
 
 // field_index returns the index of field `name`.
@@ -378,14 +384,30 @@ fn type_info[T](tp string) TypeInfo {
 	} $else $if T is $option {
 		kind = .option
 	}
+	mut docs := ''
+	mut variant_docs := []string{len: variants.len}
+	if d := docs_of(tp) {
+		docs = d.docs
+		for i, mut f in fields {
+			fields[i] = FieldInfo{
+				...f
+				docs: d.fields[f.name] or { '' }
+			}
+		}
+		for i, v in variants {
+			variant_docs[i] = d.variants[v] or { '' }
+		}
+	}
 	return TypeInfo{
-		type_idx:   typeof[T]().idx
-		name:       T.name
-		type_path:  tp
-		short_path: short_path_of(tp)
-		kind:       kind
-		size:       int(sizeof(T))
-		fields:     fields
-		variants:   variants
+		type_idx:     typeof[T]().idx
+		name:         T.name
+		type_path:    tp
+		short_path:   short_path_of(tp)
+		kind:         kind
+		size:         int(sizeof(T))
+		fields:       fields
+		variants:     variants
+		docs:         docs
+		variant_docs: variant_docs
 	}
 }

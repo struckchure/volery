@@ -294,8 +294,19 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   V cannot call a method with arguments taken from a list at compile time,
   so methods are wrapped as closures (the arity helpers). Test and the
   example port every call of Bevy's example.
-- [ ] **T13u — doc reflection.** `tools/reflect_docs.vsh`, `-d
+- [x] **T13u — doc reflection.** `tools/reflect_docs.vsh`, `-d
   volery_reflect_docs`, docs in `TypeInfo` and `registry.schema`.
+  Done 2026-12-05: `tools/reflect_docs.vsh` reads the `//` comments right
+  above each struct, enum, sum type and interface in pkg/ and above their
+  fields and variants, and writes the formatted
+  `pkg/reflect/docs_generated_d_volery_reflect_docs.v` (2537 types; a
+  `match` keyed by type path, 262 MB and 8 s to build a test with it);
+  `--check` reports a stale table. `reflect`: `TypeDocs`, `docs_of`,
+  `TypeInfo.docs`, `TypeInfo.variant_docs`, `FieldInfo.docs` (empty without
+  the flag). `registry.schema` adds JSON Schema's `description` when a type
+  has docs (only with the flag; Bevy's schema has none). Not by
+  `v.parser`: a line reader of the comment lines is enough for V's
+  one-declaration-per-line layout. Test in both builds.
 - [ ] **T13v — hot patching.** `ecs/hotpatching_systems`, one switch for asset,
   shader and code reload, documented limits.
 
