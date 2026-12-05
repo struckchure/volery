@@ -50,8 +50,19 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T2 — dev_tools
 
-- [ ] **T13d — FPS overlay.** `FpsOverlayPlugin`, `FpsOverlayConfig`,
+- [x] **T13d — FPS overlay.** `FpsOverlayPlugin`, `FpsOverlayConfig`,
   frame-time graph UI material (GLSL port). Example `dev_tools/fps_overlay`.
+  Done 2026-12-05: `dev_tools.fps_overlay` (Bevy's systems, sets and run
+  conditions) and `dev_tools.frame_time_graph` (`shaders/dev_tools/frame_time_graph.glsl`).
+  UI materials gained one optional image per node (`MaterialNode.image`, Bevy's
+  `#[texture]` field); the frame times live in a 120×1 rgba32_float image instead
+  of Bevy's storage buffer, so the graph also draws on GL 4.1. Tests: graph config,
+  value layout, both programs on every dialect; overlay text `50.00` at 50 fps,
+  restyling, hiding and resizing; material image extraction. The example runs
+  with its pending CI recipe on Metal (screenshot reviewed by eye: green
+  `FPS: 60.00`, equal yellow bars at 60% height, as Bevy's shader gives for
+  constant frame times). Pinned-V pitfall found: a system field named `labels`
+  breaks `RunMain`'s `.labels.clone()` in the C output (renamed).
 - [ ] **T13e — diagnostics overlay and small tools.** `DiagnosticsOverlayPlugin`
   with presets and statistics; CPU render diagnostics (`RenderDiagnosticsPlugin`,
   render-world values copied into the main store; moved from T13c); `states::log_transitions`, `picking_debug`,

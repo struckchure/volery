@@ -184,6 +184,12 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`free_camera_controller.v`](camera/free_camera_controller.v) | A fly camera (WASD moves, E/Q up and down, Shift runs, right mouse or M grabs the cursor, Esc releases it). | window |
 | [`pan_orbit_camera_cad.v`](camera/pan_orbit_camera_cad.v) | A CAD-style camera (right mouse orbits, middle mouse or Shift+right pans, the wheel zooms; numpad 1/3/7 snap views, 5 toggles projection). | window |
 
+### `dev_tools/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`fps_overlay.v`](dev_tools/fps_overlay.v) | The FPS overlay with its frame time graph; keys 1–5 change its colour, size, text and graph. Screenshot recipe pending review in `examples/ci/pending/fps_overlay.ron`. | window |
+
 ### `diagnostics/`
 
 | Example | What it does | Runs as |

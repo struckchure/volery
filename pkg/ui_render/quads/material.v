@@ -1,7 +1,9 @@
 module quads
 
 import volery.pkg.app
+import volery.pkg.asset
 import volery.pkg.ecs
+import volery.pkg.image
 import volery.pkg.ui
 
 // UI materials, ported from Bevy 0.20 `bevy_ui_render/src/ui_material.rs`
@@ -19,7 +21,12 @@ import volery.pkg.ui
 //   floats carried per node in the vertex `params` attribute
 //   (`UiVertexOutput.params` in `shaders/ui_render/ui_vertex_output.glsl`)
 //   instead of a per-material bind group, so nodes of one material with
-//   different values still share a draw.
+//   different values still share a draw;
+// - one optional image per node (`MaterialNode.image`, Bevy's `#[texture]`
+//   and `#[sampler]` fields) is bound where the UI pass binds its texture,
+//   view 0 and sampler 0, with the image's own sampler; nodes with different
+//   images draw separately. Larger data goes into such an image (the frame
+//   time graph's values, Bevy's storage buffer).
 // This module only holds the CPU half (registration, extraction, batching);
 // `ui_render.UiRenderPlugin` builds one pipeline per registered material.
 
@@ -38,6 +45,10 @@ pub mut:
 	// params are the material's values (Bevy's material uniform), read by its
 	// shader as `UiVertexOutput.params`.
 	params [4]f32
+	// image is bound to the material's program at view 0 and sampler 0 when
+	// set; the program must then declare it (as `ui.glsl` declares
+	// `ui_texture` and `ui_sampler`), and must not when unset.
+	image ?asset.Handle[image.Image]
 }
 
 // required returns the components a material node requires: a UI node

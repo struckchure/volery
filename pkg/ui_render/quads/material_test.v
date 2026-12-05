@@ -1,9 +1,11 @@
 module quads
 
 import volery.pkg.app
+import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.ecs
+import volery.pkg.image
 import volery.pkg.math
 import volery.pkg.ui
 
@@ -113,4 +115,36 @@ fn test_batches_break_on_material_change() {
 	m := build_ui_mesh(nodes)
 	assert m.batches.map(it.material) == ['', 'a', 'b', '']
 	assert m.batches.map(it.index_count) == [6, 12, 6, 12]
+}
+
+// A material node with an image is batched with it, like an image node
+// (Bevy's `#[texture]` material field); without one it binds nothing.
+fn test_material_node_image() ! {
+	mut a := material_test_app()
+	mut w := a.world_mut()
+	id := asset.AssetId[image.Image]{
+		index: asset.AssetIndex{
+			index:      3
+			generation: 1
+		}
+	}
+	e := w.spawn(ui.Node{
+		width:  ui.px(60)
+		height: ui.px(20)
+	})
+	w.insert(e, MaterialNode{
+		material: 'dev_tools::frame_time_graph'
+		image:    asset.Handle[image.Image]{
+			id: id
+		}
+	})!
+	a.update()
+	nodes := w.resource_ptr[ExtractedUiNodes]().nodes
+	mats := nodes.filter(it.material != '')
+	assert mats.len == 1
+	assert mats[0].image_id == id
+	assert mats[0].image_key == image_key(id)
+	m := build_ui_mesh(nodes)
+	assert m.batches.last().image_key == image_key(id)
+	assert m.batches.last().material == 'dev_tools::frame_time_graph'
 }

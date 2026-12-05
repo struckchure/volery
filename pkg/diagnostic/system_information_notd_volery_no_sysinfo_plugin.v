@@ -94,12 +94,16 @@ struct SysinfoRefreshData {
 	process_mem_usage f64
 }
 
-// SysinfoTask is the sampler thread and its channel (Bevy's `SysinfoTask`).
+// SysinfoTask is the sampler's channel and flags (Bevy's `SysinfoTask`).
+// The thread itself is not kept: a `thread` field would reach the ECS's
+// compile-time walk over resource fields, which cannot visit it. `stop`
+// sets `stopped` and waits, at most a second, for the sampler to set
+// `done`.
 struct SysinfoTask {
 mut:
 	samples chan SysinfoRefreshData
 	stopped &u64 = unsafe { nil }
-	thread  thread
+	done    &u64 = unsafe { nil }
 	running bool
 }
 
@@ -109,8 +113,19 @@ fn (mut t SysinfoTask) stop() {
 	}
 	t.running = false
 	stdatomic.store_u64(t.stopped, 1)
-	t.thread.wait()
+	deadline := time.sys_mono_now() + u64(time.second)
+	for stdatomic.load_u64(t.done) == 0 && time.sys_mono_now() < deadline {
+		time.sleep(5 * time.millisecond)
+	}
 	t.samples.close()
+}
+
+fn new_flag() &u64 {
+	f := &u64(unsafe { malloc(8) })
+	unsafe {
+		*f = 0
+	}
+	return f
 }
 
 struct SetupSysinfo {
@@ -126,22 +141,24 @@ fn (mut s SetupSysinfo) run() ! {
 	st.add(Diagnostic.new(process_cpu_usage).with_suffix('%'))
 	st.add(Diagnostic.new(process_mem_usage).with_suffix('GiB'))
 	samples := chan SysinfoRefreshData{cap: 8}
-	stopped := &u64(unsafe { malloc(8) })
-	unsafe {
-		*stopped = 0
-	}
-	th := spawn sample_loop(samples, stopped)
+	stopped := new_flag()
+	done := new_flag()
+	spawn sample_loop(samples, stopped, done)
 	s.commands.insert_resource(SysinfoTask{
 		samples: samples
 		stopped: stopped
-		thread:  th
+		done:    done
 		running: true
 	})
 }
 
 // sample_loop measures every `sample_interval` until stopped, dropping
-// samples the app has not read (the channel holds 8).
-fn sample_loop(samples chan SysinfoRefreshData, stopped &u64) {
+// samples the app has not read (the channel holds 8), and sets `done` when
+// it returns.
+fn sample_loop(samples chan SysinfoRefreshData, stopped &u64, done &u64) {
+	defer {
+		stdatomic.store_u64(done, 1)
+	}
 	mut cpu := sysinfo.cpu_times() or { sysinfo.CpuTimes{} }
 	mut proc := sysinfo.process_cpu_time() or { 0 }
 	mut last := time.sys_mono_now()

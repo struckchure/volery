@@ -408,10 +408,18 @@ fn extract_node(w &ecs.World, ids ExtractIds, e ecs.Entity, stack_index u32, ima
 	if p := w.get_by_id(e, ids.material) {
 		mn := unsafe { &MaterialNode(p) }
 		if mn.material != '' {
+			mut image_k := ''
+			mut image_i := asset.AssetId[image.Image]{}
+			if h := mn.image {
+				image_i = h.id
+				image_k = image_key(h.id)
+			}
 			out << ExtractedUiNode{
 				z_order:   z + z_material
 				camera:    cam
 				material:  mn.material
+				image_key: image_k
+				image_id:  image_i
 				transform: transform
 				size:      computed.size
 				radius_x:  rx

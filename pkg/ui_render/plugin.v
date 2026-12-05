@@ -240,8 +240,8 @@ fn draw_ui(st &UiRenderState, view &render.ExtractedView, mut ctx render.RenderC
 			current = b.material
 			applied = true
 		}
-		if b.material != '' {
-			// Material programs bind no texture.
+		if b.material != '' && b.image_key == '' {
+			// A material without an image binds nothing.
 			pass.clear_bindings()
 			pass.draw(b.index_start, b.index_count, 1)
 			continue
