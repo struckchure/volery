@@ -181,6 +181,14 @@ pub fn (c &Camera) viewport_to_ndc(p math.Vec2) !math.Vec2 {
 	return math.Vec2{x, -y}
 }
 
+// viewport_to_world_2d returns the world position under a logical
+// viewport position of a 2D camera (Bevy's `viewport_to_world_2d`): the
+// origin of the ray `viewport_to_world` casts.
+pub fn (c &Camera) viewport_to_world_2d(camera_transform &transform.GlobalTransform, p math.Vec2) !math.Vec2 {
+	ray := c.viewport_to_world(camera_transform, p)!
+	return math.vec2(ray.origin.x, ray.origin.y)
+}
+
 // viewport_to_world returns the ray through a logical viewport position
 // (Bevy's `viewport_to_world`).
 pub fn (c &Camera) viewport_to_world(camera_transform &transform.GlobalTransform, p math.Vec2) !shape.Ray3d {

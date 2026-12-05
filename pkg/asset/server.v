@@ -64,10 +64,13 @@ pub struct LoadContext {
 pub:
 	path AssetPath
 mut:
-	server  &ServerState = unsafe { nil }
-	labeled []Labeled
-	deps    []string
-	request u64
+	server &ServerState = unsafe { nil }
+	// settings_transform changes the loader's settings after the `.meta`
+	// ones are read (`load_with_settings`).
+	settings_transform ?fn (settings voidptr)
+	labeled            []Labeled
+	deps               []string
+	request            u64
 }
 
 struct Labeled {
@@ -222,6 +225,7 @@ mut:
 	root                 string
 	embedded             map[string][]u8
 	sources              map[string]AssetSource
+	settings_transforms  map[string]fn (settings voidptr)
 	loaders              []LoaderEntry
 	types                map[int]AssetType
 	paths                map[string]PathInfo
@@ -252,6 +256,20 @@ pub mut:
 // path already requested returns the same handle.
 pub fn (s &AssetServer) load[A](path string) Handle[A] {
 	mut st := s.state
+	return st.load_typed[A](path)
+}
+
+// load_with_settings loads `path` with the loader's settings changed by
+// `f` after its `.meta` settings are read (Bevy's
+// `load_builder().with_settings(f).load(path)`).
+pub fn (s &AssetServer) load_with_settings[A, S](path string, f fn (mut settings S)) Handle[A] {
+	mut st := s.state
+	st.mu.lock()
+	st.settings_transforms[path] = fn [f] [S](p voidptr) {
+		mut settings := unsafe { &S(p) }
+		f(mut settings)
+	}
+	st.mu.unlock()
 	return st.load_typed[A](path)
 }
 
@@ -470,10 +488,16 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, requ
 			err:      'No loader for `${path}` (extension `${ap.extension()}`)'
 		}
 	}
+	st.mu.lock()
+	transform := st.settings_transforms[path] or { unsafe { nil } }
+	st.mu.unlock()
 	mut ctx := LoadContext{
 		path:    ap
 		server:  st
 		request: request
+	}
+	if transform != unsafe { nil } {
+		ctx.settings_transform = transform
 	}
 	value := loader.run(bytes, meta, mut ctx) or {
 		return LoadResult{
@@ -761,6 +785,9 @@ pub fn register_loader[L, A, S](mut a app.App, loader L) {
 						settings = reflect.from_value[S](sv) or { S{} }
 					}
 				}
+			}
+			if f := ctx.settings_transform {
+				f(voidptr(&settings))
 			}
 			value := l.load(bytes, &settings, mut ctx)!
 			mut p := &A{

@@ -151,9 +151,20 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   the server reads assets and `.meta` files through the path's source.
   4 io tests and every `pkg/asset` test pass; both examples run on Metal with
   pending screenshot recipes.
-- [ ] **T13l — meta, hashes, savers, transformers.** Full `AssetMeta`, two-pass
+- [x] **T13l — meta, hashes, savers, transformers.** Full `AssetMeta`, two-pass
   parse, blake3 hashes as Bevy's, `AssetSaver`, `AssetTransformer`,
   `save_using_saver`. Examples `asset/asset_saving`, `asset/asset_settings`.
+  Done 2026-12-05: `pkg/asset/meta.v` (`AssetMeta` with Load/Process/Ignore and
+  `processed_info`, Bevy's four-space RON, `get_asset_hash` and
+  `get_full_asset_hash` as Bevy's blake3), `saver.v` (`SaveOutput`,
+  `save_using_saver` writing the asset and a `.meta` that loads it back),
+  `transformer.v` (`TransformedAsset`), `AssetServer.load_with_settings`;
+  `image`: `ImageSaver` (PNG), Bevy's `.meta` form of `ImageLoaderSettings`
+  (reads Bevy's own `bevy_pixel_dark_with_meta.png.meta`), `Image.set_color_at`;
+  `camera.Camera.viewport_to_world_2d`. Pinned-V pitfall: an array literal of
+  `AssetHash` values (`[h]`) arrives as garbage; built with `<<`. Tests: meta,
+  hashes, Bevy's meta file, settings round trip, save then load back; both
+  examples run on Metal (asset_settings shows the three samplings as Bevy's).
 - [ ] **T13m — processor.** `AssetProcessor`, `Process`,
   `LoadTransformAndSave`, default processors, `imported_assets`, transaction
   log and recovery, gated reads, reprocessing on change. Example
