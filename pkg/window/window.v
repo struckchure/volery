@@ -28,19 +28,63 @@ pub enum PresentMode {
 	mailbox
 }
 
-// MonitorSelection picks a monitor (Bevy's `MonitorSelection`, without
-// `Entity`: one monitor is used until Phase 12).
-pub enum MonitorSelection {
-	current
-	primary
+// MonitorCurrent is the monitor the window is on (Bevy's
+// `MonitorSelection::Current`).
+pub struct MonitorCurrent {}
+
+// MonitorPrimary is the primary monitor (Bevy's `MonitorSelection::Primary`).
+pub struct MonitorPrimary {}
+
+// MonitorIndex is the monitor at `index` in the backend's list (Bevy's
+// `MonitorSelection::Index`).
+pub struct MonitorIndex {
+pub:
+	index int
 }
 
-// WindowMode is windowed or fullscreen (Bevy's `WindowMode`; the video
-// mode selection of `Fullscreen` uses the current one).
-pub enum WindowMode {
-	windowed
-	borderless_fullscreen
-	fullscreen
+// MonitorEntity is the monitor with this `Monitor` entity (Bevy's
+// `MonitorSelection::Entity`).
+pub struct MonitorEntity {
+pub:
+	entity ecs.Entity
+}
+
+// MonitorSelection picks a monitor (Bevy's `MonitorSelection`).
+pub type MonitorSelection = MonitorCurrent | MonitorEntity | MonitorIndex | MonitorPrimary
+
+// VideoModeCurrent keeps the monitor's current video mode (Bevy's
+// `VideoModeSelection::Current`).
+pub struct VideoModeCurrent {}
+
+// VideoModeSelection picks the video mode of exclusive fullscreen (Bevy's
+// `VideoModeSelection`): the current one or a specific `VideoMode`.
+pub type VideoModeSelection = VideoMode | VideoModeCurrent
+
+// Windowed is a normal window (Bevy's `WindowMode::Windowed`).
+pub struct Windowed {}
+
+// BorderlessFullscreen covers a monitor with a borderless window at the
+// monitor's current mode (Bevy's `WindowMode::BorderlessFullscreen`).
+pub struct BorderlessFullscreen {
+pub:
+	monitor MonitorSelection = MonitorCurrent{}
+}
+
+// Fullscreen is exclusive fullscreen on a monitor with a video mode
+// (Bevy's `WindowMode::Fullscreen`). Without a matching mode the backend
+// falls back to borderless fullscreen and logs a warning, as Bevy does.
+pub struct Fullscreen {
+pub:
+	monitor    MonitorSelection   = MonitorCurrent{}
+	video_mode VideoModeSelection = VideoModeCurrent{}
+}
+
+// WindowMode is windowed or fullscreen (Bevy's `WindowMode`).
+pub type WindowMode = BorderlessFullscreen | Fullscreen | Windowed
+
+// is_windowed reports whether the mode is `Windowed`.
+pub fn (m WindowMode) is_windowed() bool {
+	return m is Windowed
 }
 
 // WindowLevel is the stacking of a window (Bevy's `WindowLevel`).
@@ -62,7 +106,7 @@ pub struct WindowPositionAutomatic {}
 // WindowPositionCentered centres the window on a monitor.
 pub struct WindowPositionCentered {
 pub:
-	monitor MonitorSelection
+	monitor MonitorSelection = MonitorCurrent{}
 }
 
 // WindowPositionAt places the window's top left at a physical position.
@@ -247,7 +291,7 @@ pub mut:
 	title              string = default_window_title
 	name               ?string
 	present_mode       PresentMode
-	mode               WindowMode
+	mode               WindowMode     = Windowed{}
 	position           WindowPosition = WindowPositionAutomatic{}
 	resolution         WindowResolution
 	resize_constraints WindowResizeConstraints

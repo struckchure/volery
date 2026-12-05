@@ -152,6 +152,10 @@ mut:
 	// custom_cursors caches custom cursor images by their parameters (Bevy's
 	// `WinitCustomCursorCache`).
 	custom_cursors map[string]&sdl3.Cursor
+	// monitors are the displays as entities, in discovery order;
+	// monitors_dirty rescans them (at start and after display events).
+	monitors       []MonitorEntry
+	monitors_dirty bool = true
 }
 
 struct WindowItem {
@@ -180,9 +184,10 @@ fn (mut s SdlState) create_windows(mut w ecs.World) {
 		}
 		p := w.get_mut_by_id(e, wid) or { continue }
 		mut win := unsafe { &window.Window(p) }
-		nw := s.create_native(mut win) or { continue }
+		mut nw := s.create_native(mut win) or { continue }
 		s.natives[e.to_bits()] = nw
 		s.conv.windows[nw.id] = e
+		s.update_on_monitor(mut w, e, mut nw)
 		if handles := nw.surface() {
 			w.insert(e, window.WindowSurface{handles}) or {}
 		}
@@ -223,8 +228,9 @@ fn (mut s SdlState) sync_windows(mut w ecs.World) {
 		if *win != nw.cache {
 			mp := w.get_mut_by_id(e, wid) or { continue }
 			mut mwin := unsafe { &window.Window(mp) }
-			nw.sync(mut mwin)
+			nw.sync(s, mut mwin)
 		}
+		s.update_on_monitor(mut w, e, mut nw)
 		if cp := w.get_by_id(e, cid) {
 			nw.sync_cursor(*unsafe { &window.CursorOptions(cp) })
 		}

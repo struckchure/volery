@@ -28,6 +28,7 @@ mut:
 	icon       ?window.SystemCursorIcon
 	custom_key string // the custom cursor in use, if any
 	closing    bool
+	display    u32 // the display the window is on, for `OnMonitor`
 }
 
 // translate converts an SDL event to a raw event; none for events the
@@ -201,9 +202,6 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 	if win.window_level == .always_on_top {
 		flags |= sdl3.window_always_on_top
 	}
-	if win.mode != .windowed {
-		flags |= sdl3.window_fullscreen
-	}
 	if s.surfaces {
 		if use_gl {
 			minor := $if macos { 1 } $else { 3 }
@@ -245,11 +243,15 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 			sdl3.set_window_position(handle, win.position.position.x, win.position.position.y)
 		}
 		window.WindowPositionCentered {
-			sdl3.set_window_position(handle, sdl3.windowpos_centered, sdl3.windowpos_centered)
+			p := s.centered_position(handle, win.position.monitor)
+			sdl3.set_window_position(handle, p, p)
 		}
 		window.WindowPositionAutomatic {}
 	}
 	apply_constraints(handle, win)
+	if !win.mode.is_windowed() {
+		s.apply_mode(handle, win.mode)
+	}
 	if win.ime_enabled {
 		sdl3.start_text_input(handle)
 	}
@@ -313,7 +315,7 @@ fn (nw &NativeWindow) surface() ?window.SurfaceHandles {
 
 // sync applies the fields the app changed since the last frame to the OS
 // window (Bevy's `changed_windows`), comparing with the cached copy.
-fn (mut nw NativeWindow) sync(mut win window.Window) {
+fn (mut nw NativeWindow) sync(s &SdlState, mut win window.Window) {
 	old := nw.cache
 	h := nw.win
 	if win.title != old.title {
@@ -336,7 +338,7 @@ fn (mut nw NativeWindow) sync(mut win window.Window) {
 		}
 	}
 	if win.mode != old.mode {
-		sdl3.set_window_fullscreen(h, win.mode != .windowed)
+		s.apply_mode(h, win.mode)
 	}
 	if win.resolution.physical_width() != old.resolution.physical_width()
 		|| win.resolution.physical_height() != old.resolution.physical_height()
@@ -352,7 +354,8 @@ fn (mut nw NativeWindow) sync(mut win window.Window) {
 				sdl3.set_window_position(h, win.position.position.x, win.position.position.y)
 			}
 			window.WindowPositionCentered {
-				sdl3.set_window_position(h, sdl3.windowpos_centered, sdl3.windowpos_centered)
+				p := s.centered_position(h, win.position.monitor)
+				sdl3.set_window_position(h, p, p)
 			}
 			window.WindowPositionAutomatic {}
 		}

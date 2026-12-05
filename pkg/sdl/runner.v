@@ -108,6 +108,9 @@ pub fn (mut r Runner) init() ! {
 // event applies one SDL event (SDL's `SDL_AppEvent`).
 pub fn (mut r Runner) event(ev &sdl3.Event) {
 	t := unsafe { ev.type }
+	if t >= sdl3.event_display_first && t <= sdl3.event_display_last {
+		r.st.monitors_dirty = true
+	}
 	match event_class(t) {
 		.window { r.window_event = true }
 		.device { r.device_event = true }
@@ -217,6 +220,7 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 // arrive before the next `iterate` reach the right windows.
 fn (mut r Runner) prepare() {
 	mut w := r.a.world_mut()
+	r.st.create_monitors(mut w)
 	r.st.create_windows(mut w)
 	if r.scripted {
 		wid := r.st.primary_id()

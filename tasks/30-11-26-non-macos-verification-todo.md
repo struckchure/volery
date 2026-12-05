@@ -142,6 +142,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   (`tools/screenshots.vsh` compares each `screenshot-<Scene>.png` with
   `reference/3d/<Scene>.png`).
 
+- [ ] **Phase 12 T12b (Linux, X11 and Wayland):** `v -W test pkg/sdl/monitors_test.v`; monitor sizes, scale factors and `OnMonitor` with two displays; `WindowMode` fullscreen on a chosen monitor (exclusive and borderless).
 - [ ] **Phase 12 T12a (Linux):** `v -W test pkg/sdl` (the runner split and update modes; `update_mode_test.v` waits on a real SDL event queue) and `window/low_power` scripted and interactive (reactive modes stop updating when idle under X11 and Wayland).
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
@@ -258,6 +259,7 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   of `examples/app/headless.v` built with the flag (`-lstdc++ -lpthread -ldl`;
   Windows `-lws2_32 -ldbghelp -ladvapi32 -luser32`).
 
+- [ ] **Phase 12 T12b (Windows):** `v -W test pkg/sdl/monitors_test.v`; two displays with different scale factors; exclusive and borderless fullscreen on a chosen monitor.
 - [ ] **Phase 12 T12a (Windows):** `v -W test pkg/sdl` and `window/low_power` scripted and interactive on D3D11.
 
 ## Still owed on macOS (needs a person, not another OS)
