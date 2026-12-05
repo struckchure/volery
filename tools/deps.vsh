@@ -32,6 +32,7 @@
 //   v run tools/deps.vsh --text      # the text libraries only (combines with --wuffs)
 //   v run tools/deps.vsh --tracy     # the Tracy client only, for -d volery_trace_tracy
 //   v run tools/deps.vsh --zstd      # zstd only
+//   v run tools/deps.vsh --exr       # tinyexr only, for -d volery_exr
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -315,6 +316,20 @@ const zstd_lib = CLib{
 	defines:  ['ZSTD_DISABLE_ASM', 'NDEBUG']
 }
 
+// tinyexr 3.4.0 (syoyo/tinyexr, BSD-3): EXR loading (Bevy's `exr` feature,
+// `-d volery_exr`) and saving, C++, with stb's zlib from vendor/stb in place
+// of the bundled miniz (internal/tinyexr/volery_tinyexr.cc). Built on
+// request (`--exr`); internal/tinyexr links
+// vendor/bin/tinyexr/<first 8>/libtinyexr.a.
+const tinyexr_lib = CLib{
+	name:     'tinyexr'
+	archive:  'tinyexr'
+	commit:   '9b565f64599fe25accf6ba41245c07587c4fa7f4'
+	cxx:      true
+	sources:  ['@internal/tinyexr/volery_tinyexr.cc']
+	includes: ['.', '@vendor/stb']
+}
+
 // repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
 // the submodule directory `src`.
 fn repo_or_vendor(src string, f string) string {
@@ -326,7 +341,11 @@ fn repo_or_vendor(src string, f string) string {
 // commit, commands and glue (`.stamp`).
 fn build_clib(l CLib, t Target) !string {
 	src := os.join_path(root, 'vendor', l.name)
-	if !os.exists(os.join_path(src, l.sources.filter(!it.starts_with('@'))[0])) {
+	// A source of the submodule, or (when every source is our glue) its
+	// first include directory, shows it is checked out.
+	own := l.sources.filter(!it.starts_with('@'))
+	marker := if own.len > 0 { own[0] } else { l.includes[0] }
+	if !os.exists(os.join_path(src, marker)) || !os.exists(os.join_path(src, '.git')) {
 		return error('vendor/${l.name} is not checked out; run `git submodule update --init --depth 1 vendor/${l.name}`')
 	}
 	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
@@ -944,9 +963,15 @@ fn fetch_sdl3_ios() ![]string {
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
 		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args
-		|| '--zstd' in os.args {
+		|| '--zstd' in os.args || '--exr' in os.args {
+		if '--exr' in os.args {
+			println(build_clib(tinyexr_lib, host_target) or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		if '--zstd' in os.args {
-			println(build_clib(zstd_lib) or {
+			println(build_clib(zstd_lib, host_target) or {
 				eprintln('deps: ${err}')
 				exit(1)
 			})
@@ -1085,7 +1110,7 @@ fn main() {
 	} {
 		println('ok   text: ${a.replace(root + '/', '')}')
 	}
-	zstd_a := build_clib(zstd_lib) or {
+	zstd_a := build_clib(zstd_lib, host_target) or {
 		eprintln('deps: ${err}')
 		exit(1)
 	}
