@@ -11,10 +11,10 @@ Bevy 0.20.1 source: `.ref/bevy/` in the main checkout.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Texture encoders to vendor | Pending (spec §8.1; recommended: bc7enc_rdo, astc-encoder, zstd, Basis transcoder, tinyexr; BC6H later) |
-| 2 | BRP wire-compatibility depth | Pending (recommended: full) |
-| 3 | Chrome trace vs Tracy first | Pending (recommended: Chrome first) |
-| 4 | Hot patching | Pending (recommended: keep `-live`, port the example, document) |
+| 1 | Texture encoders to vendor | bc7enc_rdo (BC1/3/4/5/7), astc-encoder, zstd, Basis transcoder (loading), tinyexr (user, 2026-12-05). BC6H stays a gap: HDR images keep `Rgba16Float` until an encoder is chosen. |
+| 2 | BRP wire-compatibility depth | Full (user, 2026-12-05): every built-in method, batches, `+watch` SSE, schema, schedules, discovery, render port 15703. |
+| 3 | Chrome trace vs Tracy first | Chrome first, then Tracy behind `-d volery_trace_tracy` (user, 2026-12-05). |
+| 4 | Hot patching | Keep V `-live` (user, 2026-12-05): port `ecs/hotpatching_systems`, one `-d volery_hot_reload` switch, document the `module main` limit. |
 | 5 | Order of groups | Tracing and diagnostics → dev_tools → remote → asset I/O and processor → textures → shaders, reflection, hot patching. Small, independent pieces first; the processor before textures because `CompressedImageSaver` is a processor saver. |
 | 6 | Linux and Windows | Implemented in the same slice, run later (standing rule): GL 4.3 / D3D11 paths and per-OS code (system information, file paths) are written and compiled; runs go to `30-11-26-non-macos-verification-todo.md`. |
 

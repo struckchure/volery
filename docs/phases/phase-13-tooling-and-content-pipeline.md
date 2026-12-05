@@ -1,6 +1,6 @@
 # Phase 13 — Tooling and content pipeline
 
-> **Status:** draft · 2026-12-05 · Mohammed. Scope decisions in §8 are recommendations awaiting the user; the plan's decision table records the answers.
+> **Status:** approved 2026-12-05 · Mohammed. The four scope decisions in §8 were taken as recommended (plan decisions 1–4).
 > **Roadmap:** [Phase 13](../../roadmap.md#phase-13--tooling-and-content-pipeline--m6) · **Milestone:** M6 Parity minus experimental · **Decisions exercised:** D7 (memory), D8 (errors), D11 (handle lifetime), D12 (task pool), D13 (registration), D14 (sokol gaps)
 > **Bevy reference:** `docs/bevy/04-reflect-assets-scenes.md` (§3.4 meta and processor, §6 BRP), `03-app-runtime.md` (§8 diagnostic, §9 log), `08-math-media-platform.md` (§13 dev_tools)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_asset/src/{io,processor,meta.rs,saver.rs,transformer.rs}`, `crates/bevy_image/src/{ktx2.rs,dds.rs,basis.rs,compressed_image_saver}`, `crates/bevy_remote`, `crates/bevy_dev_tools`, `crates/bevy_diagnostic`, `crates/bevy_log`, `crates/bevy_reflect/src/func`, `examples/{asset,remote,dev_tools,diagnostics,reflection,ecs}`)
@@ -162,7 +162,7 @@ Exit criterion (M6): the acceptance examples run on macOS (Metal and GL 4.1 wher
 
 ## 8. Risks and open questions
 
-**Decisions for the user (recommendations in bold):**
+**Scope decisions (user, 2026-12-05: the bold option in each):**
 
 1. **Texture encoders to vendor.** **bc7enc_rdo + astc-encoder + zstd, Basis transcoder for loading, tinyexr**; BC6H is the gap (bc7enc_rdo has none): HDR images stay `Rgba16Float` until a BC6H encoder is chosen. Alternatives: Basis Universal only (one library, Bevy's `compressed_image_saver_universal` path, not ctt-identical output); AMD Compressonator (has BC6H, large); loaders only, no saver.
 2. **BRP depth.** **Full wire compatibility**: every built-in method, batches, `+watch` SSE, `registry.schema`, `schedule.*`, `rpc.discover`, render port. Alternative: core `world.*` methods first, the rest later.
