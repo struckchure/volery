@@ -213,7 +213,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 
 **Decisions (2026-12-05)**
 
-1. **Web graphics API:** WebGL2 only (sokol GLES3, SPIRV-Cross to GLSL ES 3.0, D15 tier); WebGPU goes to the gap register because it needs Tint for WGSL. Recommended; the user may revise before T12h.
+1. **Web graphics API:** WebGL2 only (sokol GLES3, SPIRV-Cross to GLSL ES 3.0, D15 tier); WebGPU goes to the gap register (roadmap Phase 14) because it needs Tint for WGSL. Confirmed by the user.
 2. **iOS and Android:** build only. The tools produce a simulator / device `.app` and an APK with run instructions; the user tests them. P4 and P5 become "builds"; runs are listed for the user.
 3. **Gamepad backend:** SDL3.
 4. **D15 revisit:** waits for Phase 11 to be Done; T12m runs last.

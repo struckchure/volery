@@ -9,7 +9,7 @@ Bevy 0.20.1 source: `.ref/bevy/` (in the main checkout).
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Web graphics API | WebGL2 only (recommended 2026-12-05, user may still revise before T12h); WebGPU to the gap register (needs Tint for WGSL). |
+| 1 | Web graphics API | WebGL2 only (user, 2026-12-05); WebGPU recorded in the gap register (roadmap Phase 14; needs Tint for WGSL). |
 | 2 | iOS / Android without devices | Build only (user, 2026-12-05): `.app` and APK plus run instructions; the user tests them. No simulator or emulator runs here. |
 | 3 | Gamepad backend | SDL3 gamepads (confirmed 2026-12-05), virtual joysticks for scripted tests. |
 | 4 | D15 revisit | Waits for Phase 11 to be Done (user, 2026-12-05); T12m runs last. |

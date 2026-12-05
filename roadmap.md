@@ -367,6 +367,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 - Native-API escape hatch (Vulkan, Metal) for ray tracing → Solari, DLSS / DLSS-RR, mesh shaders.
 - `no_std`-style builds of `ecs`, `math`, `app` with V `-freestanding`.
 - AAC/MP4 decoder plugin.
+- WebGPU on the web (from Phase 12, 2026-12-05): Phase 12 ships WebGL2 only. WebGPU needs WGSL, which SPIRV-Cross cannot write, so it means vendoring Tint (Dawn's WGSL writer, C++) as a shader dialect beside sokol's WebGPU backend. Brings back on the web what Bevy's WebGPU build has over WebGL2: compute effects, storage buffers, the full D15 tier.
 
 **Status: Pending.**
 
