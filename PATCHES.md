@@ -16,6 +16,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2‚Åø too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
 | F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream PR prepared |
+| G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR being prepared |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 
 ## A. Generic types resolved in the writing file's scope
@@ -116,6 +117,27 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)‚Ä
 
 **Upstream.** A branch on the user's fork of vlang/v, against master, with the same change and test; the PR is not opened yet. Drop F when a pin includes it.
 
+## G. Closures on wasm32 (vlang/v#33306)
+
+**Problem.** V makes each capturing closure a machine-code thunk, copied into an `mmap`'d page made executable with `mprotect` (`vlib/builtin/closure`). The thunk loads the closure's data into a spare register and jumps to the lifted function, which reads it back through `g_closure.closure_get_data()`, another machine-code stub. wasm32 matches no architecture branch and gets the 32-bit PowerPC bytes; wasm can't execute linear memory and its function pointers are table indexes, so the first closure call traps (`table index is out of bounds`). Volery's headless app trapped in `App.add_entry`.
+
+**What the patch does.** On wasm32 a closure is one of a fixed set of trampolines that the C backend emits, a pool per function type. A pool is `closure_pool_size` slots (default 256, `-d closure_pool_size=<n>`) and as many `static` trampolines; trampoline `k` stores slot `k`'s data in `g_closure_wasm_data` (thread-local) and calls the slot's function with its own arguments. The C compiler handles the calling convention (sret results, structs by value, i64, floats), so no wasm signatures are written by hand. Function types that differ only in pointer types share a pool (every pointer is an i32).
+
+- `gen/c/closure_wasm.v`: the pool registry and emission (through the generated-wrapper section, so it works with parallel cgen), and `closure_wasm_note_cast`. The function type is the one the closure value is cast to: `(T)closure__closure_create_with_data(f, data, owns)` becomes `(T)closure__closure_create_in_pool(&pool_T, f, data, owns, NULL)`.
+- `gen/c/fn.v`, `gen/c/cleanc.v`: the cast hook, the two creation paths (plain and owned-capture with a drop function), method values passed as callbacks (their wrapper's own signature), and `g_closure_wasm_data` made thread-local.
+- `builtin/closure/closure_wasm32.c.v`: `closure_create_in_pool` (free list, then the next unused slot; a full pool panics, naming the type and the `-d` flag) and slot release. `closure.c.v` gains `$if wasm32` branches: no executable pages; `closure_get_data` returns the thread-local; `closure_slot_meta`, `closure_is_managed` and release go through a trampoline-to-slot map, so `closure_data`, `closure_try_destroy` and `Lifetime` reclaim work unchanged. Creating a closure without a pool panics with a clear message.
+- `markused`, `driver/cached_declarations.v`: keep `closure_create_in_pool`.
+
+Nothing changes for other targets apart from one empty map field in the closure runtime and one extra kept function.
+
+**Limits.** At most `closure_pool_size` live closures per function type; slots come back only when V frees closures (`closure_try_destroy`, `Lifetime`), as on other targets. A program that leaks closures runs out of slots instead of slowly leaking memory. Each trampoline is about 55 bytes of wasm. Call overhead: 3.9 ns against 2.9 ns for a plain function pointer (emscripten `-O2`, node 26).
+
+**Test.** `vlib/v/gen/c/closure_wasm_test.v`: the C for `wasm32_emscripten` creates every closure from a pool (literals, a returned closure, a method value), one pool serves the literal and the method value of the same type, slots are 256 by default and `-d closure_pool_size=8` sets them; with emcc and node installed it runs the program, including 800 closures through an 8-slot pool with `Lifetime` reclaim.
+
+**Checked** (2026-12-05, emscripten 6.0.13, node 26). The issue's repro prints `1`. Volery's `examples/app/headless.v` (`-gc none -d volery_single_threaded`) runs to the end under node with 10 pools for 48 creation sites, as natively. With Boehm the same app (and a closure-free program that calls `gc_collect()` mid-function) aborts in the collector: wasm locals are invisible to the conservative scan (patch E), so the web runner must collect only between frames (T12i). V's closure tests (`vlib/v/tests/fns/closure*_test.v`, `vlib/builtin/closure`) and `vlib/v/driver/cached_declarations_test.v` pass natively.
+
+**Upstream.** Being prepared as a branch against V master (G7 in `tasks/05-12-26-v-wasm-closures-todo.md`); not opened without the user's go. Drop G when a pin includes it.
+
 ## H. Direct emscripten builds (loader, segfault handler, E's scope)
 
 Local only: the user decided on 2026-12-05 not to send it upstream for now. (G is the wasm closures patch, vlang/v#33306, owned by another thread.)
@@ -136,7 +158,6 @@ Local only: the user decided on 2026-12-05 not to send it upstream for now. (G i
 **Checked** (2026-12-05, emscripten 6.0.13, node 26). `-o h.js`, `-o web/h.html` and `-o h` run under node, also with the default GC. Driver tests `gc_test`, `produced_binary_test`, `program_executable_test`, `c_compiler_flags_test`, `literal_output_gc_test`, and `vlib/v/tests/program_executable_cache_test.v` pass. Native output still installs the handler.
 
 **Not fixed.** V's own `vlib/v/tests/project_compiling_to_wasm` test (failing on V master too) now gets past the missing `.js`/`.wasm`, but still fails its last assertion: the emscripten build picks `abc_notd_wasm32_emscripten.c.v` over `abc_d_wasm32_emscripten.c.v`. That is `_d_`/`_notd_` file selection, a separate issue.
-
 ## Verification
 
 - On `8f7ab54` (2026-12-03): `v run tools/check.vsh` with the patched compiler; see `tasks/03-12-26-v-version-bump-todo.md`.

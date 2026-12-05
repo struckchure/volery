@@ -14,7 +14,7 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 | Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
 | iOS | Metal | Builds (simulator and device), not yet run |
 | Android | GLES3 | Builds (signed APKs), not yet run |
-| Web | WebGL2 | Not yet: blocked on V closures under wasm ([vlang/v#33306](https://github.com/vlang/v/issues/33306)), fix in progress |
+| Web | WebGL2 | Not yet: V closures under wasm fixed by compiler patch G ([vlang/v#33306](https://github.com/vlang/v/issues/33306)) and the headless app runs under emscripten; the web build tool and runner (T12i) are next |
 
 The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
 

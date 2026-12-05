@@ -71,6 +71,170 @@ index b5844f6b..0210267a 100644
  		return s
  	}
  	unsafe {
+diff --git a/vlib/builtin/closure/closure.c.v b/vlib/builtin/closure/closure.c.v
+index 2cf39c94..9daac538 100644
+--- a/vlib/builtin/closure/closure.c.v
++++ b/vlib/builtin/closure/closure.c.v
+@@ -86,6 +86,8 @@ mut:
+ 	free_lifetime_states     &ClosureLifetimeState = unsafe { nil }
+ 	next_lifetime_generation u64
+ 	lifetime_state_allocs    u64
++	// wasm32: the slot of each live closure, by trampoline (see closure_wasm32.c.v)
++	wasm_slots map[voidptr]voidptr
+ }
+ 
+ __global g_closure = Closure{}
+@@ -342,6 +344,9 @@ fn closure_return_ptr(exec_ptr voidptr) voidptr {
+ 
+ @[inline]
+ fn closure_slot_meta(exec_ptr voidptr) &voidptr {
++	$if wasm32 {
++		return unsafe { &voidptr(g_closure.wasm_slots[exec_ptr] or { nil }) }
++	}
+ 	return unsafe { &voidptr(&u8(exec_ptr) - assumed_page_size) }
+ }
+ 
+@@ -360,6 +365,9 @@ fn closure_is_managed(exec_ptr voidptr) bool {
+ 	if isnil(exec_ptr) {
+ 		return false
+ 	}
++	$if wasm32 {
++		return exec_ptr in g_closure.wasm_slots
++	}
+ 	exec_addr := unsafe { uint(exec_ptr) }
+ 	mut page := g_closure.pages
+ 	for page != unsafe { nil } {
+@@ -543,6 +551,10 @@ fn closure_release_no_lock(exec_ptr voidptr, generation u64) bool {
+ 		}
+ 		unsafe { free(data) }
+ 	}
++	$if wasm32 {
++		closure_wasm_release_slot(exec_ptr)
++		return true
++	}
+ 	unsafe {
+ 		mut p := closure_slot_meta(exec_ptr)
+ 		// Rewind a released top slot so sequential capacity is reusable immediately.
+@@ -827,6 +839,13 @@ fn closure_init_body() {
+ 	// Initialize thread-safety lock
+ 	closure_mtx_lock_init_platform()
+ 
++	$if wasm32 {
++		// No executable pages: closures are trampolines of the pools the C backend
++		// emits (closure_wasm32.c.v).
++		g_closure.closure_get_data = closure_wasm_get_data
++		return
++	}
++
+ 	// Initial memory allocation
+ 	closure_alloc()
+ 
+@@ -872,6 +891,10 @@ fn closure_create_with_data(func voidptr, data voidptr, owns_data bool) voidptr
+ // closure_create_with_data_and_drop creates an owned closure context with type-aware cleanup(INTERNAL COMPILER USE ONLY).
+ @[direct_array_access]
+ fn closure_create_with_data_and_drop(func voidptr, data voidptr, owns_data bool, drop_data voidptr) voidptr {
++	$if wasm32 {
++		// The C backend creates wasm32 closures with closure_create_in_pool.
++		panic('closure: a closure was created without a trampoline pool on wasm32')
++	}
+ 	closure_ensure_initialized()
+ 	closure_mtx_lock_platform()
+ 
+diff --git a/vlib/builtin/closure/closure_wasm32.c.v b/vlib/builtin/closure/closure_wasm32.c.v
+new file mode 100644
+index 00000000..6dc9590a
+--- /dev/null
++++ b/vlib/builtin/closure/closure_wasm32.c.v
+@@ -0,0 +1,89 @@
++@[has_globals]
++module closure
++
++// wasm32 can not execute memory written at run time, and its function pointers
++// are indexes into a table of functions fixed when the module is linked, so the
++// machine-code thunks of the other targets can not exist there. Instead, for
++// every function type a program makes closures of, the C backend emits a pool:
++// `closure_pool_size` (default 256, `-d closure_pool_size=<n>`) data slots and as
++// many trampolines, the trampoline `k` storing the data of slot `k` in
++// `g_closure_wasm_data` and calling the slot's function with its own arguments.
++// A closure is a free trampoline of its type's pool, so it is an ordinary
++// function pointer, callable from C too. The lifted function reads the data back
++// through `closure_get_data`, as on the other targets.
++
++// The current closure's data; thread-local (see `global_is_thread_local` in the C
++// backend), so closures can be called on several threads at once.
++__global g_closure_wasm_data voidptr
++
++// ClosureWasmSlot is one data slot of a pool. `data` and `func` come first, in the
++// order of the metadata words of the other targets' closure slots (see
++// `closure_slot_meta`).
++struct ClosureWasmSlot {
++mut:
++	data      voidptr
++	func      voidptr
++	pool      &ClosureWasmPool = unsafe { nil }
++	index     int
++	next_free int
++}
++
++// ClosureWasmPool is the pool of one function type, emitted by the C backend
++// (INTERNAL COMPILER USE ONLY).
++struct ClosureWasmPool {
++mut:
++	slots       &ClosureWasmSlot = unsafe { nil }
++	trampolines &voidptr         = unsafe { nil }
++	cap         int
++	used        int
++	free_head   int   = -1
++	signature   &char = unsafe { nil }
++}
++
++fn closure_wasm_get_data() voidptr {
++	return g_closure_wasm_data
++}
++
++// closure_create_in_pool creates a closure as a trampoline of `pool` on wasm32
++// (INTERNAL COMPILER USE ONLY).
++@[direct_array_access]
++fn closure_create_in_pool(pool &ClosureWasmPool, func voidptr, data voidptr, owns_data bool, drop_data voidptr) voidptr {
++	closure_ensure_initialized()
++	closure_mtx_lock_platform()
++	mut p := unsafe { pool }
++	mut k := p.free_head
++	if k >= 0 {
++		p.free_head = unsafe { p.slots[k].next_free }
++	} else if p.used < p.cap {
++		k = p.used
++		p.used++
++	} else {
++		closure_mtx_unlock_platform()
++		panic('closure: all ${p.cap} closures of type `${unsafe { cstring_to_vstring(p.signature) }}` are in use; free some, or build with a larger `-d closure_pool_size=<n>`')
++	}
++	mut slot := unsafe { &p.slots[k] }
++	slot.data = data
++	slot.func = func
++	slot.pool = p
++	slot.index = k
++	slot.next_free = -1
++	exec_ptr := unsafe { p.trampolines[k] }
++	g_closure.wasm_slots[exec_ptr] = voidptr(slot)
++	closure_live_set(exec_ptr, data, owns_data, drop_data)
++	closure_lifetime_track_no_lock(exec_ptr)
++	closure_mtx_unlock_platform()
++	return exec_ptr
++}
++
++// closure_wasm_release_slot returns the slot of a released closure to its pool.
++@[direct_array_access]
++fn closure_wasm_release_slot(exec_ptr voidptr) {
++	slot_ptr := g_closure.wasm_slots[exec_ptr] or { return }
++	g_closure.wasm_slots.delete(exec_ptr)
++	mut slot := unsafe { &ClosureWasmSlot(slot_ptr) }
++	mut p := slot.pool
++	slot.data = unsafe { nil }
++	slot.func = unsafe { nil }
++	slot.next_free = p.free_head
++	p.free_head = slot.index
++}
 diff --git a/vlib/builtin/segfault_handler_nix.c.v b/vlib/builtin/segfault_handler_nix.c.v
 index 36fe1dab..81d9f036 100644
 --- a/vlib/builtin/segfault_handler_nix.c.v
@@ -126,6 +290,50 @@ index 64e361a8..9b3b94a6 100644
  		return false
  	}
  	return string_content_equal(unsafe { s.str + s.len - p.len }, p.str, p.len)
+diff --git a/vlib/v/driver/cached_declarations.v b/vlib/v/driver/cached_declarations.v
+index ea83faf8..70bfff5d 100644
+--- a/vlib/v/driver/cached_declarations.v
++++ b/vlib/v/driver/cached_declarations.v
+@@ -35,22 +35,23 @@ import v.types
+ const cached_runtime_function_names = ['__as_cast', '__new_array', '__new_array_aligned',
+ 	'__new_array_noscan', 'arguments', 'array_sort_move', 'atoi', 'autostr_addr_pop',
+ 	'autostr_addr_type_in_stack', 'autostr_addr_type_push', 'builtin_init', 'closure_create_with_data',
+-	'closure_data', 'closure_ensure_initialized', 'closure_init', 'closure_try_destroy',
+-	'common_parse_int', 'common_parse_uint', 'common_parse_uint2', 'copy', 'cstring_to_vstring',
+-	'data_to_hex_string', 'drop_owned', 'drop_owned_v3_interface', 'eprint', 'eprintln', 'error',
+-	'error_with_code', 'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int', 'fabs', 'fast_string_eq',
+-	'format_int', 'format_uint', 'free', 'gc_runtime_init', 'is_digit', 'is_space', 'isnil', 'malloc',
+-	'malloc_noscan', 'malloc_uncollectable', 'map_clone_int_1', 'map_clone_int_16', 'map_clone_int_2',
+-	'map_clone_int_4', 'map_clone_int_8', 'map_clone_string', 'map_eq_int_1', 'map_eq_int_16',
+-	'map_eq_int_2', 'map_eq_int_4', 'map_eq_int_8', 'map_eq_string', 'map_free_nop', 'map_free_string',
+-	'map_hash_int_1', 'map_hash_int_16', 'map_hash_int_2', 'map_hash_int_4', 'map_hash_int_8',
+-	'map_hash_string', 'map_map_eq', 'memdup', 'memdup_align', 'memdup_noscan', 'min',
+-	'new_array_from_c_array', 'new_array_from_c_array_aligned', 'new_array_from_c_array_no_alloc',
+-	'new_array_from_c_array_noscan', 'new_builder', 'new_map', 'new_map_aligned', 'panic', 'panic_debug',
+-	'panic_frame_done', 'panic_frame_pop', 'panic_frame_push', 'panic_frame_relink',
+-	'panic_frames_reset', 'panic_recover_frame', 'parse_int', 'parse_uint', 'parser', 'print',
+-	'println', 'ptr_str', 'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_fixed_index',
+-	'v_fixed_index_i64', 'v_fixed_index_u64', 'v_gettid', 'vcalloc', 'vgc_scan_range']
++	'closure_create_in_pool', 'closure_create_with_data_and_drop', 'closure_data',
++	'closure_ensure_initialized', 'closure_init', 'closure_try_destroy', 'common_parse_int',
++	'common_parse_uint', 'common_parse_uint2', 'copy', 'cstring_to_vstring', 'data_to_hex_string',
++	'drop_owned', 'drop_owned_v3_interface', 'eprint', 'eprintln', 'error', 'error_with_code',
++	'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int', 'fabs', 'fast_string_eq', 'format_int',
++	'format_uint', 'free', 'gc_runtime_init', 'is_digit', 'is_space', 'isnil', 'malloc', 'malloc_noscan',
++	'malloc_uncollectable', 'map_clone_int_1', 'map_clone_int_16', 'map_clone_int_2', 'map_clone_int_4',
++	'map_clone_int_8', 'map_clone_string', 'map_eq_int_1', 'map_eq_int_16', 'map_eq_int_2',
++	'map_eq_int_4', 'map_eq_int_8', 'map_eq_string', 'map_free_nop', 'map_free_string', 'map_hash_int_1',
++	'map_hash_int_16', 'map_hash_int_2', 'map_hash_int_4', 'map_hash_int_8', 'map_hash_string',
++	'map_map_eq', 'memdup', 'memdup_align', 'memdup_noscan', 'min', 'new_array_from_c_array',
++	'new_array_from_c_array_aligned', 'new_array_from_c_array_no_alloc', 'new_array_from_c_array_noscan',
++	'new_builder', 'new_map', 'new_map_aligned', 'panic', 'panic_debug', 'panic_frame_done',
++	'panic_frame_pop', 'panic_frame_push', 'panic_frame_relink', 'panic_frames_reset',
++	'panic_recover_frame', 'parse_int', 'parse_uint', 'parser', 'print', 'println', 'ptr_str',
++	'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_fixed_index', 'v_fixed_index_i64',
++	'v_fixed_index_u64', 'v_gettid', 'vcalloc', 'vgc_scan_range']
+ 
+ // cached_module_function_names are the plain functions of the other modules of
+ // vlib that a stage of the compiler spells in a string literal, with the name of
 diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
 index 89207828..41ca43b4 100644
 --- a/vlib/v/driver/driver.v
@@ -248,8 +456,445 @@ index 4678bb15..8ac60322 100644
  // v3_gc_cross_builds_bundled_boehm reports whether a cross build keeps Boehm
  // by compiling the bundled collector source for its target. macOS builds Linux
  // amd64 C programs with clang against the linuxroot sysroot, and the same
+diff --git a/vlib/v/gen/c/cleanc.v b/vlib/v/gen/c/cleanc.v
+index 51afe93a..d3de0310 100644
+--- a/vlib/v/gen/c/cleanc.v
++++ b/vlib/v/gen/c/cleanc.v
+@@ -1291,6 +1291,7 @@ mut:
+ 	generic_method_candidates       map[u32]map[string][]GenericMethodCandidate
+ 	spawn_wrapper_names             map[string]string
+ 	spawn_wrapper_defs              []string
++	closure_wasm_pool_calls         map[int]string // wasm32: closure creation call node -> its trampoline pool
+ 	spawn_wrapper_defs_seen         map[string]bool
+ 	callback_wrapper_names          map[string]string
+ 	callback_wrapper_defs           []string
+@@ -19480,6 +19481,7 @@ fn (mut g FlatGen) gen_nonliteral_expr(id flat.NodeId, node &flat.Node) {
+ 			if ct.starts_with('fn_ptr:') {
+ 				ct = g.resolve_fn_ptr_type(ct)
+ 			}
++			g.closure_wasm_note_cast(cast_arg_id, ct)
+ 			cast_arg := g.a.nodes[int(cast_arg_id)]
+ 			if g.gen_int128_cast(target_type, g.a.child(node, 0)) {
+ 				return
+@@ -25770,6 +25772,13 @@ fn (g &FlatGen) global_is_thread_local(name string) bool {
+ 	}
+ 	return name.contains('__anon_fn_') || g.is_builtin_autostr_addr_state(name)
+ 		|| g.is_builtin_panic_state(name) || g.is_builtin_arena_top(name)
++		|| g.is_closure_wasm_data(name)
++}
++
++// The data of the wasm32 closure being called is per thread, like the registers
++// that carry it on other targets (see vlib/builtin/closure/closure_wasm32.c.v).
++fn (g &FlatGen) is_closure_wasm_data(name string) bool {
++	return name == 'closure.g_closure_wasm_data'
+ }
+ 
+ // Each thread has its own stack of scoped arenas (see
+diff --git a/vlib/v/gen/c/closure_wasm.v b/vlib/v/gen/c/closure_wasm.v
+new file mode 100644
+index 00000000..bd302804
+--- /dev/null
++++ b/vlib/v/gen/c/closure_wasm.v
+@@ -0,0 +1,180 @@
++module c
++
++import strings
++import v.flat
++import v.gen.c.naming
++
++// wasm32 closures (see vlib/builtin/closure/closure_wasm32.c.v). wasm can not run
++// machine code written at run time, so every closure is one of a fixed set of
++// trampolines emitted here, `closure_pool_size` per function type. A closure is
++// created where its value is cast to its function type, the only place that type
++// is known: `(T)closure__closure_create_with_data(f, data, owns)` becomes
++// `(T)closure__closure_create_in_pool(&pool_T, f, data, owns, NULL)`.
++
++const closure_wasm_default_pool_size = 256
++
++fn (g &FlatGen) closure_wasm_target() bool {
++	return g.target.arch == 'wasm32'
++}
++
++fn (g &FlatGen) closure_wasm_pool_size() int {
++	if value := g.compile_values['closure_pool_size'] {
++		size := value.int()
++		if size > 0 {
++			return size
++		}
++	}
++	return closure_wasm_default_pool_size
++}
++
++fn is_closure_create_name(name string) bool {
++	return name in ['closure.closure_create_with_data', 'closure__closure_create_with_data',
++		'closure.closure_create_with_data_and_drop', 'closure__closure_create_with_data_and_drop']
++}
++
++// closure_wasm_create_call returns the closure creation call under `id`, looking
++// through parentheses and casts.
++fn (mut g FlatGen) closure_wasm_create_call(id flat.NodeId) ?flat.NodeId {
++	mut cur := id
++	for _ in 0 .. 8 {
++		if int(cur) < 0 || int(cur) >= g.a.nodes.len {
++			return none
++		}
++		node := g.a.nodes[int(cur)]
++		if node.kind in [.cast_expr, .paren, .expr_stmt] && node.children_count > 0 {
++			cur = g.a.child(&node, 0)
++			continue
++		}
++		if node.kind != .call || node.children_count < 4 {
++			return none
++		}
++		callee := g.call_target_name(g.a.child(&node, 0))
++		resolved := g.resolved_call_name(cur) or { '' }
++		if is_closure_create_name(callee) || is_closure_create_name(resolved) {
++			return cur
++		}
++		return none
++	}
++	return none
++}
++
++// closure_wasm_note_cast records the pool of a closure created under a cast to the
++// function-pointer typedef `fn_ptr_ct`.
++fn (mut g FlatGen) closure_wasm_note_cast(cast_arg_id flat.NodeId, fn_ptr_ct string) {
++	if !g.closure_wasm_target() || !fn_ptr_ct.starts_with('_fn_ptr_') {
++		return
++	}
++	call_id := g.closure_wasm_create_call(cast_arg_id) or { return }
++	ret_ct, param_cts := g.closure_wasm_fn_ptr_signature(fn_ptr_ct) or { return }
++	g.closure_wasm_pool_calls[int(call_id)] = g.closure_wasm_pool(ret_ct, param_cts)
++}
++
++// closure_wasm_fn_ptr_signature returns the C return and parameter types of a
++// function-pointer typedef, spelled as in the typedef, without emitting anything.
++fn (mut g FlatGen) closure_wasm_fn_ptr_signature(name string) ?(string, []string) {
++	for encoded, registered in g.fn_ptr_types {
++		if registered != name || !encoded.starts_with('fn_ptr:') {
++			continue
++		}
++		ret, params := naming.fn_ptr_encoded_split(encoded)
++		mut param_cts := []string{}
++		for param in naming.fn_ptr_encoded_params(params) {
++			ct := g.closure_wasm_typedef_part(g.fn_ptr_parameter_ct(param))
++			sum_name := g.sum_name_lookup[flat.source_type_id(ct)] or { u32(0) }
++			param_cts << if g.tc.sum_types.contains(sum_name) { '${ct}*' } else { ct }
++		}
++		return g.fn_ptr_return_ct(g.closure_wasm_typedef_part(ret)), param_cts
++	}
++	return none
++}
++
++// closure_wasm_typedef_part is fn_ptr_typedef_type without emitting nested typedefs:
++// the closure's own typedef has emitted them by the time the pool is compiled.
++fn (g &FlatGen) closure_wasm_typedef_part(typ string) string {
++	clean := trimmed_space(typ)
++	if clean.len == 0 {
++		return 'void'
++	}
++	if clean.starts_with('fn_ptr:') {
++		return g.fn_ptr_types[fn_ptr_typedef_normalized(clean)] or { 'void*' }
++	}
++	if is_wrapped_c_type(clean) {
++		return 'struct ${clean}'
++	}
++	if tagged := fn_ptr_typedef_generic_placeholder_struct_tag(clean) {
++		return tagged
++	}
++	if g.fn_ptr_typedef_is_generic_placeholder(clean) {
++		return 'int'
++	}
++	return clean
++}
++
++// closure_wasm_canonical_ct lets function types that differ only in pointer types
++// share a pool: every data or function pointer is an i32 in wasm32.
++fn closure_wasm_canonical_ct(ct string) string {
++	clean := trimmed_space(ct)
++	if clean.ends_with('*') || clean.starts_with('_fn_ptr_') {
++		return 'void*'
++	}
++	return clean
++}
++
++// closure_wasm_pool registers the trampoline pool of a function type and returns
++// its C name. The pool is emitted with the other generated wrappers, once per
++// translation unit.
++fn (mut g FlatGen) closure_wasm_pool(ret_ct string, param_cts []string) string {
++	ret := closure_wasm_canonical_ct(ret_ct)
++	params := param_cts.map(closure_wasm_canonical_ct(it))
++	params_decl := if params.len == 0 { 'void' } else { params.join(', ') }
++	signature := '${ret} (${params_decl})'
++	name := '_v_cpool_' + naming.fn_ptr_type_name(signature)['_fn_ptr_'.len..]
++	n := g.closure_wasm_pool_size()
++	mut sb := strings.new_builder(256 + n * 48)
++	sb.writeln('static closure__ClosureWasmSlot ${name}_slots[${n}];')
++	mut formals := []string{cap: params.len}
++	mut actuals := []string{cap: params.len}
++	for i, p in params {
++		formals << '${p} a${i}'
++		actuals << 'a${i}'
++	}
++	formals_decl := if formals.len == 0 { 'void' } else { formals.join(', ') }
++	ret_kw := if ret == 'void' { '' } else { 'return ' }
++	sb.writeln('#define ${name}_T(k) static ${ret} ${name}_t##k(${formals_decl}) { closure__g_closure_wasm_data = ${name}_slots[k].data; ${ret_kw}((${ret} (*)(${params_decl}))${name}_slots[k].func)(${actuals.join(', ')}); }')
++	for k in 0 .. n {
++		sb.write_string('${name}_T(${k})')
++		sb.write_u8(if k % 16 == 15 || k == n - 1 { `\n` } else { ` ` })
++	}
++	sb.write_string('static void* const ${name}_trampolines[${n}] = {')
++	for k in 0 .. n {
++		if k > 0 {
++			sb.write_string(', ')
++		}
++		sb.write_string('(void*)${name}_t${k}')
++	}
++	sb.writeln('};')
++	sb.writeln('#undef ${name}_T')
++	sb.write_string('static closure__ClosureWasmPool ${name} = {.slots = ${name}_slots, .trampolines = (void**)${name}_trampolines, .cap = ${n}, .used = 0, .free_head = -1, .signature = "${signature}"};')
++	g.add_spawn_wrapper_def(sb.str())
++	return name
++}
++
++// gen_closure_wasm_create emits a closure creation call recorded by
++// closure_wasm_note_cast as a call to closure_create_in_pool.
++fn (mut g FlatGen) gen_closure_wasm_create(id flat.NodeId, node &flat.Node, drop_name string) bool {
++	pool := g.closure_wasm_pool_calls[int(id)] or { return false }
++	g.closure_wasm_pool_calls.delete(int(id))
++	g.write('closure__closure_create_in_pool(&${pool}')
++	for i in 1 .. node.children_count {
++		g.write(', ')
++		g.gen_expr(g.a.child(node, i))
++	}
++	if drop_name.len > 0 {
++		g.write(', (void*)${drop_name})')
++	} else if node.children_count < 5 {
++		g.write(', NULL)')
++	} else {
++		g.write(')')
++	}
++	return true
++}
+diff --git a/vlib/v/gen/c/closure_wasm_test.v b/vlib/v/gen/c/closure_wasm_test.v
+new file mode 100644
+index 00000000..07503e56
+--- /dev/null
++++ b/vlib/v/gen/c/closure_wasm_test.v
+@@ -0,0 +1,143 @@
++module c
++
++import os
++import v.cmdexec
++
++// wasm32 can not execute machine code written at run time, so closures there are
++// trampolines from pools the C backend emits per function type (vlang/v#33306).
++
++const closure_wasm_probe = "import builtin.closure
++
++struct Counter {
++mut:
++	n int
++}
++
++fn (mut c Counter) add(k int) int {
++	c.n += k
++	return c.n
++}
++
++struct Acc {
++mut:
++	total int
++	round int
++}
++
++fn apply(f fn (int) int, v int) int {
++	return f(v)
++}
++
++fn make_adder(y int) fn (int) int {
++	return fn [y] (a int) int {
++		return a + y
++	}
++}
++
++fn main() {
++	x := 1
++	f := fn [x] () int {
++		return x
++	}
++	println(f())
++	println(apply(make_adder(10), 5))
++	mut c := &Counter{}
++	apply(c.add, 2)
++	println(apply(c.add, 3))
++	s := 'ab'
++	g := fn [s] (n int) string {
++		return s.repeat(n)
++	}
++	println(g(2))
++	// Freed closures give their trampolines back: far more closures than the pool
++	// holds are created, eight at a time.
++	mut lifetime := closure.new_lifetime()
++	mut acc := &Acc{}
++	work := fn [mut acc] () {
++		for i in 0 .. 8 {
++			acc.total += make_adder(acc.round)(i)
++		}
++	}
++	for acc.round < 100 {
++		lifetime.frame(work) or { panic(err) }
++		lifetime.reclaim_all() or { panic(err) }
++		acc.round++
++	}
++	println(acc.total)
++}
++"
++
++fn closure_wasm_build_c(root string, extra []string) string {
++	source := os.join_path(root, 'probe.v')
++	os.write_file(source, closure_wasm_probe) or { panic(err) }
++	c_file := os.join_path(root, 'probe.c')
++	mut args := ['-os', 'wasm32_emscripten', '-gc', 'none']
++	args << extra
++	args << ['-o', c_file, source]
++	res := cmdexec.run(@VEXE, args)
++	assert res.exit_code == 0, res.output
++	return os.read_file(c_file) or { panic(err) }
++}
++
++fn closure_wasm_tmp_dir(name string) string {
++	root := os.join_path(os.vtmp_dir(), 'cgen_closure_wasm_${name}_${os.getpid()}')
++	os.mkdir_all(root) or { panic(err) }
++	return root
++}
++
++fn test_wasm32_closures_are_created_from_trampoline_pools() {
++	root := closure_wasm_tmp_dir('pools')
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	c_code := closure_wasm_build_c(root, [])
++	// Closure literals and the method value all come from pools; nothing creates a
++	// machine-code thunk.
++	assert c_code.count('closure__closure_create_in_pool(&_v_cpool_') >= 4
++	assert !c_code.contains('closure__closure_create_with_data((void*)')
++	assert !c_code.contains('closure__closure_create_with_data_and_drop((void*)')
++	assert c_code.contains('_slots[256];')
++	assert c_code.contains('_Thread_local void* closure__g_closure_wasm_data;')
++	// `fn (int) int` is used by the literal and by the method value: one pool.
++	assert c_code.count('.signature = "i32 (i32)"') == 1
++}
++
++fn test_wasm32_closure_pool_size_can_be_set() {
++	root := closure_wasm_tmp_dir('size')
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	c_code := closure_wasm_build_c(root, ['-d', 'closure_pool_size=8'])
++	assert c_code.contains('_slots[8];')
++	assert !c_code.contains('_slots[256];')
++}
++
++// The program runs only where emscripten and node are installed.
++fn test_wasm32_closures_run_under_emscripten() {
++	emcc := os.find_abs_path_of_executable('emcc') or {
++		eprintln('skipping: emcc not found')
++		return
++	}
++	node := os.find_abs_path_of_executable('node') or {
++		eprintln('skipping: node not found')
++		return
++	}
++	root := closure_wasm_tmp_dir('run')
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	closure_wasm_build_c(root, ['-d', 'closure_pool_size=8'])
++	stub := os.join_path(root, 'stub.c')
++	os.write_file(stub, 'void v_install_segfault_handler(void* fallback, void* main_argv) {}\n') or {
++		panic(err)
++	}
++	js := os.join_path(root, 'probe.js')
++	vroot := os.dir(@VEXE)
++	build := cmdexec.run(emcc, ['-sALLOW_MEMORY_GROWTH', '-I' +
++		os.join_path(vroot, 'thirdparty', 'stdatomic', 'nix'), os.join_path(root, 'probe.c'), stub,
++		'-o', js])
++	assert build.exit_code == 0, build.output
++	run := cmdexec.run(node, [js])
++	assert run.exit_code == 0, run.output
++	assert run.output.trim_space().split_into_lines() == ['1', '15', '5', 'abab', '42400']
++}
+diff --git a/vlib/v/gen/c/fn.v b/vlib/v/gen/c/fn.v
+index 49d8b163..0bece19c 100644
+--- a/vlib/v/gen/c/fn.v
++++ b/vlib/v/gen/c/fn.v
+@@ -4496,8 +4496,10 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+ 		receiver_arg = '${g.cname(clone_receiver_fn)}(&ctx->receiver)'
+ 	}
+ 	mut call_args := [receiver_arg]
++	mut wparam_types := []string{cap: params.len}
+ 	for i in 1 .. params.len {
+ 		pt := g.parameter_c_type(params[i])
++		wparam_types << pt
+ 		wparams << '${pt} a${i}'
+ 		call_args << 'a${i}'
+ 	}
+@@ -4521,12 +4523,19 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+ 	} else {
+ 		'void*'
+ 	}
+-	create_fn := if ctx_receiver_needs_drop {
+-		'closure__closure_create_with_data_and_drop'
++	wasm_pool := if g.closure_wasm_target() {
++		g.closure_wasm_pool(ret_ct, wparam_types)
+ 	} else {
+-		'closure__closure_create_with_data'
++		''
++	}
++	create_fn := if wasm_pool.len > 0 {
++		'closure__closure_create_in_pool(&${wasm_pool}, '
++	} else if ctx_receiver_needs_drop {
++		'closure__closure_create_with_data_and_drop('
++	} else {
++		'closure__closure_create_with_data('
+ 	}
+-	g.write('(${fnptr_ct})${create_fn}((void*)${wrap_name}, (void*)memdup(&(${ctx_name}){.receiver = ')
++	g.write('(${fnptr_ct})${create_fn}(void*)${wrap_name}, (void*)memdup(&(${ctx_name}){.receiver = ')
+ 	if clone_receiver_fn.len > 0 {
+ 		clone_fn_cname := g.cname(clone_receiver_fn)
+ 		if g.expr_is_addressable(base_id) {
+@@ -4575,6 +4584,8 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+ 	g.write('}, sizeof(${ctx_name})), true')
+ 	if ctx_receiver_needs_drop {
+ 		g.write(', (void*)${drop_name}')
++	} else if wasm_pool.len > 0 {
++		g.write(', NULL')
+ 	}
+ 	g.write(')')
+ 	return true
+@@ -7699,6 +7710,9 @@ fn (mut g FlatGen) gen_owned_capture_closure_create(id flat.NodeId, node flat.No
+ 	drop_name := '_flctxdrop_${int(id)}'
+ 	drop_body := g.ownership_drop_value_to_string(context_type, '*ctx')
+ 	g.add_spawn_wrapper_def('static void ${drop_name}(void* data) { ${context_ct}* ctx = (${context_ct}*)data;\n${drop_body}}')
++	if g.gen_closure_wasm_create(id, node, drop_name) {
++		return true
++	}
+ 	g.write('closure__closure_create_with_data_and_drop(')
+ 	for i in 1 .. node.children_count {
+ 		if i > 1 {
+@@ -8438,6 +8452,9 @@ fn (mut g FlatGen) gen_call(id flat.NodeId, node &flat.Node) {
+ 	if g.gen_owned_capture_closure_create(id, node, fn_name, target_name, resolved_target_name) {
+ 		return
+ 	}
++	if g.closure_wasm_pool_calls.len > 0 && g.gen_closure_wasm_create(id, node, '') {
++		return
++	}
+ 	// Generic templates are transformed before their concrete type arguments are
+ 	// known. A builtin print call can therefore reach cgen with an unconverted `T`
+ 	// argument that monomorphization has since made concrete. Stringify that final
 diff --git a/vlib/v/markused/markused.v b/vlib/v/markused/markused.v
-index b9ea7770..40a7273a 100644
+index b9ea7770..b7d889b3 100644
 --- a/vlib/v/markused/markused.v
 +++ b/vlib/v/markused/markused.v
 @@ -796,6 +796,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
@@ -260,7 +905,23 @@ index b9ea7770..40a7273a 100644
  		local_walk_scratch:    &MarkusedLocalWalkScratch{}
  		decl_name_cache:       &DeclNameCache{}
  
-@@ -3080,6 +3081,7 @@ struct CallCollector {
+@@ -1179,6 +1180,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
+ 	if !trivial_literal_output && needs_closure_runtime {
+ 		enqueue('closure.closure_init', mut used, mut queue)
+ 		enqueue('closure.closure_create_with_data', mut used, mut queue)
++		enqueue('closure.closure_create_in_pool', mut used, mut queue)
+ 		enqueue('closure.closure_try_destroy', mut used, mut queue)
+ 	}
+ 	if !trivial_literal_output {
+@@ -1490,6 +1492,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
+ 			if mvs := tc.method_values_by_fn[node_key] {
+ 				enqueue('closure.closure_init', mut used, mut queue)
+ 				enqueue('closure.closure_create_with_data', mut used, mut queue)
++				enqueue('closure.closure_create_in_pool', mut used, mut queue)
+ 				enqueue('closure.closure_try_destroy', mut used, mut queue)
+ 				for mkey in mvs {
+ 					enqueue(mkey, mut used, mut queue)
+@@ -3080,6 +3083,7 @@ struct CallCollector {
  	a                     &flat.FlatAst             = unsafe { nil }
  	tc                    &types.TypeChecker        = unsafe { nil }
  	receiver_method_cache &MarkusedMethodCache      = unsafe { nil }
@@ -268,7 +929,16 @@ index b9ea7770..40a7273a 100644
  	local_walk_scratch    &MarkusedLocalWalkScratch = unsafe { nil }
  	decl_name_cache       &DeclNameCache            = unsafe { nil }
  
-@@ -6381,6 +6383,7 @@ fn (c &CallCollector) fork_with_tc(wtc &types.TypeChecker) CallCollector {
+@@ -3781,7 +3785,7 @@ fn (mut scan RuntimeHelpersScan) enqueue_nodes(a &flat.FlatAst, tc &types.TypeCh
+ 			if needs_closure {
+ 				scan.closure_runtime_enqueued = true
+ 				for helper in ['closure.closure_init', 'closure.closure_create_with_data',
+-					'closure.closure_try_destroy'] {
++					'closure.closure_create_in_pool', 'closure.closure_try_destroy'] {
+ 					enqueue(helper, mut used, mut queue)
+ 				}
+ 			}
+@@ -6381,6 +6385,7 @@ fn (c &CallCollector) fork_with_tc(wtc &types.TypeChecker) CallCollector {
  		a:                     c.a
  		tc:                    wtc
  		receiver_method_cache: &MarkusedMethodCache{}
@@ -276,7 +946,7 @@ index b9ea7770..40a7273a 100644
  		local_walk_scratch:    &MarkusedLocalWalkScratch{}
  		decl_name_cache:       &DeclNameCache{}
  
-@@ -9573,7 +9576,37 @@ fn (c &CallCollector) top_level_index_elem_type_name(id flat.NodeId, cur_module
+@@ -9573,7 +9578,37 @@ fn (c &CallCollector) top_level_index_elem_type_name(id flat.NodeId, cur_module
  	return none
  }
  
