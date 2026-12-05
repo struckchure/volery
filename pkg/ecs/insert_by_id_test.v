@@ -108,9 +108,11 @@ fn (reference IdInsertReference) component_claim(mut world DeferredWorld) ?Compo
 	mut counts := reference.counts
 	counts.claims++
 	return ComponentClaim{
-		release: fn [counts] () {
-			unsafe { counts.releases++ }
+		release_fn: fn (data voidptr) {
+			mut c := unsafe { &IdInsertClaimCounts(data) }
+			c.releases++
 		}
+		data:       counts
 	}
 }
 

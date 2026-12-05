@@ -96,7 +96,9 @@ fn (mut server ServerState) reconcile_pending_dependencies() {
 			continue
 		}
 		if claim := entry.retain(dependency.id) {
-			server.pending_claims[dependency.request] << claim
+			unsafe {
+				server.pending_claims[dependency.request] << claim
+			}
 			server.pending_ids[dependency.request] << dependency.id
 			server.pending_owned_ids[dependency.request] << dependency.id
 			server.pending_parents[dependency.request] = dependency.parent
@@ -171,7 +173,7 @@ fn (mut server ServerState) release_pending_claims(request u64) {
 }
 
 fn (mut server ServerState) release_pending_claims_locked(request u64) {
-	claims := server.pending_claims[request]
+	claims := server.pending_claims[request] or { []ecs.ComponentClaim{} }
 	server.pending_claims.delete(request)
 	server.pending_parents.delete(request)
 	server.pending_ids.delete(request)
@@ -257,7 +259,7 @@ fn (mut server ServerState) refresh_pending_claims(source_type int) {
 		if !ids.any(it.type_idx == source_type) {
 			continue
 		}
-		for claim in server.pending_claims[request] {
+		for claim in server.pending_claims[request] or { []ecs.ComponentClaim{} } {
 			claim.release()
 		}
 		for id in server.pending_owned_ids[request] {

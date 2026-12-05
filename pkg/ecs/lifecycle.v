@@ -106,11 +106,33 @@ pub fn (mut w World) register_component_hooks[K]() &ComponentHooks {
 }
 
 // Required is one required component: its id and how to insert its value.
+// Plain generic functions and the value's data, not closures: `required()`
+// runs on every insert of the requiring component, and on wasm32 each live
+// closure holds one slot of a fixed pool.
 pub struct Required {
 pub:
-	name   string
-	id     fn (mut w World) ComponentId @[required]
-	insert fn (mut w World, e Entity) ! @[required]
+	name      string
+	id_fn     fn (mut w World) ComponentId                @[required]
+	insert_fn fn (mut w World, e Entity, value voidptr) ! @[required]
+	value     voidptr
+}
+
+// id registers the required component and returns its id.
+pub fn (r Required) id(mut w World) ComponentId {
+	return r.id_fn(mut w)
+}
+
+// insert inserts the required component's value into `e`.
+pub fn (r Required) insert(mut w World, e Entity) ! {
+	r.insert_fn(mut w, e, r.value)!
+}
+
+fn required_id[T](mut w World) ComponentId {
+	return w.register_component[T]()
+}
+
+fn required_insert[T](mut w World, e Entity, value voidptr) ! {
+	w.insert(e, unsafe { *&T(value) })!
 }
 
 // require names a required component with the value to insert (Bevy's
@@ -121,12 +143,11 @@ pub:
 //	}
 pub fn require[T](v T) Required {
 	return Required{
-		name:   T.name
-		id:     fn [T](mut w World) ComponentId {
-			return w.register_component[T]()
-		}
-		insert: fn [v] [T](mut w World, e Entity) ! {
-			w.insert(e, v)!
+		name:      T.name
+		id_fn:     required_id[T]
+		insert_fn: required_insert[T]
+		value:     &T{
+			...v
 		}
 	}
 }

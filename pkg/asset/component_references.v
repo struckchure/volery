@@ -19,16 +19,31 @@ pub fn (h Handle[A]) component_claim(mut world ecs.DeferredWorld) ?ecs.Component
 		return unresolved_component_claim[A]()
 	}
 	owner := assets.retain_claim(h, false) or { return unresolved_component_claim[A]() }
+	return lease_claim(owner)
+}
+
+// lease_claim is the ECS claim that releases `owner`'s lease.
+fn lease_claim[A](owner StrongHandle[A]) ecs.ComponentClaim {
 	return ecs.ComponentClaim{
 		source_type: typeof[A]().idx
-		release:     fn [owner] [A]() {
-			owner.release() or { panic(err) }
+		release_fn:  release_lease[A]
+		data:        &StrongHandle[A]{
+			...owner
 		}
 	}
 }
 
+// release_lease is `lease_claim`'s release function; `data` is the
+// claim's `&StrongHandle[A]`.
+fn release_lease[A](data voidptr) {
+	owner := unsafe { &StrongHandle[A](data) }
+	owner.release() or { panic(err) }
+}
+
 fn unresolved_component_claim[A]() ecs.ComponentClaim {
-	return ecs.ComponentClaim{ source_type: typeof[A]().idx, release: fn () {} }
+	return ecs.ComponentClaim{
+		source_type: typeof[A]().idx
+	}
 }
 
 // reference_source_type returns the asset type tracked by this resource's ownership claims.

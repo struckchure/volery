@@ -19,9 +19,11 @@ fn (probe ClaimProbe) component_claim(mut world DeferredWorld) ?ComponentClaim {
 	mut counts := probe.counts
 	counts.claims++
 	return ComponentClaim{
-		release: fn [counts] () {
-			unsafe { counts.releases++ }
+		release_fn: fn (data voidptr) {
+			mut c := unsafe { &ClaimProbeCounts(data) }
+			c.releases++
 		}
+		data:       counts
 	}
 }
 

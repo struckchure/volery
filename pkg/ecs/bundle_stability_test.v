@@ -18,9 +18,11 @@ fn (reference MetadataReference) component_claim(mut world DeferredWorld) ?Compo
 	mut counts := reference.counts
 	counts.claims++
 	return ComponentClaim{
-		release: fn [counts] () {
-			unsafe { counts.releases++ }
+		release_fn: fn (data voidptr) {
+			mut c := unsafe { &MetadataClaimCounts(data) }
+			c.releases++
 		}
+		data:       counts
 	}
 }
 

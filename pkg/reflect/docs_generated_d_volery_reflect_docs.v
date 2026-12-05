@@ -2830,7 +2830,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ecs::ComponentClaim' {
 			TypeDocs{
-				docs: 'A claim belongs to one lifetime, not whichever value later occupies an id.'
+				docs: "A claim belongs to one lifetime, not whichever value later occupies an id.\nReleasing it calls `release_fn(data)`, then releases `parts`. A plain\nfunction and its data rather than a closure: claims come and go with\nevery insert, and on wasm32 each live closure holds one slot of a fixed\npool (V's closure pools there), while elsewhere V never frees closures.\nA claim with no `release_fn` and no parts only marks interest in\n`source_type`."
 			}
 		}
 		'ecs::ComponentDescriptor' {
@@ -3423,7 +3423,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ecs::Required' {
 			TypeDocs{
-				docs: 'Required is one required component: its id and how to insert its value.'
+				docs: "Required is one required component: its id and how to insert its value.\nPlain generic functions and the value's data, not closures: `required()`\nruns on every insert of the requiring component, and on wasm32 each live\nclosure holds one slot of a fixed pool."
 			}
 		}
 		'ecs::Res' {

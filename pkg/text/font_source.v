@@ -235,10 +235,6 @@ pub fn (s FontSource) component_claim(mut world ecs.DeferredWorld) ?ecs.Componen
 	}
 	return ecs.ComponentClaim{
 		source_type: claims[0].source_type
-		release:     fn [claims] () {
-			for c in claims {
-				c.release()
-			}
-		}
+		parts:       claims
 	}
 }

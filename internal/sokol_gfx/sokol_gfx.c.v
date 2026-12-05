@@ -54,6 +54,8 @@ $if test || volery_sokol_dummy ? {
 	#flag -DSOKOL_GLES3
 	#include "@DIR/volery_sokol.c"
 	#include "@DIR/glue_metal_stub.c"
+	#include "@DIR/native_stub.c"
+	#include "@DIR/timer_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
 } $else $if macos || ios {

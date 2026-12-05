@@ -121,10 +121,7 @@ fn bind_store[A](mut server ServerState, target &Store[A]) {
 		retain:               fn [store_ptr] [A](id UntypedAssetId) ?ecs.ComponentClaim {
 			mut assets := Assets[A]{ store: unsafe { &Store[A](store_ptr) } }
 			owner := assets.retain_claim(Handle[A]{ id: AssetId[A]{ index: id.index, uuid: id.uuid } }, false) or { return none }
-			return ecs.ComponentClaim{
-				source_type: typeof[A]().idx
-				release:     fn [owner] [A]() { owner.release() or { panic(err) } }
-			}
+			return lease_claim(owner)
 		}
 		flush_dependencies:   fn [store_ptr] [A]() {
 			mut store := unsafe { &Store[A](store_ptr) }

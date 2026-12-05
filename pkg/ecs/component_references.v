@@ -14,10 +14,28 @@ pub interface ComponentReference {
 }
 
 // A claim belongs to one lifetime, not whichever value later occupies an id.
+// Releasing it calls `release_fn(data)`, then releases `parts`. A plain
+// function and its data rather than a closure: claims come and go with
+// every insert, and on wasm32 each live closure holds one slot of a fixed
+// pool (V's closure pools there), while elsewhere V never frees closures.
+// A claim with no `release_fn` and no parts only marks interest in
+// `source_type`.
 pub struct ComponentClaim {
 pub:
 	source_type int
-	release     fn () @[required]
+	release_fn  fn (data voidptr) = unsafe { nil }
+	data        voidptr
+	parts       []ComponentClaim
+}
+
+// release gives up the claim.
+pub fn (c ComponentClaim) release() {
+	if c.release_fn != unsafe { nil } {
+		c.release_fn(c.data)
+	}
+	for part in c.parts {
+		part.release()
+	}
 }
 
 // ComponentReferenceSource and ComponentReferenceSourceRemoval are
@@ -101,7 +119,7 @@ fn component_reference_visitor[K]() ?ComponentReferenceVisitor {
 
 fn (mut world World) release_component_claims(entity Entity, ids []ComponentId) {
 	for id in ids {
-		claims := world.components.infos[id].reference_claims[entity.to_bits()]
+		claims := world.components.infos[id].reference_claims[entity.to_bits()] or { continue }
 		world.components.infos[id].reference_claims.delete(entity.to_bits())
 		for claim in claims {
 			claim.release()
@@ -117,7 +135,9 @@ fn (mut world World) invalidate_reference_source(source_type int) {
 				if claim.source_type == source_type {
 					claim.release()
 					// Keep resolution interest, not ownership, for reinsertion.
-					replacement << ComponentClaim{ source_type: source_type, release: fn () {} }
+					replacement << ComponentClaim{
+						source_type: source_type
+					}
 				} else {
 					replacement << claim
 				}

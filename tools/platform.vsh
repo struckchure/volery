@@ -23,6 +23,7 @@
 //   v run tools/deps.vsh --web                            # once: the web libraries
 //   v run tools/platform.vsh web examples/window/clear_color.v
 //   --debug                 # -O0 -g instead of -O2, with emscripten's assertions
+//   --closure-pool <n>      # closures per function type (default 1024, see build_web)
 //
 // Web output: build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}
 // (see build_web below); serve the directory over HTTP to open it.
@@ -114,7 +115,7 @@ fn run(args []string) ! {
 fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v> [--device] [--debug] [--bundle-id <id>]')
 	eprintln('       v run tools/platform.vsh android <program.v> [--debug] [--package <name>]')
-	eprintln('       v run tools/platform.vsh web <program.v> [--debug]')
+	eprintln('       v run tools/platform.vsh web <program.v> [--debug] [--closure-pool <n>]')
 	exit(2)
 }
 
@@ -136,7 +137,12 @@ fn main() {
 		usage()
 	}
 	if args[0] == 'web' {
-		build_web(os.real_path(args[1]), '--debug' in args) or {
+		pool := option_value(args, '--closure-pool')
+		build_web(os.real_path(args[1]), '--debug' in args, if pool == '' {
+			default_closure_pool
+		} else {
+			pool.int()
+		}) or {
 			eprintln('platform: ${err}')
 			exit(1)
 		}
@@ -866,7 +872,15 @@ fn android_manifest(pkg string, label string) string {
 //
 // The runner hands its loop to the browser (pkg/sdl/runner.v, `run_web`)
 // and the collector runs only between frames (`web_frame`).
-fn build_web(program string, debug bool) ! {
+// default_closure_pool is the web's closures per function type. wasm32
+// cannot write code at run time, so V gives each closure type a fixed pool
+// of trampolines (`-d closure_pool_size`, V's default 256). The engine's
+// systems hold four closures each for the program's life: 3d_scene, with
+// 178 systems, needs 277 of one type before its first frame. Each slot
+// costs about 1.9 KB of wasm over all closure types.
+const default_closure_pool = 1024
+
+fn build_web(program string, debug bool, closure_pool int) ! {
 	if !os.is_file(program) {
 		return error('no such program: ${program}')
 	}
@@ -890,8 +904,8 @@ fn build_web(program string, debug bool) ! {
 	os.rm(flags_file) or {}
 
 	// 1. V's C output and its flags for the target.
-	vroot := v_to_c(program, 'wasm32_emscripten', ['-d', 'volery_single_threaded'], c_file,
-		flags_file)!
+	vroot := v_to_c(program, 'wasm32_emscripten', ['-d', 'volery_single_threaded', '-d',
+		'closure_pool_size=${closure_pool}'], c_file, flags_file)!
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
 	// Single-threaded: Boehm without thread support, no libpthread.
 	f.compile = f.compile.filter(it !in ['-DGC_THREADS=1', '-DTHREAD_LOCAL_ALLOC=1'])
