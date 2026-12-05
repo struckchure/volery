@@ -16,25 +16,27 @@
 
 ## Phase overview
 
-Status labels: **Pending** (not started), **In progress** (being built or closing out), **Done** (finished and verified on macOS; Linux and Windows checks are tracked in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md)). Each phase section opens its status line with the same label.
+Status labels: **Pending** (not started), **In progress** (being built or closing out), **Done** (finished and verified on macOS; Linux and Windows checks are tracked in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md)). Each phase section opens its status line with the same label. **Progress** is the share of the phase's todo items that are ticked (100% once Done, 0% while Pending); update it with the status. Overall progress counts each phase equally.
 
-| # | Phase | Status | Bevy crates covered | Depends on | Risk | Milestone |
-|---|---|---|---|---|---|---|
-| 0 | Spikes and project skeleton | **Done** | — (feasibility) | — | High | — |
-| 1 | Foundation libraries | **Done** | math, shape, curve, color, utils, platform, log, time | 0 (layout only) | Low | — |
-| 2 | ECS core and headless App | **Done** | ecs (core), app | 0, 1 | High | **M1 Headless ECS** |
-| 3 | ECS parity and scheduling | **Done** | ecs (full), tasks, state, transform, diagnostic (core) | 2 | High | — |
-| 4 | Reflection, assets, scenes, settings | **Done** | reflect, asset, image (decode), world_serialization, settings | 3 | High | **M2 Headless engine** |
-| 5 | Window, input, render core | **Done** | window, input, extract, render, shader (build-time), mesh, camera, material (base), core_pipeline (base) | 4 | High | **M3 First pixels** |
-| 6 | 2D and gizmos | **Done** | sprite, sprite_render, gizmos | 5 | Low | — |
-| 7 | 3D PBR core and glTF | **Done** | pbr, light, mikktspace, gltf, post_process (base), anti_alias (MSAA/FXAA), camera_controller | 5 | High | **M4 3D scene** |
-| 8 | Text and UI | **Done** | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
-| 9 | Interaction and widgets | **Done** | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
-| 10 | Animation and audio | **Done** | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
-| 11 | Advanced rendering | **In progress** | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
-| 12 | Platform breadth | **Pending** | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
-| 13 | Tooling and content pipeline | **Pending** | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
-| 14 | Experimental and gap register | **Pending** | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+| # | Phase | Status | Progress | Bevy crates covered | Depends on | Risk | Milestone |
+|---|---|---|---|---|---|---|---|
+| 0 | Spikes and project skeleton | **Done** | 100% | — (feasibility) | — | High | — |
+| 1 | Foundation libraries | **Done** | 100% | math, shape, curve, color, utils, platform, log, time | 0 (layout only) | Low | — |
+| 2 | ECS core and headless App | **Done** | 100% | ecs (core), app | 0, 1 | High | **M1 Headless ECS** |
+| 3 | ECS parity and scheduling | **Done** | 100% | ecs (full), tasks, state, transform, diagnostic (core) | 2 | High | — |
+| 4 | Reflection, assets, scenes, settings | **Done** | 100% | reflect, asset, image (decode), world_serialization, settings | 3 | High | **M2 Headless engine** |
+| 5 | Window, input, render core | **Done** | 100% | window, input, extract, render, shader (build-time), mesh, camera, material (base), core_pipeline (base) | 4 | High | **M3 First pixels** |
+| 6 | 2D and gizmos | **Done** | 100% | sprite, sprite_render, gizmos | 5 | Low | — |
+| 7 | 3D PBR core and glTF | **Done** | 100% | pbr, light, mikktspace, gltf, post_process (base), anti_alias (MSAA/FXAA), camera_controller | 5 | High | **M4 3D scene** |
+| 8 | Text and UI | **Done** | 100% | text, ui, ui_render | 5 (6 for Text2d) | High | **M5 2D game-capable** (with 6) |
+| 9 | Interaction and widgets | **Done** | 100% | picking, input_focus, ui_widgets, feathers, a11y, clipboard | 6, 7, 8 | Medium | — |
+| 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
+| 11 | Advanced rendering | **In progress** | 92% (35/38) | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
+| 12 | Platform breadth | **Pending** | 0% | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
+| 13 | Tooling and content pipeline | **Pending** | 0% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
+| 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
+
+**Overall: 80%** (11 of 15 phases done, Phase 11 at 92%; 2026-12-05).
 
 ### Dependency graph
 
