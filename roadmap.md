@@ -36,7 +36,7 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **In progress** | 25% (3/12) | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 95%** (13 of 15 phases done, Phase 12 at 87%, Phase 14 at 25%; 2026-12-05).
+**Overall: 94%** (13 of 15 phases done, Phase 12 at 87%, Phase 14 at 25%; 2026-12-05).
 
 ### Dependency graph
 
