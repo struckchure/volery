@@ -1,6 +1,6 @@
 # Phase 12 — Platform breadth
 
-> **Status:** draft · 2026-12-05 · Mohammed. Builds on Phase 5 (window, input, render core; done on macOS 2026-11-13). Independent of Phase 11; runs beside Phases 11 and 13. Scope decisions in §8 are open until the user answers them.
+> **Status:** draft · 2026-12-05 · Mohammed. Builds on Phase 5 (window, input, render core; done on macOS 2026-11-13). Independent of Phase 11; runs beside Phases 11 and 13. Scope decisions in §8 answered 2026-12-05.
 > **Roadmap:** [Phase 12](../../roadmap.md#phase-12--platform-breadth) · **Decisions exercised:** D2 (SDL3), D3 (vendored sokol), D5 (shaders), D7 (memory), D12 (task pool, single-threaded mode), D14 (sokol gaps), D15 (GLES3 / WebGL2 tier)
 > **Bevy reference:** `docs/bevy/08-math-media-platform.md` §8, §9, §15; `05-render-core.md` (surfaces)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_window` (`monitor.rs`, `window.rs`), `bevy_winit` (`state.rs`, `winit_config.rs`, `winit_monitors.rs`, `system.rs`), `bevy_input/src/gamepad.rs`, `bevy_input/src/gestures.rs`, `bevy_gilrs`, `bevy_android`, `bevy_asset/src/io/{wasm,android}.rs`, `examples/window`, `examples/input`, `examples/mobile`); SDL 3.4.20 (`vendor/bin/sdl3`, `vendor/SDL`); sokol `f3a4229` (`vendor/sokol`)
@@ -176,11 +176,11 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [ ] **T12f — Gamepad backend**: SDL3 gamepads, rumble, virtual joysticks for scripts; `input/gamepad_input`, `gamepad_input_events`, `gamepad_rumble`; `rumble.rs` tests.
 - [ ] **T12g — Gestures**: pinch from SDL, rotation / double tap / pan recognisers; scripted test.
 - [ ] **T12h — Web spike**: `hello_world` and a headless app under `-os wasm32_emscripten` (GC, single-threaded pool), then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded before T12i.
-- [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
-- [ ] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples in the simulator.
-- [ ] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; emulator smoke run.
+- [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.
+- [ ] **T12j — iOS**: `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; Phase 5–7 examples build for simulator and device.
+- [ ] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
 - [ ] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
-- [ ] **T12m — D15 revisit**: gap table; ports per §8 question 4.
+- [ ] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
 - [ ] **T12n — Report**: module READMEs, `docs/modules.md`, examples README, gates ticked, roadmap status, plan and todo archived.
 
 ## 6. Acceptance
@@ -190,8 +190,8 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 | P1 — window and input parity | `gamepad.rs` 25, `rumble.rs` 2 and the Phase 12 `state.rs` tests pass as V tests |
 | P2 — desktop examples | the desktop examples below run on macOS (Metal) under scripted input or a screenshot recipe; their GL and D3D11 paths compile |
 | P3 — web | the Phase 5–7 example set below builds for the web and its screenshots match the Metal references within the GL tolerance in headless Chrome |
-| P4 — iOS | the same set runs in the iOS simulator; screenshots match within tolerance |
-| P5 — Android | the same set builds as APKs; the smoke run (§8) passes |
+| P4 — iOS | the same set builds as simulator and device `.app` bundles; runs are the user's (decision 2) |
+| P5 — Android | the same set builds as APKs; runs are the user's (decision 2) |
 | P6 — Linux Wayland, Windows | listed in the non-macOS todo (untested, implemented) |
 
 **Desktop examples** (checked against `.ref/bevy/examples` on 2026-12-05): `window/multiple_windows`, `window/multi_window_text`, `window/monitor_info`, `window/low_power`, `window/scale_factor_override`, `window/transparent_window`, `window/window_drag_move`, `window/persisting_window_settings`, `input/gamepad_input`, `input/gamepad_input_events`, `input/gamepad_rumble`. (`input/touch_input` and `touch_input_events` were done in Phase 5; they re-run on iOS and Android.)
@@ -211,14 +211,14 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 
 ## 8. Risks and open questions
 
-**Open decisions for the user** (recommendations first):
+**Decisions (2026-12-05)**
 
-1. **Web graphics API.** WebGL2 only in this phase (sokol GLES3, SPIRV-Cross → GLSL ES 3.0, D15 tier), WebGPU recorded as a gap, *recommended*; or WebGL2 then WebGPU in this phase, vendoring Tint (Dawn's WGSL writer, C++, large) for the WGSL dialect; or WebGPU first.
-2. **iOS and Android without devices.** iOS runs in the simulator with screenshot checks; Android builds APKs and runs a memory-gated smoke test on the emulator (it takes 2–4 GB), *recommended*; or both build only; or prepare device signing and store packaging too.
-3. **Gamepad backend.** SDL3's gamepad API (already linked; covers web, iOS and Android; rumble; virtual joysticks make scripted tests possible), *recommended*. gilrs is Rust and not an option; a hand-written per-OS backend has no advantage.
-4. **D15 revisit.** Measure the GLES3 gap now, port effects to fragment shaders after Phase 11 lands (its shaders are still moving), *recommended*; or port the cheap ones (atmosphere LUTs, auto exposure) inside this phase.
-5. **Web assets.** Bundle `assets/` into emscripten's preloaded file system (fast to land), *recommended*, with Bevy's HTTP `fetch` reader moving to Phase 13's HTTP asset sources; or a `fetch`-based reader now, as Bevy's `WasmAssetReader`.
-6. **Shaders on web and mobile.** Compile variants at run time as on desktop (glslang and SPIRV-Cross built for each target, ~4 MB of wasm), *recommended* for parity; or precompile reachable variants into the bundle at build time.
+1. **Web graphics API:** WebGL2 only (sokol GLES3, SPIRV-Cross to GLSL ES 3.0, D15 tier); WebGPU goes to the gap register because it needs Tint for WGSL. Recommended; the user may revise before T12h.
+2. **iOS and Android:** build only. The tools produce a simulator / device `.app` and an APK with run instructions; the user tests them. P4 and P5 become "builds"; runs are listed for the user.
+3. **Gamepad backend:** SDL3.
+4. **D15 revisit:** waits for Phase 11 to be Done; T12m runs last.
+5. **Web assets:** emscripten's preloaded file system; the file asset reader works unchanged. Bevy's HTTP `fetch` reader stays with Phase 13's HTTP asset sources.
+6. **Shaders off desktop:** both modes. Run-time compilation is the default everywhere. `-d volery_precompiled_shaders` makes the build compile the reachable variants (from `variants.manifest` plus keys recorded at run time) and embed them, so glslang and SPIRV-Cross can be left out; a variant missing from a precompiled-only build is an error naming the shader and defs, and falls back to run-time compilation when the compiler is linked.
 
 **Risks**
 

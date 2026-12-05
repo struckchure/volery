@@ -338,7 +338,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `window/multiple_windows`, `window/monitor_info`, `input/gamepad_input`, `input/gamepad_rumble`, `input/touch_input`, plus the Phase 5–7 examples on each new platform.
 
-**Status: In progress** (prep 2026-12-05; 0 of 14 todo items). Spec, plan and todo: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Scope decisions (web API, mobile depth, gamepad backend, D15, web assets, shaders off desktop) are open with the user.
+**Status: In progress** (prep 2026-12-05; 0 of 14 todo items). Spec, plan and todo: [docs/phases/phase-12-platform-breadth.md](docs/phases/phase-12-platform-breadth.md), [tasks/05-12-26-phase-12-platform-breadth-plan.md](tasks/05-12-26-phase-12-platform-breadth-plan.md), [tasks/05-12-26-phase-12-platform-breadth-todo.md](tasks/05-12-26-phase-12-platform-breadth-todo.md). Decided 2026-12-05: WebGL2 only (WebGPU to the gap register); iOS and Android build only, tested by the user; SDL3 gamepads; D15 revisit after Phase 11; web assets in emscripten's preloaded file system; shaders compiled at run time or precompiled with `-d volery_precompiled_shaders`.
 
 ## Phase 13 — Tooling and content pipeline · M6
 

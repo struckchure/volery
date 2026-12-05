@@ -17,11 +17,11 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 ## New targets
 
 - [ ] **T12h — web spike.** `-os wasm32_emscripten`: hello world, headless app with the single-threaded pool, then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded.
-- [ ] **T12i — web build.** `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, D15 tier, assets, lifecycle; cross-platform set in headless Chrome.
-- [ ] **T12j — iOS.** `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; cross-platform set in the simulator.
-- [ ] **T12k — Android.** `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager, lifecycle, back button; emulator smoke run.
+- [ ] **T12i — web build.** `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, D15 tier, preloaded assets, `-d volery_precompiled_shaders`, lifecycle; cross-platform set in headless Chrome.
+- [ ] **T12j — iOS.** `tools/deps.vsh --ios`, `tools/platform.vsh ios`, main callbacks, bundle, safe area, lifecycle; cross-platform set builds for simulator and device; run steps for the user.
+- [ ] **T12k — Android.** `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager, lifecycle, back button; APKs build; run steps for the user.
 - [ ] **T12l — Wayland.** Linux CI job with weston headless and `SDL_VIDEO_DRIVER=wayland`; first run with the user's go-ahead.
-- [ ] **T12m — D15 revisit.** GLES3 gap table; ports per decision 4.
+- [ ] **T12m — D15 revisit.** After Phase 11 is Done: GLES3 gap table, then fragment-shader ports.
 
 ## Close
 

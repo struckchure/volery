@@ -9,12 +9,12 @@ Bevy 0.20.1 source: `.ref/bevy/` (in the main checkout).
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Web graphics API | Open (spec §8 q1). Recommended: WebGL2 only; WebGPU to the gap register (needs Tint for WGSL). |
-| 2 | iOS / Android without devices | Open (q2). Recommended: iOS simulator with screenshots; Android APK + memory-gated emulator smoke run. |
-| 3 | Gamepad backend | Open (q3). Recommended: SDL3 gamepads, virtual joysticks for scripted tests. |
-| 4 | D15 revisit | Open (q4). Recommended: measure now, port after Phase 11 lands. |
-| 5 | Web assets | Open (q5). Recommended: emscripten preloaded file system; `fetch` reader with Phase 13's HTTP sources. |
-| 6 | Shaders on web / mobile | Open (q6). Recommended: run-time compilation as on desktop. |
+| 1 | Web graphics API | WebGL2 only (recommended 2026-12-05, user may still revise before T12h); WebGPU to the gap register (needs Tint for WGSL). |
+| 2 | iOS / Android without devices | Build only (user, 2026-12-05): `.app` and APK plus run instructions; the user tests them. No simulator or emulator runs here. |
+| 3 | Gamepad backend | SDL3 gamepads (confirmed 2026-12-05), virtual joysticks for scripted tests. |
+| 4 | D15 revisit | Waits for Phase 11 to be Done (user, 2026-12-05); T12m runs last. |
+| 5 | Web assets | emscripten preloaded file system (user, 2026-12-05); the file asset reader works unchanged. |
+| 6 | Shaders on web / mobile | Both (user, 2026-12-05): run-time compilation by default; `-d volery_precompiled_shaders` embeds build-time variants (from `variants.manifest` plus recorded run-time keys) and can drop glslang / SPIRV-Cross; a missing variant is an error naming shader and defs, or compiles at run time when the compiler is linked. |
 | 7 | Order | Desktop first on macOS (T12a–g), then web, iOS, Android, Wayland CI, D15. |
 | 8 | Linux / Windows | Implemented in the same slice, runs listed in `30-11-26-non-macos-verification-todo.md` (standing rule). |
 
