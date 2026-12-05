@@ -108,9 +108,17 @@ pub:
 // RawQuit is the OS asking the app to quit.
 pub struct RawQuit {}
 
+// RawLifecycle is the OS moving the app to or from the background (iOS,
+// Android: SDL's `WILL_ENTER_BACKGROUND` ... `DID_ENTER_FOREGROUND`).
+pub struct RawLifecycle {
+pub:
+	phase window.AppLifecycle
+}
+
 // RawEvent is one backend event.
 pub type RawEvent = RawDrop
 	| RawKey
+	| RawLifecycle
 	| RawMouseButton
 	| RawMouseMotion
 	| RawMouseWheel
@@ -174,7 +182,8 @@ pub mut:
 	focused    map[u64]bool
 	occluded   map[u64]bool
 	quit       bool
-	window_id  ecs.ComponentId // the `Window` component id, set by `bind`
+	lifecycle  window.AppLifecycle // the last `AppLifecycle` written
+	window_id  ecs.ComponentId     // the `Window` component id, set by `bind`
 	has_window bool
 }
 
@@ -183,6 +192,12 @@ pub mut:
 pub fn (mut c Converter) bind(mut w ecs.World) {
 	c.window_id = w.register_component[window.Window]()
 	c.has_window = true
+	if c.lifecycle == .idle {
+		// The app starts as winit's `resumed` starts it in Bevy: will
+		// resume, then running.
+		c.write_lifecycle(mut w, .will_resume)
+		c.write_lifecycle(mut w, .running)
+	}
 	pid := w.register_component[window.PrimaryWindow]()
 	for e in w.entities_with_id(pid) {
 		c.primary = e
@@ -211,6 +226,9 @@ pub fn (mut c Converter) apply(mut w ecs.World, ev RawEvent) {
 	match ev {
 		RawQuit {
 			c.quit = true
+		}
+		RawLifecycle {
+			c.write_lifecycle(mut w, ev.phase)
 		}
 		RawWindow {
 			c.apply_window(mut w, ev)
@@ -399,6 +417,28 @@ fn (mut c Converter) apply_window(mut w ecs.World, ev RawWindow) {
 			}
 			w.write_message(m)
 			w.write_message(window.WindowEvent(m))
+			$if wasm32_emscripten {
+				// The page's visibility is the browser's lifecycle: a
+				// hidden tab gets no animation frames until it is shown.
+				if occluded {
+					c.write_lifecycle(mut w, .will_suspend)
+					c.write_lifecycle(mut w, .suspended)
+				} else {
+					c.write_lifecycle(mut w, .will_resume)
+					c.write_lifecycle(mut w, .running)
+				}
+			}
 		}
 	}
+}
+
+// write_lifecycle writes `phase` as an `AppLifecycle` message, unless it
+// is the last one written.
+fn (mut c Converter) write_lifecycle(mut w ecs.World, phase window.AppLifecycle) {
+	if c.lifecycle == phase {
+		return
+	}
+	c.lifecycle = phase
+	w.write_message(phase)
+	w.write_message(window.WindowEvent(phase))
 }

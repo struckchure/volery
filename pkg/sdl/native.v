@@ -40,6 +40,18 @@ fn (s &SdlState) translate(ev &sdl3.Event) ?RawEvent {
 		sdl3.event_quit {
 			return RawQuit{}
 		}
+		sdl3.event_will_enter_background {
+			return RawLifecycle{.will_suspend}
+		}
+		sdl3.event_did_enter_background {
+			return RawLifecycle{.suspended}
+		}
+		sdl3.event_will_enter_foreground {
+			return RawLifecycle{.will_resume}
+		}
+		sdl3.event_did_enter_foreground {
+			return RawLifecycle{.running}
+		}
 		sdl3.event_key_down, sdl3.event_key_up {
 			k := unsafe { ev.key }
 			return RawKey{

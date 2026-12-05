@@ -94,7 +94,8 @@ fn test_converter_window_events() {
 		height: 500
 	}]
 	assert w.resource[ecs.Messages[input.KeyboardFocusLost]]().len() == 1
-	assert w.resource[ecs.Messages[window.WindowEvent]]().len() == 6
+	// Six from the events above, two from startup (will resume, running).
+	assert w.resource[ecs.Messages[window.WindowEvent]]().len() == 8
 	// close_when_requested: closing this frame, despawned the next, then the
 	// app exits as no window is left.
 	a.update()
@@ -116,4 +117,22 @@ fn test_logical_keys() {
 	assert us_keycode(.slash, true) == u32(`?`)
 	assert us_keycode(.key_a, true) == u32(`A`)
 	assert mouse_button(4) == .back
+}
+
+// The app starts as winit starts it in Bevy (will resume, running); SDL's
+// background events (iOS, Android) pass through, each phase written once.
+fn test_converter_app_lifecycle() {
+	mut a, _ := converter_app()
+	mut c := Converter{}
+	mut w := a.world_mut()
+	c.bind(mut w)
+	c.bind(mut w)
+	c.apply(mut w, RawLifecycle{.will_suspend})
+	c.apply(mut w, RawLifecycle{.suspended})
+	c.apply(mut w, RawLifecycle{.suspended})
+	c.apply(mut w, RawLifecycle{.will_resume})
+	c.apply(mut w, RawLifecycle{.running})
+	got := w.resource[ecs.Messages[window.AppLifecycle]]().iter_current_update_messages()
+	assert got == [window.AppLifecycle.will_resume, .running, .will_suspend, .suspended, .will_resume,
+		.running]
 }

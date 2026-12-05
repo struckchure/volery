@@ -94,6 +94,10 @@ pub mut:
 pub type Event = C.SDL_Event
 
 pub const event_quit = u32(C.SDL_EVENT_QUIT)
+pub const event_will_enter_background = u32(C.SDL_EVENT_WILL_ENTER_BACKGROUND)
+pub const event_did_enter_background = u32(C.SDL_EVENT_DID_ENTER_BACKGROUND)
+pub const event_will_enter_foreground = u32(C.SDL_EVENT_WILL_ENTER_FOREGROUND)
+pub const event_did_enter_foreground = u32(C.SDL_EVENT_DID_ENTER_FOREGROUND)
 pub const event_window_close_requested = u32(C.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 pub const event_window_pixel_size_changed = u32(C.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
 pub const event_key_down = u32(C.SDL_EVENT_KEY_DOWN)
