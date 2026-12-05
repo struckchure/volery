@@ -40,6 +40,7 @@
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
 //   v run tools/deps.vsh --ios       # macOS only: the iOS builds for tools/platform.vsh (below)
 //   v run tools/deps.vsh --android   # the Android (arm64-v8a) builds for tools/platform.vsh (below)
+//   v run tools/deps.vsh --web       # the web (wasm32, emscripten) builds for tools/platform.vsh (below)
 //
 // `--ios` sets up the same libraries for iOS devices and the simulator
 // (arm64, iOS 15+), each in a `ios/` or `ios-simulator/` directory beside
@@ -55,6 +56,13 @@
 // toolchain file from the vendor/SDL submodule (which must be checked out)
 // into vendor/bin/sdl3/<version>/android-arm64/ (include/, lib/).
 //
+// `--web` sets up the same libraries for the web (wasm32, emscripten) in a
+// `web/` directory beside the host build, compiled with emcc and em++ (on
+// PATH; emscripten's CMake toolchain through `emcmake` for the SPIR-V
+// libraries, with wasm exceptions so SPIRV-Cross can report errors), and a
+// static libSDL3.a built the same way from the vendor/SDL submodule into
+// vendor/bin/sdl3/<version>/web/ (include/, lib/).
+//
 // What is already there with the right hash or commit is not fetched or
 // built again. On Linux, SDL3_CMAKE_ARGS adds CMake options (CI:
 // -DSDL_WAYLAND=OFF).
@@ -68,10 +76,11 @@ const vendor_bin = os.join_path(root, 'vendor', 'bin')
 // default), an iOS device or simulator (`--ios`) or Android (`--android`),
 // whose builds go in a `<name>/` directory beside the host build.
 struct Target {
-	name    string // directory: ios, ios-simulator, android-arm64
+	name    string // directory: ios, ios-simulator, android-arm64, web
 	sdk     string // xcrun -sdk name, also CMAKE_OSX_SYSROOT
 	min     string // deployment target flag
 	android bool   // built with the Android NDK
+	web     bool   // built with emscripten (wasm32)
 }
 
 const host_target = Target{}
@@ -81,8 +90,8 @@ const host_target = Target{}
 const ios_min_version = '15.0'
 
 const ios_targets = [
-	Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', false},
-	Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', false},
+	Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', false, false},
+	Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', false, false},
 ]
 
 // android_api is the oldest Android API level (minSdk) the Android builds
@@ -126,6 +135,17 @@ fn ndk_bin() !string {
 	return os.join_path(ndk_root()!, 'toolchains', 'llvm', 'prebuilt', host, 'bin')
 }
 
+// web_target is the web: wasm32 through emscripten, single-threaded.
+const web_target = Target{
+	name: 'web'
+	web:  true
+}
+
+// web_cxx_flags are added to every C++ compile of a web build: wasm
+// exceptions, so SPIRV-Cross's C API can catch its errors (emscripten
+// aborts on a throw otherwise). platform.vsh links with the same flag.
+const web_cxx_flags = ['-fwasm-exceptions']
+
 fn (t Target) is_host() bool {
 	return t.name == ''
 }
@@ -147,6 +167,9 @@ fn (t Target) compiler(cxx bool) []string {
 			[os.getenv_opt('CC') or { default_cc }]
 		}
 	}
+	if t.web {
+		return [if cxx { 'em++' } else { 'emcc' }]
+	}
 	if t.android {
 		bin := ndk_bin() or { panic(err) }
 		tool := if cxx { 'clang++' } else { 'clang' }
@@ -159,6 +182,9 @@ fn (t Target) compiler(cxx bool) []string {
 fn (t Target) archiver() []string {
 	if t.is_host() {
 		return [os.getenv_opt('AR') or { 'ar' }]
+	}
+	if t.web {
+		return ['emar']
 	}
 	if t.android {
 		bin := ndk_bin() or { panic(err) }
@@ -415,7 +441,9 @@ fn build_clib(l CLib, t Target) !string {
 	cc := t.compiler(l.cxx)
 	mut flags := ['-O2']
 	$if !windows {
-		flags << '-fPIC'
+		if !t.web {
+			flags << '-fPIC'
+		}
 	}
 	if l.cxx {
 		if l.cxx_flags.len > 0 {
@@ -698,7 +726,12 @@ fn build_glue(g Glue, t Target) !string {
 		// -fPIC means nothing for PE objects; gcc warns about it.
 		run(cc_args.filter(it != '-fPIC'))!
 	} $else {
-		run(cc_args)!
+		if t.web {
+			// wasm objects are linked statically into one module.
+			run(cc_args.filter(it != '-fPIC'))!
+		} else {
+			run(cc_args)!
+		}
 	}
 	os.write_file(stamp_file, stamp)!
 	return obj
@@ -735,15 +768,20 @@ fn spirv_id() string {
 // for `t` (CMake's iOS toolchain for an iOS target).
 fn spirv_cmake(name string, work string, prefix string, opts []string, t Target) ! {
 	build := os.join_path(work, name)
-	mut cfg := ['cmake', '-S', os.join_path(root, 'vendor', name), '-B', build,
-		'-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_PREFIX=${prefix}', '-DCMAKE_INSTALL_LIBDIR=lib',
-		'-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DBUILD_SHARED_LIBS=OFF']
+	mut cfg := if t.web { ['emcmake'] } else { []string{} }
+	cfg << ['cmake', '-S', os.join_path(root, 'vendor', name), '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+		'-DCMAKE_INSTALL_PREFIX=${prefix}', '-DCMAKE_INSTALL_LIBDIR=lib', '-DBUILD_SHARED_LIBS=OFF']
+	if t.web {
+		cfg << '-DCMAKE_CXX_FLAGS=${web_cxx_flags.join(' ')}'
+	} else {
+		cfg << '-DCMAKE_POSITION_INDEPENDENT_CODE=ON'
+	}
 	if os.exists_in_system_path('ninja') {
 		cfg << ['-G', 'Ninja']
 	}
 	if t.android {
 		cfg << android_cmake_args()!
-	} else if !t.is_host() {
+	} else if !t.is_host() && !t.web {
 		cfg << ['-DCMAKE_SYSTEM_NAME=iOS', '-DCMAKE_OSX_SYSROOT=${t.sdk}',
 			'-DCMAKE_OSX_ARCHITECTURES=arm64', '-DCMAKE_OSX_DEPLOYMENT_TARGET=${ios_min_version}']
 	}
@@ -799,6 +837,10 @@ fn build_cpp_glue(name string, dest string, t Target) ! {
 	}
 	$if windows {
 		args = args.filter(it != '-fPIC')
+	}
+	if t.web {
+		args = args.filter(it != '-fPIC')
+		args << web_cxx_flags
 	}
 	stamp := sha256.hexhash(os.read_file(os.join_path(glue, cc_file))! +
 		os.read_file(os.join_path(glue, h_file))! + args.join(' ').replace(root, ''))
@@ -922,6 +964,71 @@ fn build_android() ![]string {
 	out << build_clib(zstd_lib, t)!
 	out << build_spirv(t)!
 	return out
+}
+
+// build_web sets up everything tools/platform.vsh links for the web:
+// libSDL3.a, the C glue, the text libraries, zstd and the SPIR-V libraries
+// with their glue, all built with emscripten. Returns what it built.
+fn build_web() ![]string {
+	t := web_target
+	if !os.exists_in_system_path('emcc') || !os.exists_in_system_path('emcmake') {
+		return error('--web needs emscripten (emcc, emcmake) on PATH')
+	}
+	mut out := [build_sdl3_web()!]
+	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
+		out << build_glue(g, t)!
+	}
+	out << build_text(t)!
+	out << build_clib(zstd_lib, t)!
+	out << build_spirv(t)!
+	return out
+}
+
+// build_sdl3_web builds a static libSDL3.a for emscripten from the
+// vendor/SDL submodule (emcmake) into vendor/bin/sdl3/<version>/web/
+// (include/, lib/), unless that holds a build of `sdl3_commit` (`.commit`).
+// SDL's emscripten port is single-threaded here (no pthreads) and creates
+// its WebGL context on the page's `#canvas`.
+fn build_sdl3_web() !string {
+	dest := os.join_path(vendor_bin, 'sdl3', sdl3_version, web_target.name)
+	marker := os.join_path(dest, '.commit')
+	if os.exists(marker) && os.read_file(marker)!.trim_space() == sdl3_commit {
+		return dest
+	}
+	src := check_sdl3_source()!
+	build := dest + '.build'
+	out := dest + '.part'
+	os.rmdir_all(build) or {}
+	os.rmdir_all(out) or {}
+	mut cfg := ['emcmake', 'cmake', '-S', src, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+		'-DCMAKE_INSTALL_PREFIX=${out}', '-DCMAKE_INSTALL_LIBDIR=lib', '-DSDL_SHARED=OFF',
+		'-DSDL_STATIC=ON', '-DSDL_TEST_LIBRARY=OFF', '-DSDL_TESTS=OFF', '-DSDL_EXAMPLES=OFF',
+		'-DSDL_PTHREADS=OFF']
+	if os.exists_in_system_path('ninja') {
+		cfg << ['-G', 'Ninja']
+	}
+	run(cfg)!
+	run(['cmake', '--build', build, '--parallel', '2'])!
+	run(['cmake', '--install', build])!
+	os.write_file(os.join_path(out, '.commit'), sdl3_commit + '\n')!
+	os.rmdir_all(dest) or {}
+	os.mv(out, dest)!
+	os.rmdir_all(build) or {}
+	return dest
+}
+
+// check_sdl3_source is the vendor/SDL submodule, checked out at
+// `sdl3_commit`.
+fn check_sdl3_source() !string {
+	src := os.join_path(root, 'vendor', 'SDL')
+	if !os.exists(os.join_path(src, 'CMakeLists.txt')) {
+		return error('vendor/SDL is not checked out; run `git submodule update --init --checkout --depth 1 vendor/SDL`')
+	}
+	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
+	if head != sdl3_commit {
+		return error('vendor/SDL is at ${head}, want ${sdl3_commit} (release-${sdl3_version}); run `git submodule update --checkout vendor/SDL`')
+	}
+	return src
 }
 
 // build_sdl3_android builds libSDL3.so for arm64-v8a from the vendor/SDL
@@ -1097,6 +1204,15 @@ fn main() {
 			exit(1)
 		} {
 			println('ok   ios: ${p.replace(root + '/', '')}')
+		}
+		return
+	}
+	if '--web' in os.args {
+		for p in build_web() or {
+			eprintln('deps: ${err}')
+			exit(1)
+		} {
+			println('ok   web: ${p.replace(root + '/', '')}')
 		}
 		return
 	}

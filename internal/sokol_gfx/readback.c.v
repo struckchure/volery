@@ -15,7 +15,7 @@ pub fn read_image(img Image, width int, height int) ![]u8 {
 	mut out := []u8{len: width * height * 4}
 	$if test || volery_sokol_dummy ? {
 		return error('read_image: the dummy backend has no pixels')
-	} $else $if volery_gl ?|| linux || android {
+	} $else $if volery_gl ?|| linux || android || wasm32_emscripten {
 		info := C.sg_gl_query_image_info(img)
 		tex := info.tex[info.active_slot]
 		ok := C.volery_gl_read_image(tex, info.tex_target, i32(width), i32(height), out.data)

@@ -15,6 +15,9 @@
 //   bundled by tools/platform.vsh.
 // - Android: libSDL3.so built from the vendor/SDL submodule with the NDK
 //   (`deps.vsh --android`), packed into the APK by tools/platform.vsh.
+// - The web (`-os wasm32_emscripten`): a static libSDL3.a built from the
+//   vendor/SDL submodule with emscripten (`deps.vsh --web`), linked by
+//   tools/platform.vsh.
 // - Windows: the official mingw build; SDL3.dll is in its bin/ and must be
 //   next to the program or on PATH.
 // - Linux: built from the vendor/SDL submodule, found through an rpath.
@@ -48,6 +51,11 @@ $if volery_system_sdl3 ? {
 	// tools/platform.vsh packs it into the APK beside the app's libmain.so.
 	#flag -I @DIR/../../vendor/bin/sdl3/3.4.20/android-arm64/include
 	#flag -L @DIR/../../vendor/bin/sdl3/3.4.20/android-arm64/lib
+	#flag -lSDL3
+} $else $if wasm32_emscripten {
+	// A static libSDL3.a built with emscripten (`deps.vsh --web`).
+	#flag -I @DIR/../../vendor/bin/sdl3/3.4.20/web/include
+	#flag -L @DIR/../../vendor/bin/sdl3/3.4.20/web/lib
 	#flag -lSDL3
 } $else $if windows {
 	#flag windows -I @DIR/../../vendor/bin/sdl3/3.4.20/windows/include

@@ -144,11 +144,13 @@ pub fn VariantTable.from_sources(dirs []SourceDir, cache_dir string, compiler Va
 		src_dirs = dirs.map(SourceDir{bundle_path(it.dir), it.prefix})
 		cache = os.join_path(os.home_dir(), 'Library', 'Caches', 'volery',
 			checkout_relative(cache_dir))
-	} $else $if android {
+	} $else $if android || wasm32_emscripten {
 		// An Android app cannot see the checkout either: tools/android/main.c
 		// copies assets/ and shaders/ out of the APK into the app's internal
 		// storage (VOLERY_ASSET_ROOT, also the working directory), and the
 		// cache goes to the app's cache directory (XDG_CACHE_HOME there).
+		// On the web both are preloaded into emscripten's in-memory file
+		// system under `/` (tools/web/main.c sets the same variables).
 		src_dirs = dirs.map(SourceDir{asset_root_path(it.dir), it.prefix})
 		cache = os.join_path(os.cache_dir(), 'volery', checkout_relative(cache_dir))
 	}

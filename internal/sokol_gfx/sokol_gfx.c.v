@@ -4,8 +4,8 @@
 // The backend is chosen at compile time, as in sokol (not at run time, as
 // in wgpu). Tests and `-d volery_sokol_dummy` use sokol's dummy backend,
 // which needs no GPU or window. Otherwise: Metal on macOS and iOS (`glue_metal.m`),
-// D3D11 on Windows (`glue_d3d11.c`), GL on Linux, OpenGL ES 3.0 on Android,
-// and GL anywhere with `-d volery_gl` (4.1 core on macOS, 4.3 core
+// D3D11 on Windows (`glue_d3d11.c`), GL on Linux, OpenGL ES 3.0 on Android
+// and the web (WebGL2), and GL anywhere with `-d volery_gl` (4.1 core on macOS, 4.3 core
 // elsewhere; the window side owns the context).
 //
 // Linking this module together with vlib's `sokol` or `gg` is unsupported:
@@ -45,6 +45,15 @@ $if test || volery_sokol_dummy ? {
 	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/native_stub.c"
 	#include "@DIR/timer_stub.c"
+	#include "@DIR/glue_d3d11_stub.c"
+	#include "@DIR/readback_gl.c"
+} $else $if wasm32_emscripten {
+	// The same GLES3 backend on WebGL2: SDL creates an ES 3.0 (WebGL2)
+	// context on the page's canvas; tools/platform.vsh links with
+	// emscripten's WebGL2 settings.
+	#flag -DSOKOL_GLES3
+	#include "@DIR/volery_sokol.c"
+	#include "@DIR/glue_metal_stub.c"
 	#include "@DIR/glue_d3d11_stub.c"
 	#include "@DIR/readback_gl.c"
 } $else $if macos || ios {

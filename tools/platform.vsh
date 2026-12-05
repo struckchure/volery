@@ -3,8 +3,9 @@
 // platform.vsh builds a program for a platform the V compiler does not
 // link for itself (Phase 12, docs/phases/phase-12-platform-breadth.md §3.4):
 // iOS, an arm64 `.app` for the iOS Simulator, or with `--device` for an
-// iPhone or iPad; Android, an arm64-v8a debug APK. It only builds;
-// installing and running are printed at the end.
+// iPhone or iPad; Android, an arm64-v8a debug APK; the web, wasm32 with
+// WebGL2 through emscripten. It only builds; installing and running are
+// printed at the end.
 //
 //   v run tools/deps.vsh --ios                            # once: the iOS libraries
 //   v run tools/platform.vsh ios examples/input/touch_input.v
@@ -18,6 +19,13 @@
 //   --package <name>        # instead of org.volery.examples.<name>
 //
 // Android output: build/android/<name>/<name>.apk (see build_android below).
+//
+//   v run tools/deps.vsh --web                            # once: the web libraries
+//   v run tools/platform.vsh web examples/window/clear_color.v
+//   --debug                 # -O0 -g instead of -O2, with emscripten's assertions
+//
+// Web output: build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}
+// (see build_web below); serve the directory over HTTP to open it.
 //
 // Output: build/ios/<name>[-device]/<Name>.app (and the intermediate files
 // beside it). Device builds are signed when VOLERY_IOS_SIGN_IDENTITY names a
@@ -87,6 +95,7 @@ struct Target {
 const ios_device = Target{'ios', 'iphoneos', '-miphoneos-version-min=${ios_min_version}', 'iPhoneOS', '--ios'}
 const ios_simulator = Target{'ios-simulator', 'iphonesimulator', '-mios-simulator-version-min=${ios_min_version}', 'iPhoneSimulator', '--ios'}
 const android_arm64 = Target{'android-arm64', '', '', 'android', '--android'}
+const web = Target{'web', '', '', 'web', '--web'}
 
 fn (t Target) cc() []string {
 	if t.platform == 'android' {
@@ -105,6 +114,7 @@ fn run(args []string) ! {
 fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v> [--device] [--debug] [--bundle-id <id>]')
 	eprintln('       v run tools/platform.vsh android <program.v> [--debug] [--package <name>]')
+	eprintln('       v run tools/platform.vsh web <program.v> [--debug]')
 	exit(2)
 }
 
@@ -122,8 +132,15 @@ fn option_value(args []string, name string) string {
 
 fn main() {
 	args := os.args[1..]
-	if args.len < 2 || args[0] !in ['ios', 'android'] {
+	if args.len < 2 || args[0] !in ['ios', 'android', 'web'] {
 		usage()
+	}
+	if args[0] == 'web' {
+		build_web(os.real_path(args[1]), '--debug' in args) or {
+			eprintln('platform: ${err}')
+			exit(1)
+		}
+		return
 	}
 	if args[0] == 'android' {
 		build_android(os.real_path(args[1]), '--debug' in args, option_value(args, '--package')) or {
@@ -180,7 +197,7 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 	os.rm(flags_file) or {}
 
 	// 1. V: the C file and its flags; 3. the entry point.
-	vroot := v_to_c(program, 'ios', c_file, flags_file)!
+	vroot := v_to_c(program, 'ios', [], c_file, flags_file)!
 
 	// 2. The flags, for the target.
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
@@ -289,11 +306,14 @@ Install and run in a booted simulator:
 // platform's entry glue) and returns V's root directory. V then tries to
 // build its helper objects for the host and fails; the dump is written
 // before that, so the failure is expected and ignored.
-fn v_to_c(program string, target_os string, c_file string, flags_file string) !string {
-	println('platform: v -os ${target_os} ${program.replace(root + '/', '')}')
+fn v_to_c(program string, target_os string, v_args []string, c_file string, flags_file string) !string {
+	println('platform: v -os ${target_os} ${v_args.join(' ')} ${program.replace(root + '/', '')}')
 	os.chdir(root)!
 	v := os.getenv_opt('VEXE') or { 'v' }
-	res := os.exec([v, '-os', target_os, '-dump-c-flags', flags_file, '-o', c_file, program])
+	mut cmd := [v, '-os', target_os]
+	cmd << v_args
+	cmd << ['-dump-c-flags', flags_file, '-o', c_file, program]
+	res := os.exec(cmd)
 	if !os.exists(c_file) || !os.exists(flags_file) {
 		return error('V did not write the C output:\n${res.output}')
 	}
@@ -595,7 +615,7 @@ fn build_android(program string, debug bool, package_arg string) ! {
 	os.rm(flags_file) or {}
 
 	// 1-3. V's C output, its flags for the target, the entry point.
-	vroot := v_to_c(program, 'android', c_file, flags_file)!
+	vroot := v_to_c(program, 'android', [], c_file, flags_file)!
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
 	f.compile << ['-I', os.join_path(vroot, 'thirdparty', 'libgc', 'include'), '-I',
 		os.join_path(sdl_dir, 'include')]
@@ -821,4 +841,169 @@ fn android_manifest(pkg string, label string) string {
     </application>
 </manifest>
 '
+}
+
+// build_web builds `program` for the web: wasm32 through emscripten, WebGL2
+// (sokol's GLES3 backend on SDL's WebGL2 context), single-threaded, into
+// build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}.
+//
+// How:
+// 1. V's C output and flags as for iOS (`v -os wasm32_emscripten -d
+//    volery_single_threaded`, Boehm kept by compiler patch E); libraries
+//    from vendor/bin/<lib>/<id>/web/ (`deps.vsh --web`). The collector
+//    is built without threads (no GC_THREADS: no pthreads on this build).
+// 2. Two fixes to V's C output for emscripten's musl: the stdio streams
+//    are `FILE *const` there, which V's headerless preamble only matches
+//    under `__linux__`; and `main` becomes `volery_app_main`, called by
+//    tools/web/main.c (which also starts Boehm disabled and provides a
+//    single-threaded sem_timedwait).
+// 3. emcc compiles, em++ links (the SPIR-V and text libraries are C++,
+//    with wasm exceptions) with WebGL2 only, a growable heap, an 8 MiB
+//    stack, and assets/ and shaders/ (without shaders/gen/) preloaded into
+//    emscripten's file system under `/` as <name>.data.
+// 4. index.html from tools/web/index.html: a canvas (#canvas, where SDL
+//    creates the WebGL2 context) and the log.
+//
+// The runner hands its loop to the browser (pkg/sdl/runner.v, `run_web`)
+// and the collector runs only between frames (`web_frame`).
+fn build_web(program string, debug bool) ! {
+	if !os.is_file(program) {
+		return error('no such program: ${program}')
+	}
+	for tool in ['emcc', 'em++'] {
+		if !os.exists_in_system_path(tool) {
+			return error('${tool} is missing; install emscripten (brew install emscripten)')
+		}
+	}
+	t := web
+	name := os.file_name(program).all_before_last('.v')
+	sdl_dir := os.join_path(vendor_bin, 'sdl3', sdl3_version, t.name)
+	if !os.exists(os.join_path(sdl_dir, 'lib', 'libSDL3.a')) {
+		return error('${sdl_dir} is missing; run `v run tools/deps.vsh --web`')
+	}
+	work := os.join_path(root, 'build', 'web', name)
+	obj_dir := os.join_path(work, 'obj')
+	os.mkdir_all(obj_dir)!
+	c_file := os.join_path(work, 'app.c')
+	flags_file := os.join_path(work, 'flags.txt')
+	os.rm(c_file) or {}
+	os.rm(flags_file) or {}
+
+	// 1. V's C output and its flags for the target.
+	vroot := v_to_c(program, 'wasm32_emscripten', ['-d', 'volery_single_threaded'], c_file,
+		flags_file)!
+	mut f := target_flags(os.read_lines(flags_file)!, t)!
+	// Single-threaded: Boehm without thread support, no libpthread.
+	f.compile = f.compile.filter(it !in ['-DGC_THREADS=1', '-DTHREAD_LOCAL_ALLOC=1'])
+	f.link = f.link.filter(it !in ['-lpthread', '-lrt'])
+	f.compile << ['-I', os.join_path(vroot, 'thirdparty', 'libgc', 'include')]
+	if f.gc {
+		f.compile << '-DVOLERY_WEB_GC'
+	}
+
+	// 2. musl's stdio streams.
+	mut csrc := os.read_file(c_file)!
+	generic_streams := '\t#else\ntypedef struct _IO_FILE FILE;\nextern FILE* stdin;\nextern FILE* stdout;\nextern FILE* stderr;\n'
+	if csrc.count(generic_streams) != 1 {
+		return error('expected one generic stdio declaration block in ${c_file}')
+	}
+	csrc = csrc.replace(generic_streams, "\t#elif defined(__EMSCRIPTEN__)\n// emscripten's musl: `FILE *const` streams (tools/platform.vsh).\ntypedef struct _IO_FILE FILE;\nextern FILE* const stdin;\nextern FILE* const stdout;\nextern FILE* const stderr;\n" +
+		generic_streams)
+	os.write_file(c_file, csrc)!
+	unsafe { csrc.free() }
+
+	// 3. Compile and link.
+	opt := if debug { ['-O0', '-g'] } else { ['-O2'] }
+	mut objs := []string{}
+	app_obj := os.join_path(obj_dir, 'app.o')
+	println('platform: compiling app.c (wasm32, emscripten)')
+	mut app_args := ['emcc']
+	app_args << opt
+	app_args << ['-w', '-fwrapv', '-Wno-incompatible-function-pointer-types',
+		'-Wno-typedef-redefinition', '-Wno-int-conversion']
+	// emscripten's clang also makes these errors: V's C passes `&int` for
+	// a pointer to a u8 enum in one generic instance, and spirv_cross's
+	// decorations as `i32` pointers (the same layout on wasm32).
+	app_args << '-Wno-incompatible-pointer-types'
+	app_args << f.compile
+	app_args << ['-c', c_file, '-o', app_obj]
+	run(app_args)!
+	objs << app_obj
+	mut extra := f.sources.clone()
+	if f.gc {
+		extra << os.join_path(vroot, 'thirdparty', 'libgc', 'gc.c')
+	}
+	extra << os.join_path(root, 'tools', 'web', 'main.c')
+	for i, src in extra {
+		obj := os.join_path(obj_dir, '${i}_${os.file_name(src).all_before_last('.')}.o')
+		mut a := ['emcc']
+		a << opt
+		a << '-w'
+		a << f.compile
+		a << ['-c', src, '-o', obj]
+		run(a)!
+		objs << obj
+	}
+	out_dir := os.join_path(work, 'out')
+	os.rmdir_all(out_dir) or {}
+	os.mkdir_all(out_dir)!
+	// The preloaded files: assets/ and shaders/ without generated or
+	// Finder files, staged so emscripten packs exactly them.
+	stage := os.join_path(work, 'fs')
+	os.rmdir_all(stage) or {}
+	os.mkdir_all(stage)!
+	for dir in ['assets', 'shaders'] {
+		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
+			os.join_path(root, dir) + '/', os.join_path(stage, dir) + '/'])!
+	}
+	js := os.join_path(out_dir, '${name}.js')
+	println('platform: linking ${name}.js, ${name}.wasm, ${name}.data')
+	mut link_args := ['em++']
+	link_args << opt
+	link_args << objs
+	link_args << f.link
+	link_args << [
+		'-fwasm-exceptions',
+		'-sMIN_WEBGL_VERSION=2',
+		'-sMAX_WEBGL_VERSION=2',
+		'-sALLOW_MEMORY_GROWTH=1',
+		'-sINITIAL_MEMORY=64MB',
+		'-sMAXIMUM_MEMORY=4GB',
+		'-sSTACK_SIZE=8MB',
+		'-sENVIRONMENT=web',
+		'-sEXIT_RUNTIME=0',
+		'-sEXPORTED_RUNTIME_METHODS=ENV',
+		'--preload-file',
+		'${stage}/assets@/assets',
+		'--preload-file',
+		'${stage}/shaders@/shaders',
+		'-o',
+		js,
+	]
+	if debug {
+		link_args << ['-sASSERTIONS=2', '-g']
+	}
+	run(link_args)!
+	page := os.read_file(os.join_path(root, 'tools', 'web', 'index.html'))!.replace('{{{ NAME }}}',
+		name)
+	os.write_file(os.join_path(out_dir, 'index.html'), page)!
+	// The final directory: the four files only.
+	dest := os.join_path(root, 'build', 'web', name)
+	for ext in ['js', 'wasm', 'data'] {
+		os.mv(os.join_path(out_dir, '${name}.${ext}'), os.join_path(dest, '${name}.${ext}'))!
+	}
+	os.mv(os.join_path(out_dir, 'index.html'), os.join_path(dest, 'index.html'))!
+	os.rmdir_all(out_dir) or {}
+	os.rmdir_all(stage) or {}
+	mut sizes := []string{}
+	for ext in ['wasm', 'data'] {
+		sizes << '${name}.${ext} ' + (os.exec(['du', '-h', os.join_path(dest, '${name}.${ext}')]).output.fields()[0] or {
+			'?'
+		})
+	}
+	println('platform: built ${dest.replace(root + '/', '')}/index.html (${sizes.join(', ')})')
+	println('
+Open it in a browser over HTTP (file:// cannot load the .wasm and .data):
+  python3 -m http.server 8000 --bind 127.0.0.1 --directory ${dest}
+  then http://127.0.0.1:8000/ (Chrome, Edge, Firefox or Safari with WebGL2)')
 }

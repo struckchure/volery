@@ -106,7 +106,7 @@ pub fn query_backend() Backend {
 pub fn compiled_gl() bool {
 	$if test || volery_sokol_dummy ? {
 		return false
-	} $else $if volery_gl ?|| linux || android {
+	} $else $if volery_gl ?|| linux || android || wasm32_emscripten {
 		return true
 	} $else {
 		return false

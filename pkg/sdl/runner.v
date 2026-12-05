@@ -325,8 +325,12 @@ fn same_mode(a UpdateMode, b UpdateMode) bool {
 }
 
 // run is the desktop loop over the runner's callbacks: wait for an event
-// or the next scheduled update, apply the pending events, iterate.
+// or the next scheduled update, apply the pending events, iterate. On the
+// web the browser owns the loop instead (`run_web`).
 fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput, gamepads &SdlGamepads) app.AppExit {
+	$if wasm32_emscripten {
+		return run_web(mut a, settings, surfaces, script, gamepads)
+	}
 	mut r := Runner.new(mut a, settings, surfaces, script, gamepads)
 	defer {
 		r.quit()
