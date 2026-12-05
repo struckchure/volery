@@ -242,7 +242,7 @@ mut:
 
 struct WatchingRequest {
 	message BrpMessage
-	handler WatchingHandler
+	handler WatchingHandler @[required]
 mut:
 	closed bool
 }

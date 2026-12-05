@@ -10,11 +10,11 @@ pub const rpc_discover_method = 'rpc.discover'
 // builtin_methods returns the methods every `RemotePlugin` has (Bevy's
 // `RemotePlugin::default`).
 pub fn builtin_methods() []NamedMethod {
-	return [
-		NamedMethod{rpc_discover_method, RemoteMethod{
-			instant: process_remote_list_methods_request
-		}},
-	]
+	mut out := world_methods()
+	out << NamedMethod{rpc_discover_method, RemoteMethod{
+		instant: process_remote_list_methods_request
+	}}
+	return out
 }
 
 // process_remote_list_methods_request answers `rpc.discover` with an

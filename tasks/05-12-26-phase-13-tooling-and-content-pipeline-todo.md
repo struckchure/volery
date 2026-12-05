@@ -105,8 +105,17 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   format; Bevy's value shapes), `rpc.discover` (OpenRPC 1.3.2). `reflect`
   gained `Value.is_f32` (to widen f32 as Bevy does), enum variants from strings
   and `null` for unit structs. 7 tests incl. an HTTP round trip on a real socket.
-- [ ] **T13h — world methods.** Components, resources, query, spawn, despawn,
+- [x] **T13h — world methods.** Components, resources, query, spawn, despawn,
   reparent, mutate, list, `trigger_event`, `write_message`, error codes.
+  Done 2026-12-05: `pkg/remote/world_methods.v`, the 16 `world.*` instant
+  methods with Bevy's parameters, result shapes (lenient/strict
+  `get_components`, query rows with `has`, `option: "all"`), error codes and
+  messages; `register_event[E]` / `register_message[M]` add Bevy's
+  `ReflectEvent` / `ReflectMessage` type data. `ecs/reflect_access.v` adds
+  id-based helpers (resource entity, mark changed, an entity's component ids,
+  component id by type index). Tests: spawn, get (lenient and strict),
+  mutate, list, remove, insert, despawn, query (has, with, option all,
+  strict), reparent, resources, events.
 - [ ] **T13i — watching.** `+watch` methods and `world.observe+watch` over SSE.
 - [ ] **T13j — schema and schedules.** `registry.schema`, `schedule.list`,
   `schedule.graph`, render-world server on 15703. Examples `remote/server`,
