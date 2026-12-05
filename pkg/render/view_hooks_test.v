@@ -156,7 +156,7 @@ fn test_stages_run_in_bevy_order() ! {
 	ctx.process_view_stages(&ExtractedView{}, 8, 8, post_tonemapping_stages, src, none)!
 	assert trace.stages == [PostProcessStage.volumetric_fog, .early_post_process, .motion_blur,
 		.bloom, .depth_of_field, .effect_stack, .auto_exposure, .after_tonemapping,
-		.contrast_adaptive_sharpening]
+		.contrast_adaptive_sharpening, .debug_overlay]
 }
 
 // A view's depth is bindable when a query asks for it; multisampled depth

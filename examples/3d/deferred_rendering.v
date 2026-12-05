@@ -5,6 +5,12 @@
 // keys; this port keeps the plain scene and checks the deferred path
 // against the forward one: it captures the scene deferred, removes
 // `DeferredPrepass`, captures it forward, and compares the two.
+//
+// The render debug overlay (Bevy's `RenderDebugOverlayPlugin`, in Bevy's
+// `DefaultPlugins` with its `dev` feature) is on with its keybindings: F1
+// cycles depth, normals and the G-buffer views, F2 the opacity. The
+// self-check also captures the normals decoded from the G-buffer and checks
+// the floor's.
 import math as stdmath
 import os
 import volery
@@ -13,6 +19,7 @@ import volery.pkg.asset
 import volery.pkg.camera
 import volery.pkg.color
 import volery.pkg.dev_tools.ci_testing
+import volery.pkg.dev_tools.render_debug
 import volery.pkg.ecs
 import volery.pkg.environment
 import volery.pkg.environment_render
@@ -37,7 +44,7 @@ mut:
 
 fn main() {
 	os.mkdir_all(capture_dir) or { panic(err) }
-	for name in ['deferred', 'forward'] {
+	for name in ['deferred', 'normals', 'forward'] {
 		os.rm(capture_path(name)) or {}
 	}
 	mut a := app.App.new()
@@ -58,6 +65,8 @@ fn main() {
 	a.add_plugins(environment_render.EnvironmentPlugin{})
 		.add_plugins(pbr.PbrPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
+		.add_plugins(render_debug.RenderDebugOverlayPlugin{})
+		.insert_resource(render_debug.RenderDebugOverlayKeybindings{ enable_keybindings: true })
 		.insert_resource(pbr.DefaultOpaqueRendererMethod{ method: .deferred })
 		.insert_resource(Probe{})
 	a.add_systems(app.startup, ecs.system(Setup{}))
@@ -73,7 +82,7 @@ fn main() {
 		eprintln('deferred_rendering: ${err}')
 		exit(1)
 	}
-	println('DEFERRED_RENDERING_PASS: deferred matches forward')
+	println('DEFERRED_RENDERING_PASS: deferred matches forward, G-buffer normals shown')
 }
 
 fn capture_path(name string) string {
@@ -145,6 +154,7 @@ mut:
 	frames   ecs.Res[app.FrameCount]
 	probe    ecs.Res[Probe]
 	exit     ecs.MessageWriter[app.AppExit]
+	overlay  ecs.MessageWriter[render_debug.RenderDebugOverlayEvent]
 }
 
 fn (mut s Capture) run() ! {
@@ -155,14 +165,23 @@ fn (mut s Capture) run() ! {
 		10 {
 			s.commands.spawn(render.Screenshot{ path: capture_path('deferred') })
 		}
-		12 {
+		11 {
+			// F1 twice: depth, then normals (from the G-buffer).
+			s.overlay.write(.cycle_mode)
+			s.overlay.write(.cycle_mode)
+		}
+		14 {
+			s.commands.spawn(render.Screenshot{ path: capture_path('normals') })
+		}
+		16 {
 			cam := s.probe.get().camera or { return }
+			s.commands.entity(cam).insert(render_debug.RenderDebugOverlay{})
 			s.commands.entity(cam).remove[environment.DeferredPrepass]()
 		}
-		20 {
+		24 {
 			s.commands.spawn(render.Screenshot{ path: capture_path('forward') })
 		}
-		24 {
+		28 {
 			s.exit.write(app.AppExit.success())
 		}
 		else {}
@@ -208,5 +227,48 @@ fn check() ! {
 	}
 	if mean > 2.0 || large > total / 1000 {
 		return error('deferred differs from forward: mean ${mean:.2} levels, ${large} of ${total} pixels over 16')
+	}
+	check_normals(deferred)!
+}
+
+// check_normals checks the overlay's normals: the floor near the camera
+// faces +Y, shown as linear (0.5, 1, 0.5) (sRGB 188, 255, 188), and the
+// spheres and cube add other directions; the overlay covers the scene.
+fn check_normals(scene image.Image) ! {
+	normals := image.decode(os.read_bytes(capture_path('normals'))!, .png, false)!
+	mut floor := 0
+	mut probes := 0
+	for y in normals.height - 40 .. normals.height - 10 {
+		for x in normals.width / 2 - 40 .. normals.width / 2 + 40 {
+			p := normals.pixel_rgba8(x, y)
+			probes++
+			if stdmath.abs(int(p[0]) - 188) <= 3 && p[1] >= 252 && stdmath.abs(int(p[2]) - 188) <= 3 {
+				floor++
+			}
+		}
+	}
+	if floor < probes * 95 / 100 {
+		return error('normals: ${floor} of ${probes} floor pixels show +Y')
+	}
+	mut other := 0
+	mut changed := 0
+	for y in 0 .. normals.height {
+		for x in 0 .. normals.width {
+			p := normals.pixel_rgba8(x, y)
+			s := scene.pixel_rgba8(x, y)
+			if p[1] < 230 {
+				other++
+			}
+			if stdmath.abs(int(p[1]) - int(s[1])) > 32 {
+				changed++
+			}
+		}
+	}
+	total := int(normals.width * normals.height)
+	if other < 2000 {
+		return error('normals: only ${other} pixels face away from +Y')
+	}
+	if changed < total / 2 {
+		return error('normals: the overlay changed only ${changed} of ${total} pixels')
 	}
 }

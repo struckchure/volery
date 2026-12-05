@@ -93,6 +93,17 @@ fn deferred_state() ?&DeferredState {
 	return st
 }
 
+// deferred_gbuffer returns the view's G-buffer once this frame's deferred
+// prepass drew it.
+fn deferred_gbuffer(key render.ViewKey) ?render.Texture {
+	st := deferred_state() or { return none }
+	if !(st.ready[u64(key)] or { false }) {
+		return none
+	}
+	targets := st.targets[u64(key)] or { return none }
+	return targets.gbuffer
+}
+
 // DeferredPlugin adds Bevy's deferred path: the G-buffer pass after the
 // prepass (`DeferredPrepass` cameras) and the lighting pass at the start of
 // the main pass. Added by PbrPlugin, after PrepassPlugin.

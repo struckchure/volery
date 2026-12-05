@@ -252,12 +252,14 @@ fn (mut ctx RenderContext) prepare_view(view &ExtractedView, width int, height i
 // ViewPrepassTextures are a view's prepass outputs this frame (Bevy's
 // core_pipeline `ViewPrepassTextures`): single-sampled depth (a copy, with
 // `DepthPrepass`), signed world normals in rgba16_float (`NormalPrepass`) and
-// rg16_float motion vectors in UV units (`MotionVectorPrepass`).
+// rg16_float motion vectors in UV units (`MotionVectorPrepass`) and the
+// rgba32_uint G-buffer (`DeferredPrepass`, once drawn this frame).
 pub struct ViewPrepassTextures {
 pub:
 	depth          ?Texture
 	normal         ?Texture
 	motion_vectors ?Texture
+	deferred       ?Texture
 }
 
 // ViewPrepassTexturesFn returns a view's prepass textures, none when the
@@ -303,7 +305,8 @@ pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?StorageBuff
 // `motion_blur.before(bloom)`, `bloom.before(tonemapping)`,
 // `depth_of_field.after(bloom)`, `post_processing.after(depth_of_field)`,
 // `auto_exposure.before(tonemapping)`, tonemapping, `fxaa` / `smaa`
-// `.after(tonemapping)`, `cas.after(fxaa).after(smaa)`). Each stage runs
+// `.after(tonemapping)`, `cas.after(fxaa).after(smaa)`, then dev_tools'
+// `render_debug_overlay.after(PostProcess)`). Each stage runs
 // outside a pass, once per compatible camera batch; a hook acts in its own
 // stage and returns the source unchanged in the others. Stages before
 // `after_tonemapping` see linear scene colour (HDR when the view is HDR).
@@ -319,6 +322,9 @@ pub enum PostProcessStage {
 	auto_exposure
 	after_tonemapping // FXAA, SMAA
 	contrast_adaptive_sharpening
+	// debug_overlay draws dev_tools' render debug overlay over the finished
+	// image (Bevy's `render_debug_overlay.after(Core3dSystems::PostProcess)`).
+	debug_overlay
 }
 
 // pre_tonemapping_stages are the stages before the tonemapping pass, in order.
@@ -326,7 +332,8 @@ pub const pre_tonemapping_stages = [PostProcessStage.volumetric_fog, .early_post
 	.bloom, .depth_of_field, .effect_stack, .auto_exposure]
 
 // post_tonemapping_stages are the stages after the tonemapping pass, in order.
-pub const post_tonemapping_stages = [PostProcessStage.after_tonemapping, .contrast_adaptive_sharpening]
+pub const post_tonemapping_stages = [PostProcessStage.after_tonemapping, .contrast_adaptive_sharpening,
+	.debug_overlay]
 
 // ViewBatchHook receives the resolved, single-sampled batch color. It must
 // retain its returned texture through composition/commit (normally by using

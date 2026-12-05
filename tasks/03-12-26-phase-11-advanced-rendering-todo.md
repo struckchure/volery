@@ -842,6 +842,25 @@ The order of T11k–T11aj follows the plan's decision 2.
 ## T15 — debug views
 
 - [ ] **T11aj — debug views.** Normals, cascades, clusters.
+  Normals done 2026-12-05: Bevy 0.20's normals view is the render debug
+  overlay (`bevy_dev_tools::render_debug`), so `dev_tools.render_debug`
+  ports it (pulled forward from Phase 13's dev_tools): `RenderDebugOverlayPlugin`,
+  `RenderDebugOverlay`, `GlobalRenderDebugOverlay`,
+  `RenderDebugOverlayKeybindings` (F1/F2, off by default),
+  `RenderDebugOverlayEvent`, `RenderDebugMode` (depth, normal, motion
+  vectors, deferred, G-buffer base colour, emissive, metallic-roughness;
+  not `DepthPyramid`: no GPU occlusion culling, D14), Bevy's `handle_input`
+  and `update_overlay`; `shaders/dev_tools/debug_overlay.glsl` (Bevy's
+  `debug_overlay.wesl`) in a new `debug_overlay` stage after CAS (Bevy's
+  `.after(PostProcess)`). `render.ViewPrepassTextures.deferred` gives post
+  passes the G-buffer. Tests: `render_debug_test.v` (defaults, Bevy's mode
+  and opacity cycling, extraction, packing, defs, every mode with and
+  without its buffer compiling on every dialect, the G-buffer as `uint`),
+  `view_hooks_test.v`. `3d/deferred_rendering` adds the overlay with its
+  keybindings (Bevy has no example using it) and checks the G-buffer
+  normals: the floor shows linear (0.5, 1, 0.5); passes on Metal and GL 4.1,
+  0 of 1,228,800 pixels differ between them. Its recipe shot (frame 9) is
+  unchanged.
 
 ## T16 — close
 
