@@ -21,6 +21,7 @@ import math as stdmath
 import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.ecs
+import volery.pkg.environment_render
 import volery.pkg.extract
 import volery.pkg.light
 import volery.pkg.math
@@ -274,10 +275,25 @@ fn (l &AtmosphereLuts) destroy() {
 	l.aerial_view.destroy()
 }
 
+// AtmosphereEnvironment is a camera's `light.AtmosphereEnvironmentMapLight`
+// cube (the sky rendered into every mip) and its filtered map.
+struct AtmosphereEnvironment {
+	size   int
+	mips   int
+	source render.StorageTexture
+	output render.StorageTexture
+}
+
+fn (e &AtmosphereEnvironment) destroy() {
+	e.source.destroy()
+	e.output.destroy()
+}
+
 @[heap]
 struct AtmosphereState {
 	context voidptr
 	ids     PhysicalLightingIds
+	env_id  ecs.ComponentId
 mut:
 	requests map[u64]AtmosphereRecord
 	// media are the requested media's sources, by asset cache key.
@@ -285,12 +301,16 @@ mut:
 	media_key map[u64]string
 	medium    map[string]MediumLuts
 	luts      map[u64]AtmosphereLuts
-	params    map[u64][]u8
-	ready     map[u64]bool
-	pipelines map[string]render.CachedRenderPipelineId
-	compute   map[string]render.CachedComputePipelineId
-	linear    ?render.Sampler
-	warned    map[string]bool
+	// env_sizes are the cube sizes of cameras with an
+	// AtmosphereEnvironmentMapLight; environments their cubes.
+	env_sizes    map[u64]int
+	environments map[u64]AtmosphereEnvironment
+	params       map[u64][]u8
+	ready        map[u64]bool
+	pipelines    map[string]render.CachedRenderPipelineId
+	compute      map[string]render.CachedComputePipelineId
+	linear       ?render.Sampler
+	warned       map[string]bool
 }
 
 __global atmosphere_state_ptr = unsafe { nil }
@@ -338,6 +358,7 @@ pub fn (p AtmospherePlugin) build(mut a app.App) {
 	st := &AtmosphereState{
 		context: voidptr(render.context())
 		ids:     register_physical_lighting_ids(mut world)
+		env_id:  world.register_component[light.AtmosphereEnvironmentMapLight]()
 	}
 	ptr := voidptr(st)
 	atmosphere_state_ptr = ptr
@@ -371,6 +392,11 @@ fn (mut st AtmosphereState) destroy() {
 	for _, m in st.medium {
 		m.destroy()
 	}
+	for key, e in st.environments {
+		environment_render.remove_atmosphere_environment_map(key)
+		e.destroy()
+	}
+	st.environments.clear()
 	if s := st.linear {
 		s.destroy()
 	}
@@ -395,6 +421,7 @@ fn (mut s ExtractAtmosphere) run() ! {
 	main := s.extract.get().main_world()
 	st.requests.clear()
 	st.media_key.clear()
+	st.env_sizes.clear()
 	media_ptr := main.get_resource[asset.Assets[light.ScatteringMedium]]() or { return }
 	media := unsafe { &asset.Assets[light.ScatteringMedium](media_ptr) }
 	ctx := render.context()
@@ -412,6 +439,10 @@ fn (mut s ExtractAtmosphere) run() ! {
 		}
 		st.requests[view.entity.to_bits()] = record
 		st.media_key[view.entity.to_bits()] = key
+		if ep := main.get_by_id(view.entity, st.env_id) {
+			e := unsafe { &light.AtmosphereEnvironmentMapLight(ep) }
+			st.env_sizes[view.entity.to_bits()] = int(e.validated_size().x)
+		}
 	}
 }
 
@@ -581,6 +612,73 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 		pass.dispatch(d[0], d[1], d[2])
 	}
 	pass.end()
+	if size := st.env_sizes[key] {
+		st.render_environment(key, size, params, light_texture, nearest, medium, luts,
+			linear, mut ctx)!
+	}
+}
+
+// render_environment is Bevy's `atmosphere_environment` node and the
+// generated environment filter that follows it: the sky into every mip of
+// the camera's cube, filtered and published as its environment map.
+fn (mut st AtmosphereState) render_environment(key u64, size int, params []u8, light_texture render.Texture, nearest render.Sampler, medium MediumLuts, luts AtmosphereLuts, linear render.Sampler, mut ctx render.RenderContext) ! {
+	mut mips := 1
+	for (size >> mips) > 0 {
+		mips++
+	}
+	if old := st.environments[key] {
+		if old.size != size {
+			environment_render.remove_atmosphere_environment_map(key)
+			old.destroy()
+			st.environments.delete(key)
+		}
+	}
+	env := st.environments[key] or {
+		source := render.create_layered_storage_texture(render.TextureDescriptor{
+			label:      'atmosphere_environment_source'
+			width:      size
+			height:     size
+			layers:     6
+			mip_levels: mips
+			format:     .rgba16_float
+			dimension:  .d2_array
+		})!
+		output := environment_render.create_generated_environment_output(size, mips) or {
+			source.destroy()
+			return err
+		}
+		e := AtmosphereEnvironment{size, mips, source, output}
+		st.environments[key] = e
+		e
+	}
+	id := st.compute_pipeline('pbr::atmosphere::environment')!
+	cache := render.pipeline_cache()
+	mut pass := render.ComputePass.begin('atmosphere_environment')
+	for mip in 0 .. mips {
+		mip_size := render.mip_extent(size, mip)
+		for face in 0 .. 6 {
+			pass.clear_bindings()
+			pass.set_cached_pipeline(cache, id)
+			pass.set_uniforms(atmosphere_params_block, params)
+			face_params := [f32(face), f32(mip_size), 0, 0]!
+			pass.set_uniforms(4, unsafe { (&u8(&face_params[0])).vbytes(16) })
+			pass.set_view(0, light_texture.view)
+			pass.set_sampler(0, nearest.handle)
+			pass.set_view(1, medium.density.view)
+			pass.set_view(2, medium.scattering.view)
+			pass.set_sampler(1, linear.handle)
+			pass.set_sampler(2, linear.handle)
+			pass.set_view(4, luts.transmittance.texture.view)
+			pass.set_view(5, luts.multiscattering.texture.view)
+			pass.set_view(6, luts.sky_view.texture.view)
+			pass.set_view(atmosphere_output_view, env.source.storage_slice(mip, face))
+			pass.dispatch((mip_size + 7) / 8, (mip_size + 7) / 8, 1)
+		}
+	}
+	pass.end()
+	m := environment_render.filter_generated_environment_map(env.source.texture, size, mips,
+		env.output, mut ctx)!
+	environment_render.set_atmosphere_environment_map(key, m)
 }
 
 fn atmosphere_sky_pipeline(format render.ViewTargetFormat, multisampled bool) render.RenderPipelineDescriptor {

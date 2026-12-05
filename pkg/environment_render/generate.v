@@ -26,6 +26,26 @@ import log
 // generated_key_prefix marks generated maps' keys among asset keys.
 pub const generated_key_prefix = 'generated:'
 
+// atmosphere_key_prefix marks the keys of environment maps the atmosphere
+// renders for a camera (`light.AtmosphereEnvironmentMapLight`, T11y),
+// followed by the camera entity's bits.
+pub const atmosphere_key_prefix = 'atmosphere:'
+
+// set_atmosphere_environment_map publishes the environment map the
+// atmosphere rendered for camera `view` (pbr's `AtmospherePlugin`); views
+// read it from then on. The texture stays owned by the caller.
+pub fn set_atmosphere_environment_map(view u64, env_map GpuEnvironmentMap) {
+	mut st := environment_state() or { return }
+	st.external['${atmosphere_key_prefix}${view}'] = env_map
+}
+
+// remove_atmosphere_environment_map forgets camera `view`'s map (its owner
+// released it).
+pub fn remove_atmosphere_environment_map(view u64) {
+	mut st := environment_state() or { return }
+	st.external.delete('${atmosphere_key_prefix}${view}')
+}
+
 struct GeneratedSource {
 	size int
 	// mips holds the radiance mip chain, mip-major, six faces each, RGBA.
@@ -151,6 +171,60 @@ fn (mut st EnvironmentState) build_generated_maps(mut ctx render.RenderContext) 
 // build_generated_map uploads the source chain and runs the two filters;
 // RetryNextUpdate while the compute pipelines compile.
 fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !GeneratedMap {
+	mips := source.mips.len
+	mut halves := []u16{}
+	for level in source.mips {
+		for v in level {
+			halves << environment_half(v)
+		}
+	}
+	bytes := unsafe { (&u8(halves.data)).vbytes(halves.len * 2).clone() }
+	source_texture := render.create_texture(render.TextureDescriptor{
+		label:      'generated_environment_source'
+		width:      source.size
+		height:     source.size
+		layers:     6
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	}, bytes)!
+	output := create_generated_environment_output(source.size, mips) or {
+		source_texture.destroy()
+		return err
+	}
+	m := filter_generated_environment_map(source_texture, source.size, mips, output, mut
+		ctx) or {
+		source_texture.destroy()
+		output.destroy()
+		return err
+	}
+	return GeneratedMap{
+		output: output
+		source: source_texture
+		map:    m
+	}
+}
+
+// create_generated_environment_output creates a generated map's twelve-layer
+// output (diffuse layers 0-5, specular layers 6-11 with `mips` mips).
+pub fn create_generated_environment_output(size int, mips int) !render.StorageTexture {
+	return render.create_layered_storage_texture(render.TextureDescriptor{
+		label:      'generated_environment_map'
+		width:      size
+		height:     size
+		layers:     12
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	})
+}
+
+// filter_generated_environment_map filters a six-layer radiance source with
+// `mips` mips into `output` (Bevy's `generate_irradiance_map` and
+// `generate_radiance_map`) and returns the resulting map;
+// `render.RetryNextUpdate` while the filters compile. The atmosphere's
+// environment light (pbr, T11y) filters its sky with it every frame.
+pub fn filter_generated_environment_map(source_texture render.Texture, size int, mips int, output render.StorageTexture, mut ctx render.RenderContext) !GpuEnvironmentMap {
 	mut cache := render.pipeline_cache()
 	irradiance_id := cache.queue_compute_pipeline(render.ComputePipelineDescriptor{
 		label:         'light_probe_irradiance'
@@ -176,39 +250,10 @@ fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !Ge
 		}
 		return render.RetryNextUpdate{}
 	}
-	mips := source.mips.len
-	mut halves := []u16{}
-	for level in source.mips {
-		for v in level {
-			halves << environment_half(v)
-		}
-	}
-	bytes := unsafe { (&u8(halves.data)).vbytes(halves.len * 2).clone() }
-	source_texture := render.create_texture(render.TextureDescriptor{
-		label:      'generated_environment_source'
-		width:      source.size
-		height:     source.size
-		layers:     6
-		mip_levels: mips
-		format:     .rgba16_float
-		dimension:  .d2_array
-	}, bytes)!
-	output := render.create_layered_storage_texture(render.TextureDescriptor{
-		label:      'generated_environment_map'
-		width:      source.size
-		height:     source.size
-		layers:     12
-		mip_levels: mips
-		format:     .rgba16_float
-		dimension:  .d2_array
-	}) or {
-		source_texture.destroy()
-		return err
-	}
 	sampler := ctx.default_sampler()!
 	mut pass := render.ComputePass.begin('generated_environment_map')
-	groups := fn (size int) int {
-		return (size + 7) / 8
+	groups := fn (n int) int {
+		return (n + 7) / 8
 	}
 	// sokol storage views hold one array slice: one dispatch per face.
 	// Diffuse: layers 0-5 of mip 0.
@@ -218,34 +263,30 @@ fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !Ge
 		pass.set_view(0, source_texture.view)
 		pass.set_sampler(0, sampler.handle)
 		pass.set_view(1, output.storage_slice(0, face))
-		irr_params := [f32(source.size), f32(face), 1024, 0]!
+		irr_params := [f32(size), f32(face), 1024, 0]!
 		pass.set_uniforms(0, unsafe { (&u8(&irr_params[0])).vbytes(16) })
-		pass.dispatch(groups(source.size), groups(source.size), 1)
+		pass.dispatch(groups(size), groups(size), 1)
 	}
 	// Specular: layers 6-11 of every mip.
 	pass.set_pipeline(radiance)
 	for mip in 0 .. mips {
-		size := render.mip_extent(source.size, mip)
+		mip_size := render.mip_extent(size, mip)
 		roughness := if mips > 1 { f32(mip) / f32(mips - 1) } else { f32(0) }
 		for face in 0 .. 6 {
 			pass.clear_bindings()
 			pass.set_view(0, source_texture.view)
 			pass.set_sampler(0, sampler.handle)
 			pass.set_view(1, output.storage_slice(mip, 6 + face))
-			params := [f32(size), roughness, f32(generated_radiance_samples(roughness)),
-				f32(source.size + face * 65536)]!
+			params := [f32(mip_size), roughness, f32(generated_radiance_samples(roughness)),
+				f32(size + face * 65536)]!
 			pass.set_uniforms(0, unsafe { (&u8(&params[0])).vbytes(16) })
-			pass.dispatch(groups(size), groups(size), 1)
+			pass.dispatch(groups(mip_size), groups(mip_size), 1)
 		}
 	}
 	pass.end()
-	return GeneratedMap{
-		output: output
-		source: source_texture
-		map:    GpuEnvironmentMap{
-			texture: output.texture
-			mips:    mips
-		}
+	return GpuEnvironmentMap{
+		texture: output.texture
+		mips:    mips
 	}
 }
 

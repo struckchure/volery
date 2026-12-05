@@ -6,9 +6,11 @@
 // the sky is blue overhead with a high sun, reddened toward a low sun, and
 // that both methods agree. Simplified from Bevy: a stand-in terrain (a
 // ground plane and a few blocks) instead of the terrain glTF; no water
-// material, volumetric fog, SSR, TAA, Mars preset (its phase texture is
-// not ported) or environment light (T11y). Off on GL 4.1 (no compute): the
-// sky stays the clear colour there, which the check expects.
+// material, volumetric fog, SSR, TAA or Mars preset (its phase texture is
+// not ported). The camera's `AtmosphereEnvironmentMapLight` lights a
+// sphere's sunless side with the sky; a last capture without it checks
+// that the sky's light is blue and brightens it. Off on GL 4.1 (no
+// compute): the sky stays the clear colour there, which the check expects.
 import math as stdmath
 import os
 import volery
@@ -36,22 +38,26 @@ const capture_dir = 'build/atmosphere'
 const low_sun = 'low_sun'
 const high_sun = 'high_sun'
 const raymarched = 'raymarched'
+const no_environment = 'no_environment'
+
+const sphere_position = math.Vec3{0, 0.15, -0.5}
 
 // Bevy's `light_consts::lux::RAW_SUNLIGHT`.
 const raw_sunlight = f32(130_000)
 
 struct Probe {
 mut:
-	camera ?ecs.Entity
-	sun    ?ecs.Entity
-	medium ?asset.StrongHandle[light.ScatteringMedium]
+	camera          ?ecs.Entity
+	sun             ?ecs.Entity
+	medium          ?asset.StrongHandle[light.ScatteringMedium]
+	clip_from_world math.Mat4
 	// gl41 is set on GL 4.1, where the atmosphere is off (no compute).
 	gl41 bool
 }
 
 fn main() {
 	os.mkdir_all(capture_dir) or { panic(err) }
-	for name in [low_sun, high_sun, raymarched] {
+	for name in [low_sun, high_sun, raymarched, no_environment] {
 		os.rm(capture_path(name)) or {}
 	}
 	mut a := app.App.new()
@@ -111,6 +117,7 @@ fn (mut s Setup) run() ! {
 	s.probe.get_mut().camera = s.commands.spawn(camera.Camera3d{})
 		.insert(transform.from_xyz(-2.8, 0.045, 0).looking_at(math.Vec3{}, math.vec3_y))
 		.insert(pbr.AtmosphereSettings{})
+		.insert(light.AtmosphereEnvironmentMapLight{})
 		.insert(camera.Exposure{ ev100: 13 })
 		.insert(render.Tonemapping.aces_fitted)
 		.insert(post_process.Bloom{ enabled: true })
@@ -137,6 +144,16 @@ fn (mut s Setup) run() ! {
 		half_size: math.Vec2{50, 50}
 	}, mesh.PlaneMeshOptions{}))})
 		.insert(pbr.MeshMaterial3d[pbr.StandardMaterial]{ground})
+	s.commands.spawn(mesh.Mesh3d{s.meshes.get_mut().add(mesh.sphere(shape.Sphere{ radius: 0.15 },
+		mesh.SphereMeshOptions{
+			sectors: 32
+			stacks:  18
+		}))})
+		.insert(pbr.MeshMaterial3d[pbr.StandardMaterial]{s.materials.get_mut().add(pbr.StandardMaterial{
+			base_color:           color.srgb(0.9, 0.9, 0.9)
+			perceptual_roughness: 0.6
+		})})
+		.insert(transform.from_xyz(sphere_position.x, sphere_position.y, sphere_position.z))
 	for i, p in [math.Vec3{0.4, 0.05, 0.3}, math.Vec3{1.2, 0.1, -0.6}, math.Vec3{2.5, 0.2, 0.9}] {
 		size := 0.05 + 0.05 * f32(i)
 		s.commands.spawn(mesh.Mesh3d{s.meshes.get_mut().add(mesh.cuboid(shape.Cuboid{
@@ -163,9 +180,12 @@ fn (mut s Cycle) run() ! {
 	p := s.probe.get()
 	match s.frames.get().count {
 		10 {
-			if dialect := render.context().shader_dialect() {
+			ctx := render.context()
+			if dialect := ctx.shader_dialect() {
 				s.probe.get_mut().gl41 = dialect == .glsl410
 			}
+			v := ctx.views[0]
+			s.probe.get_mut().clip_from_world = v.clip_from_view.mul_mat4(v.world_from_view.inverse())
 			s.commands.spawn(render.Screenshot{ path: capture_path(low_sun) })
 		}
 		12 {
@@ -187,7 +207,15 @@ fn (mut s Cycle) run() ! {
 		30 {
 			s.commands.spawn(render.Screenshot{ path: capture_path(raymarched) })
 		}
-		34 {
+		32 {
+			if e := p.camera {
+				s.commands.entity(e).remove[light.AtmosphereEnvironmentMapLight]()
+			}
+		}
+		40 {
+			s.commands.spawn(render.Screenshot{ path: capture_path(no_environment) })
+		}
+		44 {
 			s.exit.write(app.AppExit.success())
 		}
 		else {}
@@ -213,6 +241,28 @@ fn mean_rgb(img &image.Image, top f32, bottom f32) [3]f64 {
 	return sum
 }
 
+// sphere_rgb is the mean colour of the sphere's centre.
+fn sphere_rgb(img &image.Image, m math.Mat4) [3]f64 {
+	c := m.project_point3(sphere_position)
+	cx := int((c.x * 0.5 + 0.5) * f32(img.width))
+	cy := int((0.5 - c.y * 0.5) * f32(img.height))
+	mut sum := [3]f64{}
+	mut n := 0
+	for y in cy - 6 .. cy + 7 {
+		for x in cx - 6 .. cx + 7 {
+			px := img.pixel_rgba8(u32(x), u32(y))
+			for k in 0 .. 3 {
+				sum[k] += f64(px[k])
+			}
+			n++
+		}
+	}
+	for k in 0 .. 3 {
+		sum[k] /= f64(n)
+	}
+	return sum
+}
+
 fn load(name string) !image.Image {
 	return image.decode(os.read_bytes(capture_path(name))!, .png, false)!
 }
@@ -221,6 +271,10 @@ fn check(p &Probe) ! {
 	low := load(low_sun)!
 	high := load(high_sun)!
 	ray := load(raymarched)!
+	plain := load(no_environment)!
+	lit := sphere_rgb(&ray, p.clip_from_world)
+	unlit := sphere_rgb(&plain, p.clip_from_world)
+	println('sphere RGB: ${lit[0]:.1}/${lit[1]:.1}/${lit[2]:.1} with the atmosphere environment light, ${unlit[0]:.1}/${unlit[1]:.1}/${unlit[2]:.1} without')
 	// The sky: the top fifth of the view (the camera looks at the horizon).
 	low_sky := mean_rgb(&low, 0, 0.2)
 	high_sky := mean_rgb(&high, 0, 0.2)
@@ -229,7 +283,7 @@ fn check(p &Probe) ! {
 	low_horizon := mean_rgb(&low, 0.35, 0.45)
 	println('sky RGB: low sun ${low_sky[0]:.1}/${low_sky[1]:.1}/${low_sky[2]:.1} (horizon ${low_horizon[0]:.1}/${low_horizon[1]:.1}/${low_horizon[2]:.1}), high sun ${high_sky[0]:.1}/${high_sky[1]:.1}/${high_sky[2]:.1}, raymarched ${ray_sky[0]:.1}/${ray_sky[1]:.1}/${ray_sky[2]:.1}')
 	if p.gl41 {
-		if high_sky[0] + high_sky[1] + high_sky[2] > 3 {
+		if high_sky[0] + high_sky[1] + high_sky[2] > 3 || lit != unlit {
 			return error('the atmosphere should be off on GL 4.1')
 		}
 		println('GL 4.1: the atmosphere is off (no compute), as expected')
@@ -245,5 +299,8 @@ fn check(p &Probe) ! {
 		if stdmath.abs(ray_sky[c] - high_sky[c]) > 0.25 * stdmath.max(high_sky[c], 8) {
 			return error('the raymarched sky differs from the lookup-texture sky')
 		}
+	}
+	if lit[2] - unlit[2] < 10 || lit[2] - unlit[2] <= lit[0] - unlit[0] {
+		return error('the atmosphere environment light should add blue sky light to the sphere')
 	}
 }

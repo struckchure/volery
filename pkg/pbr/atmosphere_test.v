@@ -165,6 +165,9 @@ fn test_atmosphere_programs_compile() {
 				assert v.views.any(it.slot == slot), 'sky view ${slot} on ${d}'
 			}
 		}
+		env := t.get('pbr::atmosphere::environment', d, []) or { panic('environment ${d}: ${err}') }
+		assert env.views.any(it.slot == atmosphere_output_view)
+		assert env.uniform_blocks.any(it.slot == 4 && it.size == 16)
 		forward := t.get('pbr::render::standard_material', d, [
 			shader.def_bool('VERTEX_POSITIONS', true),
 			shader.def_bool('VERTEX_NORMALS', true),
@@ -184,4 +187,14 @@ fn test_atmosphere_programs_compile() {
 	}, true)
 	blend := pipeline.fragment?.targets[0].blend?
 	assert blend.color.dst_factor == .src_alpha && pipeline.multisample.count == 4
+}
+
+// Bevy's `validate_environment_map_size`: powers of two.
+fn test_atmosphere_environment_map_light() {
+	l := light.AtmosphereEnvironmentMapLight{}
+	assert l.intensity == 1 && l.affects_lightmapped_mesh_diffuse && l.size == math.UVec2{128, 128}
+	odd := light.AtmosphereEnvironmentMapLight{
+		size: math.UVec2{100, 0}
+	}
+	assert odd.validated_size() == math.UVec2{128, 1}
 }

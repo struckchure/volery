@@ -278,3 +278,34 @@ pub const sun_disk_off = SunDisk{
 	angular_size: 0
 	intensity:    0
 }
+
+// AtmosphereEnvironmentMapLight lights a camera's scene with its
+// atmosphere's sky (Bevy's `AtmosphereEnvironmentMapLight`): the sky is
+// rendered into a cube map of `size` (rounded up to powers of two) every
+// frame and filtered into diffuse and specular environment light, as a
+// `GeneratedEnvironmentMapLight` would be. The camera needs
+// `pbr.AtmosphereSettings`; off without compute.
+pub struct AtmosphereEnvironmentMapLight {
+pub mut:
+	// intensity scales the light.
+	intensity f32 = 1.0
+	// affects_lightmapped_mesh_diffuse is whether lightmapped meshes take
+	// its diffuse light.
+	affects_lightmapped_mesh_diffuse bool = true
+	// size is the cube map's face size.
+	size math.UVec2 = math.UVec2{128, 128}
+}
+
+// validated_size is Bevy's `validate_environment_map_size`: each side
+// rounded up to a power of two, at least 1.
+pub fn (a AtmosphereEnvironmentMapLight) validated_size() math.UVec2 {
+	return math.UVec2{next_power_of_two(a.size.x), next_power_of_two(a.size.y)}
+}
+
+fn next_power_of_two(v u32) u32 {
+	mut p := u32(1)
+	for p < v {
+		p <<= 1
+	}
+	return p
+}

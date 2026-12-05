@@ -3,6 +3,7 @@ module environment_render
 
 import volery.pkg.ecs
 import volery.pkg.environment
+import volery.pkg.light as vlight
 import volery.pkg.render
 
 pub struct EnvironmentIds {
@@ -10,15 +11,18 @@ pub struct EnvironmentIds {
 	skybox    ecs.ComponentId
 	fog       ecs.ComponentId
 	generated ecs.ComponentId
+	// atmosphere is `light.AtmosphereEnvironmentMapLight` (T11y).
+	atmosphere ecs.ComponentId
 }
 
 // register_environment_ids registers camera component layouts before read-only extraction.
 pub fn register_environment_ids(mut world ecs.World) EnvironmentIds {
 	return EnvironmentIds{
-		light:     world.register_component[environment.EnvironmentMapLight]()
-		skybox:    world.register_component[environment.Skybox]()
-		fog:       world.register_component[environment.DistanceFog]()
-		generated: world.register_component[environment.GeneratedEnvironmentMapLight]()
+		light:      world.register_component[environment.EnvironmentMapLight]()
+		skybox:     world.register_component[environment.Skybox]()
+		fog:        world.register_component[environment.DistanceFog]()
+		generated:  world.register_component[environment.GeneratedEnvironmentMapLight]()
+		atmosphere: world.register_component[vlight.AtmosphereEnvironmentMapLight]()
 	}
 }
 
@@ -45,6 +49,21 @@ pub fn extract_view(world &ecs.World, ids EnvironmentIds, view &render.Extracted
 					intensity: generated.intensity
 					rotation:  generated.rotation
 				}
+			}
+		}
+	}
+	if world.get_by_id(view.entity, ids.light) == none
+		&& world.get_by_id(view.entity, ids.generated) == none {
+		// The atmosphere's sky as the environment light (Bevy's
+		// `AtmosphereEnvironmentMapLight` adds a GeneratedEnvironmentMapLight
+		// over a cube it renders; here the atmosphere publishes the filtered
+		// map under this key).
+		if value := world.get_by_id(view.entity, ids.atmosphere) {
+			a := unsafe { &vlight.AtmosphereEnvironmentMapLight(value) }
+			result = EnvironmentView{
+				...result
+				light_key: '${atmosphere_key_prefix}${view.entity.to_bits()}'
+				intensity: a.intensity
 			}
 		}
 	}

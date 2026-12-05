@@ -39,6 +39,9 @@ mut:
 	generated         map[string]GeneratedMap
 	generated_pending map[string]GeneratedSource
 	generated_used    map[string]bool
+	// external are environment maps other plugins render, by key (the
+	// atmosphere's, `atmosphere_key_prefix`).
+	external map[string]GpuEnvironmentMap
 }
 
 __global environment_state_ptr = unsafe { nil }
@@ -137,7 +140,13 @@ fn (mut s PrepareEnvironments) run() ! {
 		snapshot := st.snapshots[key] or { continue }
 		mut light := st.fallback or { continue }
 		mut enabled := false
-		if snapshot.light_key.starts_with(generated_key_prefix) {
+		if snapshot.light_key.starts_with(atmosphere_key_prefix) {
+			// Off (fallback) until the atmosphere renders the map.
+			if m := st.external[snapshot.light_key] {
+				light = m
+				enabled = true
+			}
+		} else if snapshot.light_key.starts_with(generated_key_prefix) {
 			// Off (fallback) while generating or without compute.
 			if generated := st.generated[snapshot.light_key] {
 				light = generated.map

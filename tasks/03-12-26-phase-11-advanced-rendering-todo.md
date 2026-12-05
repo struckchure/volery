@@ -609,7 +609,24 @@ The order of T11k–T11aj follows the plan's decision 2.
   delta 2, reruns 0 pixels differ; GL 4.1: off, black sky). `transmission`
   (39.8 / 1.9, 0 outside pixels) and `contact_shadows` (38 358) unchanged.
   Build 1.6 GB. `examples/ci/pending/atmosphere.ron` awaits review.
-- [ ] **T11y — atmosphere environment light.** `AtmosphereEnvironmentMapLight`.
+- [x] **T11y — atmosphere environment light.** `AtmosphereEnvironmentMapLight`.
+  Done 2026-12-05: `light.AtmosphereEnvironmentMapLight` (Bevy's intensity,
+  lightmapped flag, size rounded to powers of two) on a camera with
+  `AtmosphereSettings`: each frame, after the LUTs, `pbr::atmosphere::environment`
+  (Bevy's `environment.wesl`) renders the sky-view LUT into every mip of a
+  six-layer cube (one dispatch per face and mip: sokol cannot sample and
+  store one image in a dispatch, so Bevy's downsample becomes rendering each
+  mip from the LUT), and T11u's filters, split out as
+  `environment_render.filter_generated_environment_map`, turn it into the
+  view's environment map, published under `atmosphere:<camera>`
+  (`set_atmosphere_environment_map`; Bevy inserts a
+  GeneratedEnvironmentMapLight from an observer). Cameras only (Bevy also
+  allows probes; not ported). Off without compute. Tests:
+  `atmosphere_test.v` (sizes, the environment program on Metal, GLSL 4.3,
+  HLSL 5), `environment_render/generate_test.v`, `extract_test.v`.
+  `3d/atmosphere` gained Bevy's light on the camera and a sphere on its
+  sunless side: RGB 179/186/196 with the light, 0/0/0 without (Metal); the
+  sky captures unchanged; GL 4.1 off (0/0/0 both).
 
 ## T11 — OIT
 
