@@ -20,6 +20,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 | I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
 | J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311, PR prepared, not opened |
+| K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -200,6 +201,18 @@ An earlier version (same day, not pushed) changed only the C backend's signature
 **Still in that web check, not J.** `pkg/ecs` `bundle_parts` passes `b->set_ctx` for `&b.$(f.name)` of a function-typed field, and `v &K` with `K = fn (voidptr)` becomes `void (*)(void **)`: a separate V bug in comptime field addresses of function type (it also makes that field's bundle offset wrong). Builds without `--precompiled-shaders` also pass spirv_cross decorations as `i32 **` for `const SpvDecoration **`, so `tools/platform.vsh` keeps `-Wno-incompatible-pointer-types` and `-Wno-incompatible-function-pointer-types`. A third one, `voidptr(collect)` passed as `collect` to CoreText's `const char*` callback (V drops a `voidptr` cast of a function name in call arguments), is worked around in `internal/coretext`.
 
 **Upstream.** Issue vlang/v#33311 (2026-12-06). The same change and test are on a local branch of V master `704ce5b`, PR not opened (needs the user's go).
+
+## K. `$embed_file` bytes for iOS and the web
+
+**Problem.** In a build without `-prod`, `embed_file_uncompressed_data` leaves the bytes out and `EmbedFileData.data()` reads the file at run time from the path it had on the machine that compiled the program. V already embeds them for `-os android`, for the reason its comment gives: an app cannot read the build machine's file system. iOS apps and web pages cannot either, so every `$embed_file` panics there (`EmbedFileData error: files "../../assets/fonts/FiraMono-subset.ttf" and "/Users/…" do not exist`). Volery embeds its default UI font and the tonemapping, SMAA and LTC LUTs, so `demos/fps` aborted at startup in the browser; Phase 12's web examples had no text and did not reach a LUT.
+
+**What the patch does.** The Android condition in `parser.v` also covers `ios` and `wasm32_emscripten`.
+
+**Test.** `vlib/v/embed_file/tests/embed_file_device_targets_test.v` writes C for `android`, `ios` and `wasm32_emscripten` and checks the embedded bytes are in it, and that a host debug build still leaves them out. It fails on `ios` without the patch. `vlib/v/embed_file` (14 files) passes.
+
+**Alternative not taken.** `-prod` embeds too, but also makes warnings errors and changes the C optimisation flags; `tools/platform.vsh` compiles the C itself.
+
+**Upstream.** Not sent (needs the user's go).
 
 ## Verification
 

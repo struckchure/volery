@@ -650,6 +650,60 @@ index 4678bb15..8ac60322 100644
  // v3_gc_cross_builds_bundled_boehm reports whether a cross build keeps Boehm
  // by compiling the bundled collector source for its target. macOS builds Linux
  // amd64 C programs with clang against the linuxroot sysroot, and the same
+diff --git a/vlib/v/embed_file/tests/embed_file_device_targets_test.v b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
+new file mode 100644
+index 00000000..f1108ea3
+--- /dev/null
++++ b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
+@@ -0,0 +1,48 @@
++// Programs for Android, iOS and the web cannot read the machine that compiled
++// them, so their `$embed_file`s carry the bytes even in a debug build; a host
++// debug build still reads the file at run time.
++import os
++
++fn testsuite_begin() {
++	os.unsetenv('VFLAGS')
++}
++
++// c_output writes a program embedding a small file as C for `target_os` and
++// returns the C, or '' when V failed before writing it.
++fn c_output(target_os string) string {
++	vexe := os.getenv('VEXE')
++	dir := os.join_path(os.vtmp_dir(), 'embed_file_device_${os.getpid()}_${target_os}')
++	os.mkdir_all(dir) or { return '' }
++	defer {
++		os.rmdir_all(dir) or {}
++	}
++	os.write_file(os.join_path(dir, 'payload.txt'), 'embedded-payload-marker') or { return '' }
++	src := os.join_path(dir, 'prog.v')
++	os.write_file(src, "module main\n\nfn main() {\n\tf := \$embed_file('payload.txt')\n\tprintln(f.to_string())\n}\n") or {
++		return ''
++	}
++	out := os.join_path(dir, 'prog.c')
++	mut cmd := [vexe]
++	if target_os != '' {
++		cmd << ['-os', target_os]
++	}
++	cmd << ['-o', out, src]
++	// Cross targets then fail to build V's helper objects for the host; the
++	// C file is written before that.
++	os.exec(cmd)
++	return os.read_file(out) or { '' }
++}
++
++fn test_device_and_web_targets_embed_the_bytes() {
++	for target in ['android', 'ios', 'wasm32_emscripten'] {
++		c := c_output(target)
++		assert c.len > 0, target
++		assert c.contains('embedded-payload-marker'), target
++	}
++}
++
++fn test_host_debug_build_reads_the_file_at_run_time() {
++	c := c_output('')
++	assert c.len > 0
++	assert !c.contains('embedded-payload-marker')
++}
 diff --git a/vlib/v/gen/c/cleanc.v b/vlib/v/gen/c/cleanc.v
 index 51afe93a..d3de0310 100644
 --- a/vlib/v/gen/c/cleanc.v
@@ -1181,6 +1235,28 @@ index b9ea7770..b7d889b3 100644
  	call := c.a.node(call_id)
  	if call.kind != .call || call.children_count == 0 {
  		return u32(0)
+diff --git a/vlib/v/parser/parser.v b/vlib/v/parser/parser.v
+index 7323a31e..42f622ce 100644
+--- a/vlib/v/parser/parser.v
++++ b/vlib/v/parser/parser.v
+@@ -8818,11 +8818,12 @@ fn (mut p Parser) parse_embed_file_expr(embed_start int) flat.NodeId {
+ // the executable that has to rebuild V would otherwise generate C from the new headers.
+ fn (mut p Parser) embed_file_uncompressed_data(apath string) ?flat.NodeId {
+ 	mut embed := p.prefs.is_prod || p.prefs.output_cross_c || p.prefs.building_v
+-	if p.prefs.target.os == 'android' {
+-		// An Android app cannot read the compile-time file system: `path` and
+-		// `apath` name locations on the machine that compiled the program, and
+-		// the panic in `reload_from_file_at_runtime` would abort the app at
+-		// startup. Embed the bytes, like a portable `-os cross` snapshot does.
++	if p.prefs.target.os in ['android', 'ios', 'wasm32_emscripten'] {
++		// An Android or iOS app, or a web page, cannot read the compile-time
++		// file system: `path` and `apath` name locations on the machine that
++		// compiled the program, and the panic in `reload_from_file_at_runtime`
++		// would abort the app at startup. Embed the bytes, like a portable
++		// `-os cross` snapshot does.
+ 		embed = true
+ 	}
+ 	if !embed {
 diff --git a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
 index 27f73a11..4408919a 100644
 --- a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
