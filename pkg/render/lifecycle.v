@@ -66,8 +66,10 @@ pub fn (mut ctx RenderContext) shutdown() {
 	ctx.sampler = none
 	ctx.shaders = none
 	ctx.pending_screenshots.clear()
+	ctx.pending_window_screenshots.clear()
 	ctx.pending_texture_screenshots.clear()
 	sg.shutdown()
+	ctx.device.destroy_surfaces()
 	if surface := ctx.device.surface {
 		match surface {
 			window.MetalSurface { sg.metal_shutdown() }
@@ -88,26 +90,54 @@ pub fn shutdown() {
 }
 
 // release_window must run before the backend destroys this window's surface.
-// The first extracted window owns the single device; other windows do not.
+// It releases the window's surface state; the device shuts down with the
+// last window's surface (another window takes over as owner before that).
 pub fn release_window(entity ecs.Entity) {
 	if p := contexts[render_app.name] {
 		mut ctx := unsafe { &RenderContext(p) }
-		if ctx.device.ready && ctx.device.window_entity == entity {
-			ctx.shutdown()
-		}
+		ctx.release_surface(entity)
 	}
 }
 
+fn (mut ctx RenderContext) release_surface(entity ecs.Entity) {
+	if !ctx.device.ready {
+		return
+	}
+	if entity.to_bits() !in ctx.device.surfaces && entity != ctx.device.window_entity {
+		return
+	}
+	if !ctx.device.remove_surface(entity) {
+		ctx.shutdown()
+	}
+}
+
+// reconcile_device_window releases the surfaces of windows that are no
+// longer extracted; losing the last one shuts the device down. A headless
+// device (no surface) is left alone.
 fn (mut ctx RenderContext) reconcile_device_window() {
 	if !ctx.device.ready || ctx.device.surface == none {
 		return
 	}
-	for window in ctx.windows {
-		if window.entity == ctx.device.window_entity {
-			return
+	mut live := map[u64]bool{}
+	for w in ctx.windows {
+		live[w.entity.to_bits()] = true
+	}
+	mut gone := []ecs.Entity{}
+	for bits, _ in ctx.device.surfaces {
+		if bits !in live {
+			gone << ecs.Entity.from_bits(bits)
 		}
 	}
-	ctx.shutdown()
+	owner := ctx.device.window_entity
+	if owner.to_bits() !in live && owner !in gone {
+		gone << owner
+	}
+	for e in gone {
+		if !ctx.device.ready {
+			return
+		}
+		ctx.release_surface(e)
+	}
 }
 
 fn (mut ctx RenderContext) destroy_tonemapping() {

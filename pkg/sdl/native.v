@@ -232,6 +232,13 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 	}
 	d := sdl3.get_window_pixel_density(handle)
 	nw.density = if d > 0 { d } else { 1 }
+	if _ := win.resolution.scale_factor_override() {
+		// Bevy creates the window at logical size × override in physical
+		// pixels; SDL sizes windows in points (pixels / density).
+		sdl3.set_window_size(handle, int(f32(win.resolution.physical_width()) / nw.density),
+			int(f32(win.resolution.physical_height()) / nw.density))
+		sdl3.sync_window(handle)
+	}
 	scale := sdl3.get_window_display_scale(handle)
 	if scale > 0 {
 		win.resolution.set_scale_factor(scale)
@@ -257,7 +264,12 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 	}
 	if s.surfaces {
 		if use_gl {
-			nw.gl_context = sdl3.gl_create_context(handle)
+			// One context for every window (sokol keeps one GL state): the
+			// first window creates it, later windows borrow it.
+			if s.gl_context == unsafe { nil } {
+				s.gl_context = sdl3.gl_create_context(handle)
+			}
+			nw.gl_context = s.gl_context
 			if nw.gl_context == unsafe { nil } {
 				log.warn('no GL context: ${sdl3.get_error()}')
 			} else {
@@ -293,9 +305,16 @@ fn (nw &NativeWindow) surface() ?window.SurfaceHandles {
 			return none
 		}
 		win := nw.win
+		ctx := nw.gl_context
 		return window.GlSurface{
-			swap: fn [win] () {
+			swap:              fn [win] () {
 				sdl3.gl_swap_window(win)
+			}
+			make_current:      fn [win, ctx] () {
+				sdl3.gl_make_current(win, ctx)
+			}
+			set_swap_interval: fn (interval int) {
+				sdl3.gl_set_swap_interval(interval)
 			}
 		}
 	}
@@ -461,9 +480,8 @@ fn (mut nw NativeWindow) destroy() {
 	if nw.metal_view != unsafe { nil } {
 		sdl3.metal_destroy_view(nw.metal_view)
 	}
-	if nw.gl_context != unsafe { nil } {
-		sdl3.gl_destroy_context(nw.gl_context)
-	}
+	// The GL context is the runner's, shared by every window
+	// (`SdlState.release_gl`).
 	if nw.cursor != unsafe { nil } {
 		sdl3.destroy_cursor(nw.cursor)
 	}

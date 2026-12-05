@@ -170,7 +170,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 
 - [x] **T12a — Runner split and update modes**: §3.1 callbacks with the desktop loop on top; Bevy 0.20 `UpdateMode` flags, `reactive_low_power`, the `mobile` preset; `window/low_power`.
 - [x] **T12b — Monitors**: `Monitor`, `PrimaryMonitor`, `VideoMode`, `OnMonitor` / `HasWindows`, hot-plug, `MonitorIndex` / `MonitorEntity`, `VideoModeSelection` (sum types); `window/monitor_info` moved to T12c.
-- [ ] **T12c — Multiple windows**: §3.2 in `pkg/render` and `internal/sokol_gfx` (Metal, D3D11, GL), per-window present and resize, run-time create and close; `window/multiple_windows`, `window/multi_window_text`, `window/monitor_info`.
+- [x] **T12c — Multiple windows**: §3.2 in `pkg/render` and `internal/sokol_gfx` (Metal, D3D11, GL), per-window present and resize, run-time create and close; `window/multiple_windows`, `window/multi_window_text`, `window/monitor_info`.
 - [ ] **T12d — Window extras**: `scale_factor_override`, `transparent_window`, `window_drag_move`, `persisting_window_settings`.
 - [ ] **T12e — Gamepad core**: §3.3 in `pkg/input`; the 25 `gamepad.rs` tests.
 - [ ] **T12f — Gamepad backend**: SDL3 gamepads, rumble, virtual joysticks for scripts; `input/gamepad_input`, `gamepad_input_events`, `gamepad_rumble`; `rumble.rs` tests.

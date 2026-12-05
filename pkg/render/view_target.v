@@ -1,6 +1,7 @@
 module render
 
 import volery.pkg.camera
+import volery.pkg.ecs
 import volery.pkg.shader
 import volery.internal.sokol_gfx as sg
 
@@ -343,33 +344,70 @@ fn (mut ctx RenderContext) copy_scene_color(source Texture, target &ViewTextures
 	sg.draw(0, 3, 1)
 }
 
-// draw_window renders every view targeting window `w` into its main
-// texture, then composites the main textures onto the swapchain (Bevy's
-// `camera_driver` followed by `upscaling`).
-fn (mut ctx RenderContext) draw_window(w ExtractedWindow) ! {
+struct WindowShot {
+	texture Texture
+	paths   []string
+	width   int
+	height  int
+}
+
+// draw_windows renders, for each window, every view targeting it into its
+// main texture, then composites the main textures onto the window's
+// swapchain (Bevy's `camera_driver` followed by `upscaling`). All windows
+// share one frame and one commit; each is presented after it.
+fn (mut ctx RenderContext) draw_windows(windows []ExtractedWindow) ! {
 	mut dev := &ctx.device
-	swap_color := color_format(w.handles)
-	ctx.draw_image_targets()!
-	targets := ctx.render_views(ctx.views_of(w.entity), w.width, w.height)!
-	// Upscaling: composite the main textures onto the window.
-	sc, pool := dev.swapchain()
-	mut pass := sg.Pass{
-		swapchain: sc
+	metal := dev.backend == .metal_macos || dev.backend == .metal_ios
+		|| dev.backend == .metal_simulator
+	pool := if metal { sg.metal_pool_push() } else { unsafe { nil } }
+	defer {
+		if metal {
+			sg.metal_pool_pop(pool)
+		}
 	}
-	pass.action.colors[0] = color_action(ctx.clear_color)
-	sg.begin_pass(&pass)
-	ctx.composite(targets, swap_color, .depth_stencil, true, true)!
-	sg.end_pass()
-	mut shot := ?Texture(none)
-	if ctx.pending_screenshots.len > 0 {
-		shot = ctx.capture(targets, w.width, w.height)!
+	ctx.draw_image_targets()!
+	primary := primary_window(windows)
+	mut shots := []WindowShot{}
+	for w in windows {
+		swap_color := color_format(w.handles)
+		targets := ctx.render_views(ctx.views_of(w.entity), w.width, w.height)!
+		// Upscaling: composite the main textures onto the window.
+		sc := dev.swapchain(w)
+		mut pass := sg.Pass{
+			swapchain: sc
+		}
+		pass.action.colors[0] = color_action(ctx.clear_color)
+		sg.begin_pass(&pass)
+		ctx.composite(targets, swap_color, .depth_stencil, true, true)!
+		sg.end_pass()
+		paths := ctx.take_screenshot_paths(w.entity, w.entity == primary)
+		if paths.len > 0 {
+			shots << WindowShot{
+				texture: ctx.capture(targets, w.width, w.height)!
+				paths:   paths
+				width:   w.width
+				height:  w.height
+			}
+		}
 	}
 	sg.commit()
 	ctx.save_texture_screenshots()
-	if t := shot {
-		ctx.save_screenshots(t, w.width, w.height)
+	for shot in shots {
+		ctx.save_screenshots(shot.texture, shot.paths, shot.width, shot.height)
 	}
-	dev.present(pool)
+	for i, w in windows {
+		dev.present(w, i == windows.len - 1 && wants_vsync(w.present_mode))
+	}
+}
+
+// primary_window is the window with `PrimaryWindow`, else the first one.
+fn primary_window(windows []ExtractedWindow) ecs.Entity {
+	for w in windows {
+		if w.primary {
+			return w.entity
+		}
+	}
+	return windows[0].entity
 }
 
 // composite blits every main texture into the current pass (Bevy's

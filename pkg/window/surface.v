@@ -12,11 +12,15 @@ pub:
 	hwnd voidptr
 }
 
-// GlSurface presents through the backend's GL context: the render side
-// draws to framebuffer 0 and calls `swap`.
+// GlSurface presents through the backend's GL context, shared by every
+// window: the render side calls `make_current` before a window's pass,
+// draws to framebuffer 0 and calls `swap`. `set_swap_interval` (0 or 1)
+// lets it wait for vsync on only one window per frame.
 pub struct GlSurface {
 pub:
-	swap fn () @[required]
+	swap              fn () @[required]
+	make_current      ?fn ()
+	set_swap_interval ?fn (interval int)
 }
 
 // SurfaceHandles is what the render side gets from the window backend

@@ -9,12 +9,14 @@ static void volery_d3d11_unavailable(const char* fn) {
     abort();
 }
 
-bool volery_d3d11_setup(void* hwnd, int w, int h) { (void)hwnd; (void)w; (void)h; volery_d3d11_unavailable("d3d11_setup"); return false; }
+bool volery_d3d11_device_create(void) { volery_d3d11_unavailable("d3d11_device_create"); return false; }
+void* volery_d3d11_surface_create(void* hwnd, int w, int h) { (void)hwnd; (void)w; (void)h; volery_d3d11_unavailable("d3d11_surface_create"); return 0; }
 bool volery_d3d11_used_warp(void) { volery_d3d11_unavailable("d3d11_used_warp"); return false; }
 const void* volery_d3d11_device(void) { volery_d3d11_unavailable("d3d11_device"); return 0; }
 const void* volery_d3d11_device_context(void) { volery_d3d11_unavailable("d3d11_device_context"); return 0; }
-const void* volery_d3d11_render_view(void) { volery_d3d11_unavailable("d3d11_render_view"); return 0; }
-const void* volery_d3d11_depth_stencil_view(void) { volery_d3d11_unavailable("d3d11_depth_stencil_view"); return 0; }
-bool volery_d3d11_resize(int w, int h) { (void)w; (void)h; volery_d3d11_unavailable("d3d11_resize"); return false; }
-bool volery_d3d11_present(void) { volery_d3d11_unavailable("d3d11_present"); return false; }
+const void* volery_d3d11_surface_render_view(void* s) { (void)s; volery_d3d11_unavailable("d3d11_surface_render_view"); return 0; }
+const void* volery_d3d11_surface_depth_stencil_view(void* s) { (void)s; volery_d3d11_unavailable("d3d11_surface_depth_stencil_view"); return 0; }
+bool volery_d3d11_surface_resize(void* s, int w, int h) { (void)s; (void)w; (void)h; volery_d3d11_unavailable("d3d11_surface_resize"); return false; }
+bool volery_d3d11_surface_present(void* s, int i) { (void)s; (void)i; volery_d3d11_unavailable("d3d11_surface_present"); return false; }
+void volery_d3d11_surface_destroy(void* s) { (void)s; volery_d3d11_unavailable("d3d11_surface_destroy"); }
 void volery_d3d11_shutdown(void) { volery_d3d11_unavailable("d3d11_shutdown"); }

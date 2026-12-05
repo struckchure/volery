@@ -3,7 +3,8 @@
 // as on CI), a flip-model DXGI swapchain on the window's HWND, the back
 // buffer's render-target view and a depth-stencil texture. Presents with
 // IDXGISwapChain::Present. Included after volery_sokol.c, so sokol has
-// pulled in d3d11.h and dxgi.h. One surface per process, as for Metal.
+// pulled in d3d11.h and dxgi.h. One device; one surface (swapchain, views,
+// depth) per window HWND, as for Metal.
 // Plain C: COM calls go through lpVtbl.
 
 static const IID volery_IID_ID3D11Texture2D = { 0x6f15aaf2,0xd208,0x4e89, {0x9a,0xb4,0x48,0x95,0x35,0xd3,0x4f,0x9c} };
@@ -12,12 +13,16 @@ static const IID volery_IID_IDXGIFactory = { 0x7b7166ec,0x21c7,0x44ae, {0xb2,0x1
 
 static ID3D11Device* volery_d3d11_device_;
 static ID3D11DeviceContext* volery_d3d11_context_;
-static IDXGISwapChain* volery_dxgi_swapchain_;
-static ID3D11Texture2D* volery_d3d11_rt_;
-static ID3D11RenderTargetView* volery_d3d11_rtv_;
-static ID3D11Texture2D* volery_d3d11_ds_;
-static ID3D11DepthStencilView* volery_d3d11_dsv_;
 static bool volery_d3d11_warp_;
+
+// A window's swapchain and the views sokol renders into.
+typedef struct volery_d3d11_surface {
+    IDXGISwapChain* swapchain;
+    ID3D11Texture2D* rt;
+    ID3D11RenderTargetView* rtv;
+    ID3D11Texture2D* ds;
+    ID3D11DepthStencilView* dsv;
+} volery_d3d11_surface;
 
 #define VOLERY_RELEASE(p) do { if (p) { (p)->lpVtbl->Release(p); (p) = 0; } } while (0)
 
@@ -29,12 +34,12 @@ static HRESULT volery_d3d11_create_device(D3D_DRIVER_TYPE type) {
         levels, 2, D3D11_SDK_VERSION, &volery_d3d11_device_, &got, &volery_d3d11_context_);
 }
 
-static bool volery_d3d11_create_targets(int width, int height) {
-    HRESULT hr = volery_dxgi_swapchain_->lpVtbl->GetBuffer(volery_dxgi_swapchain_, 0,
-        &volery_IID_ID3D11Texture2D, (void**)&volery_d3d11_rt_);
+static bool volery_d3d11_create_targets(volery_d3d11_surface* s, int width, int height) {
+    HRESULT hr = s->swapchain->lpVtbl->GetBuffer(s->swapchain, 0,
+        &volery_IID_ID3D11Texture2D, (void**)&s->rt);
     if (FAILED(hr)) { return false; }
     hr = volery_d3d11_device_->lpVtbl->CreateRenderTargetView(volery_d3d11_device_,
-        (ID3D11Resource*)volery_d3d11_rt_, NULL, &volery_d3d11_rtv_);
+        (ID3D11Resource*)s->rt, NULL, &s->rtv);
     if (FAILED(hr)) { return false; }
     D3D11_TEXTURE2D_DESC td;
     memset(&td, 0, sizeof(td));
@@ -46,34 +51,45 @@ static bool volery_d3d11_create_targets(int width, int height) {
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_DEFAULT;
     td.BindFlags = D3D11_BIND_DEPTH_STENCIL;
-    hr = volery_d3d11_device_->lpVtbl->CreateTexture2D(volery_d3d11_device_, &td, NULL, &volery_d3d11_ds_);
+    hr = volery_d3d11_device_->lpVtbl->CreateTexture2D(volery_d3d11_device_, &td, NULL, &s->ds);
     if (FAILED(hr)) { return false; }
     hr = volery_d3d11_device_->lpVtbl->CreateDepthStencilView(volery_d3d11_device_,
-        (ID3D11Resource*)volery_d3d11_ds_, NULL, &volery_d3d11_dsv_);
+        (ID3D11Resource*)s->ds, NULL, &s->dsv);
     return SUCCEEDED(hr);
 }
 
-static void volery_d3d11_release_targets(void) {
-    VOLERY_RELEASE(volery_d3d11_dsv_);
-    VOLERY_RELEASE(volery_d3d11_ds_);
-    VOLERY_RELEASE(volery_d3d11_rtv_);
-    VOLERY_RELEASE(volery_d3d11_rt_);
+static void volery_d3d11_release_targets(volery_d3d11_surface* s) {
+    VOLERY_RELEASE(s->dsv);
+    VOLERY_RELEASE(s->ds);
+    VOLERY_RELEASE(s->rtv);
+    VOLERY_RELEASE(s->rt);
 }
 
-// volery_d3d11_setup builds the device and swapchain on `hwnd`. Returns
-// false on failure. `volery_d3d11_used_warp` reports the fallback.
-bool volery_d3d11_setup(void* hwnd, int width, int height) {
+// volery_d3d11_device_create builds the device (hardware, else WARP) once.
+// Returns false on failure. `volery_d3d11_used_warp` reports the fallback.
+bool volery_d3d11_device_create(void) {
+    if (volery_d3d11_device_) { return true; }
     HRESULT hr = volery_d3d11_create_device(D3D_DRIVER_TYPE_HARDWARE);
     volery_d3d11_warp_ = false;
     if (FAILED(hr)) {
         hr = volery_d3d11_create_device(D3D_DRIVER_TYPE_WARP);
         volery_d3d11_warp_ = true;
     }
-    if (FAILED(hr)) { return false; }
+    return SUCCEEDED(hr);
+}
+
+// volery_d3d11_surface_create builds a flip-model swapchain on `hwnd` with
+// its views; NULL on failure. The device must exist.
+void* volery_d3d11_surface_create(void* hwnd, int width, int height) {
+    if (!volery_d3d11_device_) { return NULL; }
+    if (width < 1) { width = 1; }
+    if (height < 1) { height = 1; }
+    volery_d3d11_surface* s = (volery_d3d11_surface*)calloc(1, sizeof(volery_d3d11_surface));
+    if (!s) { return NULL; }
     IDXGIDevice1* dxgi_device = 0;
     IDXGIAdapter* adapter = 0;
     IDXGIFactory* factory = 0;
-    hr = volery_d3d11_device_->lpVtbl->QueryInterface(volery_d3d11_device_, &volery_IID_IDXGIDevice1, (void**)&dxgi_device);
+    HRESULT hr = volery_d3d11_device_->lpVtbl->QueryInterface(volery_d3d11_device_, &volery_IID_IDXGIDevice1, (void**)&dxgi_device);
     if (SUCCEEDED(hr)) { hr = dxgi_device->lpVtbl->GetAdapter(dxgi_device, &adapter); }
     if (SUCCEEDED(hr)) { hr = adapter->lpVtbl->GetParent(adapter, &volery_IID_IDXGIFactory, (void**)&factory); }
     if (SUCCEEDED(hr)) {
@@ -90,7 +106,7 @@ bool volery_d3d11_setup(void* hwnd, int width, int height) {
         sd.OutputWindow = (HWND)hwnd;
         sd.Windowed = TRUE;
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-        hr = factory->lpVtbl->CreateSwapChain(factory, (IUnknown*)volery_d3d11_device_, &sd, &volery_dxgi_swapchain_);
+        hr = factory->lpVtbl->CreateSwapChain(factory, (IUnknown*)volery_d3d11_device_, &sd, &s->swapchain);
         if (SUCCEEDED(hr)) {
             // Stop DXGI's Alt-Enter fullscreen switch; the window side owns that.
             factory->lpVtbl->MakeWindowAssociation(factory, (HWND)hwnd, DXGI_MWA_NO_ALT_ENTER);
@@ -99,35 +115,52 @@ bool volery_d3d11_setup(void* hwnd, int width, int height) {
     VOLERY_RELEASE(factory);
     VOLERY_RELEASE(adapter);
     VOLERY_RELEASE(dxgi_device);
-    return SUCCEEDED(hr) && volery_d3d11_create_targets(width, height);
+    if (FAILED(hr) || !volery_d3d11_create_targets(s, width, height)) {
+        volery_d3d11_release_targets(s);
+        VOLERY_RELEASE(s->swapchain);
+        free(s);
+        return NULL;
+    }
+    return s;
 }
 
 bool volery_d3d11_used_warp(void) { return volery_d3d11_warp_; }
 const void* volery_d3d11_device(void) { return volery_d3d11_device_; }
 const void* volery_d3d11_device_context(void) { return volery_d3d11_context_; }
-const void* volery_d3d11_render_view(void) { return volery_d3d11_rtv_; }
-const void* volery_d3d11_depth_stencil_view(void) { return volery_d3d11_dsv_; }
+const void* volery_d3d11_surface_render_view(void* s) { return ((volery_d3d11_surface*)s)->rtv; }
+const void* volery_d3d11_surface_depth_stencil_view(void* s) { return ((volery_d3d11_surface*)s)->dsv; }
 
-// volery_d3d11_resize resizes the swapchain buffers and recreates the views.
-bool volery_d3d11_resize(int width, int height) {
+// volery_d3d11_surface_resize resizes the swapchain buffers and recreates
+// the views.
+bool volery_d3d11_surface_resize(void* handle, int width, int height) {
+    volery_d3d11_surface* s = (volery_d3d11_surface*)handle;
     if (width < 1) { width = 1; }
     if (height < 1) { height = 1; }
-    volery_d3d11_release_targets();
-    HRESULT hr = volery_dxgi_swapchain_->lpVtbl->ResizeBuffers(volery_dxgi_swapchain_, 2,
+    volery_d3d11_release_targets(s);
+    HRESULT hr = s->swapchain->lpVtbl->ResizeBuffers(s->swapchain, 2,
         (UINT)width, (UINT)height, DXGI_FORMAT_B8G8R8A8_UNORM, 0);
-    return SUCCEEDED(hr) && volery_d3d11_create_targets(width, height);
+    return SUCCEEDED(hr) && volery_d3d11_create_targets(s, width, height);
 }
 
-// volery_d3d11_present shows the frame (vsync on). The flip model rotates
-// buffers; D3D11 keeps buffer 0's view valid across presents.
-bool volery_d3d11_present(void) {
-    HRESULT hr = volery_dxgi_swapchain_->lpVtbl->Present(volery_dxgi_swapchain_, 1, 0);
+// volery_d3d11_surface_present shows the window's frame; `interval` 1 waits
+// for vsync, 0 does not. The flip model rotates buffers; D3D11 keeps
+// buffer 0's view valid across presents.
+bool volery_d3d11_surface_present(void* handle, int interval) {
+    volery_d3d11_surface* s = (volery_d3d11_surface*)handle;
+    HRESULT hr = s->swapchain->lpVtbl->Present(s->swapchain, (UINT)interval, 0);
     return SUCCEEDED(hr);
 }
 
+void volery_d3d11_surface_destroy(void* handle) {
+    if (!handle) { return; }
+    volery_d3d11_surface* s = (volery_d3d11_surface*)handle;
+    volery_d3d11_release_targets(s);
+    VOLERY_RELEASE(s->swapchain);
+    free(s);
+}
+
+// volery_d3d11_shutdown releases the device; destroy every surface first.
 void volery_d3d11_shutdown(void) {
-    volery_d3d11_release_targets();
-    VOLERY_RELEASE(volery_dxgi_swapchain_);
     VOLERY_RELEASE(volery_d3d11_context_);
     VOLERY_RELEASE(volery_d3d11_device_);
 }

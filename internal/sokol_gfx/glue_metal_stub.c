@@ -9,10 +9,12 @@ static void volery_mtl_unavailable(const char* fn) {
     abort();
 }
 
-const void* volery_mtl_setup(void* layer) { (void)layer; volery_mtl_unavailable("metal_setup"); return 0; }
-void volery_mtl_resize(int w, int h) { (void)w; (void)h; volery_mtl_unavailable("metal_resize"); }
-const void* volery_mtl_next_drawable(void) { volery_mtl_unavailable("metal_next_drawable"); return 0; }
-const void* volery_mtl_depth_texture(void) { volery_mtl_unavailable("metal_depth_texture"); return 0; }
+const void* volery_mtl_device(void) { volery_mtl_unavailable("metal_device"); return 0; }
+void* volery_mtl_surface_create(void* layer) { (void)layer; volery_mtl_unavailable("metal_surface_create"); return 0; }
+void volery_mtl_surface_resize(void* s, int w, int h) { (void)s; (void)w; (void)h; volery_mtl_unavailable("metal_surface_resize"); }
+const void* volery_mtl_surface_next_drawable(void* s) { (void)s; volery_mtl_unavailable("metal_surface_next_drawable"); return 0; }
+const void* volery_mtl_surface_depth_texture(void* s) { (void)s; volery_mtl_unavailable("metal_surface_depth_texture"); return 0; }
+void volery_mtl_surface_destroy(void* s) { (void)s; volery_mtl_unavailable("metal_surface_destroy"); }
 void* volery_mtl_pool_push(void) { volery_mtl_unavailable("metal_pool_push"); return 0; }
 void volery_mtl_pool_pop(void* p) { (void)p; volery_mtl_unavailable("metal_pool_pop"); }
 void volery_mtl_shutdown(void) { volery_mtl_unavailable("metal_shutdown"); }

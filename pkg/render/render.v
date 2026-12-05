@@ -42,11 +42,13 @@ pub enum RenderSystems {
 // ExtractedWindow is a window as the render world sees it.
 pub struct ExtractedWindow {
 pub:
-	entity      ecs.Entity
-	handles     window.SurfaceHandles
-	width       int
-	height      int
-	clear_color [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
+	entity       ecs.Entity
+	handles      window.SurfaceHandles
+	width        int
+	height       int
+	clear_color  [4]f32 = [f32(0.1), 0.1, 0.12, 1.0]!
+	primary      bool
+	present_mode window.PresentMode
 }
 
 // RenderContext is the render world's own state: the extracted windows
@@ -103,7 +105,10 @@ pub mut:
 	// cameras draw to, by asset key.
 	image_targets map[string]Texture
 	// pending_screenshots are the paths of screenshots to take this frame.
-	pending_screenshots         []string
+	pending_screenshots []string
+	// pending_window_screenshots are the paths requested for a specific
+	// window, by window entity bits.
+	pending_window_screenshots  map[u64][]string
 	pending_texture_screenshots []TextureScreenshot
 mut:
 	sampler              ?Sampler
@@ -298,6 +303,7 @@ pub fn context() &RenderContext {
 fn extract_windows(mut main ecs.World, mut ctx RenderContext) {
 	surf_id := main.register_component[window.WindowSurface]()
 	win_id := main.register_component[window.Window]()
+	primary_id := main.register_component[window.PrimaryWindow]()
 	clear := ctx.clear_color
 	mut out := []ExtractedWindow{}
 	for e in main.entities_with_id(surf_id) {
@@ -306,26 +312,49 @@ fn extract_windows(mut main ecs.World, mut ctx RenderContext) {
 		s := unsafe { &window.WindowSurface(sp) }
 		w := unsafe { &window.Window(wp) }
 		out << ExtractedWindow{
-			entity:      e
-			handles:     s.handles
-			width:       int(w.resolution.physical_width())
-			height:      int(w.resolution.physical_height())
-			clear_color: clear
+			entity:       e
+			handles:      s.handles
+			width:        int(w.resolution.physical_width())
+			height:       int(w.resolution.physical_height())
+			clear_color:  clear
+			primary:      main.get_by_id(e, primary_id) != none
+			present_mode: w.present_mode
 		}
 	}
 	ctx.windows = out
 }
 
 // RenderDevice is the GPU device (Bevy's `RenderDevice`): sokol set up on
-// the first window's surface. One surface per process for now (D2).
+// the first window's surface, then one `WindowSurfaceState` per window
+// (Bevy's `WindowSurfaces`). Metal shares one MTLDevice and gives each
+// window its own layer state; D3D11 shares one device and gives each
+// window its own swapchain; GL shares the window backend's one context and
+// makes it current on each window before its pass.
 pub struct RenderDevice {
 pub mut:
-	ready         bool
-	backend       sg.Backend
+	ready   bool
+	backend sg.Backend
+	// surface, width, height and window_entity are the owner window's:
+	// the surface the device was set up on, handed to another window when
+	// the owner closes while others stay open.
 	surface       ?window.SurfaceHandles
 	width         int
 	height        int
 	window_entity ecs.Entity
+	// surfaces are every window's, by window entity bits.
+	surfaces map[u64]WindowSurfaceState
+}
+
+// WindowSurfaceState is one window's surface on the device: the handles
+// from the window backend and the glue's per-window state (a Metal layer
+// surface or a D3D11 swapchain; nil on GL).
+pub struct WindowSurfaceState {
+pub:
+	handles window.SurfaceHandles
+pub mut:
+	native voidptr
+	width  int
+	height int
 }
 
 fn color_format(surface window.SurfaceHandles) sg.PixelFormat {
@@ -335,7 +364,7 @@ fn color_format(surface window.SurfaceHandles) sg.PixelFormat {
 	}
 }
 
-// init sets sokol up on `w`'s surface.
+// init sets sokol up on `w`'s surface, which becomes the owner.
 fn (mut d RenderDevice) init(w ExtractedWindow) ! {
 	mut desc := sg.default_desc()
 	desc.environment.defaults.color_format = color_format(w.handles)
@@ -343,13 +372,16 @@ fn (mut d RenderDevice) init(w ExtractedWindow) ! {
 	desc.environment.defaults.sample_count = 1
 	match w.handles {
 		window.MetalSurface {
-			desc.environment.metal.device = sg.metal_setup(w.handles.layer)
-			sg.metal_resize(w.width, w.height)
+			desc.environment.metal.device = sg.metal_device()
 		}
-		window.GlSurface {}
+		window.GlSurface {
+			if make_current := w.handles.make_current {
+				make_current()
+			}
+		}
 		window.D3d11Surface {
-			if !sg.d3d11_setup(w.handles.hwnd, w.width, w.height) {
-				return error('render: D3D11 device or swapchain creation failed')
+			if !sg.d3d11_device_create() {
+				return error('render: D3D11 device creation failed')
 			}
 			desc.environment.d3d11.device = sg.d3d11_glue_device()
 			desc.environment.d3d11.device_context = sg.d3d11_glue_device_context()
@@ -362,57 +394,146 @@ fn (mut d RenderDevice) init(w ExtractedWindow) ! {
 	d.height = w.height
 	d.window_entity = w.entity
 	d.ready = true
+	d.ensure_surface(w)!
 }
 
-fn (mut d RenderDevice) resize(width int, height int) {
-	if width == d.width && height == d.height {
-		return
-	}
-	d.width = width
-	d.height = height
-	if s := d.surface {
-		match s {
-			window.MetalSurface { sg.metal_resize(width, height) }
-			window.D3d11Surface { sg.d3d11_resize(width, height) }
+// ensure_surface creates `w`'s surface state on first sight and resizes it
+// to the window's physical size.
+fn (mut d RenderDevice) ensure_surface(w ExtractedWindow) ! {
+	key := w.entity.to_bits()
+	if key !in d.surfaces {
+		mut native := unsafe { nil }
+		match w.handles {
+			window.MetalSurface {
+				native = sg.metal_surface_create(w.handles.layer)
+				sg.metal_surface_resize(native, w.width, w.height)
+			}
+			window.D3d11Surface {
+				native = sg.d3d11_surface_create(w.handles.hwnd, w.width, w.height)
+				if native == unsafe { nil } {
+					return error('render: D3D11 swapchain creation failed')
+				}
+			}
 			window.GlSurface {}
 		}
-	}
-}
-
-// swapchain returns the current swapchain; on Metal it also returns the
-// autorelease pool to pop after presenting.
-fn (d &RenderDevice) swapchain() (sg.Swapchain, voidptr) {
-	s := d.surface or { return sg.Swapchain{}, unsafe { nil } }
-	mut sc := sg.Swapchain{
-		width:        d.width
-		height:       d.height
-		sample_count: 1
-		color_format: color_format(s)
-		depth_format: .depth_stencil
-	}
-	mut pool := unsafe { nil }
-	match s {
-		window.MetalSurface {
-			pool = sg.metal_pool_push()
-			sc.metal.current_drawable = sg.metal_next_drawable()
-			sc.metal.depth_stencil_texture = sg.metal_depth_texture()
+		d.surfaces[key] = WindowSurfaceState{
+			handles: w.handles
+			native:  native
+			width:   w.width
+			height:  w.height
 		}
-		window.D3d11Surface {
-			sc.d3d11.render_view = sg.d3d11_render_view()
-			sc.d3d11.depth_stencil_view = sg.d3d11_depth_stencil_view()
-		}
+		return
+	}
+	mut st := d.surfaces[key] or { return }
+	if st.width == w.width && st.height == w.height {
+		return
+	}
+	st.width = w.width
+	st.height = w.height
+	match st.handles {
+		window.MetalSurface { sg.metal_surface_resize(st.native, w.width, w.height) }
+		window.D3d11Surface { sg.d3d11_surface_resize(st.native, w.width, w.height) }
 		window.GlSurface {}
 	}
-	return sc, pool
+	d.surfaces[key] = st
+	if w.entity == d.window_entity {
+		d.width = w.width
+		d.height = w.height
+	}
 }
 
-fn (d &RenderDevice) present(pool voidptr) {
-	s := d.surface or { return }
-	match s {
-		window.MetalSurface { sg.metal_pool_pop(pool) }
-		window.D3d11Surface { sg.d3d11_present() }
-		window.GlSurface { s.swap() }
+// remove_surface releases a window's surface state. When the owner goes
+// while other windows stay, another window becomes the owner. It returns
+// whether surfaces remain.
+fn (mut d RenderDevice) remove_surface(entity ecs.Entity) bool {
+	key := entity.to_bits()
+	if st := d.surfaces[key] {
+		destroy_native_surface(st)
+		d.surfaces.delete(key)
 	}
+	if entity == d.window_entity {
+		for bits, st in d.surfaces {
+			d.window_entity = ecs.Entity.from_bits(bits)
+			d.surface = st.handles
+			d.width = st.width
+			d.height = st.height
+			break
+		}
+	}
+	return d.surfaces.len > 0
+}
+
+fn destroy_native_surface(st WindowSurfaceState) {
+	match st.handles {
+		window.MetalSurface { sg.metal_surface_destroy(st.native) }
+		window.D3d11Surface { sg.d3d11_surface_destroy(st.native) }
+		window.GlSurface {}
+	}
+}
+
+// destroy_surfaces releases every window's surface state.
+fn (mut d RenderDevice) destroy_surfaces() {
+	for _, st in d.surfaces {
+		destroy_native_surface(st)
+	}
+	d.surfaces.clear()
+}
+
+// swapchain returns `w`'s swapchain for its pass. On GL it first makes the
+// shared context current on the window.
+fn (d &RenderDevice) swapchain(w ExtractedWindow) sg.Swapchain {
+	st := d.surfaces[w.entity.to_bits()] or { return sg.Swapchain{} }
+	mut sc := sg.Swapchain{
+		width:        st.width
+		height:       st.height
+		sample_count: 1
+		color_format: color_format(st.handles)
+		depth_format: .depth_stencil
+	}
+	match st.handles {
+		window.MetalSurface {
+			sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
+			sc.metal.depth_stencil_texture = sg.metal_surface_depth_texture(st.native)
+		}
+		window.D3d11Surface {
+			sc.d3d11.render_view = sg.d3d11_surface_render_view(st.native)
+			sc.d3d11.depth_stencil_view = sg.d3d11_surface_depth_stencil_view(st.native)
+		}
+		window.GlSurface {
+			if make_current := st.handles.make_current {
+				make_current()
+			}
+		}
+	}
+	return sc
+}
+
+// present shows `w`'s frame after the commit; sokol already presented
+// Metal drawables at the end of their passes. `vsync` waits for the
+// display: with several windows only the last one presented waits, so
+// they do not wait in turn.
+fn (d &RenderDevice) present(w ExtractedWindow, vsync bool) {
+	st := d.surfaces[w.entity.to_bits()] or { return }
+	match st.handles {
+		window.MetalSurface {}
+		window.D3d11Surface {
+			sg.d3d11_surface_present(st.native, vsync)
+		}
+		window.GlSurface {
+			if make_current := st.handles.make_current {
+				make_current()
+			}
+			if set_interval := st.handles.set_swap_interval {
+				set_interval(if vsync { 1 } else { 0 })
+			}
+			st.handles.swap()
+		}
+	}
+}
+
+// wants_vsync reports whether a present mode waits for the display.
+fn wants_vsync(mode window.PresentMode) bool {
+	return mode !in [.auto_no_vsync, .immediate]
 }
 
 // PresentWindows clears and presents each window (the part of Bevy's
@@ -424,7 +545,8 @@ mut:
 	main ecs.MainThread
 }
 
-// run draws the frame.
+// run draws the frame: every window's views and composite, one commit,
+// then each window's present.
 pub fn (mut s PresentWindows) run() ! {
 	mut ctx := unsafe { &RenderContext(s.ctx) }
 	windows := ctx.windows
@@ -432,21 +554,14 @@ pub fn (mut s PresentWindows) run() ! {
 		return
 	}
 	mut dev := &ctx.device
-	// Extraction order is not device ownership: keep presenting the surface
-	// that initialized the device until that window is removed.
-	mut first := windows[0]
-	if dev.ready {
-		for w in windows {
-			if w.entity == dev.window_entity {
-				first = w
-				break
-			}
-		}
-	}
 	if !dev.ready {
-		dev.init(first)!
+		// The device is set up on the first extracted window; extraction
+		// order is not ownership afterwards (see `remove_surface`).
+		dev.init(windows[0])!
 		ctx.on_device_ready()!
 	}
-	dev.resize(first.width, first.height)
-	ctx.draw_window(first)!
+	for w in windows {
+		dev.ensure_surface(w)!
+	}
+	ctx.draw_windows(windows)!
 }

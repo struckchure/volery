@@ -15,6 +15,9 @@ import log
 pub struct Screenshot {
 pub:
 	path string @[required]
+	// window is the window to capture; none is the primary window (Bevy's
+	// `Screenshot::primary_window` and `Screenshot::window`).
+	window ?ecs.Entity
 }
 
 struct TextureScreenshot {
@@ -40,7 +43,12 @@ fn extract_screenshots(mut main ecs.World, mut ctx RenderContext) {
 	id := ctx.ids.screenshot
 	for e in main.entities_with_id(id) {
 		p := main.get_by_id(e, id) or { continue }
-		ctx.pending_screenshots << unsafe { &Screenshot(p) }.path
+		shot := unsafe { &Screenshot(p) }
+		if target := shot.window {
+			ctx.pending_window_screenshots[target.to_bits()] << shot.path
+		} else {
+			ctx.pending_screenshots << shot.path
+		}
 		main.despawn(e)
 	}
 }
@@ -66,10 +74,24 @@ fn (mut ctx RenderContext) capture(targets []ViewTextures, width int, height int
 	return t
 }
 
-// save_screenshots reads `t` back and writes it to every pending path.
-fn (mut ctx RenderContext) save_screenshots(t Texture, width int, height int) {
-	paths := ctx.pending_screenshots.clone()
-	ctx.pending_screenshots.clear()
+// take_screenshot_paths returns and clears the screenshots requested for
+// window `e`; the primary window also takes those without a window.
+fn (mut ctx RenderContext) take_screenshot_paths(e ecs.Entity, primary bool) []string {
+	mut paths := []string{}
+	if primary {
+		paths << ctx.pending_screenshots
+		ctx.pending_screenshots.clear()
+	}
+	key := e.to_bits()
+	if more := ctx.pending_window_screenshots[key] {
+		paths << more
+		ctx.pending_window_screenshots.delete(key)
+	}
+	return paths
+}
+
+// save_screenshots reads `t` back and writes it to `paths`.
+fn (mut ctx RenderContext) save_screenshots(t Texture, paths []string, width int, height int) {
 	defer {
 		t.destroy()
 	}

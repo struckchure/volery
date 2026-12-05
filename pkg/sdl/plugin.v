@@ -156,6 +156,8 @@ mut:
 	// monitors_dirty rescans them (at start and after display events).
 	monitors       []MonitorEntry
 	monitors_dirty bool = true
+	// gl_context is the one GL context every window shares (GL builds).
+	gl_context voidptr
 }
 
 struct WindowItem {
@@ -257,8 +259,19 @@ fn (mut s SdlState) sync_windows(mut w ecs.World) {
 		window.prepare_surface_destruction(e)
 		nw.destroy()
 		s.natives.delete(bits)
+		if s.natives.len == 0 {
+			s.release_gl()
+		}
 		w.write_message(window.WindowClosed{e})
 		w.write_message(window.WindowDestroyed{e})
 		w.write_message(window.WindowEvent(window.WindowDestroyed{e}))
+	}
+}
+
+// release_gl destroys the shared GL context once no window uses it.
+fn (mut s SdlState) release_gl() {
+	if s.gl_context != unsafe { nil } {
+		sdl3.gl_destroy_context(s.gl_context)
+		s.gl_context = unsafe { nil }
 	}
 }

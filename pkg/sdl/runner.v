@@ -267,6 +267,7 @@ pub fn (mut r Runner) quit() {
 	for _, mut nw in r.st.natives {
 		nw.destroy()
 	}
+	r.st.release_gl()
 	sdl3.quit()
 }
 

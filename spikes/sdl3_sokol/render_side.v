@@ -46,6 +46,7 @@ mut:
 struct Renderer {
 mut:
 	surface   SurfaceHandles
+	native    voidptr // the glue's per-window surface (Metal, D3D11)
 	pip       sg.Pipeline
 	bind      sg.Bindings
 	width     int
@@ -62,18 +63,24 @@ fn Renderer.new(surface SurfaceHandles, width int, height int, quadrants [][]u8,
 	desc.environment.defaults.color_format = color_format(surface)
 	desc.environment.defaults.depth_format = .depth_stencil
 	desc.environment.defaults.sample_count = 1
+	mut native := unsafe { nil }
 	match surface {
 		MetalSurface {
-			desc.environment.metal.device = sg.metal_setup(surface.layer)
-			sg.metal_resize(width, height)
+			desc.environment.metal.device = sg.metal_device()
+			native = sg.metal_surface_create(surface.layer)
+			sg.metal_surface_resize(native, width, height)
 		}
 		GlSurface {
 			// Nothing to build: the window side made the context current, and
 			// sokol renders to framebuffer 0.
 		}
 		D3d11Surface {
-			if !sg.d3d11_setup(surface.hwnd, width, height) {
-				panic('render side: D3D11 device or swapchain creation failed')
+			if !sg.d3d11_device_create() {
+				panic('render side: D3D11 device creation failed')
+			}
+			native = sg.d3d11_surface_create(surface.hwnd, width, height)
+			if native == unsafe { nil } {
+				panic('render side: D3D11 swapchain creation failed')
 			}
 			if sg.d3d11_used_warp() {
 				println('render side: no hardware D3D11 device, using WARP')
@@ -93,6 +100,7 @@ fn Renderer.new(surface SurfaceHandles, width int, height int, quadrants [][]u8,
 	pip := colour_pipeline(shd, ._default, c'triangle')
 	mut r := Renderer{
 		surface: surface
+		native:  native
 		pip:     pip
 		bind:    bind
 		width:   width
@@ -220,8 +228,8 @@ fn (mut r Renderer) resize(width int, height int) {
 	r.width = width
 	r.height = height
 	match r.surface {
-		MetalSurface { sg.metal_resize(width, height) }
-		D3d11Surface { sg.d3d11_resize(width, height) }
+		MetalSurface { sg.metal_surface_resize(r.native, width, height) }
+		D3d11Surface { sg.d3d11_surface_resize(r.native, width, height) }
 		GlSurface {}
 	}
 }
@@ -238,12 +246,12 @@ fn (mut r Renderer) frame() {
 	match r.surface {
 		MetalSurface {
 			pool = sg.metal_pool_push()
-			sc.metal.current_drawable = sg.metal_next_drawable()
-			sc.metal.depth_stencil_texture = sg.metal_depth_texture()
+			sc.metal.current_drawable = sg.metal_surface_next_drawable(r.native)
+			sc.metal.depth_stencil_texture = sg.metal_surface_depth_texture(r.native)
 		}
 		D3d11Surface {
-			sc.d3d11.render_view = sg.d3d11_render_view()
-			sc.d3d11.depth_stencil_view = sg.d3d11_depth_stencil_view()
+			sc.d3d11.render_view = sg.d3d11_surface_render_view(r.native)
+			sc.d3d11.depth_stencil_view = sg.d3d11_surface_depth_stencil_view(r.native)
 		}
 		GlSurface {}
 	}
@@ -287,7 +295,7 @@ fn (mut r Renderer) frame() {
 	sg.commit()
 	match r.surface {
 		MetalSurface { sg.metal_pool_pop(pool) }
-		D3d11Surface { sg.d3d11_present() }
+		D3d11Surface { sg.d3d11_surface_present(r.native, true) }
 		GlSurface { r.surface.swap() }
 	}
 }
@@ -295,8 +303,14 @@ fn (mut r Renderer) frame() {
 fn (mut r Renderer) shutdown() {
 	sg.shutdown()
 	match r.surface {
-		MetalSurface { sg.metal_shutdown() }
-		D3d11Surface { sg.d3d11_shutdown() }
+		MetalSurface {
+			sg.metal_surface_destroy(r.native)
+			sg.metal_shutdown()
+		}
+		D3d11Surface {
+			sg.d3d11_surface_destroy(r.native)
+			sg.d3d11_shutdown()
+		}
 		GlSurface {}
 	}
 }
