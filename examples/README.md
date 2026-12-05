@@ -310,7 +310,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`ui.v`](testbed/ui.v) | Bevy's testbed/ui, a subset: Grid, Borders, BoxShadow, TextWrap, Overflow and EditableText scenes, switched with Space (`VOLERY_UI_SCENE` picks the first). | window, interactive |
-| [`3d.v`](testbed/3d.v) | Bevy's testbed/3d: Light, Bloom, Gizmos, the two white furnaces (one scene) and RenderLayers, switched with Space; a bounded run screenshots and checks every scene (`VOLERY_TESTBED_SCENE` picks one). | window |
+| [`3d.v`](testbed/3d.v) | Bevy's testbed/3d: Light, Bloom, Gltf, Animation (fixture stand-ins for FlightHelmet and Fox), Gizmos, the two white furnaces (one scene) and RenderLayers, switched with Space; a bounded run screenshots and checks every scene (`VOLERY_TESTBED_SCENE` picks one). | window |
 
 ### `timing/`
 

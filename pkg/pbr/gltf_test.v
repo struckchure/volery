@@ -46,6 +46,8 @@ fn test_parsed_gltf_to_real_material_image_assets_and_ownership() ! {
 	assert m.base_color.to_linear().red == 0.5 // No sRGB transfer on glTF factors.
 	assert m.base_color.to_linear().alpha == 0.75
 	assert m.emissive.red == 2 && m.emissive.green == 1 && m.emissive.blue == 0.5
+	// Bevy's loader leaves `emissive_exposure_weight` at 0.
+	assert m.emissive.alpha == 0
 	assert m.metallic == 0.3 && m.perceptual_roughness == 0.7
 	assert m.alpha_mode == .mask && m.alpha_cutoff == 0.2
 	assert m.double_sided && m.cull_mode == .none && m.unlit

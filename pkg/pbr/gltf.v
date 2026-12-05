@@ -232,10 +232,12 @@ fn convert_gltf_factors(source gltf.GltfMaterial) !StandardMaterial {
 	}
 	b := source.base_color_factor
 	e := source.emissive_factor
+	// The emissive alpha is the exposure weight, which Bevy's loader leaves
+	// at 0: glTF emission is not scaled by the camera's exposure.
 	return StandardMaterial{
 		base_color:           color.linear_rgba(b[0], b[1], b[2], b[3])
 		emissive:             color.linear_rgba(e[0] * source.emissive_strength,
-			e[1] * source.emissive_strength, e[2] * source.emissive_strength, 1).to_linear()
+			e[1] * source.emissive_strength, e[2] * source.emissive_strength, 0).to_linear()
 		metallic:             source.metallic_factor
 		perceptual_roughness: source.roughness_factor
 		alpha_mode:           alpha

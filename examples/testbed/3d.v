@@ -15,6 +15,7 @@
 import math as stdmath
 import os
 import volery
+import volery.pkg.animation
 import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.camera
@@ -27,6 +28,7 @@ import volery.pkg.environment
 import volery.pkg.environment_render
 import volery.pkg.gizmos
 import volery.pkg.gizmos_render
+import volery.pkg.gltf_scene
 import volery.pkg.image
 import volery.pkg.input
 import volery.pkg.light
@@ -41,6 +43,8 @@ import volery.pkg.shape
 import volery.pkg.state
 import volery.pkg.transform
 import volery.pkg.window
+import volery.pkg.world_serialization
+import time
 
 // The window's logical size (Bevy's default) and the furnace band in it.
 const window_width = 1280
@@ -51,18 +55,22 @@ const furnace_height = 192
 enum Scene {
 	light
 	bloom
+	gltf
+	animation
 	gizmos
 	white_furnaces
 	render_layers
 }
 
-const all_scenes = [Scene.light, .bloom, .gizmos, .white_furnaces, .render_layers]
+const all_scenes = [Scene.light, .bloom, .gltf, .animation, .gizmos, .white_furnaces, .render_layers]
 
 // name is the scene's name in Bevy (and its screenshot's).
 fn (s Scene) name() string {
 	return match s {
 		.light { 'Light' }
 		.bloom { 'Bloom' }
+		.gltf { 'Gltf' }
+		.animation { 'Animation' }
 		.gizmos { 'Gizmos' }
 		.white_furnaces { 'WhiteFurnaces' }
 		.render_layers { 'RenderLayers' }
@@ -121,6 +129,8 @@ fn main() {
 	a.add_plugins(environment_render.EnvironmentPlugin{})
 		.add_plugins(pbr.PbrPlugin{})
 		.add_plugins(gizmos_render.GizmoRenderPlugin{})
+		.add_plugins(animation.AnimationPlugin{})
+		.add_plugins(gltf_scene.GltfScenePlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.insert_resource(Testbed{
 		only: only
@@ -128,6 +138,8 @@ fn main() {
 	state.insert_state(mut a, initial)
 	a.add_systems(state.on_enter(Scene.light), ecs.system(LightSetup{}))
 	a.add_systems(state.on_enter(Scene.bloom), ecs.system(BloomSetup{}))
+	a.add_systems(state.on_enter(Scene.gltf), ecs.system(GltfSetup{}))
+	a.add_systems(state.on_enter(Scene.animation), ecs.system(AnimationSetup{}))
 	a.add_systems(state.on_enter(Scene.gizmos), ecs.system(GizmosSetup{}))
 	a.add_systems(app.update, ecs.system(DrawGizmos{}).run_if(state.in_state(Scene.gizmos)))
 	a.add_systems(state.on_enter(Scene.white_furnaces), ecs.system(FurnaceSetup{}))
@@ -286,6 +298,8 @@ fn check_scene(scene Scene, img &image.Image, views []ViewProbe) ! {
 	match scene {
 		.light { check_light(img, views[0])! }
 		.bloom { check_bloom(img, views[0])! }
+		.gltf { check_gltf(img, views[0])! }
+		.animation { check_animation(img, views[0])! }
 		.gizmos { check_gizmos(img, views[0])! }
 		.white_furnaces { check_furnaces(img)! }
 		.render_layers { check_render_layers(img, views)! }
@@ -431,6 +445,195 @@ fn check_bloom(img &image.Image, v ViewProbe) ! {
 	green := v.pixel(img, math.Vec3{2, 0.62, 0})
 	if luma(green) < corner + 10 || int(green[1]) < int(green[0]) + 15 {
 		return error('no green bloom above the sphere at x=2 (${green}, corner ${corner})')
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Gltf: a glTF scene lit by an environment map and a shadowed sun. Bevy
+// loads the FlightHelmet and Pisa's KTX2 maps, which the repository does
+// not have: the materials fixture (three textured quads: normal-mapped,
+// checker metal-roughness, emissive blend) stands in, scaled to the
+// helmet's size, with a two-tone environment.
+
+const gltf_fixture = 'fixtures/materials/Materials.gltf'
+
+struct GltfSetup {
+mut:
+	commands     ecs.Commands
+	server       ecs.Res[asset.AssetServer]
+	environments ecs.ResMut[asset.Assets[environment.EnvironmentMap]]
+}
+
+fn (mut s GltfSetup) run() ! {
+	sc := Scene.gltf
+	env := s.environments.get_mut().add(two_tone_environment())
+	s.commands.spawn(camera.Camera3d{})
+		.insert(transform.from_xyz(0.7, 0.7, 1.0).looking_at(math.Vec3{0, 0.3, 0}, math.vec3_y))
+		.insert(environment.EnvironmentMapLight{
+			environment_map: env
+			intensity:       250
+		})
+		.insert(scoped(sc))
+	s.commands.spawn(light.DirectionalLight{
+		shadow_maps_enabled: true
+	})
+		.insert(scoped(sc))
+	server := s.server.get()
+	// The parent loads the labels (a label-only request does not).
+	server.load[gltf_scene.GltfSceneAsset](gltf_fixture)
+	s.commands.spawn(world_serialization.WorldAssetRoot{server.load[world_serialization.WorldAsset]('${gltf_fixture}#Scene0')})
+		.insert(transform.from_xyz(0, 0.3, 0).with_scale(math.Vec3{0.25, 0.25, 0.25}))
+		.insert(scoped(sc))
+}
+
+// two_tone_environment stands in for Bevy's Pisa maps (as in
+// `3d/clearcoat`): a blue sky, a brown ground and grey sides.
+fn two_tone_environment() environment.EnvironmentMap {
+	faces := [math.Vec3{0.25, 0.3, 0.4}, math.Vec3{0.25, 0.3, 0.4}, math.Vec3{0.5, 0.65, 0.9},
+		math.Vec3{0.12, 0.09, 0.06}, math.Vec3{0.25, 0.3, 0.4}, math.Vec3{0.3, 0.3, 0.3}]
+	mut data := []f32{cap: 4 * 4 * 24}
+	for c in faces {
+		for _ in 0 .. 16 {
+			data << [c.x, c.y, c.z, f32(1)]
+		}
+	}
+	level := environment.CubeLevel{
+		size: 4
+		data: data
+	}
+	return environment.EnvironmentMap{
+		diffuse:  [level]
+		specular: [level]
+	}
+}
+
+fn check_gltf(img &image.Image, v ViewProbe) ! {
+	// The fixture's quads at x = -1.2, 0 and 1.2 (scaled by 0.25 around
+	// y = 0.3): the checker's red and white cells, and the orange emissive
+	// quad.
+	mut red := 0
+	mut white := 0
+	for dx in -4 .. 5 {
+		for dy in -4 .. 5 {
+			p := v.pixel(img, math.Vec3{f32(dx) * 0.025, 0.3 + f32(dy) * 0.025, 0})
+			if int(p[0]) > int(p[1]) + 60 {
+				red++
+			} else if luma(p) > 150 {
+				white++
+			}
+		}
+	}
+	if red < 10 || white < 10 {
+		return error('the checker quad shows ${red} red and ${white} white samples')
+	}
+	orange := v.pixel(img, math.Vec3{0.3, 0.3, 0})
+	if int(orange[0]) < 120 || int(orange[0]) < int(orange[2]) + 60 {
+		return error('the emissive quad ${orange} is not orange')
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Animation: a skinned glTF paused 0.5 s into a clip. Bevy pauses
+// Fox.glb's run cycle, which the repository does not have: the skinned
+// strip fixture's `Wave` clip (`Upper` rotating over the `Root` joint)
+// stands in, the camera scaled down from the fox's size.
+
+const animation_fixture = 'fixtures/animation/skinned_strip.gltf'
+
+// AnimationToPause is Bevy's `Animation` resource, kept on the root.
+struct AnimationToPause {
+	graph asset.Handle[animation.AnimationGraph]
+	index animation.AnimationNodeIndex
+}
+
+struct AnimationSetup {
+mut:
+	commands ecs.Commands
+	server   ecs.Res[asset.AssetServer]
+	graphs   ecs.ResMut[asset.Assets[animation.AnimationGraph]]
+}
+
+fn (mut s AnimationSetup) run() ! {
+	sc := Scene.animation
+	server := s.server.get()
+	server.load[gltf_scene.GltfSceneAsset](animation_fixture)
+	graph, index := animation.animation_graph_from_clip(server.load[animation.AnimationClip]('${animation_fixture}#Animation0'))
+	s.commands.spawn(camera.Camera3d{})
+		.insert(transform.from_xyz(2, 2, 3).looking_at(math.Vec3{0, 0.8, 0}, math.vec3_y))
+		.insert(scoped(sc))
+	s.commands.spawn(light.DirectionalLight{
+		shadow_maps_enabled: true
+	})
+		.insert(transform.from_rotation(math.quat_from_euler(.zyx, 0, 1, -f32(stdmath.pi) / 4)))
+		.insert(scoped(sc))
+	s.commands.spawn(world_serialization.WorldAssetRoot{server.load[world_serialization.WorldAsset]('${animation_fixture}#Scene0')})
+		.insert(AnimationToPause{s.graphs.get_mut().add(graph), index})
+		.insert(scoped(sc))
+		.observe(ecs.observer(PauseAnimationFrame{}))
+}
+
+// PauseAnimationFrame is Bevy's `pause_animation_frame` observer: once the
+// scene is spawned, every player below it plays the clip, seeks to 0.5 s
+// and pauses.
+struct PauseAnimationFrame {
+mut:
+	ready ecs.On[world_serialization.WorldInstanceReady]
+	world ecs.WorldAccess
+}
+
+fn (mut o PauseAnimationFrame) run() ! {
+	root := o.ready.event().entity
+	mut w := o.world.get_mut()
+	to_pause := *(w.get[AnimationToPause](root) or { return })
+	player_id := w.register_component[animation.AnimationPlayer]()
+	for child in w.descendants(root) {
+		pp := w.get_mut_by_id(child, player_id) or { continue }
+		mut player := unsafe { &animation.AnimationPlayer(pp) }
+		mut transitions := animation.AnimationTransitions{}
+		transitions.play(mut player, to_pause.index, time.Duration(0)).seek_to(0.5).pause()
+		w.insert(child, animation.AnimationGraphHandle{to_pause.graph})!
+		w.insert(child, transitions)!
+	}
+}
+
+fn check_animation(img &image.Image, v ViewProbe) ! {
+	// The strip stands on the origin, and the camera looks at a point
+	// above it, so its rest pose projects to a vertical band. Paused
+	// mid-wave, its top leans away: compare the centres of its top and
+	// bottom rows.
+	_ = v
+	mut rows := []f64{}
+	mut first := -1
+	for y in 0 .. int(img.height) {
+		mut sum := 0
+		mut n := 0
+		for x in 0 .. int(img.width) {
+			p := img.pixel_rgba8(u32(x), u32(y))
+			if int(p[0]) > int(p[2]) + 60 {
+				sum += x
+				n++
+			}
+		}
+		if n > 0 {
+			if first < 0 {
+				first = y
+			}
+			rows << f64(sum) / n
+		}
+	}
+	if rows.len < int(img.height) / 4 {
+		return error('the skinned strip is not drawn (${rows.len} rows)')
+	}
+	band := rows.len / 20
+	mut top := 0.0
+	mut bottom := 0.0
+	for k in 0 .. band {
+		top += rows[k]
+		bottom += rows[rows.len - 1 - k]
+	}
+	lean := stdmath.abs(top - bottom) / band
+	if lean < f64(img.width) / 40 {
+		return error('the strip is not bent (its top leans ${lean:.1f} px)')
 	}
 }
 

@@ -965,5 +965,14 @@ The order of T11k–T11aj follows the plan's decision 2.
   still matches its reference, 0 pixels differ) and `cube`
   (`gizmos_test.v`). Passes on Metal and GL 4.1 (0 pixels differ); bounded
   runs ignore Space, which a stray key press in the focused window sent.
+  Gltf and Animation scenes, with stand-ins for Bevy's assets (the
+  repository has no FlightHelmet, Fox or Pisa KTX2): the materials fixture
+  scaled to the helmet's size with a two-tone environment, and the skinned
+  strip fixture's `Wave` clip paused at 0.5 s by Bevy's
+  `pause_animation_frame` observer of `WorldInstanceReady`. Fixed: the glTF
+  material conversion set the emissive exposure weight to 1, which Bevy's
+  loader leaves at 0, so glTF emission dimmed with the exposure
+  (`gltf_test.v`; `gltf/gltf_materials` passes). All seven scenes pass on
+  Metal and GL 4.1, at most 2 pixels differ per scene.
 - [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
   ticked, non-macOS todo updated, plan and todo archived.
