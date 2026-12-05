@@ -62,6 +62,15 @@ pub mut:
 }
 
 @[typedef]
+pub struct C.SDL_PinchFingerEvent {
+pub mut:
+	type      u32
+	timestamp u64
+	scale     f32
+	windowID  u32
+}
+
+@[typedef]
 pub union C.SDL_Event {
 pub mut:
 	type    u32
@@ -71,6 +80,7 @@ pub mut:
 	gdevice C.SDL_GamepadDeviceEvent
 	gaxis   C.SDL_GamepadAxisEvent
 	gbutton C.SDL_GamepadButtonEvent
+	pinch   C.SDL_PinchFingerEvent
 	motion  C.SDL_MouseMotionEvent
 	button  C.SDL_MouseButtonEvent
 	wheel   C.SDL_MouseWheelEvent
@@ -90,6 +100,9 @@ pub const event_key_down = u32(C.SDL_EVENT_KEY_DOWN)
 pub const event_key_up = u32(C.SDL_EVENT_KEY_UP)
 pub const event_gamepad_added = u32(C.SDL_EVENT_GAMEPAD_ADDED)
 pub const event_gamepad_removed = u32(C.SDL_EVENT_GAMEPAD_REMOVED)
+pub const event_pinch_begin = u32(C.SDL_EVENT_PINCH_BEGIN)
+pub const event_pinch_update = u32(C.SDL_EVENT_PINCH_UPDATE)
+pub const event_pinch_end = u32(C.SDL_EVENT_PINCH_END)
 pub const event_gamepad_axis_motion = u32(C.SDL_EVENT_GAMEPAD_AXIS_MOTION)
 pub const event_gamepad_button_down = u32(C.SDL_EVENT_GAMEPAD_BUTTON_DOWN)
 pub const event_gamepad_button_up = u32(C.SDL_EVENT_GAMEPAD_BUTTON_UP)

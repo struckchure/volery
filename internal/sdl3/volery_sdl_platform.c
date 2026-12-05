@@ -9,6 +9,39 @@
 #include <stdbool.h>
 #include <SDL3/SDL.h>
 
+// Gestures SDL does not report (Bevy's `RotationGesture`,
+// `DoubleTapGesture`, `PanGesture`), queued by the platform code below and
+// drained by the runner once a frame. Kinds: 1 rotation (degrees,
+// counterclockwise positive, as winit), 2 double tap, 3 pan (x, y).
+typedef struct volery_sdl_gesture {
+    int kind;
+    float x;
+    float y;
+} volery_sdl_gesture;
+
+#define VOLERY_SDL_GESTURE_CAP 64
+static volery_sdl_gesture volery_sdl_gestures[VOLERY_SDL_GESTURE_CAP];
+static int volery_sdl_gesture_count;
+
+void volery_sdl_push_gesture(int kind, float x, float y) {
+    if (volery_sdl_gesture_count >= VOLERY_SDL_GESTURE_CAP) { return; }
+    volery_sdl_gestures[volery_sdl_gesture_count].kind = kind;
+    volery_sdl_gestures[volery_sdl_gesture_count].x = x;
+    volery_sdl_gestures[volery_sdl_gesture_count].y = y;
+    volery_sdl_gesture_count++;
+}
+
+// volery_sdl_take_gesture pops the oldest gesture; false when none.
+bool volery_sdl_take_gesture(int* kind, float* x, float* y) {
+    if (volery_sdl_gesture_count == 0) { return false; }
+    *kind = volery_sdl_gestures[0].kind;
+    *x = volery_sdl_gestures[0].x;
+    *y = volery_sdl_gestures[0].y;
+    for (int i = 1; i < volery_sdl_gesture_count; i++) { volery_sdl_gestures[i - 1] = volery_sdl_gestures[i]; }
+    volery_sdl_gesture_count--;
+    return true;
+}
+
 #if defined(__APPLE__)
 #include <objc/runtime.h>
 #include <objc/message.h>
@@ -46,6 +79,30 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
     return false;
 }
 
+// volery_sdl_install_gesture_monitor watches the trackpad's rotate
+// (NSEventTypeRotate, 18) and smart-magnify double tap (32) events, which
+// winit turns into RotationGesture and DoubleTapGesture; SDL ignores them.
+typedef float (*volery_msg_float)(id, SEL);
+typedef id (*volery_msg_add_monitor)(id, SEL, unsigned long long, id (^)(id));
+static id volery_sdl_gesture_monitor;
+
+void volery_sdl_install_gesture_monitor(void) {
+    if (volery_sdl_gesture_monitor) { return; }
+    unsigned long long mask = (1ULL << 18) | (1ULL << 32);
+    id (^handler)(id) = ^id(id event) {
+        long type = ((volery_msg_long)objc_msgSend)(event, sel_registerName("type"));
+        if (type == 18) {
+            float r = ((volery_msg_float)objc_msgSend)(event, sel_registerName("rotation"));
+            volery_sdl_push_gesture(1, r, 0);
+        } else if (type == 32) {
+            volery_sdl_push_gesture(2, 0, 0);
+        }
+        return event;
+    };
+    volery_sdl_gesture_monitor = ((volery_msg_add_monitor)objc_msgSend)((id)objc_getClass("NSEvent"),
+        sel_registerName("addLocalMonitorForEventsMatchingMask:handler:"), mask, handler);
+}
+
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) {
     if (!layer) { return; }
     ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setOpaque:"), opaque ? YES : NO);
@@ -77,6 +134,7 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
 }
 
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_install_gesture_monitor(void) {}
 
 #elif defined(__linux__)
 #include <dlfcn.h>
@@ -138,9 +196,11 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
 }
 
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_install_gesture_monitor(void) {}
 
 #else
 bool volery_sdl_drag_move(SDL_Window* window) { (void)window; return false; }
 bool volery_sdl_drag_resize(SDL_Window* window, int direction) { (void)window; (void)direction; return false; }
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_install_gesture_monitor(void) {}
 #endif

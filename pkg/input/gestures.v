@@ -14,8 +14,8 @@ pub fn (g PinchGesture) str() string {
 	return 'PinchGesture(${debug_f32(g.value)})'
 }
 
-// RotationGesture is a two-finger rotation in radians, positive
-// anticlockwise (Bevy's `RotationGesture`).
+// RotationGesture is a two-finger rotation in degrees (winit's unit),
+// positive anticlockwise (Bevy's `RotationGesture`; macOS and iOS).
 pub struct RotationGesture {
 pub:
 	value f32

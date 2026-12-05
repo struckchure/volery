@@ -70,6 +70,7 @@ pub struct ScriptCloseRequested {}
 
 // ScriptEvent is one synthetic event.
 pub type ScriptEvent = ScriptCloseRequested
+	| ScriptDoubleTap
 	| ScriptDrop
 	| ScriptGamepadAxis
 	| ScriptGamepadButton
@@ -79,6 +80,9 @@ pub type ScriptEvent = ScriptCloseRequested
 	| ScriptMouseButton
 	| ScriptMouseMotion
 	| ScriptMouseWheel
+	| ScriptPan
+	| ScriptPinch
+	| ScriptRotation
 	| ScriptText
 	| ScriptTouch
 

@@ -105,6 +105,9 @@ pub fn (mut r Runner) init() ! {
 		}
 	}
 	r.sdl_up = true
+	if r.st.video && !r.scripted {
+		sdl3.install_gesture_monitor()
+	}
 	if sdl3.init_sub_system(sdl3.init_gamepad) {
 		r.st.gamepads.ready = true
 	} else {
@@ -129,6 +132,10 @@ pub fn (mut r Runner) event(ev &sdl3.Event) {
 		if r.st.apply_gamepad_event(mut gw, ev) {
 			return
 		}
+	}
+	mut pw := r.a.world_mut()
+	if apply_pinch(mut pw, ev) {
+		return
 	}
 	raw := r.st.translate(ev) or { return }
 	if raw is RawQuit {
@@ -203,6 +210,7 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 		// are state, not requests: refresh the cache so `sync` does not
 		// send them back.
 		r.st.refresh_caches(mut w)
+		drain_gestures(mut w)
 		if r.st.conv.quit {
 			w.write_message(app.AppExit.success())
 			r.st.conv.quit = false
@@ -251,6 +259,9 @@ fn (mut r Runner) prepare() {
 					ScriptGamepadAxis, ScriptGamepadButton, ScriptGamepadConnect,
 					ScriptGamepadDisconnect {
 						r.st.apply_gamepad_script(step.event)
+					}
+					ScriptDoubleTap, ScriptPan, ScriptPinch, ScriptRotation {
+						push_gesture_script(step.event, wid)
 					}
 					else {
 						r.st.shift = push_script_event(step.event, wid, r.st.shift)

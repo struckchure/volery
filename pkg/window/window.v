@@ -99,6 +99,14 @@ pub enum CompositeAlphaMode {
 	inherit
 }
 
+// PanGestureTouches is the touch count range of a pan gesture (Bevy's
+// `recognize_pan_gesture: Option<(u8, u8)>`).
+pub struct PanGestureTouches {
+pub:
+	min u8
+	max u8
+}
+
 // WindowLevel is the stacking of a window (Bevy's `WindowLevel`).
 pub enum WindowLevel {
 	normal
@@ -327,6 +335,13 @@ pub mut:
 	enabled_buttons    EnabledButtons
 	decorations        bool = true
 	transparent        bool
+	// recognize_* turn on the iOS gesture recognizers (Bevy's fields;
+	// macOS always reports its trackpad gestures).
+	recognize_pinch_gesture     bool
+	recognize_rotation_gesture  bool
+	recognize_doubletap_gesture bool
+	// recognize_pan_gesture enables pans with this many touches.
+	recognize_pan_gesture ?PanGestureTouches
 	// composite_alpha_mode is how a transparent window blends with what is
 	// behind it (Bevy's `CompositeAlphaMode`).
 	composite_alpha_mode CompositeAlphaMode
