@@ -70,3 +70,11 @@
 	path = vendor/basis_universal
 	url = https://github.com/BinomialLLC/basis_universal
 	shallow = true
+[submodule "vendor/bc7enc_rdo"]
+	path = vendor/bc7enc_rdo
+	url = https://github.com/richgel999/bc7enc_rdo
+	shallow = true
+[submodule "vendor/astc-encoder"]
+	path = vendor/astc-encoder
+	url = https://github.com/ARM-software/astc-encoder
+	shallow = true

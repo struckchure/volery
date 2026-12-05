@@ -123,12 +123,20 @@ pub fn TypeRegistry.new() &TypeRegistry {
 // short_path_of returns the last segment of a type path, keeping generic
 // arguments (`Handle<Image>` style).
 pub fn short_path_of(path string) string {
-	base := path.all_before('<')
-	short := base.all_after_last('::')
-	if path.contains('<') {
-		return short + '<' + path.all_after('<')
+	// Every path segment loses its module prefix, generic arguments too
+	// (Bevy's `ShortName`: `asset::Id<image::Image>` is `Id<Image>`).
+	mut out := []u8{}
+	mut seg_start := 0
+	for i := 0; i <= path.len; i++ {
+		if i == path.len || path[i] in [`<`, `>`, `,`, ` `] {
+			out << path[seg_start..i].all_after_last('::').bytes()
+			if i < path.len {
+				out << path[i]
+			}
+			seg_start = i + 1
+		}
 	}
-	return short
+	return out.bytestr()
 }
 
 // register registers `T` (and nothing more: field types register when

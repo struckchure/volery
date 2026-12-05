@@ -34,6 +34,7 @@
 //   v run tools/deps.vsh --zstd      # zstd only
 //   v run tools/deps.vsh --exr       # tinyexr only, for -d volery_exr
 //   v run tools/deps.vsh --basis     # the Basis Universal transcoder, for -d volery_basis_universal
+//   v run tools/deps.vsh --texcomp   # BC and ASTC encoders, for -d volery_compressed_image_saver
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -345,6 +346,46 @@ const basisu_lib = CLib{
 	sources:  ['transcoder/basisu_transcoder.cpp', '@internal/basisu/volery_basisu.cpp']
 	includes: ['transcoder']
 	defines:  ['BASISD_SUPPORT_KTX2=0', 'BASISD_SUPPORT_KTX2_ZSTD=0', 'NDEBUG']
+}
+
+// The texture encoders of the compressed image saver (Bevy's
+// `compressed_image_saver` feature, `-d volery_compressed_image_saver`;
+// decision 1 of the Phase 13 spec): bc7enc_rdo (BC7, and BC1/3/4/5 through
+// rgbcx; MIT or public domain) and astc-encoder 5.7.1 (Apache-2.0, built
+// without SIMD so one build fits every CPU), each with our C interface
+// (internal/texcomp). Built on request (`--texcomp`); internal/texcomp links
+// both archives.
+const bc7enc_lib = CLib{
+	name:     'bc7enc_rdo'
+	archive:  'bc7enc'
+	commit:   'b9438627eef73a1157e84201b6fa6eb2ffd6d9f0'
+	cxx:      true
+	sources:  ['bc7enc.cpp', 'rgbcx.cpp', '@internal/texcomp/volery_bc7enc.cpp']
+	includes: ['.']
+	defines:  ['NDEBUG']
+}
+
+const astcenc_lib = CLib{
+	name:      'astc-encoder'
+	archive:   'astcenc'
+	commit:    '0affb51aaf0e0de3a8b038fa32487d59754a1eed'
+	cxx:       true
+	sources:   ['Source/astcenc_averages_and_directions.cpp', 'Source/astcenc_block_sizes.cpp',
+		'Source/astcenc_color_quantize.cpp', 'Source/astcenc_color_unquantize.cpp',
+		'Source/astcenc_compress_symbolic.cpp', 'Source/astcenc_compute_variance.cpp',
+		'Source/astcenc_decompress_symbolic.cpp', 'Source/astcenc_diagnostic_trace.cpp',
+		'Source/astcenc_entry.cpp', 'Source/astcenc_find_best_partitioning.cpp',
+		'Source/astcenc_ideal_endpoints_and_weights.cpp', 'Source/astcenc_image.cpp',
+		'Source/astcenc_integer_sequence.cpp', 'Source/astcenc_mathlib.cpp',
+		'Source/astcenc_mathlib_softfloat.cpp', 'Source/astcenc_partition_tables.cpp',
+		'Source/astcenc_percentile_tables.cpp', 'Source/astcenc_pick_best_endpoint_format.cpp',
+		'Source/astcenc_quantization.cpp', 'Source/astcenc_symbolic_physical.cpp',
+		'Source/astcenc_weight_align.cpp', 'Source/astcenc_weight_quant_xfer_tables.cpp',
+		'@internal/texcomp/volery_astcenc.cpp']
+	includes:  ['Source']
+	defines:   ['NDEBUG', 'ASTCENC_SSE=0', 'ASTCENC_AVX=0', 'ASTCENC_NEON=0', 'ASTCENC_SVE=0',
+		'ASTCENC_POPCNT=0', 'ASTCENC_F16C=0']
+	cxx_flags: ['-std=c++14']
 }
 
 // repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
@@ -980,7 +1021,16 @@ fn fetch_sdl3_ios() ![]string {
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
 		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args
-		|| '--zstd' in os.args || '--exr' in os.args || '--basis' in os.args {
+		|| '--zstd' in os.args || '--exr' in os.args || '--basis' in os.args
+		|| '--texcomp' in os.args {
+		if '--texcomp' in os.args {
+			for l in [bc7enc_lib, astcenc_lib] {
+				println(build_clib(l, host_target) or {
+					eprintln('deps: ${err}')
+					exit(1)
+				})
+			}
+		}
 		if '--basis' in os.args {
 			println(build_clib(basisu_lib, host_target) or {
 				eprintln('deps: ${err}')
