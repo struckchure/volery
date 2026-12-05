@@ -229,6 +229,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [x] **T12k — Android**: `tools/deps.vsh --android`, `tools/platform.vsh android`, APK without Gradle, AssetManager reads, lifecycle, back button; APKs build.
 - [x] **T12l — Wayland**: Linux CI job on weston headless with `SDL_VIDEO_DRIVER=wayland` (workflow change pushed; first run needs the user's go-ahead).
 - [x] **T12m — D15 revisit** (after Phase 11 is Done): gap table, then ports.
+- [ ] **T12n — Closure-free systems** (added 2026-12-05, user decision): `BoxedSystem` without per-system closures, so the web goes back to V's 256-slot closure pool (`platform.vsh web` defaults to 1024 until then).
 - [x] **T12n — Report**: module READMEs, `docs/modules.md`, examples README, gates ticked, roadmap status, plan and todo archived.
 
 ## 6. Acceptance
