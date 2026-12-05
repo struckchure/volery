@@ -173,7 +173,7 @@ Ordered; each lands with its tests and its Linux GL / Windows D3D11 code. Letter
 - [x] **T12c — Multiple windows**: §3.2 in `pkg/render` and `internal/sokol_gfx` (Metal, D3D11, GL), per-window present and resize, run-time create and close; `window/multiple_windows`, `window/multi_window_text`, `window/monitor_info`.
 - [x] **T12d — Window extras**: `scale_factor_override`, `transparent_window`, `window_drag_move`, `persisting_window_settings`.
 - [x] **T12e — Gamepad core**: §3.3 in `pkg/input`; the 25 `gamepad.rs` tests.
-- [ ] **T12f — Gamepad backend**: SDL3 gamepads, rumble, virtual joysticks for scripts; `input/gamepad_input`, `gamepad_input_events`, `gamepad_rumble`; `rumble.rs` tests.
+- [x] **T12f — Gamepad backend**: SDL3 gamepads, rumble, virtual joysticks for scripts; `input/gamepad_input`, `gamepad_input_events`, `gamepad_rumble`; `rumble.rs` tests.
 - [ ] **T12g — Gestures**: pinch from SDL, rotation / double tap / pan recognisers; scripted test.
 - [ ] **T12h — Web spike**: `hello_world` and a headless app under `-os wasm32_emscripten` (GC, single-threaded pool), then SDL3 + sokol GLES3 clearing a canvas. Go / no-go recorded before T12i.
 - [ ] **T12i — Web build**: `tools/deps.vsh --web`, `tools/platform.vsh web`, `glsl300es`, `-d volery_precompiled_shaders` (decision 6), D15 tier on WebGL2, assets, lifecycle; Phase 5–7 examples in headless Chrome.

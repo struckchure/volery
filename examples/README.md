@@ -247,6 +247,9 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`char_input_events.v`](input/char_input_events.v) | Prints the character of every pressed key that types one. | window, scripted |
+| [`gamepad_input.v`](input/gamepad_input.v) | Bevy's input/gamepad_input: logs South, the right trigger and the left stick of every gamepad. | scripted (virtual gamepad) |
+| [`gamepad_input_events.v`](input/gamepad_input_events.v) | Bevy's input/gamepad_input_events: logs gamepad connection, button and axis messages and the ordered `GamepadEvent`s. | scripted (virtual gamepad) |
+| [`gamepad_rumble.v`](input/gamepad_rumble.v) | Bevy's input/gamepad_rumble: face buttons start rumble effects, Start stops them; logs the motor values. | scripted (virtual gamepad) |
 | [`keyboard_input.v`](input/keyboard_input.v) | Logs when 'A' (a physical key) and '?' (a logical key) are pressed, held and released. | window, scripted |
 | [`keyboard_input_events.v`](input/keyboard_input_events.v) | Prints every keyboard input message. | window, scripted |
 | [`keyboard_modifiers.v`](input/keyboard_modifiers.v) | Prints when Ctrl + Shift + A is pressed. | window, scripted |
