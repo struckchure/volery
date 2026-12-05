@@ -1,0 +1,85 @@
+# Todo: Phase 13 — Tooling and content pipeline
+
+Written 2026-12-05. [Plan and decisions](05-12-26-phase-13-tooling-and-content-pipeline-plan.md).
+Spec: [phase-13-tooling-and-content-pipeline.md](../docs/phases/phase-13-tooling-and-content-pipeline.md).
+Tick each item here, in the spec's task list (§5) and in the roadmap's Progress in the same commit.
+
+## T1 — tracing and diagnostics
+
+- [ ] **T13a — Chrome trace and ECS spans.** `-d volery_trace` span events in `log`
+  (no cost without it); `schedule`, `system`, `system_commands`, `extract`, render
+  node and `frame` spans; `TRACE_CHROME` writer flushed on `AppExit`. Tests: event
+  order and nesting per thread, JSON shape; a disabled build emits nothing.
+- [ ] **T13b — Tracy.** Vendor the Tracy client, `internal/tracy` C API binding,
+  zones from spans, `FrameMark`, `-d volery_trace_tracy`. Test: build and a run
+  with no profiler attached.
+- [ ] **T13c — diagnostics parity.** `DiagnosticPath`, `Diagnostics` param buffer
+  (last write wins), `RegisterDiagnostic`, enable/disable, Bevy's EMA and
+  history rules, `SystemInformationDiagnosticsPlugin` (macOS, Linux, Windows
+  code), CPU render diagnostics; `custom_layer` sink. Examples
+  `diagnostics/custom_diagnostic`, `diagnostics/enabling_disabling_diagnostic`,
+  `app/log_layers`.
+
+## T2 — dev_tools
+
+- [ ] **T13d — FPS overlay.** `FpsOverlayPlugin`, `FpsOverlayConfig`,
+  frame-time graph UI material (GLSL port). Example `dev_tools/fps_overlay`.
+- [ ] **T13e — diagnostics overlay and small tools.** `DiagnosticsOverlayPlugin`
+  with presets and statistics; `states::log_transitions`, `picking_debug`,
+  `easy_camera`, `easy_screenshot`.
+- [ ] **T13f — schedule data.** `SerializeSchedulesPlugin` with Bevy's output
+  shape. Example `dev_tools/schedule_data`.
+
+## T3 — remote (BRP)
+
+- [ ] **T13g — transport.** `pkg/remote`: HTTP/1.1 server thread, JSON-RPC 2.0
+  (single, batch, errors), `RemotePlugin`, `RemoteHttpPlugin`, `RemoteLast`,
+  method table, `reflect.Value ⇄ JSON`, `rpc.discover`.
+- [ ] **T13h — world methods.** Components, resources, query, spawn, despawn,
+  reparent, mutate, list, `trigger_event`, `write_message`, error codes.
+- [ ] **T13i — watching.** `+watch` methods and `world.observe+watch` over SSE.
+- [ ] **T13j — schema and schedules.** `registry.schema`, `schedule.list`,
+  `schedule.graph`, render-world server on 15703. Examples `remote/server`,
+  `remote/client`.
+
+## T4 — asset I/O and processor
+
+- [ ] **T13k — readers, writers and sources.** `AssetReader`, `AssetWriter`,
+  sources and builders, extra sources, custom readers. Examples
+  `asset/extra_source`, `asset/custom_asset_reader`.
+- [ ] **T13l — meta, hashes, savers, transformers.** Full `AssetMeta`, two-pass
+  parse, blake3 hashes as Bevy's, `AssetSaver`, `AssetTransformer`,
+  `save_using_saver`. Examples `asset/asset_saving`, `asset/asset_settings`.
+- [ ] **T13m — processor.** `AssetProcessor`, `Process`,
+  `LoadTransformAndSave`, default processors, `imported_assets`, transaction
+  log and recovery, gated reads, reprocessing on change. Example
+  `asset/processing/asset_processing`.
+- [ ] **T13n — HTTP sources.** `http://` / `https://` with optional cache.
+  Example `asset/web_asset`.
+
+## T5 — textures
+
+- [ ] **T13o — image layout and compressed formats.** Mips, layers, views,
+  block-compressed `TextureFormat`s, `CompressedImageFormats`, GPU upload of
+  every mip and layer.
+- [ ] **T13p — KTX2 and DDS.** Pure-V containers, zstd and zlib
+  supercompression. Example `shader/array_texture`.
+- [ ] **T13q — Basis and EXR.** Transcoder and tinyexr bindings, loaders.
+- [ ] **T13r — CompressedImageSaver.** Encoders per decision 1, mipmaps, KTX2 +
+  zstd output. Example `asset/compressed_image_saver`.
+
+## T6 — shaders, reflection, hot patching
+
+- [ ] **T13s — `.glsl` hot reload.** Shader modules as assets, variant
+  invalidation by import hash, pipeline rebuild, last good pipeline on error.
+- [ ] **T13t — function reflection.** `DynamicFunction`, `FunctionRegistry`,
+  methods by comptime, arity helpers. Example `reflection/function_reflection`.
+- [ ] **T13u — doc reflection.** `tools/reflect_docs.vsh`, `-d
+  volery_reflect_docs`, docs in `TypeInfo` and `registry.schema`.
+- [ ] **T13v — hot patching.** `ecs/hotpatching_systems`, one switch for asset,
+  shader and code reload, documented limits.
+
+## T7 — close-out
+
+- [ ] **T13w — report.** Bevy test inventory for the new code, report in
+  `tasks/`, roadmap status, spec ticked, plan and todo archived.
