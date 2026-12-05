@@ -313,8 +313,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Still owed on macOS (needs a person, not another OS)
 
-- [ ] Phase 12 T12k (user, Android): `adb install -r build/android/<name>/<name>.apk; adb shell am start -n <package>/.VoleryActivity` for `input/touch_input`, `window/clear_color`, `3d/3d_scene` (`adb logcat | grep -E "SDL|volery"`): asset copy, first-run shader compilation, GLES limits, rotation, background and resume.
-- [ ] Phase 12 T12j (user, iOS): install and run `build/ios/<name>/*.app` in the simulator (`xcrun simctl install booted …; xcrun simctl launch --console-pty booted org.volery.examples.<name>`) and on a device (sign with `VOLERY_IOS_SIGN_IDENTITY`, `VOLERY_IOS_PROFILE`; `xcrun devicectl device install app …`) for `input/touch_input`, `window/clear_color`, `3d/3d_scene`.
+- [x] Phase 12 T12k (Android emulator, 2026-12-05): `touch_input`, `clear_color`, `3d_scene` and `touch_draw` run on the user's Android 16 emulator; `3d_scene` draws the lit cube with its shadow; injected taps and swipes reach `Touches` with matching press and release in logical pixels, and `touch_draw` rings follow the finger. The user confirmed `touch_draw` works.
+- [ ] Phase 12 T12k (user, Android device): the same four APKs on a physical phone: GLES driver limits, rotation, background and resume.
+- [x] Phase 12 T12j (iOS simulator, 2026-12-05): `touch_input`, `clear_color`, `3d_scene` and `touch_draw` run on the user's iPhone 17 Pro Max simulator (iOS 26); `3d_scene` draws the lit cube; the user tested `touch_draw` and confirmed touch input works.
+- [ ] Phase 12 T12j (user, iOS device): the signed device `.app`s in `~/Downloads/volery-builds/ios-device` on a physical iPhone (`xcrun devicectl device install app --device <id> <app>`).
 - [ ] Phase 12 T12g: trackpad pinch, rotate and double tap reach `PinchGesture`, `RotationGesture` and `DoubleTapGesture` (a small logging app with `VOLERY_INTERACTIVE=1`).
 - [ ] Phase 12 T12f: a real gamepad (Bluetooth or USB) with `input/gamepad_input`, `gamepad_input_events` and `gamepad_rumble` under `VOLERY_INTERACTIVE=1`; rumble felt on both motors.
 - [ ] Phase 12 T12d: `window/window_drag_move` with `VOLERY_INTERACTIVE=1`: left-drag moves the undecorated window (`performWindowDragWithEvent:`); `window/transparent_window` shows the desktop through the window.
