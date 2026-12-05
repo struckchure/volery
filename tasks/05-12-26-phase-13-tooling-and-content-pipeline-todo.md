@@ -63,10 +63,23 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   `FPS: 60.00`, equal yellow bars at 60% height, as Bevy's shader gives for
   constant frame times). Pinned-V pitfall found: a system field named `labels`
   breaks `RunMain`'s `.labels.clone()` in the C output (renamed).
-- [ ] **T13e — diagnostics overlay and small tools.** `DiagnosticsOverlayPlugin`
+- [x] **T13e — diagnostics overlay and small tools.** `DiagnosticsOverlayPlugin`
   with presets and statistics; CPU render diagnostics (`RenderDiagnosticsPlugin`,
   render-world values copied into the main store; moved from T13c); `states::log_transitions`, `picking_debug`,
   `easy_camera`, `easy_screenshot`.
+  Done 2026-12-05: `dev_tools.diagnostics_overlay` (plane, panels built on
+  `Add[DiagnosticsOverlay]`, rebuilt every second, drag, collapse and
+  bring-to-front observers; `fps()` preset; `mesh_and_standard_material()` lists
+  render asset counts and the main pass's CPU time, since Volery has no slab
+  allocators); `render.RenderDiagnosticsPlugin` (CPU time per stage as
+  `render/<stage>/elapsed_cpu`, no GPU timings: D14) and
+  `render.RenderAssetDiagnosticPlugin[G]`; `dev_tools.states.log_transitions[S]`,
+  `dev_tools.easy_camera`, `dev_tools.easy_screenshot` (PNG only, no screen
+  recording), `dev_tools.picking_debug`. Found and fixed an ECS bug: removing
+  an only child's `ChildOf` and re-inserting it in one batch detached it (stale
+  sources in the emptied `Children`'s removal hook). Tests pass for every new
+  module, `pkg/render/diagnostic_test.v` and the hierarchy-related ECS tests.
+
 - [ ] **T13f — schedule data.** `SerializeSchedulesPlugin` with Bevy's output
   shape. Example `dev_tools/schedule_data`.
 
