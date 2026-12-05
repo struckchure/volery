@@ -265,6 +265,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `v -W test pkg/asset/processor_test.v` (path separators in processed paths
   and the transaction log) and a bounded run of
   `examples/asset/processing/asset_processing.v`, twice.
+- [ ] **Web asset sources on Linux and Windows (Phase 13 T13n):**
+  `v -W test pkg/asset/web` (local server) and
+  `v -d volery_https run examples/asset/web_asset.v` (HTTPS through V's
+  `net.http` TLS on each platform).
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

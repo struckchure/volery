@@ -182,8 +182,18 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   (outputs `aX`, `b`, `caXb`, `dcaXbeE`), skips, edits, recovery, loading and
   watching; the example prints Bevy's values, skips on the second run and
   reprocesses with `--watch`.
-- [ ] **T13n — HTTP sources.** `http://` / `https://` with optional cache.
+- [x] **T13n — HTTP sources.** `http://` / `https://` with optional cache.
   Example `asset/web_asset`.
+  Done 2026-12-05: `pkg/asset/web` (`volery.pkg.asset.web`, its own module so
+  only users build `net.http`): `WebAssetPlugin` with Bevy's warning,
+  `WebAssetReader` for both the reader and the processed reader, 404 as not
+  found and other statuses as HTTP errors, `.meta` fetched next to the asset;
+  sources compiled in with `-d volery_http` / `-d volery_https`, and
+  `-d volery_web_asset_cache` keeps downloads in `.web-asset-cache/`
+  (FNV-1a names; Bevy uses Rust's `DefaultHasher`). Tests use a local HTTP
+  server (reader, statuses, a load whose served `.meta` sets the settings,
+  the cache). `asset/web_asset` shows Bevy's bird downloaded over HTTPS on
+  Metal; built without the flag it says how to run it.
 
 ## T5 — textures
 

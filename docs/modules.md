@@ -113,6 +113,7 @@ Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named
 |---|---|
 | `volery.pkg.reflect` | registry, `Value` (RON data model), conversion, paths |
 | `volery.pkg.asset` | `Assets`, handles, `AssetServer`, loaders |
+| `volery.pkg.asset.web` | `http` and `https` asset sources |
 | `volery.pkg.image` | `Image`, loader, decoders (Wuffs for PNG, JPEG, BMP, TGA, QOI) |
 | `volery.pkg.world_serialization` | `DynamicWorld`, scene loader and spawner |
 | `volery.pkg.settings` | settings groups in TOML |

@@ -56,3 +56,4 @@ assets/shaders/gen/
 
 # Written by examples/scene/world_serialization.v
 /assets/serialized_worlds/
+.web-asset-cache/
