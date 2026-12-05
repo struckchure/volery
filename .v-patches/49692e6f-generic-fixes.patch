@@ -1,5 +1,36 @@
+diff --git a/vlib/v/driver/gc.v b/vlib/v/driver/gc.v
+index 4678bb15..8ac60322 100644
+--- a/vlib/v/driver/gc.v
++++ b/vlib/v/driver/gc.v
+@@ -53,7 +53,8 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
+ 			return true
+ 		}
+ 	}
+-	if gc_mode == 'vgc' || v3_gc_cross_builds_bundled_boehm(target_os, target_arch, backend, gc_mode) {
++	if gc_mode == 'vgc' || v3_gc_cross_builds_bundled_boehm(target_os, target_arch, backend, gc_mode)
++		|| v3_gc_target_toolchain_builds_boehm(target_os, backend, gc_mode) {
+ 		return false
+ 	}
+ 	host := pref.host_target()
+@@ -61,6 +62,16 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
+ 		|| pref.normalized_arch(target_arch.trim_space().to_lower()) != host.arch
+ }
+ 
++// v3_gc_target_toolchain_builds_boehm reports whether a cross build keeps
++// Boehm because the program's own build compiles thirdparty/libgc/gc.c with
++// the target toolchain: emscripten, iOS and Android C output (`-o x.c`).
++fn v3_gc_target_toolchain_builds_boehm(target_os string, backend string, gc_mode string) bool {
++	mode := if gc_mode in ['', 'boehm'] { v3_default_gc_mode } else { gc_mode }
++	os_name := pref.normalized_os(target_os.trim_space().to_lower())
++	return mode.starts_with('boehm') && backend == 'c'
++		&& os_name in ['wasm32_emscripten', 'ios', 'android']
++}
++
+ // v3_gc_cross_builds_bundled_boehm reports whether a cross build keeps Boehm
+ // by compiling the bundled collector source for its target. macOS builds Linux
+ // amd64 C programs with clang against the linuxroot sysroot, and the same
 diff --git a/vlib/v/markused/markused.v b/vlib/v/markused/markused.v
-index b9ea7770f..40a7273a5 100644
+index b9ea7770..40a7273a 100644
 --- a/vlib/v/markused/markused.v
 +++ b/vlib/v/markused/markused.v
 @@ -796,6 +796,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
@@ -65,7 +96,7 @@ index b9ea7770f..40a7273a5 100644
  	if call.kind != .call || call.children_count == 0 {
  		return u32(0)
 diff --git a/vlib/v/transform/fn.v b/vlib/v/transform/fn.v
-index 8c9b9ee22..987705336 100644
+index 8c9b9ee2..98770533 100644
 --- a/vlib/v/transform/fn.v
 +++ b/vlib/v/transform/fn.v
 @@ -1713,7 +1713,13 @@ fn (t &Transformer) node_has_enclosing_generic_param(id flat.NodeId, name string
@@ -84,7 +115,7 @@ index 8c9b9ee22..987705336 100644
  
  fn generic_id_contains_param(typ u32, params []string) bool {
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 30f189e65..a2cebac7e 100644
+index 30f189e6..a2cebac7 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -3807,6 +3807,22 @@ fn (mut t Transformer) collect_generic_struct_spec_from_type(typ_id u32, module_
@@ -211,7 +242,7 @@ index 30f189e65..a2cebac7e 100644
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
 diff --git a/vlib/v/types/checker_tail.v b/vlib/v/types/checker_tail.v
-index f00e545b2..b24e2a8ff 100644
+index f00e545b..b24e2a8f 100644
 --- a/vlib/v/types/checker_tail.v
 +++ b/vlib/v/types/checker_tail.v
 @@ -9889,7 +9889,18 @@ fn (mut tc TypeChecker) resolve_call_info_uncached(id flat.NodeId, node flat.Nod

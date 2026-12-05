@@ -14,6 +14,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | B | `transform/monomorphize.v` | A qualified generic type keeps its import alias, so one type gets two names | 2026-11-15 to 2026-12-03; dropped, not needed on `8f7ab54` |
 | C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
 | D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
+| E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -84,6 +85,18 @@ Volery's `App` builder is such a chain (`app.add_plugins(...).add_plugins(...)�
 **Fix.** Memoize `top_level_call_return_type_name` in a per-collector `CallReturnTypeCache`. Each worker gets its own through `fork_with_tc`. The cache key is the call node, `unwrap_optional_result`, the module, and the local value and type bindings in scope, so the same node seen in another scope (such as a different generic specialization) is computed separately. A collector built without the cache, as the existing unit tests do, keeps the old uncached path.
 
 **Reproducer.** The same `method_chain.v`. With C alone, 20 links took 2.4 GB and 24 links passed an 8 GB cap. With D, the numbers in the table above.
+
+## E. Boehm kept for web, iOS and Android C output
+
+**Problem.** `v3_gc_is_disabled` leaves the collector out of every build whose target OS or architecture differs from the host, except macOS building Linux amd64 (`v3_gc_cross_builds_bundled_boehm`). The reason it gives is that the bundled libgc is the host's. For `-os wasm32_emscripten`, `-os ios` and `-os android` that turns every program into `-gc none`: `malloc_noscan` and friends become plain `malloc`, nothing is ever freed, and D7 (GC on) cannot hold. Asking for it does not help: `-d gcboehm` is refused ("v3 programs must not use a garbage collector"), and `-gc vgc` has no emscripten platform code and traps under wasm.
+
+**What the patch does.** A new `v3_gc_target_toolchain_builds_boehm` keeps the Boehm defines for C output (`-o x.c`, backend `c`) targeting `wasm32_emscripten`, `ios` or `android` in a Boehm `-gc` mode (the default is `boehm_full_opt`). `v3_gc_is_disabled` returns false for them, as it does for the macOS→Linux case. Nothing changes for host builds or other cross targets.
+
+**Who compiles the collector.** The program's own build: `tools/platform.vsh` compiles V's C output together with `vlib/builtin/gc_boehm_helpers.c` and `thirdparty/libgc/gc.c` with the target toolchain (emcc, the iOS SDK's clang, the NDK's clang), plus a no-op `v_install_segfault_handler`.
+
+**Checked.** On a private copy of the compiler (the shared one untouched), a V program allocating 4000 MB in total with surviving lists ran under emscripten 6.0.13 and node 26 in 53 MB, with the surviving data intact. On the web the runner collects only at the start of each main-loop callback, because wasm locals are invisible to the conservative scan (emscripten's `--spill-pointers` pass crashes on 6.0.13).
+
+**Upstream.** Not sent (Volery sends nothing upstream for now).
 
 ## Verification
 
