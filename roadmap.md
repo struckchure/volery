@@ -33,10 +33,10 @@ Status labels: **Pending** (not started), **In progress** (being built or closin
 | 10 | Animation and audio | **Done** | 100% | animation, audio | 4 (audio), 7 (skinning) | Medium | — |
 | 11 | Advanced rendering | **Done** | 100% | pbr/post_process/anti_alias (rest), GPU-driven rendering | 7 | High | — |
 | 12 | Platform breadth | **In progress** | 86% (12/14) | multi-window, monitors, gilrs, gestures, web, iOS, Android, Wayland | 5 | Medium | — |
-| 13 | Tooling and content pipeline | **In progress** | 96% (22/23) | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
+| 13 | Tooling and content pipeline | **Done** | 100% | asset processor, shader (runtime), dev_tools, diagnostic (overlay), remote | 4, 8 | Medium | **M6 Parity minus experimental** |
 | 14 | Experimental and gap register | **Pending** | 0% | solari, meshlets, mesh shaders, DLSS, timestamp queries, `no_std` | 11 | High | — |
 
-**Overall: 92%** (12 of 15 phases done, Phase 12 at 86%, Phase 13 at 96%; 2026-12-05).
+**Overall: 92%** (13 of 15 phases done, Phase 12 at 86%; 2026-12-05).
 
 ### Dependency graph
 
@@ -355,7 +355,7 @@ After M3 (end of Phase 5) the work splits into tracks that can run at the same t
 
 **Acceptance examples (indicative):** `asset/processing/asset_processing`, `shader/` examples with hot reload, `remote/server`, `remote/client`, `dev_tools/fps_overlay`, `ecs/system_stepping`.
 
-**Status: In progress** (started 2026-12-05). Spec, plan and todo: [docs/phases/phase-13-tooling-and-content-pipeline.md](docs/phases/phase-13-tooling-and-content-pipeline.md), [tasks/05-12-26-phase-13-tooling-and-content-pipeline-plan.md](tasks/05-12-26-phase-13-tooling-and-content-pipeline-plan.md), [tasks/05-12-26-phase-13-tooling-and-content-pipeline-todo.md](tasks/05-12-26-phase-13-tooling-and-content-pipeline-todo.md). Run-time shader compilation landed early (2026-12-01; [plan](tasks/archive/15-11-26-runtime-shader-compilation-plan.md)); `@[live]` system reload landed in Phase 4 and `system_stepping` in Phase 3.
+**Status: Done** (on macOS, 2026-12-05; reviewed Metal references for the new screenshot recipes owed). Spec: [docs/phases/phase-13-tooling-and-content-pipeline.md](docs/phases/phase-13-tooling-and-content-pipeline.md); report: [tasks/05-12-26-phase-13-tooling-and-content-pipeline-report.md](tasks/05-12-26-phase-13-tooling-and-content-pipeline-report.md); plan and todo (archived): [plan](tasks/archive/05-12-26-phase-13-tooling-and-content-pipeline-plan.md), [todo](tasks/archive/05-12-26-phase-13-tooling-and-content-pipeline-todo.md). Run-time shader compilation landed early (2026-12-01; [plan](tasks/archive/15-11-26-runtime-shader-compilation-plan.md)); `@[live]` system reload landed in Phase 4 and `system_stepping` in Phase 3.
 
 ## Phase 14 — Experimental and gap register
 

@@ -1,6 +1,6 @@
 # Phase 13 — Tooling and content pipeline
 
-> **Status:** approved 2026-12-05 · Mohammed. The four scope decisions in §8 were taken as recommended (plan decisions 1–4).
+> **Status:** done on macOS 2026-12-05 (reviewed Metal references owed; [report](../../tasks/05-12-26-phase-13-tooling-and-content-pipeline-report.md)) · approved 2026-12-05 · Mohammed. The four scope decisions in §8 were taken as recommended (plan decisions 1–4).
 > **Roadmap:** [Phase 13](../../roadmap.md#phase-13--tooling-and-content-pipeline--m6) · **Milestone:** M6 Parity minus experimental · **Decisions exercised:** D7 (memory), D8 (errors), D11 (handle lifetime), D12 (task pool), D13 (registration), D14 (sokol gaps)
 > **Bevy reference:** `docs/bevy/04-reflect-assets-scenes.md` (§3.4 meta and processor, §6 BRP), `03-app-runtime.md` (§8 diagnostic, §9 log), `08-math-media-platform.md` (§13 dev_tools)
 > **Upstream sources:** Bevy 0.20.1 at `.ref/bevy` (`crates/bevy_asset/src/{io,processor,meta.rs,saver.rs,transformer.rs}`, `crates/bevy_image/src/{ktx2.rs,dds.rs,basis.rs,compressed_image_saver}`, `crates/bevy_remote`, `crates/bevy_dev_tools`, `crates/bevy_diagnostic`, `crates/bevy_log`, `crates/bevy_reflect/src/func`, `examples/{asset,remote,dev_tools,diagnostics,reflection,ecs}`)
@@ -136,7 +136,7 @@ Ordered; ids are the todo's. Each slice lands with its focused tests and, where 
 - [x] **T4 — asset I/O and processor** [T13k–T13n]: readers, writers and sources; full `.meta` and hashes; savers and transformers; processor; HTTP sources; `asset/processing/asset_processing`, `asset/asset_saving`, `asset/extra_source`, `asset/custom_asset_reader`, `asset/asset_settings`, `asset/web_asset`.
 - [x] **T5 — textures** [T13o–T13r]: mips, layers, views and compressed formats; KTX2 and DDS; Basis and EXR; `CompressedImageSaver`; `asset/compressed_image_saver`, `shader/array_texture`.
 - [x] **T6 — shaders, reflection, hot patching** [T13s–T13v]: `.glsl` hot reload; function reflection; doc reflection; hotpatching check; `reflection/function_reflection`, `ecs/hotpatching_systems`.
-- [ ] **T7 — close-out** [T13w]: Bevy test inventory for the new code, report, roadmap status.
+- [x] **T7 — close-out** [T13w]: Bevy test inventory for the new code, report, roadmap status.
 
 ## 6. Acceptance
 

@@ -1,7 +1,7 @@
 # Plan: Phase 13 — Tooling and content pipeline
 
 Written 2026-12-05. Todo: [05-12-26-phase-13-tooling-and-content-pipeline-todo.md](05-12-26-phase-13-tooling-and-content-pipeline-todo.md).
-Spec: [docs/phases/phase-13-tooling-and-content-pipeline.md](../docs/phases/phase-13-tooling-and-content-pipeline.md).
+Spec: [docs/phases/phase-13-tooling-and-content-pipeline.md](../../docs/phases/phase-13-tooling-and-content-pipeline.md).
 Start: `main` at `4a07637`. Runs in parallel with Phase 11 (closing out) and
 Phase 12; this phase touches only its own modules, its roadmap section and row,
 and rebases on shared files (`docs/modules.md`, `examples/README.md`).

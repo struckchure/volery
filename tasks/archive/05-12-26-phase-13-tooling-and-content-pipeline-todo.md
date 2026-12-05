@@ -1,7 +1,7 @@
 # Todo: Phase 13 — Tooling and content pipeline
 
 Written 2026-12-05. [Plan and decisions](05-12-26-phase-13-tooling-and-content-pipeline-plan.md).
-Spec: [phase-13-tooling-and-content-pipeline.md](../docs/phases/phase-13-tooling-and-content-pipeline.md).
+Spec: [phase-13-tooling-and-content-pipeline.md](../../docs/phases/phase-13-tooling-and-content-pipeline.md).
 Tick each item here, in the spec's task list (§5) and in the roadmap's Progress in the same commit.
 
 ## T1 — tracing and diagnostics
@@ -323,5 +323,8 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T7 — close-out
 
-- [ ] **T13w — report.** Bevy test inventory for the new code, report in
+- [x] **T13w — report.** Bevy test inventory for the new code, report in
   `tasks/`, roadmap status, spec ticked, plan and todo archived.
+  Done 2026-12-05: [report](../05-12-26-phase-13-tooling-and-content-pipeline-report.md)
+  (what landed, the §6 gates, the Bevy test inventory, gaps carried
+  forward); roadmap Done; plan and todo in `tasks/archive/`.
