@@ -21,7 +21,10 @@ import log
 // and a storage image at once). Bevy's STBN blue noise is not shipped (plan
 // decision 6), so the radiance filter takes its PCG-noise path. A map is
 // generated once per source revision and dropped when no view or probe uses
-// it. Without compute and storage images (GL 4.1) the light is off.
+// it. Without compute or storage images (GLES3, WebGL2, macOS GL 4.1), where
+// Bevy has no generated maps, Volery runs the same filters as fullscreen
+// fragment passes into a colour array, a face layer and mip at a time (D15,
+// `filter_generated_environment_map_raster`).
 
 // generated_key_prefix marks generated maps' keys among asset keys.
 pub const generated_key_prefix = 'generated:'
@@ -53,7 +56,7 @@ struct GeneratedSource {
 }
 
 struct GeneratedMap {
-	output render.StorageTexture
+	output GeneratedEnvironmentOutput
 	source render.Texture
 	map    GpuEnvironmentMap
 }
@@ -150,14 +153,15 @@ fn (mut st EnvironmentState) build_generated_maps(mut ctx render.RenderContext) 
 	if st.generated_pending.len == 0 {
 		return
 	}
-	if !ctx.supports('GeneratedEnvironmentMapLight', .compute | .storage_images) {
+	if !generated_environment_supported(mut ctx) {
 		st.generated_pending.clear()
 		return
 	}
+	raster := !generated_environment_uses_compute(ctx)
 	for key, source in st.generated_pending.clone() {
-		g := build_generated_map(source, mut ctx) or {
+		g := build_generated_map(source, raster, mut ctx) or {
 			if err is render.RetryNextUpdate {
-				continue // the compute pipelines compile
+				continue // the filter pipelines compile
 			}
 			log.error('environment: generating ${key}: ${err.msg()}')
 			st.generated_pending.delete(key)
@@ -168,9 +172,10 @@ fn (mut st EnvironmentState) build_generated_maps(mut ctx render.RenderContext) 
 	}
 }
 
-// build_generated_map uploads the source chain and runs the two filters;
-// RetryNextUpdate while the compute pipelines compile.
-fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !GeneratedMap {
+// build_generated_map uploads the source chain and runs the two filters
+// (fragment passes when `raster`); RetryNextUpdate while their pipelines
+// compile.
+fn build_generated_map(source GeneratedSource, raster bool, mut ctx render.RenderContext) !GeneratedMap {
 	mips := source.mips.len
 	mut halves := []u16{}
 	for level in source.mips {
@@ -188,7 +193,7 @@ fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !Ge
 		format:     .rgba16_float
 		dimension:  .d2_array
 	}, bytes)!
-	output := create_generated_environment_output(source.size, mips) or {
+	output := create_generated_environment_output(source.size, mips, raster) or {
 		source_texture.destroy()
 		return err
 	}
@@ -205,18 +210,64 @@ fn build_generated_map(source GeneratedSource, mut ctx render.RenderContext) !Ge
 	}
 }
 
+// generated_environment_uses_compute reports whether the filters are compute
+// passes (Bevy's path); otherwise they are fragment passes (D15).
+pub fn generated_environment_uses_compute(ctx &render.RenderContext) bool {
+	return ctx.capabilities.has(.compute | .storage_images)
+}
+
+// generated_environment_supported reports whether the device can generate
+// environment maps: with compute and storage images, or with fragment
+// passes into filterable RGBA16F colour attachments (GLES3 needs
+// EXT_color_buffer_half_float). Logs once when it cannot.
+pub fn generated_environment_supported(mut ctx render.RenderContext) bool {
+	if generated_environment_uses_compute(ctx) || render.renderable_filterable(.rgba16_float) {
+		return true
+	}
+	return ctx.supports('GeneratedEnvironmentMapLight', .compute | .storage_images)
+}
+
+// GeneratedEnvironmentOutput is a generated map's twelve-layer RGBA16F
+// output (diffuse layers 0-5, specular layers 6-11): a layered storage
+// texture the compute filters write, or, without compute (`raster`, D15), a
+// colour array whose layers and mips the fragment filters render.
+pub struct GeneratedEnvironmentOutput {
+pub:
+	storage ?render.StorageTexture
+	color   ?render.ColorArray
+}
+
+// destroy releases the output; call while the device is alive.
+pub fn (o &GeneratedEnvironmentOutput) destroy() {
+	if c := o.color {
+		c.destroy()
+	}
+	if t := o.storage {
+		t.destroy()
+	}
+}
+
 // create_generated_environment_output creates a generated map's twelve-layer
-// output (diffuse layers 0-5, specular layers 6-11 with `mips` mips).
-pub fn create_generated_environment_output(size int, mips int) !render.StorageTexture {
-	return render.create_layered_storage_texture(render.TextureDescriptor{
-		label:      'generated_environment_map'
-		width:      size
-		height:     size
-		layers:     12
-		mip_levels: mips
-		format:     .rgba16_float
-		dimension:  .d2_array
-	})
+// output with `mips` mips, for the fragment filters when `raster`
+// (`generated_environment_uses_compute` is false).
+pub fn create_generated_environment_output(size int, mips int, raster bool) !GeneratedEnvironmentOutput {
+	if raster {
+		return GeneratedEnvironmentOutput{
+			color: render.create_color_array('generated_environment_map', size, size,
+				12, mips, .rgba16_float)!
+		}
+	}
+	return GeneratedEnvironmentOutput{
+		storage: render.create_layered_storage_texture(render.TextureDescriptor{
+			label:      'generated_environment_map'
+			width:      size
+			height:     size
+			layers:     12
+			mip_levels: mips
+			format:     .rgba16_float
+			dimension:  .d2_array
+		})!
+	}
 }
 
 // filter_generated_environment_map filters a six-layer radiance source with
@@ -224,7 +275,12 @@ pub fn create_generated_environment_output(size int, mips int) !render.StorageTe
 // `generate_radiance_map`) and returns the resulting map;
 // `render.RetryNextUpdate` while the filters compile. The atmosphere's
 // environment light (pbr, T11y) filters its sky with it every frame.
-pub fn filter_generated_environment_map(source_texture render.Texture, size int, mips int, output render.StorageTexture, mut ctx render.RenderContext) !GpuEnvironmentMap {
+pub fn filter_generated_environment_map(source_texture render.Texture, size int, mips int, output GeneratedEnvironmentOutput, mut ctx render.RenderContext) !GpuEnvironmentMap {
+	if color := output.color {
+		return filter_generated_environment_map_raster(source_texture, size, mips,
+			color, mut ctx)
+	}
+	storage := output.storage or { return error('environment: no generated map output') }
 	mut cache := render.pipeline_cache()
 	irradiance_id := cache.queue_compute_pipeline(render.ComputePipelineDescriptor{
 		label:         'light_probe_irradiance'
@@ -262,7 +318,7 @@ pub fn filter_generated_environment_map(source_texture render.Texture, size int,
 		pass.clear_bindings()
 		pass.set_view(0, source_texture.view)
 		pass.set_sampler(0, sampler.handle)
-		pass.set_view(1, output.storage_slice(0, face))
+		pass.set_view(1, storage.storage_slice(0, face))
 		irr_params := [f32(size), f32(face), 1024, 0]!
 		pass.set_uniforms(0, unsafe { (&u8(&irr_params[0])).vbytes(16) })
 		pass.dispatch(groups(size), groups(size), 1)
@@ -276,7 +332,7 @@ pub fn filter_generated_environment_map(source_texture render.Texture, size int,
 			pass.clear_bindings()
 			pass.set_view(0, source_texture.view)
 			pass.set_sampler(0, sampler.handle)
-			pass.set_view(1, output.storage_slice(mip, 6 + face))
+			pass.set_view(1, storage.storage_slice(mip, 6 + face))
 			params := [f32(mip_size), roughness, f32(generated_radiance_samples(roughness)),
 				f32(size + face * 65536)]!
 			pass.set_uniforms(0, unsafe { (&u8(&params[0])).vbytes(16) })
@@ -284,6 +340,80 @@ pub fn filter_generated_environment_map(source_texture render.Texture, size int,
 		}
 	}
 	pass.end()
+	return GpuEnvironmentMap{
+		texture: storage.texture
+		mips:    mips
+	}
+}
+
+// generated_raster_pipeline queues and waits for a fragment filter, one
+// RGBA16F target; RetryNextUpdate while it compiles.
+fn generated_raster_pipeline(module string) !render.CachedRenderPipelineId {
+	mut cache := render.pipeline_cache()
+	id := cache.queue_render_pipeline(render.RenderPipelineDescriptor{
+		label:         module
+		shader_module: module
+		fragment:      render.FragmentState{
+			targets: [render.ColorTargetState{
+				format: .rgba16_float
+			}]
+		}
+	})
+	cache.block_on_render_pipeline(id)
+	if cache.get_render_pipeline(id) == none {
+		e := cache.get_render_pipeline_error(id)
+		if e != '' {
+			return error(e)
+		}
+		return render.RetryNextUpdate{}
+	}
+	return id
+}
+
+// filter_generated_environment_map_raster is `filter_generated_environment_map`
+// without compute (D15: GLES3, WebGL2, macOS GL 4.1): the same filters,
+// with the compute programs' math
+// (shaders/pbr/light_probe/environment_filter_texels.glsl) and constants,
+// as fullscreen passes into one layer of one mip of `output` each, one
+// fragment a texel.
+fn filter_generated_environment_map_raster(source_texture render.Texture, size int, mips int, output render.ColorArray, mut ctx render.RenderContext) !GpuEnvironmentMap {
+	irradiance := generated_raster_pipeline('pbr::light_probe::environment_irradiance_raster')!
+	radiance := generated_raster_pipeline('pbr::light_probe::environment_radiance_raster')!
+	sampler := ctx.default_sampler()!
+	cache := render.pipeline_cache()
+	// Diffuse: layers 0-5 of mip 0.
+	for face in 0 .. 6 {
+		mut pass := output.begin_layer(face, 0)!
+		if !pass.set_cached_pipeline(cache, irradiance) {
+			pass.end()
+			return error('environment: the irradiance filter is not ready')
+		}
+		irr_params := [f32(size), f32(face), 1024, 0]!
+		pass.set_uniforms(0, unsafe { (&u8(&irr_params[0])).vbytes(16) })
+		pass.set_view(0, source_texture.view)
+		pass.set_sampler(0, sampler.handle)
+		pass.draw(0, 3, 1)
+		pass.end()
+	}
+	// Specular: layers 6-11 of every mip.
+	for mip in 0 .. mips {
+		mip_size := render.mip_extent(size, mip)
+		roughness := if mips > 1 { f32(mip) / f32(mips - 1) } else { f32(0) }
+		for face in 0 .. 6 {
+			mut pass := output.begin_layer(6 + face, mip)!
+			if !pass.set_cached_pipeline(cache, radiance) {
+				pass.end()
+				return error('environment: the radiance filter is not ready')
+			}
+			params := [f32(mip_size), roughness, f32(generated_radiance_samples(roughness)),
+				f32(size + face * 65536)]!
+			pass.set_uniforms(0, unsafe { (&u8(&params[0])).vbytes(16) })
+			pass.set_view(0, source_texture.view)
+			pass.set_sampler(0, sampler.handle)
+			pass.draw(0, 3, 1)
+			pass.end()
+		}
+	}
 	return GpuEnvironmentMap{
 		texture: output.texture
 		mips:    mips

@@ -55,3 +55,19 @@ fn test_generated_filter_programs_compile() {
 		}
 	}
 }
+
+// Without compute (D15) the two filters are fullscreen fragment programs on
+// every dialect: the source array at view 0, the constants in uniform
+// block 0, no storage images.
+fn test_generated_filter_raster_programs_compile() {
+	t := gen.table()
+	for d in [shader.Dialect.glsl410, .metal_macos, .glsl430, .hlsl5] {
+		for module_name in ['pbr::light_probe::environment_radiance_raster',
+			'pbr::light_probe::environment_irradiance_raster'] {
+			v := t.get(module_name, d, []) or { panic('${d} ${module_name}: ${err}') }
+			assert !v.views.any(it.kind == .storage_image), '${d} ${module_name}'
+			assert v.views.any(it.slot == 0 && it.kind == .texture && it.stage == .fragment), '${d} ${module_name}'
+			assert v.uniform_blocks.any(it.slot == 0 && it.size == 16), '${d} ${module_name}'
+		}
+	}
+}

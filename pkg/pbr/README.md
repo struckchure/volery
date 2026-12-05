@@ -224,12 +224,20 @@ reduction's pairwise order, and each aerial-view fragment marches from the
 camera through its own slice. The fragment path needs renderable,
 filterable RGBA16F and filterable RGBA32F (the medium LUTs); on GLES3 that
 is EXT_color_buffer_half_float and OES_texture_float_linear, otherwise the
-atmosphere is off with one warning. On macOS GL 4.1 `examples/3d/atmosphere`
-matches the Metal compute run pixel for pixel (max channel delta 1) where
-the environment light is off.
+atmosphere is off with one warning.
 
-Differences on the fragment path: `AtmosphereEnvironmentMapLight` is off
-(its generated environment filtering needs compute; one error log). In the
+`AtmosphereEnvironmentMapLight` (`render_environment`) renders the sky into
+every face and mip of the camera's cube and filters it with the generated
+environment filters (environment_render, `filter_generated_environment_map`)
+every frame. On the fragment path both are fullscreen passes too: the cube
+is a `render.ColorArray` that `environment_raster` renders a face layer and
+mip at a time (`render_environment_raster`, the compute program's math in
+`environment_functions`), and the filters take their fragment path (T12m).
+On macOS GL 4.1 `examples/3d/atmosphere` matches the Metal compute run pixel
+for pixel (max channel delta 1), the environment light included (sphere
+179.3/186.3/196 on both).
+
+Differences on the fragment path: in the
 forward and deferred shaders the transmittance LUT takes one of GL 4.1's
 sixteen image units: a plain material fits, and a material over the budget
 drops `ATMOSPHERE` last, after the light textures, LTC tables, contact

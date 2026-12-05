@@ -85,8 +85,23 @@ fills the diffuse layers and its `generate_radiance_map` (bounded-VNDF GGX,
 32 × 2^⌊4 roughness⌋ samples, PCG noise in place of STBN) each specular mip,
 one dispatch per face (sokol storage views hold one array slice;
 `render.create_layered_storage_texture`). A map is built once per source
-revision under a `generated:` key and dropped when unused. Off without
-compute and storage images (GL 4.1), with one warning.
+revision under a `generated:` key and dropped when unused.
+
+Without compute or storage images (GLES3, WebGL2, macOS GL 4.1), where Bevy
+has no generated maps, the same filters run as fullscreen fragment passes
+(D15, T12m, `filter_generated_environment_map_raster`): the output is a
+`render.ColorArray` (an attachment view per layer and mip), and
+`environment_irradiance_raster` / `environment_radiance_raster` render one
+face layer of one mip each, one fragment a texel
+(`ivec2(gl_FragCoord.xy)`), with the same constants, sample counts and noise
+seeds as the compute dispatches. Both paths call the per-texel functions of
+`pbr::light_probe::environment_filter_texels` (`irradiance_texel`,
+`radiance_texel`), so the compute programs are thin wrappers.
+`GeneratedEnvironmentOutput` holds either output; the path follows
+`generated_environment_uses_compute`. The fragment path needs a renderable,
+filterable RGBA16F (EXT_color_buffer_half_float on GLES3); otherwise the
+light is off with one warning. On macOS GL 4.1 `examples/3d/reflection_probes`'
+generated probe matches the Metal compute run (max channel delta 1).
 
 ## Validation status
 

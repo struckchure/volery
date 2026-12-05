@@ -7,8 +7,8 @@
 // probe and the grey sky without it, while the sky itself is unchanged.
 // Then it gives the probe a `GeneratedEnvironmentMapLight` filtered at run
 // time from the sky (Bevy's `GeneratedEnvironmentMap` mode) and checks that
-// the sphere reflects the sky as with the authored map (off without compute,
-// on GL 4.1, where the view's map shows instead).
+// the sphere reflects the sky as with the authored map (without compute,
+// on GL 4.1, the filters are fragment passes, D15).
 // Simplified from Bevy: generated maps (a room with a colour per wall for
 // the probe, a grey sky for the view) instead of the Cubes glTF and its
 // baked maps; no rotation or text.

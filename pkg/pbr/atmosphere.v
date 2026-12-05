@@ -18,8 +18,8 @@ module pbr
 // in their records (no free uniform block). Without compute or storage
 // images (GLES3, WebGL2, macOS GL 4.1), where Bevy has the atmosphere off,
 // Volery renders the LUTs with fragment shaders instead (D15,
-// `run_luts_raster`); `AtmosphereEnvironmentMapLight` stays off there (its
-// filtering needs compute).
+// `run_luts_raster`), and `AtmosphereEnvironmentMapLight` renders its cube
+// and runs the generated environment filters as fragment passes too.
 import math as stdmath
 import volery.pkg.app
 import volery.pkg.asset
@@ -300,16 +300,36 @@ fn (l &AtmosphereLuts) destroy() {
 }
 
 // AtmosphereEnvironment is a camera's `light.AtmosphereEnvironmentMapLight`
-// cube (the sky rendered into every mip) and its filtered map.
+// cube (the sky rendered into every mip) and its filtered map. Without
+// compute (`raster`, D15) the cube is a colour array (`source_color`) the
+// sky renders a face and mip at a time; with compute, a layered storage
+// texture (`source`).
 struct AtmosphereEnvironment {
-	size   int
-	mips   int
-	source render.StorageTexture
-	output render.StorageTexture
+	size         int
+	mips         int
+	raster       bool
+	source       ?render.StorageTexture
+	source_color ?render.ColorArray
+	output       environment_render.GeneratedEnvironmentOutput
+}
+
+fn (e &AtmosphereEnvironment) source_texture() !render.Texture {
+	if c := e.source_color {
+		return c.texture
+	}
+	if s := e.source {
+		return s.texture
+	}
+	return error('atmosphere: no environment cube')
 }
 
 fn (e &AtmosphereEnvironment) destroy() {
-	e.source.destroy()
+	if c := e.source_color {
+		c.destroy()
+	}
+	if s := e.source {
+		s.destroy()
+	}
 	e.output.destroy()
 }
 
@@ -622,8 +642,9 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 	st.params[key] = params
 	if raster {
 		st.run_luts_raster(params, light_texture, nearest, medium, luts, linear)!
-		if key in st.env_sizes {
-			st.warn_once('environment raster', 'atmosphere: AtmosphereEnvironmentMapLight needs compute (generated environment maps); it is off on this device')
+		if size := st.env_sizes[key] {
+			st.render_environment(key, size, params, light_texture, nearest, medium,
+				luts, linear, mut ctx)!
 		}
 		return
 	}
@@ -748,31 +769,75 @@ fn (mut st AtmosphereState) render_environment(key u64, size int, params []u8, l
 	for (size >> mips) > 0 {
 		mips++
 	}
+	raster := !atmosphere_uses_compute(ctx)
 	if old := st.environments[key] {
-		if old.size != size {
+		if old.size != size || old.raster != raster {
 			environment_render.remove_atmosphere_environment_map(key)
 			old.destroy()
 			st.environments.delete(key)
 		}
 	}
 	env := st.environments[key] or {
-		source := render.create_layered_storage_texture(render.TextureDescriptor{
-			label:      'atmosphere_environment_source'
-			width:      size
-			height:     size
-			layers:     6
-			mip_levels: mips
-			format:     .rgba16_float
-			dimension:  .d2_array
-		})!
-		output := environment_render.create_generated_environment_output(size, mips) or {
-			source.destroy()
-			return err
-		}
-		e := AtmosphereEnvironment{size, mips, source, output}
+		e := create_atmosphere_environment(size, mips, raster)!
 		st.environments[key] = e
 		e
 	}
+	if raster {
+		st.render_environment_raster(env, params, light_texture, nearest, medium, luts,
+			linear)!
+	} else {
+		st.render_environment_compute(env, params, light_texture, nearest, medium, luts,
+			linear)!
+	}
+	m := environment_render.filter_generated_environment_map(env.source_texture()!, size,
+		mips, env.output, mut ctx)!
+	environment_render.set_atmosphere_environment_map(key, m)
+}
+
+fn create_atmosphere_environment(size int, mips int, raster bool) !AtmosphereEnvironment {
+	if raster {
+		source := render.create_color_array('atmosphere_environment_source', size, size,
+			6, mips, .rgba16_float)!
+		output := environment_render.create_generated_environment_output(size, mips,
+			true) or {
+			source.destroy()
+			return err
+		}
+		return AtmosphereEnvironment{
+			size:         size
+			mips:         mips
+			raster:       true
+			source_color: source
+			output:       output
+		}
+	}
+	source := render.create_layered_storage_texture(render.TextureDescriptor{
+		label:      'atmosphere_environment_source'
+		width:      size
+		height:     size
+		layers:     6
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	})!
+	output := environment_render.create_generated_environment_output(size, mips, false) or {
+		source.destroy()
+		return err
+	}
+	return AtmosphereEnvironment{
+		size:   size
+		mips:   mips
+		source: source
+		output: output
+	}
+}
+
+// render_environment_compute is Bevy's `atmosphere_environment` node: the
+// sky into every face and mip of the cube, a dispatch each.
+fn (mut st AtmosphereState) render_environment_compute(env AtmosphereEnvironment, params []u8, light_texture render.Texture, nearest render.Sampler, medium MediumLuts, luts AtmosphereLuts, linear render.Sampler) ! {
+	size := env.size
+	mips := env.mips
+	source := env.source or { return error('atmosphere: no environment storage cube') }
 	id := st.compute_pipeline('pbr::atmosphere::environment')!
 	cache := render.pipeline_cache()
 	mut pass := render.ComputePass.begin('atmosphere_environment')
@@ -793,14 +858,44 @@ fn (mut st AtmosphereState) render_environment(key u64, size int, params []u8, l
 			pass.set_view(4, luts.transmittance.texture.view)
 			pass.set_view(5, luts.multiscattering.texture.view)
 			pass.set_view(6, luts.sky_view.texture.view)
-			pass.set_view(atmosphere_output_view, env.source.storage_slice(mip, face))
+			pass.set_view(atmosphere_output_view, source.storage_slice(mip, face))
 			pass.dispatch((mip_size + 7) / 8, (mip_size + 7) / 8, 1)
 		}
 	}
 	pass.end()
-	m := environment_render.filter_generated_environment_map(env.source.texture, size, mips,
-		env.output, mut ctx)!
-	environment_render.set_atmosphere_environment_map(key, m)
+}
+
+// render_environment_raster is `render_environment_compute` without compute
+// (D15): the same texels (shaders/pbr/atmosphere/environment_functions.glsl)
+// as a fullscreen pass into each face layer of each mip of the cube.
+fn (mut st AtmosphereState) render_environment_raster(env AtmosphereEnvironment, params []u8, light_texture render.Texture, nearest render.Sampler, medium MediumLuts, luts AtmosphereLuts, linear render.Sampler) ! {
+	source := env.source_color or { return error('atmosphere: no environment colour cube') }
+	id := st.raster_pipeline('pbr::atmosphere::environment_raster')!
+	cache := render.pipeline_cache()
+	for mip in 0 .. env.mips {
+		mip_size := render.mip_extent(env.size, mip)
+		for face in 0 .. 6 {
+			mut pass := source.begin_layer(face, mip)!
+			if !pass.set_cached_pipeline(cache, id) {
+				pass.end()
+				return error('atmosphere: the environment pass is not ready')
+			}
+			pass.set_uniforms(atmosphere_params_block, params)
+			face_params := [f32(face), f32(mip_size), 0, 0]!
+			pass.set_uniforms(4, unsafe { (&u8(&face_params[0])).vbytes(16) })
+			pass.set_view(0, light_texture.view)
+			pass.set_sampler(0, nearest.handle)
+			pass.set_view(1, medium.density.view)
+			pass.set_view(2, medium.scattering.view)
+			pass.set_sampler(1, linear.handle)
+			pass.set_sampler(2, linear.handle)
+			pass.set_view(4, luts.transmittance.texture.view)
+			pass.set_view(5, luts.multiscattering.texture.view)
+			pass.set_view(6, luts.sky_view.texture.view)
+			pass.draw(0, 3, 1)
+			pass.end()
+		}
+	}
 }
 
 fn atmosphere_sky_pipeline(format render.ViewTargetFormat, multisampled bool) render.RenderPipelineDescriptor {

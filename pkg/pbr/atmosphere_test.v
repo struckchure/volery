@@ -215,6 +215,20 @@ fn test_atmosphere_raster_programs_compile() {
 	assert forward.views.any(it.slot == atmosphere_transmittance_view_slot && it.stage == .fragment)
 }
 
+// Without compute (D15) the environment cube's sky is a fullscreen fragment
+// program on every dialect: the params, the face block 4 and the LUTs it
+// reads, no storage output.
+fn test_atmosphere_environment_raster_program_compiles() {
+	t := gen.table()
+	for d in [shader.Dialect.glsl410, .metal_macos, .glsl430, .hlsl5] {
+		v := t.get('pbr::atmosphere::environment_raster', d, []) or { panic('${d}: ${err}') }
+		assert v.uniform_blocks.any(it.slot == atmosphere_params_block && it.size == 432), '${d}'
+		assert v.uniform_blocks.any(it.slot == 4 && it.size == 16), '${d}'
+		assert v.views.any(it.slot == 6), '${d}'
+		assert !v.views.any(it.slot == atmosphere_output_view), '${d}'
+	}
+}
+
 // Bevy's `validate_environment_map_size`: powers of two.
 fn test_atmosphere_environment_map_light() {
 	l := light.AtmosphereEnvironmentMapLight{}

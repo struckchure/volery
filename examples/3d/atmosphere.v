@@ -11,8 +11,8 @@
 // sphere's sunless side with the sky; a last capture without it checks
 // that the sky's light is blue and brightens it. Without compute (macOS
 // GL 4.1, GLES3, WebGL2), where Bevy has the atmosphere off, Volery renders
-// its LUTs with fragment shaders (D15) and the same sky checks run; the
-// environment light needs compute there, so the sphere is checked unlit.
+// its LUTs, the environment cube and its filters with fragment shaders
+// (D15) and the same checks run.
 import math as stdmath
 import os
 import volery
@@ -53,8 +53,8 @@ mut:
 	sun             ?ecs.Entity
 	medium          ?asset.StrongHandle[light.ScatteringMedium]
 	clip_from_world math.Mat4
-	// no_compute is set without compute shaders: the LUTs are fragment
-	// passes and AtmosphereEnvironmentMapLight is off.
+	// no_compute is set without compute shaders: the LUTs and the
+	// environment light's cube and filters are fragment passes.
 	no_compute bool
 }
 
@@ -294,16 +294,10 @@ fn check(p &Probe) ! {
 			return error('the raymarched sky differs from the lookup-texture sky')
 		}
 	}
-	if p.no_compute {
-		for c in 0 .. 3 {
-			if stdmath.abs(lit[c] - unlit[c]) > 1 {
-				return error('without compute the atmosphere environment light should be off')
-			}
-		}
-		println('no compute: the LUTs ran as fragment passes; the environment light is off')
-		return
-	}
 	if lit[2] - unlit[2] < 10 || lit[2] - unlit[2] <= lit[0] - unlit[0] {
 		return error('the atmosphere environment light should add blue sky light to the sphere')
+	}
+	if p.no_compute {
+		println('no compute: the LUTs and the environment light ran as fragment passes')
 	}
 }
