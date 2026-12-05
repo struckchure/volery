@@ -292,6 +292,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   pkg/shader/reload_test.v`, then `shader/array_texture` built with
   `-d volery_hot_reload` and its `.glsl` edited while it runs (GL 4.1/4.3,
   D3D11).
+- [ ] **Hot patching on Linux and Windows (Phase 13 T13v):**
+  `v -live -d volery_hot_reload run examples/ecs/hotpatching_systems.v`,
+  edit `UpdateText.run`, and see the new text (V's live reload loads a
+  `.so` / `.dll`).
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

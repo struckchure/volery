@@ -170,7 +170,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `glam_assert` | off | `-d volery_math_assert` | Enable assertions to check the validity of parameters passed to glam; Parameter checks in `volery.pkg.math` |
 | `gltf_animation` | on | `-d volery_no_gltf_animation` | Enable glTF animation loading |
 | `hdr` | on | `-d volery_no_hdr` | HDR image format support |
-| `hotpatching` | off | n/a | Enable hotpatching of Bevy systems; V `-live` / `@[live]` replaces subsecond |
+| `hotpatching` | off | `-live -d volery_hot_reload` | Enable hotpatching of Bevy systems; V `-live` reloads the bodies of `@[live]` functions and methods in `module main` (systems, observers, plain functions; not struct layouts, new systems or other modules), and `-d volery_hot_reload` adds the asset watcher and `.glsl` shader reload; see `ecs/hotpatching_systems` |
 | `http` | off | `-d volery_http` | Enables downloading assets from HTTP sources |
 | `https` | off | `-d volery_https` | Enables downloading assets from HTTPS sources |
 | `ico` | off | `-d volery_ico` | ICO image format support |

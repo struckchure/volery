@@ -307,8 +307,19 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   has docs (only with the flag; Bevy's schema has none). Not by
   `v.parser`: a line reader of the comment lines is enough for V's
   one-declaration-per-line layout. Test in both builds.
-- [ ] **T13v — hot patching.** `ecs/hotpatching_systems`, one switch for asset,
+- [x] **T13v — hot patching.** `ecs/hotpatching_systems`, one switch for asset,
   shader and code reload, documented limits.
+  Done 2026-12-05: `examples/ecs/hotpatching_systems.v` ports Bevy's example
+  with `@[live]` on the text system, the click observer and the worker
+  thread's `task_duration` (Bevy's `hotpatch::call`). Built with
+  `-live -d volery_hot_reload`, one build reloads code, assets and `.glsl`
+  shaders (V has no comptime define for `-live`, so the reload switch is
+  named alongside it). On Metal, changing the system's string from
+  `before` to `after` while it ran showed `after`; V rebuilds the whole
+  program as a shared library for each edit, which takes minutes for an
+  engine-sized program. Limits documented in the example and
+  docs/features.md: only `module main` bodies reload; struct layouts, new
+  systems and other modules need a restart.
 
 ## T7 — close-out
 

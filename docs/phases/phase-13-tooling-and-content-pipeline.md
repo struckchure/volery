@@ -135,7 +135,7 @@ Ordered; ids are the todo's. Each slice lands with its focused tests and, where 
 - [x] **T3 — remote** [T13g–T13j]: transport and JSON-RPC; world and resource methods; watching over SSE; schema, schedules, discovery, render port; `remote/server`, `remote/client`. Done 2026-12-05.
 - [x] **T4 — asset I/O and processor** [T13k–T13n]: readers, writers and sources; full `.meta` and hashes; savers and transformers; processor; HTTP sources; `asset/processing/asset_processing`, `asset/asset_saving`, `asset/extra_source`, `asset/custom_asset_reader`, `asset/asset_settings`, `asset/web_asset`.
 - [x] **T5 — textures** [T13o–T13r]: mips, layers, views and compressed formats; KTX2 and DDS; Basis and EXR; `CompressedImageSaver`; `asset/compressed_image_saver`, `shader/array_texture`.
-- [ ] **T6 — shaders, reflection, hot patching** [T13s–T13v]: `.glsl` hot reload; function reflection; doc reflection; hotpatching check; `reflection/function_reflection`, `ecs/hotpatching_systems`.
+- [x] **T6 — shaders, reflection, hot patching** [T13s–T13v]: `.glsl` hot reload; function reflection; doc reflection; hotpatching check; `reflection/function_reflection`, `ecs/hotpatching_systems`.
 - [ ] **T7 — close-out** [T13w]: Bevy test inventory for the new code, report, roadmap status.
 
 ## 6. Acceptance

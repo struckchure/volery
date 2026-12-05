@@ -210,6 +210,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`hotpatching_systems.v`](ecs/hotpatching_systems.v) | Bevy's hotpatching_systems: a system, an observer and a thread's function changed while the app runs (`@[live]`); run with `v -live -d volery_hot_reload run examples/ecs/hotpatching_systems.v`, which also reloads assets and shaders. Each edit rebuilds the program as a shared library (minutes). | window |
 | [`change_detection.v`](ecs/change_detection.v) | Systems change a component and a resource at random, and another system reports what changed. | prints, exits |
 | [`component_hooks.v`](ecs/component_hooks.v) | `MyComponent` keeps an index of entities by key through its hooks. | prints, exits |
 | [`delayed_commands.v`](ecs/delayed_commands.v) | Commands queued with a delay run once virtual time has passed it. | prints, exits |
