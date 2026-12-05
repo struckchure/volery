@@ -21,7 +21,7 @@ w.spawn(render.Screenshot{path: 'shot.png'}) // next frame saved as PNG
 | `render.v` | `RenderPlugin`, the render sub-app and `Render` schedule with Bevy's `RenderSystems` sets, `RenderContext` (the render world's state, a heap object), `RenderDevice` set up from a window's surface (Metal, D3D11, GL), window extraction, `PresentWindows` |
 | `view.v` | Camera extraction into `ExtractedView` (order, Core2d / Core3d, viewport, clear colour, `Msaa`, `Hdr`, output mode, tonemapping, target format), `ViewUniform` |
 | `view_target.v` | The camera driver: ordered compatible camera batches, scene-color load across batch boundaries, MSAA resolve, canonical tone pass, viewport-scissored output/clears and image targets |
-| `view_hooks.v` | Outside-pass preparation, ordered background/scene/overlay draws and resolved-color batch postprocessing before/after tonemapping (stages from `volumetric_fog` to `contrast_adaptive_sharpening`), `copy_texture` (a blit standing in for texture copies) |
+| `view_hooks.v` | Outside-pass preparation, ordered background/scene/overlay draws and resolved-color batch postprocessing before/after tonemapping (stages from `volumetric_fog` to `contrast_adaptive_sharpening`), `copy_texture` (a blit standing in for texture copies), `draw_over_view_main_pass` (a colour-only pass over the paused main pass with its depth bound) |
 | `lifecycle.v` | Pre-device cleanup, neutral window-surface teardown callbacks, resource release and reopen |
 | `tonemapping.v` | `Tonemapping` (all of Bevy's methods), `DebandDither`, `ColorGrading`, the embedded 3D LUTs (`assets/luts`, decoded once by `tools/luts.vsh`), the tonemapping pass, defs for tonemapping in mesh shaders |
 | `capabilities.v` | `RenderCapabilities` from sokol's features and limits (compute, storage, fragment storage writes, images per stage); `RenderContext.supports(effect, needs)` turns an effect off once, with one log line, on a device that lacks what it needs (D15) |
@@ -63,6 +63,8 @@ Phase 5 material slots:
 | Contact-shadow settings (`ContactShadows`: steps, thickness, length) | Fragment 6, bytes 52–63 (`reserved.yzw`) | — |
 | SSR pass only (`pbr::ssr::ssr`): settings, deferred-lit image; G-buffer depth, G-buffer, pass ids | Fragment 3 | 20 / 6; 3, 4, 5 / 0 |
 | Volumetric fog pass only (`pbr::volumetric_fog::volumetric_fog`, T11w): hull transform; settings; view depth; density texture (the light table, shadows, globals and view blocks as in the forward shader) | Vertex 2; fragment 3 | 3 / 0; 20 / 6 |
+| Atmosphere transmittance LUT (`ATMOSPHERE`, views with `AtmosphereSettings`; not on GL 4.1); the planet's record in the light table's last row from texel 1016 | — | 13 / 2 |
+| Atmosphere passes only (`pbr::atmosphere::*`, T11x): parameters; light table; medium LUTs; transmittance, multiscattering, sky-view and aerial-view LUTs; sky depth; compute output | 3 | 0 / 0; 1, 2 / 1; 4–7 / 2; 8 / 0; 9 (storage) |
 | Material extension (`ExtendedMaterial`) | Fragment 5 | 15 / 5 (one image; 16–19 are the mesh, joint and morph buffers) |
 | Per-mesh lightmap | Material metadata | 14 / 3 |
 | Rect-light LTC tables (`AREA_LIGHT_LUTS`, views with a `RectLight`) | — | 8 / 2 (the environment's linear-clamp sampler) |

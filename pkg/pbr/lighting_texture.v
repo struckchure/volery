@@ -62,6 +62,11 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		mut record := [l.position.x, l.position.y, l.position.z, f32(l.kind), l.direction.x,
 			l.direction.y, l.direction.z, l.inverse_range_squared, l.radiance.x, l.radiance.y,
 			l.radiance.z, l.spot_scale, l.spot_offset, light_texel_flags(l), f32(0), l.radius]
+		if l.kind == .directional {
+			// A directional light has no cone: texel 2's w and texel 3's x
+			// hold its sun disk's intensity and angular size (T11x).
+			record[11], record[12] = l.sun_disk.intensity, l.sun_disk.angular_size
+		}
 		// Texel 3's z: 1 + the light's texture record (T11p), 0 for none.
 		if l.texture >= 0 && l.texture < data.textures.len && data.textures[l.texture].layer >= 0 {
 			record[14] = f32(l.texture + 1)
@@ -150,15 +155,23 @@ pub fn pack_physical_lighting(data PhysicalLighting) !PackedPhysicalLighting {
 		values << rows
 	}
 	// Reflection-probe records (T11s), from texel 512 irradiance-volume
-	// records (T11t) and from texel 640 clustered-decal records (T11v) are
-	// the last row when the view has any; the probe and volume counts are in
-	// block 6's environment_map_info.w (probes + 16 × volumes), the decal
-	// count in texel 639.
+	// records (T11t), from texel 640 clustered-decal records (T11v) and from
+	// texel 1016 the atmosphere's record (T11x) are the last row when the
+	// view has any; the probe and volume counts are in block 6's
+	// environment_map_info.w (probes + 16 × volumes), the decal count in
+	// texel 639.
+	mut has_atmosphere := false
+	if _ := data.atmosphere {
+		has_atmosphere = true
+	}
 	if data.probes.len > 0 || packed_irradiance_volumes(&data) > 0
-		|| packed_clustered_decals(&data) > 0 {
+		|| packed_clustered_decals(&data) > 0 || has_atmosphere {
 		mut row := pack_reflection_probes(data.probes)!
 		pack_irradiance_volumes(data.volumes, mut row)!
 		pack_clustered_decals(data.decals, mut row)!
+		if a := data.atmosphere {
+			pack_atmosphere_record(a, mut row)
+		}
 		values << row
 	}
 	return PackedPhysicalLighting{

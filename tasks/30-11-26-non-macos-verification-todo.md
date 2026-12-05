@@ -71,6 +71,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `3d/volumetric_fog` (MSAA 4: multisampled depth binds on GL 4.3, unlike
   GL 4.1) and `3d/scrolling_fog` self-checks and recipes; the `glsl430`
   variants compile in `pkg/pbr/volumetric_fog_test.v` but have not run.
+- [ ] **Atmosphere on GL 4.3 (Phase 11 T11x):** `3d/atmosphere` self-check
+  and recipe: the first workgroup-shared-memory compute shader
+  (multiscattering LUT) and the main-pass split for the sky; the `glsl430`
+  programs compile in `pkg/pbr/atmosphere_test.v` but have not run.
 - [ ] **Phase 11 effect stack on GL 4.3 (T11aa):** `3d/post_processing` and
   `3d/color_grading` pass their own checks (Metal and macOS GL 4.1 do, 0 pixels
   differ between them).
@@ -201,6 +205,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `3d/volumetric_fog`, `3d/scrolling_fog` self-checks and recipes (HLSL 5:
   the density `Texture3D` in t20, multisampled depth in t3); the `hlsl5`
   variants compile but have not run.
+- [ ] **Atmosphere on D3D11 (Phase 11 T11x):** `3d/atmosphere` self-check
+  and recipe (HLSL 5: groupshared reduction in the multiscattering LUT, the
+  transmittance LUT in t13 of the forward shader); compiles, not run.
 - [ ] **SSR on D3D11 (Phase 11 T11m):** `3d/ssr` self-check and recipe; the
   HLSL program compiles in `pkg/pbr/ssr_test.v` but has not run.
 

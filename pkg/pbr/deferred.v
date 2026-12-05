@@ -81,6 +81,7 @@ struct DeferredLightingViews {
 	ssao           bool
 	area_luts      bool
 	light_textures bool
+	atmosphere     bool
 }
 
 __global deferred_state_ptr = unsafe { nil }
@@ -267,6 +268,9 @@ fn (mut st DeferredState) light(key u64, pipeline render.CachedRenderPipelineId,
 		textures := lighting.light_textures or { return false }
 		pass.set_view(light_textures_view_slot, textures.view)
 	}
+	if views.atmosphere && !bind_atmosphere_transmittance(render.ViewKey(key), mut pass) {
+		return false
+	}
 	pass.draw(0, 3, 1)
 	return true
 }
@@ -298,6 +302,7 @@ fn (mut st DeferredState) lighting_pipeline(key u64, format render.ViewTargetFor
 		ssao:           defs.any(it.name == 'SCREEN_SPACE_AMBIENT_OCCLUSION')
 		area_luts:      defs.any(it.name == 'AREA_LIGHT_LUTS')
 		light_textures: defs.any(it.name == 'LIGHT_TEXTURES')
+		atmosphere:     defs.any(it.name == 'ATMOSPHERE')
 	}
 	return id
 }
@@ -307,11 +312,11 @@ fn (mut st DeferredState) lighting_pipeline(key u64, format render.ViewTargetFor
 // and light textures (Bevy's deferred lighting pipeline key carries the
 // same view bits).
 fn deferred_lighting_view_key(view u64) MeshPipelineKey {
-	k := u64(view_effects_key(view)) | u64(area_light_luts_view_key(view)) | u64(pcss_view_key(view)) | u64(light_textures_view_key(view))
+	k := u64(view_effects_key(view)) | u64(area_light_luts_view_key(view)) | u64(pcss_view_key(view)) | u64(light_textures_view_key(view)) | u64(atmosphere_view_key(view))
 	return MeshPipelineKey(k & u64(deferred_lighting_view_bits))
 }
 
-const deferred_lighting_view_bits = u64(mesh_key_screen_space_ambient_occlusion) | u64(mesh_key_contact_shadows) | u64(mesh_key_area_light_luts) | u64(mesh_key_pcss) | u64(mesh_key_light_textures)
+const deferred_lighting_view_bits = u64(mesh_key_screen_space_ambient_occlusion) | u64(mesh_key_contact_shadows) | u64(mesh_key_area_light_luts) | u64(mesh_key_pcss) | u64(mesh_key_light_textures) | u64(mesh_key_atmosphere)
 
 // deferred_lighting_defs are the lighting pass's shader defs for a view key.
 // Contact shadows read the G-buffer pass's depth, which is always there.
@@ -332,6 +337,9 @@ fn deferred_lighting_defs(k MeshPipelineKey) []shader.ShaderDefVal {
 	}
 	if k.has(mesh_key_light_textures) {
 		defs << shader.def_bool('LIGHT_TEXTURES', true)
+	}
+	if k.has(mesh_key_atmosphere) {
+		defs << shader.def_bool('ATMOSPHERE', true)
 	}
 	return defs
 }

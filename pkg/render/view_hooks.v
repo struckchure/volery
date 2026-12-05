@@ -68,6 +68,8 @@ fn (ctx &RenderContext) view_main_pass_splits(view &ExtractedView) bool {
 pub struct OpenViewPass {
 	pass     sg.Pass
 	source   Texture
+	color    Texture // the colour attachment (multisampled when the view is)
+	depth    Texture
 	viewport [4]int
 	splits   bool
 }
@@ -92,6 +94,41 @@ pub fn (mut ctx RenderContext) copy_view_main_texture(dst Texture) ! {
 	}
 	sg.end_pass()
 	ctx.blit_into(open.source, dst)!
+	resume_view_main_pass(open)
+}
+
+// ViewMainPassDraw draws into a colour-only pass over a view's main colour
+// attachment, with the view's depth so far bindable (see
+// `draw_over_view_main_pass`).
+pub type ViewMainPassDraw = fn (depth Texture, mut pass TrackedRenderPass)
+
+// draw_over_view_main_pass ends the open view main pass, runs `draw` in a
+// colour-only pass on its colour attachment (loaded and stored,
+// multisampled when the view is, the view's viewport set) with the main
+// depth texture to sample, and resumes the main pass (Bevy's passes that
+// read the view depth between the main opaque and transparent passes, as
+// the atmosphere's `render_sky` does; sokol cannot sample an attachment of
+// the open pass). Call it from a draw hook of a view that a
+// `ViewMainPassSplitQuery` and a `ViewDepthTextureQuery` asked for; pass
+// state must be applied again afterwards.
+pub fn (mut ctx RenderContext) draw_over_view_main_pass(draw ViewMainPassDraw) ! {
+	open := ctx.open_view_pass or { return error('render: draw_over_view_main_pass outside a view main pass') }
+	if !open.splits || !open.depth.descriptor.usage.texture_binding {
+		return error('render: the view main pass cannot be split with its depth bound; register a ViewMainPassSplitQuery and a ViewDepthTextureQuery')
+	}
+	sg.end_pass()
+	mut over := sg.Pass{}
+	over.attachments.colors[0] = open.color.attachment_view
+	over.action.colors[0] = C.sg_color_attachment_action{
+		load_action:  .load
+		store_action: .store
+	}
+	mut pass := TrackedRenderPass.begin(&over)
+	vp := open.viewport
+	pass.set_viewport(vp[0], vp[1], vp[2], vp[3])
+	pass.set_scissor_rect(vp[0], vp[1], vp[2], vp[3])
+	draw(open.depth, mut pass)
+	pass.end()
 	resume_view_main_pass(open)
 }
 

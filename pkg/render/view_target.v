@@ -290,6 +290,8 @@ fn (mut ctx RenderContext) render_views(views []ExtractedView, width int, height
 		ctx.open_view_pass = OpenViewPass{
 			pass:     pass
 			source:   t.scene_color()
+			color:    t.color
+			depth:    t.depth
 			viewport: vp
 			splits:   splits
 		}

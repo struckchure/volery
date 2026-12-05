@@ -36,6 +36,8 @@ import pbr::render::rect_light::rect_light;
 import pbr::render::light_texture::light_texture_mask;
 @if(IRRADIANCE_VOLUME)
 import pbr::light_probe::irradiance_volume::irradiance_volume_light;
+@if(ATMOSPHERE)
+import pbr::atmosphere::view_transmittance::atmosphere_light_transmittance;
 
 // alpha_discard applies the material's alpha mode to `output_color`:
 // opaque and mask write alpha 1, mask discards below the cutoff,
@@ -156,6 +158,11 @@ vec4 apply_pbr_lighting(PbrInput in_) {
         // The light's texture mask (Bevy's `texture_sample`), when it has one.
         @if(LIGHT_TEXTURES)
         if (s.z>0.5) attenuation *= light_texture_mask(int(s.z)-1,int(p.w+0.5),position);
+        // A directional light through the atmosphere (Bevy's ATMOSPHERE
+        // block): texel 3's x is its sun disk's angular size.
+        vec3 atmosphere_transmittance = vec3(1.0);
+        @if(ATMOSPHERE)
+        if (p.w<0.5) atmosphere_transmittance = atmosphere_light_transmittance(position,l,s.x);
         float visibility = 1.0;
         if ((in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u)
             visibility = shadow_visibility(i,int(p.w),p.xyz,d.xyz,position,in_.world_normal,view_depth);
@@ -163,7 +170,7 @@ vec4 apply_pbr_lighting(PbrInput in_) {
         if (contact_shadow_enabled && (in_.flags&MESH_FLAGS_SHADOW_RECEIVER_BIT)!=0u && visibility>0.0 && mod(s.y,2.0)>0.5)
             visibility *= calculate_contact_shadow(position,in_.frag_coord.xy,l,contact_shadow_steps);
         radiance += material_direct_brdf(n,v,l,diffuse,f0,pr*pr,delta,p.w>0.5 ? s.w : 0.0,
-            in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*attenuation*visibility;
+            in_.anisotropy_T,in_.anisotropy_B,coat_n,anisotropy,coat_strength,coat_pr)*r.rgb*atmosphere_transmittance*attenuation*visibility;
 @if(STANDARD_MATERIAL_DIFFUSE_TRANSMISSION) {
         // The second Lambertian lobe (Bevy's transmissive lighting input):
         // the light seen from the lobe's position through the back face.

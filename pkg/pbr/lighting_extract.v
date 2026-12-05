@@ -38,33 +38,40 @@ pub:
 	volumetric_light ecs.ComponentId
 	// Clustered decals (T11v).
 	clustered_decal ecs.ComponentId
+	// Atmosphere (T11x).
+	atmosphere          ecs.ComponentId
+	atmosphere_settings ecs.ComponentId
+	sun_disk            ecs.ComponentId
 }
 
 // register_physical_lighting_ids resolves all main-world IDs before extraction.
 pub fn register_physical_lighting_ids(mut world ecs.World) PhysicalLightingIds {
 	return PhysicalLightingIds{
-		ambient:           world.register_component[light.AmbientLight]()
-		global_ambient:    world.register_component[light.GlobalAmbientLight]()
-		layers:            world.register_component[camera.RenderLayers]()
-		inherited:         world.register_component[camera.InheritedVisibility]()
-		visibility:        world.register_component[camera.Visibility]()
-		global_transform:  world.register_component[transform.GlobalTransform]()
-		directional:       world.register_component[light.DirectionalLight]()
-		point:             world.register_component[light.PointLight]()
-		spot:              world.register_component[light.SpotLight]()
-		rect:              world.register_component[light.RectLight]()
-		point_texture:     world.register_component[light.PointLightTexture]()
-		spot_texture:      world.register_component[light.SpotLightTexture]()
-		dir_texture:       world.register_component[light.DirectionalLightTexture]()
-		projection:        world.register_component[camera.Projection]()
-		contact_shadows:   world.register_component[ContactShadows]()
-		light_probe:       world.register_component[light.LightProbe]()
-		environment_light: world.register_component[environment.EnvironmentMapLight]()
-		parallax:          world.register_component[light.ParallaxCorrection]()
-		irradiance_volume: world.register_component[light.IrradianceVolume]()
-		generated_light:   world.register_component[environment.GeneratedEnvironmentMapLight]()
-		volumetric_light:  world.register_component[light.VolumetricLight]()
-		clustered_decal:   world.register_component[light.ClusteredDecal]()
+		ambient:             world.register_component[light.AmbientLight]()
+		global_ambient:      world.register_component[light.GlobalAmbientLight]()
+		layers:              world.register_component[camera.RenderLayers]()
+		inherited:           world.register_component[camera.InheritedVisibility]()
+		visibility:          world.register_component[camera.Visibility]()
+		global_transform:    world.register_component[transform.GlobalTransform]()
+		directional:         world.register_component[light.DirectionalLight]()
+		point:               world.register_component[light.PointLight]()
+		spot:                world.register_component[light.SpotLight]()
+		rect:                world.register_component[light.RectLight]()
+		point_texture:       world.register_component[light.PointLightTexture]()
+		spot_texture:        world.register_component[light.SpotLightTexture]()
+		dir_texture:         world.register_component[light.DirectionalLightTexture]()
+		projection:          world.register_component[camera.Projection]()
+		contact_shadows:     world.register_component[ContactShadows]()
+		light_probe:         world.register_component[light.LightProbe]()
+		environment_light:   world.register_component[environment.EnvironmentMapLight]()
+		parallax:            world.register_component[light.ParallaxCorrection]()
+		irradiance_volume:   world.register_component[light.IrradianceVolume]()
+		generated_light:     world.register_component[environment.GeneratedEnvironmentMapLight]()
+		volumetric_light:    world.register_component[light.VolumetricLight]()
+		atmosphere:          world.register_component[light.Atmosphere]()
+		atmosphere_settings: world.register_component[AtmosphereSettings]()
+		sun_disk:            world.register_component[light.SunDisk]()
+		clustered_decal:     world.register_component[light.ClusteredDecal]()
 	}
 }
 
@@ -136,10 +143,15 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 			if kind == 0 {
 				l := unsafe { &light.DirectionalLight(value) }
 				c := l.color.to_linear()
+				mut sun := light.sun_disk_earth
+				if sd := world.get_by_id(entity, ids.sun_disk) {
+					sun = unsafe { *&light.SunDisk(sd) }
+				}
 				extracted = PhysicalLight{
 					direction:       direction.neg()
 					radiance:        math.Vec3{c.red, c.green, c.blue}.mul_scalar(l.illuminance)
 					contact_shadows: l.contact_shadows_enabled
+					sun_disk:        sun
 				}
 			} else if kind == 1 {
 				l := unsafe { &light.PointLight(value) }
@@ -239,6 +251,7 @@ pub fn snapshot_physical_lighting(world &ecs.World, ids PhysicalLightingIds, vie
 			pose.affine.translation.to_vec3())
 		decals:                      snapshot_clustered_decals(world, ids, view_layers,
 			pose.affine.translation.to_vec3())
+		atmosphere:                  snapshot_atmosphere(world, ids, view_entity, pose.affine.translation.to_vec3())
 	}
 }
 

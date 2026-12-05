@@ -572,9 +572,43 @@ The order of T11k–T11aj follows the plan's decision 2.
   down the middle; GL 4.1 not run, MSAA keeps it off as in `fog_volumes`).
   `contact_shadows` unchanged (38 358 pixels darkened, as at T11k). Builds
   1.35–2.9 GB. Recipes in `examples/ci/pending/` await review.
-- [ ] **T11x — atmosphere.** `Atmosphere` planet entity, `ScatteringMedium`,
+- [x] **T11x — atmosphere.** `Atmosphere` planet entity, `ScatteringMedium`,
   `AtmosphereSettings`, compute LUTs, sky with grey transmittance (D14);
   `3d/atmosphere`. Off without compute.
+  Done 2026-12-05: `light.Atmosphere` (earth, mars), the
+  `light.ScatteringMedium` asset with Bevy's terms, falloffs (linear,
+  exponential, tent, curve as a closure) and phase functions (isotropic,
+  Rayleigh, Mie, grey and chromatic curves; Bevy's `ChromaticTexture` not
+  ported, so no Mars medium preset), `light.SunDisk`;
+  `pbr.AtmosphereSettings` (Bevy's sizes, samples, `AtmosphereMode`;
+  requires Hdr) and `pbr.AtmospherePlugin` (added by `PbrPlugin`): the
+  nearest atmosphere per camera (an untransformed one sits at -Y × inner
+  radius, Bevy's `on_add` hook), the medium baked on the CPU into Bevy's
+  density and scattering LUTs (RGBA32F), Bevy's atmosphere transforms,
+  and `pbr::atmosphere::*` (Bevy's bruneton functions, functions, the
+  transmittance, multiscattering (64-way workgroup reduction), sky-view and
+  aerial-view compute LUTs, `render_sky`) dispatched before the main pass.
+  The sky draws after the opaque phase through the new
+  `RenderContext.draw_over_view_main_pass` (sokol cannot sample the open
+  pass's depth), with Bevy's grey-transmittance blend (D14). Divergences:
+  the aerial-view LUT is a 2D atlas of its slices (sokol's storage views
+  hold one 3D slice on D3D11 and GL) interpolated in the shader; the
+  planet's record is in the light table's last row (texels 1016-1019) and
+  directional lights' sun disks in their records (no free uniform block);
+  the volumetric fog's ATMOSPHERE term is not ported. Directional lights
+  are attenuated by the transmittance LUT (view 13, sampler 2) in the
+  forward and deferred lighting shaders (`mesh_key_atmosphere`). Off
+  without compute or storage images (GL 4.1, one warning). Tests:
+  `atmosphere_test.v` (Bevy's defaults, falloffs and phase functions,
+  medium baking, the default transform, atmosphere space, the uniform and
+  light-table packing, the four LUT programs, the sky with and without
+  MSAA, and forward and deferred ATMOSPHERE variants on Metal, GLSL 4.3 and
+  HLSL 5), `deferred_test.v`, `lighting_test.v`, `render/view_hooks_test.v`.
+  `3d/atmosphere` (Metal: sky RGB 166/197/224 with a high sun, a low sun
+  reddens the horizon (R/B 0.94 against 0.74), raymarched against LUT max
+  delta 2, reruns 0 pixels differ; GL 4.1: off, black sky). `transmission`
+  (39.8 / 1.9, 0 outside pixels) and `contact_shadows` (38 358) unchanged.
+  Build 1.6 GB. `examples/ci/pending/atmosphere.ron` awaits review.
 - [ ] **T11y — atmosphere environment light.** `AtmosphereEnvironmentMapLight`.
 
 ## T11 — OIT

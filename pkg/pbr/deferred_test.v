@@ -56,6 +56,7 @@ fn test_deferred_lighting_defs_follow_the_view_key() {
 		'AREA_LIGHT_LUTS',
 		'PCSS_SAMPLERS_AVAILABLE',
 		'LIGHT_TEXTURES',
+		'ATMOSPHERE',
 	]
 	// Bits the lighting pass does not use stay out of its key.
 	assert deferred_lighting_view_bits & u64(mesh_key_depth_prepass) == 0

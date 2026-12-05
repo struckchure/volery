@@ -153,6 +153,9 @@ pub mut:
 	// samples_decals marks pipelines whose shader samples the clustered
 	// decal array (`CLUSTERED_DECALS_ARE_USABLE`, view 12).
 	samples_decals map[u32]bool
+	// samples_atmosphere marks pipelines whose shader samples the view's
+	// atmosphere transmittance LUT (view 13, T11x).
+	samples_atmosphere map[u32]bool
 	// transmission_textures are this frame's view transmission textures,
 	// by view.
 	transmission_textures map[u64]render.Texture
@@ -504,7 +507,7 @@ fn (mut s QueueMeshMaterials) run() ! {
 		vk := v.entity.to_bits()
 		mut vd := st.views[vk] or { continue }
 		vd.format = view_format(&v)
-		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)) | u64(irradiance_volume_view_key(vk)) | u64(clustered_decals_view_key(vk)))
+		vd.key = MeshPipelineKey(u64(mesh_view_key(&v)) | u64(view_effects_key(vk)) | u64(area_light_luts_view_key(vk)) | u64(pcss_view_key(vk)) | u64(light_textures_view_key(vk)) | u64(irradiance_volume_view_key(vk)) | u64(clustered_decals_view_key(vk)) | u64(atmosphere_view_key(vk)))
 		vd.rangefinder = render.ViewRangefinder3d.from_world_from_view(math.affine3a_from_mat4(v.world_from_view))
 		unsafe {
 			*vd.uniform = view_uniform(&v, ctx.globals.frame_count)
@@ -725,6 +728,9 @@ fn (mut st MeshMaterialState) specialize(mut ctx render.RenderContext, core rend
 	if desc.samples_transmission {
 		st.samples_transmission[u32(id)] = true
 	}
+	if desc.samples_atmosphere {
+		st.samples_atmosphere[u32(id)] = true
+	}
 	if desc.samples_irradiance {
 		st.samples_irradiance[u32(id)] = true
 	}
@@ -769,6 +775,7 @@ struct MaterialPipeline {
 	samples_irradiance     bool
 	writes_oit             bool
 	samples_decals         bool
+	samples_atmosphere     bool
 }
 
 fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, core render.CorePipeline, key MeshPipelineKey, layout &mesh.MeshVertexBufferLayout, pm &PreparedMaterial, mirrored bool, deferred bool) !MaterialPipeline {
@@ -887,6 +894,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 	samples_irradiance := variant.views.any(it.slot == irradiance_volume_view_slot)
 	writes_oit := variant.views.any(it.slot == oit_buffer_view_slot && it.kind == .storage_buffer)
 	samples_decals := variant.views.any(it.slot == clustered_decal_view_slot)
+	samples_atmosphere := variant.views.any(it.slot == atmosphere_transmittance_view_slot)
 	return MaterialPipeline{
 		uniform_blocks:         ubs
 		samples_lut:            samples_lut
@@ -898,6 +906,7 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 		samples_irradiance:     samples_irradiance
 		writes_oit:             writes_oit
 		samples_decals:         samples_decals
+		samples_atmosphere:     samples_atmosphere
 		desc:                   render.RenderPipelineDescriptor{
 			...base
 			label:         'material_${props.name}'
@@ -1056,6 +1065,12 @@ fn draw_view(st &MeshMaterialState, view &render.ExtractedView, mut ctx render.R
 		p.render(mut pass, view_key, &mb.draw_functions) or { log.error(err.msg()) }
 	}
 	if vd.core == .core_3d {
+		// Bevy's atmosphere `render_sky`, after the main opaque pass.
+		if atmosphere_view_key(vk) != mesh_key_none {
+			draw_atmosphere_sky(view, mut ctx)
+			// The sky interrupted the pass: nothing is applied in it.
+			pass = render.TrackedRenderPass{}
+		}
 		// Bevy's `main_transmissive_pass_3d`, after the opaque pass.
 		st.render_transmissive_phase(view_key, mut ctx)
 		pass = render.TrackedRenderPass{}
@@ -1136,6 +1151,12 @@ fn draw_material(mut pass render.TrackedRenderPass, view render.ViewKey, item &r
 		lighting := physical_lighting_state() or { return .skip }
 		decals := lighting.decal_texture or { return .skip }
 		pass.set_view(clustered_decal_view_slot, decals.view)
+	}
+	if st.samples_atmosphere[u32(item.pipeline)] {
+		// Sampler 2 again (linear clamp).
+		if !bind_atmosphere_transmittance(view, mut pass) {
+			return .skip
+		}
 	}
 	if st.samples_transmission[u32(item.pipeline)] {
 		if !st.bind_transmission_texture(view, mut pass) {

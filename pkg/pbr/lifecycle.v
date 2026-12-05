@@ -24,6 +24,7 @@ fn (mut state MeshMaterialState) release_device() {
 	state.samples_transmission.clear()
 	state.samples_irradiance.clear()
 	state.samples_decals.clear()
+	state.samples_atmosphere.clear()
 	// Texture-cache textures: render frees them.
 	state.transmission_textures.clear()
 	state.failed.clear()
