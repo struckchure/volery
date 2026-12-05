@@ -1181,6 +1181,108 @@ index b9ea7770..b7d889b3 100644
  	call := c.a.node(call_id)
  	if call.kind != .call || call.children_count == 0 {
  		return u32(0)
+diff --git a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
+index 27f73a11..4408919a 100644
+--- a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
++++ b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
+@@ -1,6 +1,9 @@
+ // Function parameters and return values of an enum with a backing type must keep
+ // its storage: a 64 bit value used to be truncated to `int`, and a `mut` parameter
+-// of a `u8` enum used to write an `int` over the fields after it.
++// of a `u8` enum used to write an `int` over the fields after it. Values of such an
++// enum used to be C `int` outside locals and fields: a value parameter's `&value`
++// was an `int*`, a `&Small` local read and wrote 4 bytes, and function pointers
++// truncated 64 bit values.
+ 
+ enum Wide as u64 {
+ 	low  = 1
+@@ -39,6 +42,44 @@ fn generic_value[T](value T) u64 {
+ 	return u64(value)
+ }
+ 
++fn small_from_ref(s &Small) Small {
++	return *s
++}
++
++fn small_value_size(s Small) int {
++	return int(sizeof(s))
++}
++
++fn small_through_ref(s Small) Small {
++	return small_from_ref(&s)
++}
++
++fn generic_ref_size[T](value &T) int {
++	return int(sizeof(*value))
++}
++
++fn generic_through_ref[T](value T) int {
++	return generic_ref_size(&value)
++}
++
++type SmallFn = fn (Small) Small
++
++struct SmallHooks {
++	on   SmallFn
++	wide fn (Wide) u64
++	list []SmallFn
++}
++
++type WideFn = fn (Wide) u64
++
++fn small_identity(s Small) Small {
++	return s
++}
++
++fn call_small(f SmallFn, s Small) Small {
++	return f(s)
++}
++
+ fn test_wide_enum_params_and_results() {
+ 	assert wide_value(.high) == 9223372036854775808
+ 	assert wide_result() == .high
+@@ -55,3 +96,41 @@ fn test_mut_param_of_narrow_enum_keeps_the_next_fields() {
+ 	assert fields.next == 7
+ 	assert fields.more == 9
+ }
++
++fn test_value_param_of_narrow_enum_has_the_enum_type() {
++	assert small_value_size(.b) == 1
++	assert small_through_ref(.b) == .b
++	assert generic_through_ref(Small.b) == 1
++	assert generic_through_ref(Wide.high) == 8
++}
++
++fn test_fn_pointers_with_backed_enum_params() {
++	assert call_small(small_identity, .b) == .b
++	f := WideFn(wide_value)
++	assert f(.high) == 9223372036854775808
++}
++
++fn test_pointer_to_narrow_enum_field_keeps_the_next_fields() {
++	mut fields := Fields{
++		small: .b
++	}
++	p := &fields.small
++	assert *p == .b
++	unsafe {
++		*p = .a
++	}
++	assert fields.small == .a
++	assert fields.next == 7
++	assert fields.more == 9
++}
++
++fn test_fn_fields_with_backed_enum_params() {
++	hooks := SmallHooks{
++		on:   small_identity
++		wide: wide_value
++		list: [SmallFn(small_identity)]
++	}
++	assert hooks.on(.b) == .b
++	assert hooks.wide(.high) == 9223372036854775808
++	assert hooks.list[0](.b) == .b
++}
 diff --git a/vlib/v/tests/freestanding_regressions_test.v b/vlib/v/tests/freestanding_regressions_test.v
 index 956e3e12..834595f1 100644
 --- a/vlib/v/tests/freestanding_regressions_test.v
@@ -1577,6 +1679,52 @@ index 30f189e6..a2cebac7 100644
  }
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
+diff --git a/vlib/v/types/checker.v b/vlib/v/types/checker.v
+index fef2a144..f5e9bafb 100644
+--- a/vlib/v/types/checker.v
++++ b/vlib/v/types/checker.v
+@@ -1305,6 +1305,7 @@ pub mut:
+ 	sum_generic_params                    map[u32][]u32 // generic sum type base name -> type-param spelling IDs (e.g. Tree -> [T])
+ 	enum_names                            map[u32]bool
+ 	enum_fields                           map[u32][]string
++	enum_backings                         map[u32]EnumBacking
+ 	flag_enums                            map[u32]bool
+ 	interface_names                       map[u32]bool
+ 	interface_generic_params              map[u32][]u32
+@@ -1837,6 +1838,7 @@ pub fn TypeChecker.new(a &flat.FlatAst) TypeChecker {
+ 		sum_generic_params:                      map[u32][]u32{}
+ 		enum_names:                              map[u32]bool{}
+ 		enum_fields:                             map[u32][]string{}
++		enum_backings:                           map[u32]EnumBacking{}
+ 		flag_enums:                              map[u32]bool{}
+ 		interface_names:                         map[u32]bool{}
+ 		interface_generic_params:                map[u32][]u32{}
+@@ -2011,6 +2013,7 @@ fn (tc &TypeChecker) fork_program_view(ast &flat.FlatAst, direct_dependencies_by
+ 		sum_generic_params:                    tc.sum_generic_params
+ 		enum_names:                            tc.enum_names
+ 		enum_fields:                           tc.enum_fields
++		enum_backings:                         tc.enum_backings
+ 		flag_enums:                            tc.flag_enums
+ 		interface_names:                       tc.interface_names
+ 		interface_generic_params:              tc.interface_generic_params
+@@ -2439,6 +2442,7 @@ pub fn (mut tc TypeChecker) clone_transform_metadata_owned() {
+ 	tc.sum_generic_params = clone_owned_id_list_map(tc.sum_generic_params)
+ 	tc.enum_names = tc.enum_names.clone()
+ 	tc.enum_fields = clone_owned_source_type_string_list_map(tc.enum_fields)
++	tc.enum_backings = tc.enum_backings.clone()
+ 	tc.flag_enums = tc.flag_enums.clone()
+ 	tc.interface_names = tc.interface_names.clone()
+ 	tc.interface_generic_params = clone_owned_id_list_map(tc.interface_generic_params)
+@@ -5193,6 +5197,9 @@ fn (mut tc TypeChecker) collect_pass1(a &flat.FlatAst, entries []i32, parallel_d
+ 					}
+ 				}
+ 				tc.enum_fields[qn_id] = fields
++				if node.enum_backing_type_id() != 0 {
++					tc.register_enum_backing(qn_id, node.enum_backing_type_id())
++				}
+ 				if node.typ_text() == 'flag' {
+ 					tc.flag_enums[qn_id] = true
+ 				}
 diff --git a/vlib/v/types/checker_tail.v b/vlib/v/types/checker_tail.v
 index f00e545b..b24e2a8f 100644
 --- a/vlib/v/types/checker_tail.v
@@ -1626,3 +1774,57 @@ index f00e545b..b24e2a8f 100644
  				}
  			}
  		}
+diff --git a/vlib/v/types/checker_tail_stmt.v b/vlib/v/types/checker_tail_stmt.v
+index 1ddc1879..8b1cceb7 100644
+--- a/vlib/v/types/checker_tail_stmt.v
++++ b/vlib/v/types/checker_tail_stmt.v
+@@ -22916,7 +22916,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
+ 		return naming.c_name(t.name())
+ 	}
+ 	if t is Enum {
+-		return 'int'
++		return tc.enum_c_type(t)
+ 	}
+ 	if t is SumType {
+ 		return naming.c_name(t.name())
+@@ -22966,6 +22966,40 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
+ 	return 'int'
+ }
+ 
++// EnumBacking is the `as` type of an enum (`enum E as u8`) and the name of its
++// C typedef.
++struct EnumBacking {
++	backing_type u32
++	c_name       string
++}
++
++fn (mut tc TypeChecker) register_enum_backing(name_id u32, backing_type u32) {
++	name := flat.source_type_name(name_id)
++	c_name := if !flat.source_type_shape(name_id).has(.dotted) && tc.cur_module in ['', 'main'] {
++		naming.c_name('main.${name}')
++	} else {
++		naming.c_name(name)
++	}
++	tc.enum_backings[name_id] = EnumBacking{
++		backing_type: backing_type
++		c_name:       c_name
++	}
++}
++
++// enum_c_type returns the C type of an enum value. Enums are C `int`, except an
++// enum whose backing type is stored as something else (`enum E as u8`,
++// `enum E as u64`): that one is its own typedef everywhere, so parameters,
++// locals, fields, pointers and function types agree. With `int`, `&e` of a
++// `u8` enum parameter was an `int*`, a `&E` pointer read and wrote 4 bytes of
++// 1 byte storage, and function pointers truncated 64 bit values.
++fn (tc &TypeChecker) enum_c_type(t Enum) string {
++	backing := tc.enum_backings[t.source_type_id()] or { return 'int' }
++	if tc.c_type(tc.parse_type(backing.backing_type)) in ['int', 'i32'] {
++		return 'int'
++	}
++	return backing.c_name
++}
++
+ fn (tc &TypeChecker) c_struct_type_name(name_id u32) string {
+ 	syntax := flat.source_type_syntax(name_id)
+ 	if !syntax.application_valid() {

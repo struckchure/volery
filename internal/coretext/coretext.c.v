@@ -34,10 +34,18 @@ fn collect(ud voidptr, family &char, path &char) {
 	}
 }
 
+// collect_cb is `collect` as a `void*`. V drops `voidptr(collect)` in a call
+// argument and passes `collect` itself, whose `char*` parameters don't match
+// the header's `const char*` callback type (an error under emscripten's clang).
+fn collect_cb() voidptr {
+	cb := voidptr(collect)
+	return cb
+}
+
 // installed_fonts lists every installed font face (CoreText's available fonts).
 pub fn installed_fonts() []FontFile {
 	mut c := &Collector{}
-	C.volery_ct_list_fonts(voidptr(collect), voidptr(c))
+	C.volery_ct_list_fonts(collect_cb(), voidptr(c))
 	return c.files
 }
 
@@ -46,7 +54,7 @@ pub fn installed_fonts() []FontFile {
 // font), then that font's cascade list. Paths are unique.
 pub fn fallback_fonts(s string, base string) []FontFile {
 	mut c := &Collector{}
-	C.volery_ct_fallbacks(s.str, s.len, &char(base.str), voidptr(collect), voidptr(c))
+	C.volery_ct_fallbacks(s.str, s.len, &char(base.str), collect_cb(), voidptr(c))
 	mut out := []FontFile{}
 	for f in c.files {
 		if !out.any(it.path == f.path) {

@@ -19,6 +19,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR vlang/v#33310 |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 | I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
+| J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311, PR prepared, not opened |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -178,6 +179,27 @@ Local only so far; an upstream PR needs the user's go-ahead.
 **Test.** `test_freestanding_sort_and_closures` in `vlib/v/tests/freestanding_regressions_test.v`: a `-freestanding` program sorts ints, sorts structs with a comparator and calls a capturing closure. The file passes on macOS arm64 (with its existing macOS arm64 test). Linux amd64/arm64 are untested (CI).
 
 **Checked** (2026-12-05, macOS 26.5, M4). Volery's `examples/no_std/library.v` and the `pkg/app` freestanding test program run with `-freestanding`.
+
+
+## J. Backed enums keep their C type everywhere (vlang/v#33311)
+
+**Problem.** The type checker's `c_type` turns every enum into C `int`. The C backend writes the enum's own typedef (`typedef u8 main__Vis;`) only for locals and struct fields of the enum itself, and for function signatures of `as i64`/`as u64` enums (`wide_enum_signature_c_type`). Everywhere else, values of an enum backed by something narrower than `int` (`enum Vis as u8`) are `int`:
+
+- A value parameter `b Vis` is `int b`, so `&b` is an `int*` where a `main__Vis*` is expected. emscripten's clang rejects that (and GCC 14 by default), which is why `tools/platform.vsh` web builds passed `-Wno-incompatible-pointer-types`. In Volery it hit `World.insert[camera.Visibility]` (`insert[T](b T)` calling a `&T` function). It isn't specific to generics, and `sizeof(b)` was 4.
+- A local or field of type `&Vis` is `int*`. Reading through it reads 4 bytes of 1-byte storage, and writing through it overwrites the 3 bytes after it: `p := &row.a; unsafe { *p = .x }` zeroed the next three `u8` fields.
+- Function types: `fn (Wide) u64` for a `u64` enum is `u64 (*)(int)` while the function takes the enum, a clang error that, when ignored, truncates the value (prints `0` for `1 << 63`).
+
+**What the patch does.** The checker records each enum's `as` type (`enum_backings`, filled in `collect_pass1` next to `enum_names`, carried through the fork and clone paths like the other enum tables). `c_type` of an enum whose backing type is stored as something other than C `int`/`i32` returns the enum's typedef name (`main__Vis`, `volery__pkg__camera__Visibility`), so parameters, returns, pointers, locals, fields and function pointer types all agree. Plain enums and `as int`/`as i32` enums stay `int`. The C backend is unchanged; its `wide_enum_signature_c_type` now gives the same answer as `c_type`.
+
+An earlier version (same day, not pushed) changed only the C backend's signature and function pointer spellings. That left the checker's spelling of the same function type as `(int)`, so a struct field of type `fn (Vis) Vis` produced two typedefs for one type (`unknown type name '_fn_ptr_…'`), and it did not fix pointers.
+
+**Test.** `vlib/v/tests/enums/enum_backing_type_fn_signature_test.v` gains four tests: `sizeof` and `&param` of a `u8` enum parameter (plain and generic), `u8` and `u64` enum function pointers, a `&Small` pointer to a field (the fields after it keep their values), and struct fields of function type. Stock V fails four assertions (`sizeof` is 4, `*p` reads garbage, both `u64` calls return 0); patched passes.
+
+**Checked** (2026-12-05/06, private copy of the patched compiler). Self-hosts (built itself twice). V's tests: `vlib/v/tests/enums` 58/58, `vlib/v/gen/c` 170/170, `vlib/v/driver` 107/107 (3 skipped), `vlib/v/tests/fns` 196/196, `vlib/v/tests/interfaces` 146/146, `vlib/v/tests/structs` 134/134, `vlib/v/types` 250/251 and `vlib/v/tests/generics` 399/402; the four failures (`storage_source_test.v`; `generic_method_infer_nested_field_init_test.v`, `generic_method_infer_nested_generic_return_test.v`, `generics_from_modules/receiver_inference_test.v`) fail the same way without J. Programs mixing `u8`/`u16`/`u64` enums with interfaces, closures, method values, sort comparators, `map`, `spawn`, options and flag enums compile with `-Werror=incompatible-pointer-types -Werror=incompatible-function-pointer-types` and print the same as without J. `examples/2d/move_sprite.v` for `wasm32_emscripten` (`emcc -fsyntax-only -Werror=incompatible-pointer-types`): the `int *` to `Visibility *` error is gone. Volery's `internal/coretext`, `pkg/input`, `pkg/camera`, `pkg/audio`, `pkg/text`, `pkg/ecs` tests pass and `move_sprite` builds natively.
+
+**Still in that web check, not J.** `pkg/ecs` `bundle_parts` passes `b->set_ctx` for `&b.$(f.name)` of a function-typed field, and `v &K` with `K = fn (voidptr)` becomes `void (*)(void **)`: a separate V bug in comptime field addresses of function type (it also makes that field's bundle offset wrong). Builds without `--precompiled-shaders` also pass spirv_cross decorations as `i32 **` for `const SpvDecoration **`, so `tools/platform.vsh` keeps `-Wno-incompatible-pointer-types` and `-Wno-incompatible-function-pointer-types`. A third one, `voidptr(collect)` passed as `collect` to CoreText's `const char*` callback (V drops a `voidptr` cast of a function name in call arguments), is worked around in `internal/coretext`.
+
+**Upstream.** Issue vlang/v#33311 (2026-12-06). The same change and test are on a local branch of V master `704ce5b`, PR not opened (needs the user's go).
 
 ## Verification
 

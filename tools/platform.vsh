@@ -977,9 +977,11 @@ fn build_web(program string, debug bool, closure_pool int, precompiled bool, sha
 	app_args << opt
 	app_args << ['-w', '-fwrapv', '-Wno-incompatible-function-pointer-types',
 		'-Wno-typedef-redefinition', '-Wno-int-conversion']
-	// emscripten's clang also makes these errors: V's C passes `&int` for
-	// a pointer to a u8 enum in one generic instance, and spirv_cross's
-	// decorations as `i32` pointers (the same layout on wasm32).
+	// emscripten's clang also makes this an error: spirv_cross's decorations
+	// are passed as `i32` pointers where `const SpvDecoration **` is
+	// expected (the same layout on wasm32). Only builds without
+	// --precompiled-shaders contain spirv_cross. (V patch J fixed the other
+	// case, an `int*` for a u8 enum parameter's address.)
 	app_args << '-Wno-incompatible-pointer-types'
 	app_args << f.compile
 	app_args << ['-c', c_file, '-o', app_obj]
