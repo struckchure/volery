@@ -198,26 +198,79 @@ pub fn (mut g Gizmos) grid_2d(center math.Vec2, cells math.UVec2, spacing math.V
 	}
 }
 
-// grid_3d emits a volumetric lattice including outer boundary lines.
-pub fn (mut g Gizmos) grid_3d(center math.Vec3, cells math.UVec3, spacing math.Vec3, tint color.Color) {
-	assert spacing.x > 0 && spacing.y > 0 && spacing.z > 0
-	h := math.Vec3{f32(cells.x) * spacing.x * 0.5, f32(cells.y) * spacing.y * 0.5, f32(cells.z) * spacing.z * 0.5}
-	for x in 0 .. int(cells.x) + 1 {
-		for y in 0 .. int(cells.y) + 1 {
-			p := center - h + math.Vec3{f32(x) * spacing.x, f32(y) * spacing.y, 0}
-			g.ray(p, math.Vec3{0, 0, h.z * 2}, tint)
+// GridOptions are Bevy's `GridBuilder3d` settings: which outer edges to
+// draw (Bevy draws none by default) and the skew angles, in radians.
+@[params]
+pub struct GridOptions {
+pub:
+	outer_edges_x bool
+	outer_edges_y bool
+	outer_edges_z bool
+	skew          math.Vec3
+}
+
+// all_outer_edges draws every outer edge (Bevy's `outer_edges()`).
+pub fn (o GridOptions) all_outer_edges() GridOptions {
+	return GridOptions{
+		...o
+		outer_edges_x: true
+		outer_edges_y: true
+		outer_edges_z: true
+	}
+}
+
+// grid_3d emits a volumetric lattice of `cells` cells centred on `center`
+// (Bevy's `grid_3d` and `draw_grid`): lines along x, y and z; the outer
+// edges only where `options` asks for them.
+pub fn (mut g Gizmos) grid_3d(center math.Vec3, cells math.UVec3, spacing math.Vec3, tint color.Color, options GridOptions) {
+	skew := math.Vec3{f32(stdmath.tan(options.skew.x)), f32(stdmath.tan(options.skew.y)), f32(stdmath.tan(options.skew.z))}
+	dx := if cells.x != 0 {
+		math.Vec3{1, skew.y, skew.z}.mul_scalar(spacing.x)
+	} else {
+		math.Vec3{}
+	}
+	dy := if cells.y != 0 {
+		math.Vec3{skew.x, 1, skew.z}.mul_scalar(spacing.y)
+	} else {
+		math.Vec3{}
+	}
+	dz := if cells.z != 0 {
+		math.Vec3{skew.x, skew.y, 1}.mul_scalar(spacing.z)
+	} else {
+		math.Vec3{}
+	}
+	start := center - dx.mul_scalar(f32(cells.x) * 0.5) - dy.mul_scalar(f32(cells.y) * 0.5) - dz.mul_scalar(f32(cells.z) * 0.5)
+	outer := [options.outer_edges_x, options.outer_edges_y, options.outer_edges_z]!
+	x_start := if outer[0] { start } else { start + dy + dz }
+	y_start := if outer[1] { start } else { start + dx + dz }
+	z_start := if outer[2] { start } else { start + dx + dy }
+	g.grid_lines(dx, dy, dz, grid_line_count(outer[0], cells.y), grid_line_count(outer[0], cells.z), cells.x, x_start, tint)
+	g.grid_lines(dy, dz, dx, grid_line_count(outer[1], cells.z), grid_line_count(outer[1], cells.x), cells.y, y_start, tint)
+	g.grid_lines(dz, dx, dy, grid_line_count(outer[2], cells.x), grid_line_count(outer[2], cells.y), cells.z, z_start, tint)
+}
+
+// grid_line_count is how many lines cross `cells` cells: one more than the
+// cells with the outer edges, one fewer (but at least one) without.
+fn grid_line_count(outer bool, cells u32) u32 {
+	if outer {
+		return cells + 1
+	}
+	return if cells > 1 { cells - 1 } else { 1 }
+}
+
+fn (mut g Gizmos) grid_lines(delta_a math.Vec3, delta_b math.Vec3, delta_c math.Vec3, count_b u32, count_c u32, cells u32, start math.Vec3, tint color.Color) {
+	line := delta_a.mul_scalar(f32(cells))
+	for b in 0 .. count_b {
+		for c in 0 .. count_c {
+			p := start + delta_b.mul_scalar(f32(b)) + delta_c.mul_scalar(f32(c))
+			g.line(p, p + line, tint)
 		}
 	}
-	for x in 0 .. int(cells.x) + 1 {
-		for z in 0 .. int(cells.z) + 1 {
-			p := center - h + math.Vec3{f32(x) * spacing.x, 0, f32(z) * spacing.z}
-			g.ray(p, math.Vec3{0, h.y * 2, 0}, tint)
-		}
-	}
-	for y in 0 .. int(cells.y) + 1 {
-		for z in 0 .. int(cells.z) + 1 {
-			p := center - h + math.Vec3{0, f32(y) * spacing.y, f32(z) * spacing.z}
-			g.ray(p, math.Vec3{h.x * 2, 0, 0}, tint)
-		}
-	}
+}
+
+// cube emits the twelve edges of the unit cube centred on the origin,
+// through `local` (Bevy's `cube`, with `Transform::compute_affine`).
+pub fn (mut g Gizmos) cube(local math.Affine3, tint color.Color) {
+	mut context := g.with_transform(g.transform * local)
+	context.aabb(shape.aabb3d(math.Vec3A{}, math.Vec3{0.5, 0.5, 0.5}.to_vec3a()), tint)
 }

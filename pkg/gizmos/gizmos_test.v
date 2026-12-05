@@ -142,10 +142,33 @@ fn test_grids_arrows_and_transforms() {
 	assert frame.groups[default_group].segments[0].start == math.Vec3{-2, -2, 0}
 	assert frame.groups[default_group].segments[2].end == math.Vec3{2, 2, 0}
 	frame.clear()
-	g.grid_3d(math.Vec3{}, math.UVec3{1, 2, 3}, math.Vec3{2, 2, 2}, color.color_white)
+	g.grid_3d(math.Vec3{}, math.UVec3{1, 2, 3}, math.Vec3{2, 2, 2}, color.color_white,
+		GridOptions{}.all_outer_edges())
 	assert frame.groups[default_group].segments.len == 2 * 3 + 2 * 4 + 3 * 4
+	// Bevy's order: lines along x, then y, then z.
 	assert frame.groups[default_group].segments[0].start == math.Vec3{-1, -2, -3}
-	assert frame.groups[default_group].segments[0].end == math.Vec3{-1, -2, 3}
+	assert frame.groups[default_group].segments[0].end == math.Vec3{1, -2, -3}
+	assert frame.groups[default_group].segments[25].start == math.Vec3{1, 2, -3}
+	assert frame.groups[default_group].segments[25].end == math.Vec3{1, 2, 3}
+	frame.clear()
+	// Without outer edges (Bevy's default) only the inner lines remain:
+	// along x 1x2, along y 2x1 (one line when there is one cell), along z
+	// 1x1.
+	g.grid_3d(math.Vec3{}, math.UVec3{1, 2, 3}, math.Vec3{2, 2, 2}, color.color_white)
+	assert frame.groups[default_group].segments.len == 2 + 2 + 1
+	assert frame.groups[default_group].segments[0].start == math.Vec3{-1, 0, -1}
+	frame.clear()
+	g.grid_3d(math.Vec3{}, math.UVec3{5, 4, 3}, math.Vec3{1, 1, 1}, color.color_white,
+		outer_edges_y: true
+	)
+	assert frame.groups[default_group].segments.len == 3 * 2 + 4 * 6 + 4 * 3
+	frame.clear()
+	g.cube(math.affine3_from_cols(math.Vec3{2, 0, 0}, math.Vec3{0, 2, 0}, math.Vec3{0, 0, 2},
+		math.Vec3{1, 0, 0}), color.color_white)
+	assert frame.groups[default_group].segments.len == 12
+	for seg in frame.groups[default_group].segments {
+		assert seg.start.x in [f32(0), 2] && seg.start.y in [f32(-1), 1]
+	}
 	frame.clear()
 	g.arrow(math.Vec3{}, math.Vec3{}, 1, color.color_white)
 	assert frame.groups.len == 0
@@ -293,4 +316,42 @@ fn is_system_param[T]() bool {
 // SystemParam is a marker (see ecs.QueryTerm); Gizmos must declare it.
 fn test_gizmos_is_a_system_param() {
 	assert is_system_param[Gizmos]()
+}
+
+fn test_stroke_text_layout_and_gizmos() {
+	// Bevy's Simplex font: cap height 21, glyph height 28, line height 1.3.
+	layout := stroke_text_layout([TextSection{
+		text: 'text gizmo'
+	}], 21)
+	assert layout.scale == 1
+	assert layout.space_advance == 16
+	size := layout.measure()
+	// Advances: t 12, e 18, x 17, space 16, g 19, i 8, z 17, m 30, o 19.
+	assert size.x == 12 + 18 + 17 + 12 + 16 + 19 + 8 + 17 + 30 + 19
+	assert f32_close(size.y, 1.3 * 28)
+	two_lines := stroke_text_layout([TextSection{
+		text: 'ab\ncd\t'
+	}], 42)
+	assert f32_close(two_lines.measure().y, 2 * 1.3 * 56)
+	strokes := layout.render()
+	// t 2, e 1, x 2, t 2, g 2, i 2, z 3, m 3, o 1 strokes.
+	assert strokes.len == 18
+	mut frame := GizmoFrame{}
+	configs := GizmoConfigStore{}
+	mut g := new(mut frame, &configs)
+	g.text(math.Vec3{0, 1.5, 0}, 'text gizmo', 0.3, math.Vec2{}, color.color_white)
+	assert frame.groups[default_group].paths.len == 18
+	// Centred on (0, 1.5): the layout spans half its width either side.
+	mut min_x := f32(1000)
+	mut max_x := f32(-1000)
+	for seg in frame.groups[default_group].segments {
+		min_x = if seg.start.x < min_x { seg.start.x } else { min_x }
+		max_x = if seg.start.x > max_x { seg.start.x } else { max_x }
+		assert seg.start.z == 0
+	}
+	assert min_x > -size.x * 0.3 / 21 * 0.5 - 0.001 && max_x < size.x * 0.3 / 21 * 0.5 + 0.001
+}
+
+fn f32_close(a f32, b f32) bool {
+	return a - b < 0.0001 && b - a < 0.0001
 }

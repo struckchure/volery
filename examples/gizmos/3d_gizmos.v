@@ -63,7 +63,8 @@ fn (mut s Draw) run() ! {
 	}, tint(2))
 	s.g.circle(math.Vec3{2.8, 0.7, 0}, 0.6, tint(3), gizmos.CurveOptions{})
 	s.g.arrow(math.Vec3{-2, 2, 0}, math.Vec3{2, 2.4, 0}, 0.3, tint(4))
-	s.g.grid_3d(math.Vec3{0, 0, 0}, math.UVec3{8, 0, 4}, math.Vec3{1, 1, 1}, tint(5))
+	s.g.grid_3d(math.Vec3{0, 0, 0}, math.UVec3{8, 0, 4}, math.Vec3{1, 1, 1}, tint(5),
+		gizmos.GridOptions{}.all_outer_edges())
 	s.g.axes(math.Vec3{0, 0, 2.2}, 1.2)
 	if sdl.interactive() {
 		return

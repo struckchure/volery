@@ -25,6 +25,8 @@ import volery.pkg.dev_tools.furnace
 import volery.pkg.ecs
 import volery.pkg.environment
 import volery.pkg.environment_render
+import volery.pkg.gizmos
+import volery.pkg.gizmos_render
 import volery.pkg.image
 import volery.pkg.input
 import volery.pkg.light
@@ -49,17 +51,19 @@ const furnace_height = 192
 enum Scene {
 	light
 	bloom
+	gizmos
 	white_furnaces
 	render_layers
 }
 
-const all_scenes = [Scene.light, .bloom, .white_furnaces, .render_layers]
+const all_scenes = [Scene.light, .bloom, .gizmos, .white_furnaces, .render_layers]
 
 // name is the scene's name in Bevy (and its screenshot's).
 fn (s Scene) name() string {
 	return match s {
 		.light { 'Light' }
 		.bloom { 'Bloom' }
+		.gizmos { 'Gizmos' }
 		.white_furnaces { 'WhiteFurnaces' }
 		.render_layers { 'RenderLayers' }
 	}
@@ -116,6 +120,7 @@ fn main() {
 		.add_plugins(ci_testing.CiTestingPlugin{})
 	a.add_plugins(environment_render.EnvironmentPlugin{})
 		.add_plugins(pbr.PbrPlugin{})
+		.add_plugins(gizmos_render.GizmoRenderPlugin{})
 		.add_plugins(sdl.SdlPlugin{})
 	a.insert_resource(Testbed{
 		only: only
@@ -123,6 +128,8 @@ fn main() {
 	state.insert_state(mut a, initial)
 	a.add_systems(state.on_enter(Scene.light), ecs.system(LightSetup{}))
 	a.add_systems(state.on_enter(Scene.bloom), ecs.system(BloomSetup{}))
+	a.add_systems(state.on_enter(Scene.gizmos), ecs.system(GizmosSetup{}))
+	a.add_systems(app.update, ecs.system(DrawGizmos{}).run_if(state.in_state(Scene.gizmos)))
 	a.add_systems(state.on_enter(Scene.white_furnaces), ecs.system(FurnaceSetup{}))
 	a.add_systems(state.on_enter(Scene.render_layers), ecs.system(RenderLayersSetup{}))
 	a.add_systems(app.update, ecs.system(SwitchScene{}), ecs.system(FurnaceViews{}),
@@ -136,7 +143,7 @@ fn main() {
 		eprintln('testbed/3d:\n' + tb.failures.join('\n'))
 		exit(1)
 	}
-	if !sdl.interactive() || os.getenv('CI_TESTING_CONFIG') != '' {
+	if bounded() {
 		if tb.visited.len == 0 {
 			eprintln('testbed/3d: no scene was captured')
 			exit(1)
@@ -154,11 +161,22 @@ mut:
 }
 
 fn (mut s SwitchScene) run() ! {
+	// Bounded runs switch on their own (a stray key press in the focused
+	// window must not skip a scene).
+	if bounded() {
+		return
+	}
 	if s.keyboard.get().just_pressed(.space) {
 		log.info('Switching scene')
 		cur := unsafe { &state.State[Scene](s.scene.get()) }
 		s.next.get_mut().set(cur.get().next())
 	}
+}
+
+// bounded is a run without a person: no `VOLERY_INTERACTIVE`, or a
+// screenshot run with its `CI_TESTING_CONFIG`.
+fn bounded() bool {
+	return !sdl.interactive() || os.getenv('CI_TESTING_CONFIG') != ''
 }
 
 // ---------------------------------------------------------------------------
@@ -210,7 +228,7 @@ mut:
 }
 
 fn (mut s SwitchSceneInCi) run() ! {
-	if sdl.interactive() && os.getenv('CI_TESTING_CONFIG') == '' {
+	if !bounded() {
 		return
 	}
 	scene := unsafe { &state.State[Scene](s.scene.get()) }.get()
@@ -268,6 +286,7 @@ fn check_scene(scene Scene, img &image.Image, views []ViewProbe) ! {
 	match scene {
 		.light { check_light(img, views[0])! }
 		.bloom { check_bloom(img, views[0])! }
+		.gizmos { check_gizmos(img, views[0])! }
 		.white_furnaces { check_furnaces(img)! }
 		.render_layers { check_render_layers(img, views)! }
 	}
@@ -412,6 +431,85 @@ fn check_bloom(img &image.Image, v ViewProbe) ! {
 	green := v.pixel(img, math.Vec3{2, 0.62, 0})
 	if luma(green) < corner + 10 || int(green[1]) < int(green[0]) + 15 {
 		return error('no green bloom above the sphere at x=2 (${green}, corner ${corner})')
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Gizmos: a cube, a sphere, a text gizmo and 3d grids with every
+// combination of outer edges.
+
+struct GizmosSetup {
+mut:
+	commands ecs.Commands
+}
+
+fn (mut s GizmosSetup) run() ! {
+	s.commands.spawn(camera.Camera3d{})
+		.insert(transform.from_xyz(-1, 2.5, 6.5).looking_at(math.Vec3{}, math.vec3_y))
+		.insert(scoped(.gizmos))
+}
+
+struct DrawGizmos {
+mut:
+	gizmos gizmos.Gizmos
+}
+
+fn (mut s DrawGizmos) run() ! {
+	s.gizmos.cube(transform.from_translation(math.Vec3{-1.75, 0, 0}).with_scale(math.Vec3{1.25, 1.25, 1.25})
+		.compute_affine().to_affine3(), color.Color(css.red))
+	s.gizmos.sphere(math.Vec3{-3.5, 0, 0}, shape.Sphere{ radius: 0.75 }, color.Color(css.green),
+		segments: 30_000 / 3
+	)
+	s.gizmos.text(math.Vec3{0, 1.5, 0}, 'text gizmo', 0.3, math.Vec2{}, color.color_white)
+	// 3d grids with all variations of outer edges on or off
+	for i in 0 .. 8 {
+		x := 1.5 * f32(i % 4)
+		y := 0.5 - f32(i / 4)
+		s.gizmos.grid_3d(math.Vec3{x, y, 0}, math.UVec3{5, 4, 3}, math.Vec3{0.175, 0.175, 0.175},
+			color.color_white,
+			outer_edges_x: i & 1 > 0
+			outer_edges_y: i & 2 > 0
+			outer_edges_z: i & 4 > 0
+		)
+	}
+}
+
+fn check_gizmos(img &image.Image, v ViewProbe) ! {
+	// The cube's front top edge is red, the sphere's equator green, and
+	// the text and grids are white lines over the clear colour.
+	clear := v.pixel(img, math.Vec3{0, 2.5, -3})
+	mut red := 0
+	mut green := 0
+	mut white := 0
+	for y in 0 .. int(img.height) {
+		for x in 0 .. int(img.width) {
+			p := img.pixel_rgba8(u32(x), u32(y))
+			if int(p[0]) > 150 && int(p[1]) < 80 && int(p[2]) < 80 {
+				red++
+			} else if int(p[1]) > 100 && int(p[0]) < 60 && int(p[2]) < 60 {
+				green++
+			} else if luma(p) > 120 && int(p[0]) - int(p[2]) < 20 && int(p[2]) - int(p[0]) < 20 {
+				white++
+			}
+		}
+	}
+	if red < 500 || green < 500 || white < 5000 {
+		return error('red ${red}, green ${green}, white ${white} gizmo pixels (clear ${clear})')
+	}
+	// The text's strokes sit above the grids, around (0, 1.5, 0).
+	mut text := 0
+	centre := v.clip_from_world.project_point3(math.Vec3{0, 1.5, 0})
+	cx := int((centre.x * 0.5 + 0.5) * f32(img.width))
+	cy := int((0.5 - centre.y * 0.5) * f32(img.height))
+	for y in cy - int(img.height) / 40 .. cy + int(img.height) / 40 {
+		for x in cx - int(img.width) / 12 .. cx + int(img.width) / 12 {
+			if luma(img.pixel_rgba8(u32(x), u32(y))) > 120 {
+				text++
+			}
+		}
+	}
+	if text < 200 {
+		return error('no text gizmo strokes around its anchor (${text} white pixels)')
 	}
 }
 

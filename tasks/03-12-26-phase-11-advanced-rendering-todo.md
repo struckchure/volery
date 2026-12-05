@@ -943,5 +943,12 @@ The order of T11k–T11aj follows the plan's decision 2.
   scene mode in `tools/screenshots.vsh` (a config without events: each
   `screenshot-<Scene>.png` against `reference/<name>/<Scene>.png`);
   `examples/ci/pending/3d.ron` awaits review.
+  Gizmos scene: `pkg/gizmos` gained Bevy's stroke text (`text`,
+  `text_sections`, `_2d`; Simplex Hershey tables converted from Bevy),
+  `draw_grid` with per-axis outer edges and skew (`GridOptions`; Bevy's
+  default draws no outer edges, `gizmos/3d_gizmos` passes all three and
+  still matches its reference, 0 pixels differ) and `cube`
+  (`gizmos_test.v`). Passes on Metal and GL 4.1 (0 pixels differ); bounded
+  runs ignore Space, which a stray key press in the focused window sent.
 - [ ] **T11al — report and close.** Report in `tasks/`, roadmap status, spec
   ticked, non-macOS todo updated, plan and todo archived.

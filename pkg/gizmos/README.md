@@ -16,6 +16,12 @@ can be oriented with a context transform. Curve resolution counts segments,
 angles are radians, closed paths add last → first; do not repeat the first point.
 Path boundaries retain adjacency for future joints. Zero-length arrows emit
 nothing. Sphere output is three great circles, not a triangulated surface.
+`grid_3d` is Bevy's `draw_grid`: outer edges per axis and skew come from
+`GridOptions` (none by default, as in Bevy). `cube` draws the unit cube
+through an affine. `text` and `text_sections` draw Bevy's stroke text with
+the Simplex Hershey font (`simplex_stroke_font.v`, converted from Bevy's
+tables): printable ASCII, `font_size` is the cap height, the anchor is
+normalized ((0, 0) the centre, (-0.5, 0.5) the top left).
 
 Groups keep independent enablement, width, joints, depth-bias and render-layer
 metadata. Configure before drawing; missing groups use defaults. The CPU core
