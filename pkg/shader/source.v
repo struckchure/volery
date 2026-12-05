@@ -273,8 +273,25 @@ fn (mut s SourceVariants) get(module string, dialect Dialect, defs []ShaderDefVa
 	s.made[id] = v
 	s.requests[id] = r
 	s.composed[id] = src
+	record_key(s.store.dir, r)
 	s.mu.unlock()
 	return v
+}
+
+// record_key appends a made variant to the file named by
+// VOLERY_SHADER_KEYS, one `<table cache, relative to the checkout>\t<module>\t<defs>`
+// line per variant, so a build tool can precompile exactly the variants a
+// program uses (`tools/shaders.vsh --keys`, `tools/platform.vsh web
+// --precompiled-shaders`; Phase 12 decision 6). The dialect is not
+// recorded: the tool compiles each key for its target's dialect.
+fn record_key(cache string, r VariantRequest) {
+	path := os.getenv('VOLERY_SHADER_KEYS')
+	if path == '' {
+		return
+	}
+	mut f := os.open_append(path) or { return }
+	f.writeln('${checkout_relative(cache)}\t${r.module}\t${defs_string(r.defs)}') or {}
+	f.close()
 }
 
 // compile_variant composes the request from `lib`, then reads the variant

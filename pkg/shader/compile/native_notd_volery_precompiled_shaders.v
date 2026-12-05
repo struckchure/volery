@@ -3,24 +3,6 @@ module compile
 import volery.internal.glslang
 import volery.internal.spirv_cross as spvc
 
-// NativeStage is a shader stage compiled for the native-API escape hatch
-// (`render.native_*`), which sokol's pipelines cannot take: ray queries in
-// compute shaders, task and mesh shaders.
-pub enum NativeStage {
-	vertex
-	fragment
-	compute
-	task
-	mesh
-}
-
-// NativeShader is one stage as Metal Shading Language.
-pub struct NativeShader {
-pub:
-	msl   string
-	entry string // the entry point in `msl` (SPIRV-Cross renames `main`)
-}
-
 // native_msl_version is MSL 3.1 (macOS 14, iOS 17): ray queries need 2.3,
 // mesh shaders 3.0.
 const native_msl_version = u32(30100)

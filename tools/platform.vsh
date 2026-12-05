@@ -24,6 +24,12 @@
 //   v run tools/platform.vsh web examples/window/clear_color.v
 //   --debug                 # -O0 -g instead of -O2, with emscripten's assertions
 //   --closure-pool <n>      # closures per function type (default 1024, see build_web)
+//   --precompiled-shaders   # ship the variants the program uses, compiled for
+//                           # WebGL2, and leave the shader compiler out
+//                           # (-d volery_precompiled_shaders; see build_web)
+//   --shader-keys <file>    # with --precompiled-shaders: keys recorded by your
+//                           # own runs (VOLERY_SHADER_KEYS=<file>), added to the
+//                           # tool's recording run
 //
 // Web output: build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}
 // (see build_web below); serve the directory over HTTP to open it.
@@ -115,7 +121,7 @@ fn run(args []string) ! {
 fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v> [--device] [--debug] [--bundle-id <id>]')
 	eprintln('       v run tools/platform.vsh android <program.v> [--debug] [--package <name>]')
-	eprintln('       v run tools/platform.vsh web <program.v> [--debug] [--closure-pool <n>]')
+	eprintln('       v run tools/platform.vsh web <program.v> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file>]]')
 	exit(2)
 }
 
@@ -142,7 +148,7 @@ fn main() {
 			default_closure_pool
 		} else {
 			pool.int()
-		}) or {
+		}, '--precompiled-shaders' in args, option_value(args, '--shader-keys')) or {
 			eprintln('platform: ${err}')
 			exit(1)
 		}
@@ -881,7 +887,35 @@ fn android_manifest(pkg string, label string) string {
 // suffices. Each slot costs about 1.9 KB of wasm over all closure types.
 const default_closure_pool = 1024
 
-fn build_web(program string, debug bool, closure_pool int) ! {
+// record_shader_keys finds the shader variants `program` uses: it builds
+// the program for this Mac on GL 4.1 (no storage buffers, so the same
+// variants as WebGL2) and runs it once without VOLERY_INTERACTIVE (the
+// examples' scripted run) with VOLERY_SHADER_KEYS set, then adds the keys
+// in `extra` (from the user's own runs, for paths the scripted run does not
+// reach). A variant missing on the web is an error naming the shader and
+// its defs. Returns the keys file.
+fn record_shader_keys(program string, work string, extra string) !string {
+	keys := os.join_path(work, 'shader-keys.txt')
+	os.rm(keys) or {}
+	exe := os.join_path(work, 'record')
+	println('platform: recording the shader variants ${os.file_name(program)} uses (GL 4.1 run)')
+	run([@VEXE, '-d', 'volery_gl', '-o', exe, program])!
+	r := os.execute('VOLERY_SHADER_KEYS=${os.quoted_path(keys)} VOLERY_INTERACTIVE= timeout 300 ${os.quoted_path(exe)}')
+	os.rm(exe) or {}
+	if r.exit_code != 0 {
+		return error('the recording run of ${program} failed (exit ${r.exit_code}):\n${r.output}')
+	}
+	if extra != '' {
+		mut f := os.open_append(keys)!
+		f.write_string(os.read_file(extra)!)!
+		f.close()
+	}
+	n := (os.read_lines(keys) or { []string{} }).len
+	println('platform: ${n} shader variants recorded')
+	return keys
+}
+
+fn build_web(program string, debug bool, closure_pool int, precompiled bool, shader_keys string) ! {
 	if !os.is_file(program) {
 		return error('no such program: ${program}')
 	}
@@ -905,8 +939,14 @@ fn build_web(program string, debug bool, closure_pool int) ! {
 	os.rm(flags_file) or {}
 
 	// 1. V's C output and its flags for the target.
-	vroot := v_to_c(program, 'wasm32_emscripten', ['-d', 'volery_single_threaded', '-d',
-		'closure_pool_size=${closure_pool}'], c_file, flags_file)!
+	mut v_args := ['-d', 'volery_single_threaded', '-d', 'closure_pool_size=${closure_pool}']
+	if precompiled {
+		// No glslang or SPIRV-Cross in the program (pkg/shader/compile's
+		// *_notd_volery_precompiled_shaders.v files); its variants come
+		// precompiled in the preloaded cache below.
+		v_args << ['-d', 'volery_precompiled_shaders']
+	}
+	vroot := v_to_c(program, 'wasm32_emscripten', v_args, c_file, flags_file)!
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
 	// Single-threaded: Boehm without thread support, no libpthread.
 	f.compile = f.compile.filter(it !in ['-DGC_THREADS=1', '-DTHREAD_LOCAL_ALLOC=1'])
@@ -971,6 +1011,14 @@ fn build_web(program string, debug bool, closure_pool int) ! {
 		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
 			os.join_path(root, dir) + '/', os.join_path(stage, dir) + '/'])!
 	}
+	if precompiled {
+		keys := record_shader_keys(program, work, shader_keys)!
+		// The recorded variants for WebGL2, compiled on the host into the
+		// cache directory the web app reads (XDG_CACHE_HOME=/tmp/cache in
+		// tools/web/main.c; pkg/shader's `VariantTable.from_sources`).
+		run([@VEXE, 'run', os.join_path(root, 'tools', 'shaders.vsh'), '--warm', '--dialect',
+			'glsl300es', '--keys', keys, '--cache-root', os.join_path(stage, 'cache')])!
+	}
 	js := os.join_path(out_dir, '${name}.js')
 	println('platform: linking ${name}.js, ${name}.wasm, ${name}.data')
 	mut link_args := ['em++']
@@ -992,6 +1040,11 @@ fn build_web(program string, debug bool, closure_pool int) ! {
 		'${stage}/assets@/assets',
 		'--preload-file',
 		'${stage}/shaders@/shaders',
+	]
+	if precompiled {
+		link_args << ['--preload-file', '${stage}/cache@/tmp/cache']
+	}
+	link_args << [
 		'-o',
 		js,
 	]

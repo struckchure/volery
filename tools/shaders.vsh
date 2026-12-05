@@ -13,6 +13,19 @@
 //   v run tools/shaders.vsh                  # write the tables
 //   v run tools/shaders.vsh --warm           # also compile every variant of
 //                                            # the variants.manifest files now
+//   --dialect <name>                         # with --warm: only this dialect
+//   --cache-root <dir>                       # with --warm: write the variants
+//                                            # to <dir>/volery/<table's cache
+//                                            # relative to the checkout>, the
+//                                            # layout of an app's cache
+//                                            # directory off desktop (iOS,
+//                                            # Android, the web), so a build
+//                                            # tool can ship them precompiled
+//   --keys <file>                            # with --warm: compile the keys a
+//                                            # program recorded at run time
+//                                            # (VOLERY_SHADER_KEYS=<file>, see
+//                                            # pkg/shader's record_key) instead
+//                                            # of the manifests
 //   v run tools/shaders.vsh --spike-headers  # sokol-shdc C headers for the
 //                                            # Phase 0 spike (spikes/sdl3_sokol)
 //
@@ -71,27 +84,89 @@ struct WarmJob {
 }
 
 fn warm_up(dirs []shader.SourceDir, out string) {
+	// --dialect may also name glsl300es, which the default warm-up skips.
+	only := arg('--dialect', '')
+	mut dialects := shader.all_dialects()
+	if only != '' {
+		d := shader.dialect_from(only) or {
+			fail('--dialect ${only}: no such dialect')
+			return
+		}
+		dialects = [d]
+	}
+	mut jobs := []WarmJob{}
+	keys := arg('--keys', '')
+	if keys != '' {
+		jobs = recorded_jobs(keys, os.join_path(out, 'cache'), dialects)
+	} else {
+		jobs = manifest_jobs(dirs, dialects)
+	}
+	warm_jobs(dirs, out, jobs, only)
+}
+
+// recorded_jobs reads the keys a program recorded (`<table cache>\t<module>\t<defs>`
+// lines) that belong to the table whose cache is `cache`.
+fn recorded_jobs(path string, cache string, dialects []shader.Dialect) []WarmJob {
+	table := cache.replace(root + '/', '')
+	mut jobs := []WarmJob{}
+	mut seen := map[string]bool{}
+	for line in os.read_lines(path) or {
+		fail('--keys ${path}: ${err}')
+		return []
+	} {
+		f := line.split('\t')
+		if f.len != 3 || f[0] != table || line in seen {
+			continue
+		}
+		seen[line] = true
+		mut defs := []shader.ShaderDefVal{}
+		for d in f[2].split(',') {
+			if d != '' {
+				defs << shader.parse_def(d) or {
+					fail('--keys ${path}: ${err}')
+					return []
+				}
+			}
+		}
+		for d in dialects {
+			jobs << WarmJob{f[1], defs, d}
+		}
+	}
+	return jobs
+}
+
+// manifest_jobs enumerates the variants of the first dir's variants.manifest.
+fn manifest_jobs(dirs []shader.SourceDir, dialects []shader.Dialect) []WarmJob {
 	manifest := os.join_path(dirs[0].dir, 'variants.manifest')
-	text := os.read_file(manifest) or { return }
+	text := os.read_file(manifest) or { return [] }
 	specs := build.parse_manifest(text) or {
 		fail('${manifest}: ${err}')
-		return
+		return []
 	}
 	mut jobs := []WarmJob{}
 	for spec in specs {
 		key := shader.Shader.from_glsl('', dirs[0].prefix + spec.path).module_key() or {
 			fail('${spec.path}: malformed path')
-			return
+			return []
 		}
 		for base in spec.def_sets() {
-			for d in shader.all_dialects() {
+			for d in dialects {
 				mut defs := base.clone()
 				defs << spec.dialect_defs[d.str()] or { []shader.ShaderDefVal{} }
 				jobs << WarmJob{key, defs, d}
 			}
 		}
 	}
-	t := shader.VariantTable.from_sources(dirs, os.join_path(out, 'cache'), compile.variant_compiler())
+	return jobs
+}
+
+fn warm_jobs(dirs []shader.SourceDir, out string, jobs []WarmJob, only string) {
+	mut cache := os.join_path(out, 'cache')
+	cache_root := arg('--cache-root', '')
+	if cache_root != '' {
+		cache = os.join_path(os.real_path(cache_root), 'volery', cache.replace(root + '/', ''))
+	}
+	t := shader.VariantTable.from_sources(dirs, cache, compile.variant_compiler())
 	n := if os.getenv('VJOBS') != '' { os.getenv('VJOBS').int() } else { runtime.nr_jobs() }
 	threads := if n < 1 { 1 } else { n }
 	mut ts := []thread string{}
@@ -105,18 +180,25 @@ fn warm_up(dirs []shader.SourceDir, out string) {
 			errs << e
 		}
 	}
-	if errs.len > 0 {
+	if errs.len > 0 && only == '' {
 		fail(errs.join('\n'))
 	}
-	println('warm ${jobs.len} variants in ${os.join_path(out, 'cache').replace(root + '/', '')}')
+	// One dialect for one target (a build tool shipping its variants): a
+	// variant that dialect cannot build (storage buffers on GLSL ES 3.00)
+	// is one the program can never use there, so it is skipped and named.
+	for e in errs {
+		eprintln('shaders: skipped: ${e}')
+	}
+	println('warm ${jobs.len} variants in ${cache.replace(root + '/', '')}')
 }
 
 fn warm_chunk(t &shader.VariantTable, jobs []WarmJob, first int, step int) string {
+	mut errs := []string{}
 	for i := first; i < jobs.len; i += step {
 		j := jobs[i]
-		t.get(j.module, j.d, j.defs) or { return err.msg() }
+		t.get(j.module, j.d, j.defs) or { errs << err.msg() }
 	}
-	return ''
+	return errs.join('\n')
 }
 
 // spike_headers compiles shaders/*.glsl with sokol-shdc into C headers for
