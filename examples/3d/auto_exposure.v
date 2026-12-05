@@ -7,8 +7,9 @@
 // bright slot, then turns to a dim wall, and checks that the exposure adapts
 // both ways: the bright view darkens and the dim view brightens towards
 // middle grey. Time advances by 1/60 s per frame, so runs are repeatable.
-// Auto exposure needs compute shaders: on macOS GL 4.1 it is off (one
-// warning), as Bevy's on WebGL2.
+// Without compute shaders (macOS GL 4.1, GLES3, WebGL2), Volery runs auto
+// exposure as raster passes (D15; Bevy has it off on WebGL2); it is off
+// only where R32F targets cannot blend.
 // Simplified from Bevy: a bright emissive panel stands in for the Pisa
 // skybox (KTX2 waits for Phase 13); no mask overlay or help text.
 import os
@@ -83,7 +84,7 @@ fn main() {
 		return
 	}
 	if !a.world().resource[Probe]().compute {
-		println('AUTO_EXPOSURE_PASS: no compute on this device; auto exposure is off, as Bevy on WebGL2')
+		println('AUTO_EXPOSURE_PASS: no compute or float blending on this device; auto exposure is off')
 		return
 	}
 	check() or {
@@ -186,7 +187,8 @@ fn (mut s SelfCheck) run() ! {
 	cam := s.probe.get().camera
 	match s.frames.get().count {
 		2 {
-			s.probe.get_mut().compute = render.context().capabilities.has(.compute)
+			caps := render.context().capabilities
+			s.probe.get_mut().compute = caps.has(.compute) || caps.has(.float32_blend)
 			s.commands.spawn(render.Screenshot{ path: capture_path('bright_start') })
 		}
 		240 {

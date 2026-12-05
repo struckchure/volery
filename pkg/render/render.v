@@ -135,6 +135,9 @@ fn (mut c RenderContext) on_device_ready() ! {
 		...RenderCapabilities.from(c.device.backend, sg.query_features(), sg.query_limits())
 		compressed_image_formats: compressed_image_formats()
 	}
+	if sg.query_pixelformat(.r32f).blend {
+		c.capabilities = c.capabilities.with(.float32_blend)
+	}
 	log.info('device ${c.device.backend}: ${c.capabilities.features}, ${c.capabilities.max_fragment_images} fragment images')
 	if d := dialect_for(c.device.backend) {
 		c.shaders = ShaderVariants{

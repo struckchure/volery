@@ -28,7 +28,7 @@ import core_pipeline::tonemapping::{ColorGrading, tone_mapping, screen_space_dit
 layout(binding = 0) uniform texture2D hdr_texture;
 layout(binding = 0) uniform sampler hdr_sampler;
 
-@if(AUTO_EXPOSURE) {
+@if(AUTO_EXPOSURE && !AUTO_EXPOSURE_TEXTURE) {
 // sokol needs a storage buffer to be a flexible array of a struct.
 struct AutoExposureState {
     float exposure;
@@ -36,6 +36,14 @@ struct AutoExposureState {
 layout(binding = 1) readonly buffer AutoExposureStateBuffer {
     AutoExposureState auto_exposure_state[];
 };
+}
+// Volery (D15): without compute the exposure is a 1x1 R32F texture
+// (post_process::auto_exposure::auto_exposure_average).
+@if(AUTO_EXPOSURE_TEXTURE) {
+@image_sample_type auto_exposure_texture unfilterable_float
+@sampler_type auto_exposure_sampler nonfiltering
+layout(binding = 1) uniform texture2D auto_exposure_texture;
+layout(binding = 1) uniform sampler auto_exposure_sampler;
 }
 
 layout(location = 0) out vec4 frag_color;
@@ -45,8 +53,11 @@ void main() {
     vec4 hdr_color = texture(sampler2D(hdr_texture, hdr_sampler), uv);
 
     ColorGrading color_grading = view_color_grading();
-@if(AUTO_EXPOSURE) {
+@if(AUTO_EXPOSURE && !AUTO_EXPOSURE_TEXTURE) {
     color_grading.exposure += auto_exposure_state[0].exposure;
+}
+@if(AUTO_EXPOSURE_TEXTURE) {
+    color_grading.exposure += texelFetch(sampler2D(auto_exposure_texture, auto_exposure_sampler), ivec2(0, 0), 0).r;
 }
     vec3 output_rgb = tone_mapping(hdr_color, color_grading).rgb;
 

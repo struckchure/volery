@@ -97,7 +97,16 @@ buffer, towards the target. Bevy then adds it to the view's colour-grading
 exposure on the GPU; Volery's view block is filled on the CPU, so the
 tonemapping pass reads the buffer instead (`render.set_view_auto_exposure`
 and the AUTO_EXPOSURE def of `core_pipeline::tonemapping_frag`, view slot
-1). Departures forced by sokol: the curve is a 256x1 2D texture (no 1D
+1). Without compute (macOS GL 4.1, GLES3, WebGL2; Bevy has it off on
+WebGL2), the same math runs as raster passes (Phase 12 T12m, D15):
+`auto_exposure_histogram` draws one point per sampled pixel (one per
+stride × stride block above 512² samples) into a 64×1 R32F target with
+additive blending, and `auto_exposure_average` writes the adapted exposure
+into one of two 1×1 R32F textures used in turn, which tonemapping reads
+with AUTO_EXPOSURE_TEXTURE. It needs blendable R32F targets
+(`Capability.float32_blend`; `EXT_float_blend` on WebGL2). On this Mac the
+GL 4.1 run of `examples/3d/auto_exposure.v` gives the same numbers as the
+Metal compute path. Departures forced by sokol: the curve is a 256x1 2D texture (no 1D
 textures), the average pass runs 32 threads of which the first works
 (Metal needs a multiple of 32), and only the first 64 histogram invocations
 add their bin (Bevy relies on WGSL bounds clamping). It needs compute and

@@ -279,6 +279,10 @@ pub const tonemapping_lut_view_slot = 15
 // tonemapping_auto_exposure_view_slot is the view slot of the auto exposure
 // buffer in the tonemapping pass (AUTO_EXPOSURE).
 pub const tonemapping_auto_exposure_view_slot = 1
+
+// tonemapping_auto_exposure_sampler_slot samples the exposure texture
+// (AUTO_EXPOSURE_TEXTURE): R32F is not filterable on GLES3.
+pub const tonemapping_auto_exposure_sampler_slot = 1
 pub const tonemapping_lut_sampler_slot = 5
 
 // LutData is a decoded LUT file (tools/luts.vsh): level 0 of a 3D texture,
@@ -480,12 +484,15 @@ pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &Ex
 	mut defs := tonemapping_pass_defs(method, deband, g)
 	// Auto exposure (post_process) adds to the grading's exposure.
 	auto_exposure := if method == .none {
-		?StorageBuffer(none)
+		?AutoExposureSource(none)
 	} else {
 		ctx.view_auto_exposure(view)
 	}
-	if _ := auto_exposure {
+	if ae := auto_exposure {
 		defs << shader.def_bool('AUTO_EXPOSURE', true)
+		if ae is Texture {
+			defs << shader.def_bool('AUTO_EXPOSURE_TEXTURE', true)
+		}
 	}
 	variant := shaders.table.get('core_pipeline::tonemapping_frag', shaders.dialect, defs)!
 	mut ub_size := 0
@@ -547,8 +554,18 @@ pub fn (mut ctx RenderContext) tonemap_graded(src Texture, dst Texture, view &Ex
 		luts := ctx.tonemapping_luts()!
 		luts.bind(mut b, method)
 	}
-	if buf := auto_exposure {
-		b.views[tonemapping_auto_exposure_view_slot] = buf.view
+	if ae := auto_exposure {
+		match ae {
+			StorageBuffer {
+				b.views[tonemapping_auto_exposure_view_slot] = ae.view
+			}
+			Texture {
+				// The pass's own sampler is nearest, as a non-filtering
+				// slot needs.
+				b.views[tonemapping_auto_exposure_view_slot] = ae.view
+				b.samplers[tonemapping_auto_exposure_sampler_slot] = sampler.handle
+			}
+		}
 	}
 	mut pass := sg.Pass{}
 	pass.attachments.colors[0] = dst.attachment_view

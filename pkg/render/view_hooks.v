@@ -295,7 +295,12 @@ pub fn (ctx &RenderContext) view_prepass_textures(view ViewKey) ?ViewPrepassText
 // ViewAutoExposureFn returns the storage buffer holding a view's auto
 // exposure this frame (one f32, in F-stops), none when auto exposure did
 // not run for it.
-pub type ViewAutoExposureFn = fn (view &ExtractedView) ?StorageBuffer
+pub type ViewAutoExposureFn = fn (view &ExtractedView) ?AutoExposureSource
+
+// AutoExposureSource is where a view's exposure is this frame: a storage
+// buffer (the compute path) or a 1x1 R32F texture (the fragment path on
+// devices without compute, D15).
+pub type AutoExposureSource = StorageBuffer | Texture
 
 // set_view_auto_exposure registers auto exposure's lookup
 // (post_process's `AutoExposurePlugin`). Bevy's auto exposure adds its
@@ -307,7 +312,7 @@ pub fn (mut ctx RenderContext) set_view_auto_exposure(source ViewAutoExposureFn)
 }
 
 // view_auto_exposure returns `view`'s auto exposure buffer this frame.
-pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?StorageBuffer {
+pub fn (ctx &RenderContext) view_auto_exposure(view &ExtractedView) ?AutoExposureSource {
 	source := ctx.auto_exposure or { return none }
 	return source(view)
 }

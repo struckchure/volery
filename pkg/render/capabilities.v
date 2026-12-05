@@ -22,6 +22,8 @@ pub enum Capability {
 	msaa_texture_bindings
 	// dual-source blending
 	dual_source_blending
+	// additive blending into R32F targets (EXT_float_blend on WebGL2)
+	float32_blend
 }
 
 // RenderCapabilities is what the device supports, read from sokol once the
@@ -64,6 +66,17 @@ pub fn RenderCapabilities.from(backend sg.Backend, f sg.Features, l sg.Limits) R
 		max_fragment_images:   l.max_texture_bindings_per_stage
 		max_storage_buffers:   l.max_storage_buffer_bindings_per_stage
 		max_color_attachments: l.max_color_attachments
+	}
+}
+
+// with returns the capabilities plus `extra` (features sokol reports per
+// pixel format rather than in `sg_features`).
+pub fn (c RenderCapabilities) with(extra Capability) RenderCapabilities {
+	mut f := c.features
+	f.set(extra)
+	return RenderCapabilities{
+		...c
+		features: f
 	}
 }
 

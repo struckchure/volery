@@ -42,7 +42,7 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
   | Effect | Volery GLES3 / GL 4.1 | Bevy WebGL2 | Bevy Android (Vulkan) | Why off | Port to fragment shaders |
   |---|---|---|---|---|---|
-  | Auto exposure | off | off | on | compute histogram | **1st**: log-luminance mip reduction + adaptation in a 1×1 target; cheap, visible on every HDR scene |
+  | Auto exposure | **on (ported)** | off | on | compute histogram | **Done 2026-12-05**: Bevy's histogram by additive point blending into 64×1 R32F, average and adaptation in 1×1 R32F textures used in turn, read by tonemapping (`AUTO_EXPOSURE_TEXTURE`); needs `float32_blend`. GL 4.1 matches the Metal compute path exactly in `3d/auto_exposure` (sky 238.8 → 201.6, dim wall 4.1 → 89.8) |
   | Atmosphere | off | off | on | compute LUTs, 3D storage image | **2nd**: transmittance, multiscattering and sky-view LUTs as fullscreen passes; aerial perspective as 2D slices |
   | Generated environment maps | off | off | on | compute filtering | **3rd**: per-face, per-mip fragment filtering into the probe array |
   | SSAO (VBAO) | off | off | on | compute, storage images | later: a fragment GTAO variant; medium cost |

@@ -247,6 +247,18 @@ mut:
 	sampler   ?render.Sampler
 	// ran names the views whose exposure was computed this frame.
 	ran map[u64]bool
+	// The fragment path (D15: no compute): per view two 1x1 R32F exposure
+	// textures used in turn (`current` is this frame's), and one 64x1 R32F
+	// histogram target.
+	exposures         map[u64]ExposureTextures
+	histogram_texture ?render.Texture
+}
+
+// ExposureTextures are a view's two 1x1 exposure textures, written in turn.
+struct ExposureTextures {
+	textures []render.Texture
+mut:
+	current int
 }
 
 // build registers the curve asset, the camera component's extraction, the
@@ -269,13 +281,17 @@ pub fn (p AutoExposurePlugin) build(mut a app.App) {
 		run_auto_exposure(extracted, view, source, mut state, mut ctx)!
 		return source
 	})
-	ctx.set_view_auto_exposure(fn [ptr] (view &render.ExtractedView) ?render.StorageBuffer {
+	ctx.set_view_auto_exposure(fn [ptr] (view &render.ExtractedView) ?render.AutoExposureSource {
 		state := unsafe { &AutoExposureState(ptr) }
 		key := view.entity.to_bits()
 		if !state.ran[key] {
 			return none
 		}
-		return state.buffers[key] or { return none }
+		if ex := state.exposures[key] {
+			return render.AutoExposureSource(ex.textures[ex.current])
+		}
+		buffer := state.buffers[key] or { return none }
+		return render.AutoExposureSource(buffer)
 	})
 	ctx.register_device_cleanup(fn [ptr] (mut _ render.RenderContext) {
 		mut state := unsafe { &AutoExposureState(ptr) }
@@ -298,6 +314,16 @@ fn (mut state AutoExposureState) destroy_gpu() {
 		c.texture.destroy()
 	}
 	state.curves.clear()
+	for _, ex in state.exposures {
+		for t in ex.textures {
+			t.destroy()
+		}
+	}
+	state.exposures.clear()
+	if h := state.histogram_texture {
+		h.destroy()
+		state.histogram_texture = none
+	}
 	if s := state.sampler {
 		s.destroy()
 		state.sampler = none
@@ -399,7 +425,12 @@ fn auto_exposure_pass_defs(pass string) []shader.ShaderDefVal {
 }
 
 fn run_auto_exposure(e ExtractedAutoExposure, view &render.ExtractedView, source render.Texture, mut state AutoExposureState, mut ctx render.RenderContext) ! {
-	if !ctx.supports('AutoExposure', .compute | .storage_buffers) {
+	if !ctx.capabilities.has(.compute | .storage_buffers) {
+		// D15: the fragment path where there is no compute (GLES3,
+		// WebGL2, macOS GL 4.1), needing only additive R32F blending.
+		if ctx.supports('AutoExposure', .float32_blend) {
+			run_auto_exposure_raster(e, view, source, mut state, mut ctx)!
+		}
 		return
 	}
 	c := e.curve or { return }
@@ -476,6 +507,153 @@ fn run_auto_exposure(e ExtractedAutoExposure, view &render.ExtractedView, source
 			pass.dispatch(1, 1, 1)
 		}
 	}
+	state.ran[key] = true
+}
+
+const histogram_module = 'post_process::auto_exposure::auto_exposure_histogram'
+const average_module = 'post_process::auto_exposure::auto_exposure_average'
+
+// histogram_stride is how many pixels apart the fragment path samples: one
+// point per stride x stride block, each weighing for its block.
+fn histogram_stride(width int, height int) int {
+	mut stride := 1
+	for (width / stride) * (height / stride) > 262144 {
+		stride *= 2
+	}
+	return stride
+}
+
+fn histogram_sampling_uniform(stride int, width int, height int) []u8 {
+	mut out := []u8{}
+	for v in [f32(stride), f32(width), f32(height), 0] {
+		out << f32_bytes(v)
+	}
+	return out
+}
+
+fn r32_target(label string, width int, height int) !render.Texture {
+	return render.create_texture(render.TextureDescriptor{
+		label:  label
+		width:  width
+		height: height
+		format: .r32_float
+		usage:  render.TextureUsages{
+			render_attachment: true
+		}
+	}, [])
+}
+
+// run_auto_exposure_raster is Bevy's auto exposure as two raster passes
+// (shaders/post_process/auto_exposure/auto_exposure_histogram.glsl): the
+// histogram by additive point blending into 64x1 R32F, then the average
+// and adaptation into this frame's 1x1 exposure texture from last frame's.
+fn run_auto_exposure_raster(e ExtractedAutoExposure, view &render.ExtractedView, source render.Texture, mut state AutoExposureState, mut ctx render.RenderContext) ! {
+	c := e.curve or { return }
+	key := view.entity.to_bits()
+	if key !in state.exposures {
+		// sokol gives render targets no initial data: clear them to the
+		// starting exposure instead.
+		initial := auto_exposure_initial_state(e.settings)
+		mut textures := []render.Texture{}
+		for i in 0 .. 2 {
+			t := r32_target('auto exposure state ${i}', 1, 1)!
+			mut clear := render.begin_color_pass_cleared(t, [initial, 0, 0, 1]!)!
+			clear.end()
+			textures << t
+		}
+		state.exposures[key] = ExposureTextures{
+			textures: textures
+		}
+	}
+	mut ex := state.exposures[key] or { return }
+	histogram := state.histogram_texture or {
+		h := r32_target('auto exposure histogram', 64, 1)!
+		state.histogram_texture = h
+		h
+	}
+	compensation := state.compensation_texture(e.curve_key, &c)!
+	fallback := ctx.fallback or { return error('post_process: auto exposure needs the fallback image') }
+	mut mask := fallback.d2
+	if handle := e.settings.metering_mask {
+		if gpu := render.render_assets[render.GpuImage]().get_by_key(render.asset_key(handle.id)) {
+			mask = gpu.texture
+		}
+	}
+	sampler := state.point_sampler()!
+	mut cache := render.pipeline_cache()
+	add := render.BlendComponent{
+		src_factor: .one
+		dst_factor: .one
+	}
+	hist_id := cache.queue_render_pipeline(render.RenderPipelineDescriptor{
+		label:         'auto exposure histogram pipeline'
+		shader_module: histogram_module
+		primitive:     render.PrimitiveState{
+			topology: .point_list
+		}
+		fragment:      render.FragmentState{
+			targets: [
+				render.ColorTargetState{
+					format: .r32_float
+					blend:  render.BlendState{
+						color: add
+						alpha: add
+					}
+				},
+			]
+		}
+	})
+	avg_id := cache.queue_render_pipeline(render.RenderPipelineDescriptor{
+		label:         'auto exposure average pipeline'
+		shader_module: average_module
+		fragment:      render.FragmentState{
+			targets: [render.ColorTargetState{
+				format: .r32_float
+			}]
+		}
+	})
+	for id in [hist_id, avg_id] {
+		cache.block_on_render_pipeline(id)
+		if cache.get_render_pipeline(id) == none {
+			return error('post_process: auto exposure pipeline: ${cache.get_render_pipeline_error(id)}')
+		}
+	}
+	d := source.descriptor
+	stride := histogram_stride(d.width, d.height)
+	columns := (d.width + stride - 1) / stride
+	rows := (d.height + stride - 1) / stride
+	{
+		group := render.BindGroup.new([
+			render.BindGroupView{ slot: 0, view: source.view },
+			render.BindGroupView{ slot: 1, view: mask.view },
+		], [render.BindGroupSampler{ slot: 0, sampler: sampler.handle }])
+		mut pass := render.begin_color_pass_cleared(histogram, [f32(0), 0, 0, 0]!)!
+		defer { pass.end() }
+		pass.set_cached_pipeline(cache, hist_id)
+		pass.set_bind_group(0, &group)
+		pass.set_uniforms(0, auto_exposure_uniform(e.settings))
+		pass.set_uniforms(3, histogram_sampling_uniform(stride, d.width, d.height))
+		pass.draw(0, columns * rows, 1)
+	}
+	previous := ex.textures[ex.current]
+	next := 1 - ex.current
+	{
+		group := render.BindGroup.new([
+			render.BindGroupView{ slot: 2, view: histogram.view },
+			render.BindGroupView{ slot: 3, view: compensation.view },
+			render.BindGroupView{ slot: 4, view: previous.view },
+		], [render.BindGroupSampler{ slot: 0, sampler: sampler.handle }])
+		mut pass := render.begin_color_pass(ex.textures[next])!
+		defer { pass.end() }
+		pass.set_cached_pipeline(cache, avg_id)
+		pass.set_bind_group(0, &group)
+		pass.set_uniforms(0, auto_exposure_uniform(e.settings))
+		pass.set_uniforms(shader.ub_globals, ctx.globals.bytes())
+		pass.set_uniforms(2, compensation_curve_uniform(&c))
+		pass.draw(0, 3, 1)
+	}
+	ex.current = next
+	state.exposures[key] = ex
 	state.ran[key] = true
 }
 
