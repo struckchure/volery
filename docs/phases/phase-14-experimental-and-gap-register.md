@@ -199,13 +199,29 @@ Native layer, built in T14f (`pkg/render/raytracing.v`, Metal glue in `native_me
 Ray-query results map as Bevy's shaders expect: `rayQueryGetIntersectionInstanceCustomIndexEXT`
 is the instance's `user_id`, `...InstanceIdEXT` its index in the TLAS.
 
-Scene layer and pathtracer (T14g): `RaytracingMesh3d` (Bevy `solari/scene`): a BLAS per mesh
-asset (built once), a TLAS rebuilt per frame from `RaytracingMesh3d` entities, and the scene's
-vertex, index and material data for the shaders. Bevy uses binding arrays; Metal argument buffers
-(tier 2 on the M4) through SPIRV-Cross's `argument_buffers` option give the same thing on the
-escape-hatch path (D16's substitute is for the sokol path). `solari/pathtracer` ported
-(progressive accumulation, `SolariPathTracer` camera component); `3d/solari` runs with the
-pathtracer on macOS.
+Scene layer and pathtracer, built in T14g as `volery.pkg.solari` (Bevy's `bevy_solari`):
+
+| Volery | Bevy |
+|---|---|
+| `RaytracingMesh3d{mesh}` | `RaytracingMesh3d` |
+| `RaytracingScenePlugin{texture_size}`, `SolariPlugins` (scene only; realtime lighting deferred, T14h) | `RaytracingScenePlugin`, `SolariPlugins` |
+| `PathtracingPlugin`, `Pathtracer{reset}` | the same |
+| `SnapshotScene` (main world, `Last`): instances, meshes packed once, materials, material images resized to layers, directional lights, pathtracer cameras | Solari's extract systems |
+| `BuildRaytracingScene` (render schedule, `extract_commands`): BLAS per mesh, TLAS per frame (user id = instance), vertex/index buffers, materials, transforms, instance geometry, light sources, directional lights, the texture array | `BlasManager`, TLAS build, `RaytracingSceneBindings` |
+| `pkg/solari/shaders/pathtracer.glsl`: Bevy's pathtracer with its scene bindings, BRDF and light sampling, self-contained GLSL | `pathtracer.wesl`, `scene/{bindings,brdf,sampling}.wesl` |
+| A batch hook at the first pre-tonemapping stage dispatches inside a sokol compute pass and returns its rgba16f output | `pathtracer` node after the main pass, before tonemapping |
+
+Ordering: the scene build waits for its acceleration-structure builds, so it runs at the start of
+the render schedule (before the frame's first pass is enqueued), and only once the device is
+set up. The pathtracer dispatches on sokol's own compute encoder, so it is ordered with the frame.
+
+Divergences: no binding arrays (D16: one vertex buffer, one index buffer, one rgba8 2D array
+texture of all material textures at `texture_size`², sRGB decoded in the shader, nearest
+resampling); BLAS/TLAS built and waited for on the CPU's request; F_AB is Bevy's polynomial
+approximation (no DFG LUT); no environment map light (misses are black); the sun's angular size
+is Bevy's default (Volery's `DirectionalLight` has no `sun_disk_angular_size`); the accumulation
+also restarts when the camera moves; emissive meshes over 65535 triangles are skipped with a
+warning (Bevy panics).
 
 ## 4. C dependencies
 
@@ -223,7 +239,7 @@ Deferred items would add meshoptimizer (MIT) and METIS (Apache-2.0) for meshlets
 | T14d ✓ | AAC/MP4 (§3.4) | Files encoded by macOS `afconvert`, compared with `afconvert`'s own decode (SNR bound); malformed-input tests | ~2.5–4 h, 20–30 cycles |
 | T14e ✓ | Mesh shaders (§3.5), `mesh_shader_intro` | MSL compiles; the example renders (screenshot recipe pending) | ~1.5–2.5 h, 12–20 cycles |
 | T14f ✓ | Ray tracing scene (§3.6) | BLAS/TLAS built; a ray-query compute test hits known geometry | ~2–3 h, 15–25 cycles |
-| T14g | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
+| T14g ✓ | Solari pathtracer, `3d/solari` (pathtracer mode) | Accumulates without NaNs; screenshot recipe pending | ~2–3 h, 15–25 cycles |
 | T14h | Solari realtime | — | Deferred: ~6–10 h, 50–80 cycles |
 | T14i | Meshlets | — | Deferred: ~8–14 h, 80–120 cycles |
 | T14j | DLSS / DLSS-RR | — | Dropped |

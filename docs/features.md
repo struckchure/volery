@@ -127,7 +127,7 @@ A user who never imports `volery` and adds plugins one by one only compiles the 
 | `bevy_scene` | on | n/a | Provides scene functionality; BSN is out of scope (roadmap) |
 | `bevy_settings` | off | `-d volery_settings` | Load and save settings |
 | `bevy_shader` | on | `-d volery_no_shader` | Provides shaders usable through asset handles |
-| `bevy_solari` | off | `-d volery_solari` | Provides raytraced lighting (experimental) |
+| `bevy_solari` | off | import `volery.pkg.solari` | Provides raytraced lighting (experimental); Phase 14 T14g: the raytracing scene and the reference pathtracer on Metal; the realtime lighting is deferred (T14h) |
 | `bevy_sprite` | on | `-d volery_no_sprite` | Provides sprite functionality |
 | `bevy_sprite_render` | on | `-d volery_no_sprite_render` | Provides sprite rendering functionality |
 | `bevy_state` | on | `-d volery_no_state` | Enable built in global state machines |

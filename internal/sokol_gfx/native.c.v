@@ -185,3 +185,29 @@ pub fn native_dispatch_tlas(cmd voidptr, pipeline voidptr, buffers []voidptr, tl
 	C.volery_native_dispatch_tlas(cmd, pipeline, buffers.data, buffers.len, tlas, tlas_index,
 		groups[0], groups[1], groups[2], threads[0], threads[1], threads[2])
 }
+
+fn C.volery_native_dispatch_in_pass(pipeline voidptr, buffers &voidptr, nbuf int, textures &voidptr, ntex int, sampler_index int, bytes voidptr, bytes_len int, bytes_index int, tlas voidptr, tlas_index int, gx int, gy int, gz int, tx int, ty int, tz int) bool
+
+// NativePassDispatch is one compute dispatch on sokol's open compute pass.
+pub struct NativePassDispatch {
+pub:
+	pipeline      voidptr
+	buffers       []voidptr // buffer i, nil to skip
+	textures      []voidptr // texture i, nil to skip
+	sampler_index int = -1 // a linear, repeating sampler there
+	bytes         []u8
+	bytes_index   int = -1
+	tlas          voidptr // or nil
+	tlas_index    int
+	groups        [3]int
+	threads       [3]int
+}
+
+// native_dispatch_in_pass runs `d` inside the open compute pass; false
+// outside one or without Metal.
+pub fn native_dispatch_in_pass(d NativePassDispatch) bool {
+	return C.volery_native_dispatch_in_pass(d.pipeline, d.buffers.data, d.buffers.len,
+		d.textures.data, d.textures.len, d.sampler_index, d.bytes.data, d.bytes.len, d.bytes_index,
+		d.tlas, d.tlas_index, d.groups[0], d.groups[1], d.groups[2], d.threads[0], d.threads[1],
+		d.threads[2])
+}

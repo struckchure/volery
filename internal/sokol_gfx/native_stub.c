@@ -78,3 +78,12 @@ void volery_native_dispatch_tlas(void* cmd, void* pipeline, void** buffers, int 
     (void)cmd; (void)pipeline; (void)buffers; (void)n; (void)tlas; (void)tlas_index;
     (void)gx; (void)gy; (void)gz; (void)tx; (void)ty; (void)tz;
 }
+
+bool volery_native_dispatch_in_pass(void* pipeline, void** buffers, int nbuf, void** textures, int ntex,
+                                    int sampler_index, const void* bytes, int bytes_len, int bytes_index,
+                                    void* tlas, int tlas_index, int gx, int gy, int gz, int tx, int ty, int tz) {
+    (void)pipeline; (void)buffers; (void)nbuf; (void)textures; (void)ntex; (void)sampler_index;
+    (void)bytes; (void)bytes_len; (void)bytes_index; (void)tlas; (void)tlas_index;
+    (void)gx; (void)gy; (void)gz; (void)tx; (void)ty; (void)tz;
+    return false;
+}

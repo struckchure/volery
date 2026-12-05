@@ -9460,6 +9460,15 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'NativeCommandsFn records native commands on `cmd` (an id<MTLCommandBuffer>).'
 			}
 		}
+		'render::NativeComputeBindings' {
+			TypeDocs{
+				docs:   'NativeComputeBindings are the resources of a native compute dispatch\ninside a sokol compute pass: GLSL `binding = i` is buffer i for storage\nand uniform blocks and the TLAS, texture i for images and textures.'
+				fields: {
+					'sampler_index': 'sampler_index binds a linear, repeating sampler (-1 for none).'
+					'uniforms':      'uniforms are set inline at uniforms_index (-1 for none).'
+				}
+			}
+		}
 		'render::NativeComputePipeline' {
 			TypeDocs{
 				docs: 'NativeComputePipeline is a compute pipeline outside sokol\n(id<MTLComputePipelineState>).'
@@ -10979,6 +10988,65 @@ fn type_docs(path string) ?TypeDocs {
 		'shape::WindingOrder' {
 			TypeDocs{
 				docs: "WindingOrder is the winding order of a set of points (Bevy's `WindingOrder`)."
+			}
+		}
+		'solari::BuildRaytracingScene' {
+			TypeDocs{
+				docs: "BuildRaytracingScene updates the GPU scene at the start of the render\nschedule: acceleration-structure builds wait for the GPU, which must\nhappen before the frame's first pass is enqueued."
+			}
+		}
+		'solari::MaterialSnap' {
+			TypeDocs{
+				docs:   ''
+				fields: {
+					'base_color_texture': "image keys, '' for none"
+				}
+			}
+		}
+		'solari::Pathtracer' {
+			TypeDocs{
+				docs: "Pathtracer renders a camera with Solari's reference pathtracer (Bevy's\n`Pathtracer`), accumulating samples over frames. Set `reset` to restart\nthe accumulation; it restarts by itself when the camera moves or the\nview changes size. The camera should be `Hdr` (Bevy requires it)."
+			}
+		}
+		'solari::PathtracingPlugin' {
+			TypeDocs{
+				docs: "PathtracingPlugin adds the reference pathtracer (Bevy's\n`PathtracingPlugin`; not in `SolariPlugins`, as in Bevy). Add it after\n`RaytracingScenePlugin`."
+			}
+		}
+		'solari::RaytracingMesh3d' {
+			TypeDocs{
+				docs: "RaytracingMesh3d marks a mesh for ray tracing (Bevy's `RaytracingMesh3d`).\nThe entity also needs a `pbr.MeshMaterial3d[pbr.StandardMaterial]` and a\n`GlobalTransform`. Meshes must be triangle lists with positions, normals\nand UVs (tangents are optional)."
+			}
+		}
+		'solari::RaytracingScene' {
+			TypeDocs{
+				docs:   "RaytracingScene is the render side (Bevy's `BlasManager` and\n`RaytracingSceneBindings`): BLASes by mesh, this frame's TLAS, and the\nbuffers and texture the shaders read."
+				fields: {
+					'materials': 'per-frame buffers, grown as needed'
+				}
+			}
+		}
+		'solari::RaytracingScenePlugin' {
+			TypeDocs{
+				docs:   "RaytracingScenePlugin builds the raytracing scene (Bevy's\n`RaytracingScenePlugin`). It needs the native `ray_query` feature; without\nit the scene stays empty and a warning is logged once."
+				fields: {
+					'texture_size': 'texture_size is the side of every layer of the material texture array.'
+				}
+			}
+		}
+		'solari::SceneSnapshot' {
+			TypeDocs{
+				docs: "SceneSnapshot is the main world's raytracing scene for the render side\n(written in `Last`, read at the start of the render schedule)."
+			}
+		}
+		'solari::SolariPlugins' {
+			TypeDocs{
+				docs: "SolariPlugins is Bevy's plugin group: the scene plugin (its realtime\nlighting plugin is deferred, Phase 14 T14h)."
+			}
+		}
+		'solari::ViewAccumulation' {
+			TypeDocs{
+				docs: "ViewAccumulation is one pathtraced view's state (Bevy's\n`PathtracerAccumulationTexture`)."
 			}
 		}
 		'sprite::Anchor' {

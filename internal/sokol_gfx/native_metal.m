@@ -569,3 +569,55 @@ void volery_native_dispatch_tlas(void* cmd, void* pipeline, void** buffers, int 
     [enc dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
     [enc endEncoding];
 }
+
+// volery_native_dispatch_in_pass dispatches a native compute pipeline on
+// sokol's open compute encoder (inside the frame, ordered with sokol's
+// passes; T14g): buffers[i] at buffer i (NULL skips), textures[i] at texture
+// i (NULL skips), one linear/repeat sampler at sampler `sampler_index` (or
+// -1), `bytes` at buffer `bytes_index` (or -1), the TLAS at `tlas_index`
+// (or NULL). Resets sokol's state cache. False outside a compute pass.
+static id<MTLSamplerState> volery_native_linear_sampler_;
+
+bool volery_native_dispatch_in_pass(void* pipeline, void** buffers, int nbuf, void** textures, int ntex,
+                                    int sampler_index, const void* bytes, int bytes_len, int bytes_index,
+                                    void* tlas, int tlas_index, int gx, int gy, int gz, int tx, int ty, int tz) {
+    id<MTLComputeCommandEncoder> enc = (__bridge id<MTLComputeCommandEncoder>)sg_mtl_compute_command_encoder();
+    if (enc == nil || pipeline == NULL) {
+        return false;
+    }
+    [enc setComputePipelineState:(__bridge id<MTLComputePipelineState>)pipeline];
+    for (int i = 0; i < nbuf; i++) {
+        if (buffers[i] != NULL) {
+            [enc setBuffer:(__bridge id<MTLBuffer>)buffers[i] offset:0 atIndex:(NSUInteger)i];
+        }
+    }
+    for (int i = 0; i < ntex; i++) {
+        if (textures[i] != NULL) {
+            [enc setTexture:(__bridge id<MTLTexture>)textures[i] atIndex:(NSUInteger)i];
+        }
+    }
+    if (sampler_index >= 0) {
+        if (volery_native_linear_sampler_ == nil) {
+            MTLSamplerDescriptor* sd = [[MTLSamplerDescriptor alloc] init];
+            sd.minFilter = MTLSamplerMinMagFilterLinear;
+            sd.magFilter = MTLSamplerMinMagFilterLinear;
+            sd.sAddressMode = MTLSamplerAddressModeRepeat;
+            sd.tAddressMode = MTLSamplerAddressModeRepeat;
+            volery_native_linear_sampler_ = [volery_native_dev() newSamplerStateWithDescriptor:sd];
+        }
+        [enc setSamplerState:volery_native_linear_sampler_ atIndex:(NSUInteger)sampler_index];
+    }
+    if (bytes_index >= 0 && bytes_len > 0) {
+        [enc setBytes:bytes length:(NSUInteger)bytes_len atIndex:(NSUInteger)bytes_index];
+    }
+    if (tlas != NULL) {
+        VoleryAccel* t = (__bridge VoleryAccel*)tlas;
+        [enc setAccelerationStructure:t.accel atBufferIndex:(NSUInteger)tlas_index];
+        for (id<MTLAccelerationStructure> b in t.blases) {
+            [enc useResource:b usage:MTLResourceUsageRead];
+        }
+    }
+    [enc dispatchThreadgroups:MTLSizeMake(gx, gy, gz) threadsPerThreadgroup:MTLSizeMake(tx, ty, tz)];
+    sg_reset_state_cache();
+    return true;
+}

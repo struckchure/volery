@@ -75,7 +75,15 @@ Scope decided 2026-12-05 (plan decisions 1–4): T14h, T14i and T14k deferred, T
   first quad. Dummy backend: `NativeBlas.build` reports no `ray_query`. The ECS scene layer
   (`RaytracingMesh3d`, BLAS per mesh, TLAS per frame) moves to T14g with the pathtracer that
   defines its bindings.
-- [ ] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.
+- [x] **T14g — Solari pathtracer.** `solari/pathtracer`, `3d/solari` in pathtracer mode.
+  Done 2026-12-05: `volery.pkg.solari` (`RaytracingMesh3d`, `RaytracingScenePlugin`,
+  `SolariPlugins`, `PathtracingPlugin`, `Pathtracer`; spec §3.6), `pathtracer.glsl` (Bevy's
+  pathtracer, bindings, BRDF and sampling in GLSL), `render.native_dispatch_in_compute_pass`
+  (native dispatch on sokol's compute encoder, in frame order), `NativeBuffer.write`.
+  `examples/3d/solari.v`: the many-lights scene pathtraced, 48 frames, self-check passes
+  (`SOLARI_PASS`); recipe in `examples/ci/pending/solari.ron`. `pkg/solari/scene_test.v`: mesh
+  packing, rejected topologies, texture layers, byte packing. Found on the way: the scene
+  build must wait for the device (the first frames run before `PresentWindows` sets it up).
 - [ ] **T14h — Solari realtime** (deferred, decision 1).
 - [ ] **T14i — Meshlets** (deferred, decision 1).
 - [ ] **T14j — DLSS / DLSS-RR** (dropped, decision 1).

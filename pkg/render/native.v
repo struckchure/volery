@@ -231,3 +231,12 @@ pub fn (p &NativeMeshPipeline) release() {
 pub fn native_draw_mesh_tasks(p &NativeMeshPipeline, uniforms []u8, groups [3]int, task_threads int, mesh_threads int) bool {
 	return sg.native_draw_mesh(p.handle, uniforms, groups, task_threads, mesh_threads)
 }
+
+// write copies `data` into the buffer at byte `offset` (CPU-visible
+// storage; the GPU sees it in work submitted afterwards).
+pub fn (b &NativeBuffer) write(data []u8, offset int) ! {
+	if offset < 0 || offset + data.len > b.size {
+		return error('render: native buffer write of ${data.len} bytes at ${offset} overruns ${b.size}')
+	}
+	unsafe { vmemcpy(&u8(sg.native_buffer_contents(b.handle)) + offset, data.data, data.len) }
+}

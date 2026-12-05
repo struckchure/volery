@@ -68,6 +68,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 
 | Example | Build memory | Notes |
 |---|---|---|
+| `3d/solari.v` | — | Phase 14 T14g, 2026-12-05: Solari's pathtracer, 48 accumulated frames; checks lit and coloured pixels. Recipe in `ci/pending/` for review (the noise pattern depends on the frame count). |
 | `shader_advanced/mesh_shader_intro.v` | — | Phase 14 T14e, 2026-12-05: Metal mesh shaders; checks the red (1, 0, 0) and green (0, 1, 0) cubes at frame 150. Recipe in `ci/pending/` for review. |
 | `no_std/library.v` | — | Phase 14 T14c, 2026-12-05: exits 0 built normally and with `-freestanding` (macOS); Linux `-freestanding` in the CI `checks` job. |
 | `2d/color_material.v` | 8.6 | Checks captured colours and alpha. |

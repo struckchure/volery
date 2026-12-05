@@ -86,6 +86,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 
 | Example | What it does | Runs as |
 |---|---|---|
+| [`solari.v`](3d/solari.v) | Bevy's 3d/solari with `--pathtracer`: the many-lights scene (8000 cubes, 441 emissive spheres, a checkered plane) pathtraced with hardware ray queries, accumulating over frames. Metal only (Phase 14); realtime Solari and the glTF scene are not ported. Bounded run checks that the lights light the scene. | window |
 | [`3d_scene.v`](3d/3d_scene.v) | Bevy's 3d/3d_scene: a cube on a circular base lit by a shadow-casting point light; checks the cube, the lit base and the shadow. | window |
 | [`3d_shapes.v`](3d/3d_shapes.v) | Bevy's 3d/3d_shapes: the 3D primitive meshes with a UV-debug texture and shadows; checks every shape drew textured. | window |
 | [`anisotropy.v`](3d/anisotropy.v) | Bevy's 3d/anisotropy sphere scene, simplified (a generated anisotropy map on a second sphere instead of the barn lamp; no animation or toggles): checks anisotropy stretches the highlight and the map changes the mapped sphere. | window |

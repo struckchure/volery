@@ -110,3 +110,38 @@ pub fn (t &NativeTlas) release() {
 pub fn native_dispatch_with_tlas(cmd voidptr, p &NativeComputePipeline, buffers []voidptr, tlas &NativeTlas, tlas_index int, groups [3]int, threads [3]int) {
 	sg.native_dispatch_tlas(cmd, p.handle, buffers, tlas.handle, tlas_index, groups, threads)
 }
+
+// NativeComputeBindings are the resources of a native compute dispatch
+// inside a sokol compute pass: GLSL `binding = i` is buffer i for storage
+// and uniform blocks and the TLAS, texture i for images and textures.
+pub struct NativeComputeBindings {
+pub:
+	buffers  []voidptr // native buffers by index, nil to skip
+	textures []voidptr // native textures by index (`Texture.native_handle`), nil to skip
+	// sampler_index binds a linear, repeating sampler (-1 for none).
+	sampler_index int = -1
+	// uniforms are set inline at uniforms_index (-1 for none).
+	uniforms       []u8
+	uniforms_index int = -1
+	tlas           ?&NativeTlas
+	tlas_index     int
+}
+
+// native_dispatch_in_compute_pass dispatches `p` inside the open sokol
+// compute pass (`ComputePass.begin`), so it is ordered with the frame's
+// other passes. Returns false outside a compute pass or without Metal.
+pub fn native_dispatch_in_compute_pass(p &NativeComputePipeline, b NativeComputeBindings, groups [3]int, threads [3]int) bool {
+	tlas := if t := b.tlas { t.handle } else { unsafe { nil } }
+	return sg.native_dispatch_in_pass(sg.NativePassDispatch{
+		pipeline:      p.handle
+		buffers:       b.buffers
+		textures:      b.textures
+		sampler_index: b.sampler_index
+		bytes:         b.uniforms
+		bytes_index:   b.uniforms_index
+		tlas:          tlas
+		tlas_index:    b.tlas_index
+		groups:        groups
+		threads:       threads
+	})
+}
