@@ -87,6 +87,18 @@ pub fn (m WindowMode) is_windowed() bool {
 	return m is Windowed
 }
 
+// CompositeAlphaMode is how a window's alpha composites with the desktop
+// (Bevy's `CompositeAlphaMode`). macOS and Linux honour any non-opaque mode
+// on a transparent window; D3D11 has no transparent swapchain without
+// DirectComposition, so its windows stay opaque.
+pub enum CompositeAlphaMode {
+	auto
+	opaque
+	pre_multiplied
+	post_multiplied
+	inherit
+}
+
 // WindowLevel is the stacking of a window (Bevy's `WindowLevel`).
 pub enum WindowLevel {
 	normal
@@ -266,7 +278,23 @@ pub struct WindowInternal {
 pub mut:
 	maximize_request         ?bool
 	minimize_request         ?bool
+	drag_move_request        bool
+	drag_resize_request      ?math.CompassOctant
 	physical_cursor_position ?math.DVec2
+}
+
+// take_move_request returns and clears the drag-move request.
+pub fn (mut i WindowInternal) take_move_request() bool {
+	r := i.drag_move_request
+	i.drag_move_request = false
+	return r
+}
+
+// take_resize_request returns and clears the drag-resize request.
+pub fn (mut i WindowInternal) take_resize_request() ?math.CompassOctant {
+	r := i.drag_resize_request
+	i.drag_resize_request = none
+	return r
 }
 
 // take_maximize_request returns and clears the maximize request.
@@ -299,19 +327,37 @@ pub mut:
 	enabled_buttons    EnabledButtons
 	decorations        bool = true
 	transparent        bool
-	focused            bool = true
-	window_level       WindowLevel
-	ime_enabled        bool
-	ime_position       math.Vec2
-	window_theme       ?WindowTheme
-	visible            bool = true
-	internal           WindowInternal
+	// composite_alpha_mode is how a transparent window blends with what is
+	// behind it (Bevy's `CompositeAlphaMode`).
+	composite_alpha_mode CompositeAlphaMode
+	focused              bool = true
+	window_level         WindowLevel
+	ime_enabled          bool
+	ime_position         math.Vec2
+	window_theme         ?WindowTheme
+	visible              bool = true
+	internal             WindowInternal
 }
 
 // required makes `CursorOptions` a required component (Bevy's
 // `#[require(CursorOptions)]`).
 pub fn (w Window) required() []ecs.Required {
 	return [ecs.require(CursorOptions{})]
+}
+
+// start_drag_move starts moving the window with the pressed mouse button,
+// as if the user grabbed its title bar; call it while the left button is
+// down, for example on `just_pressed` (Bevy's `start_drag_move`).
+pub fn (mut w Window) start_drag_move() {
+	w.internal.drag_move_request = true
+}
+
+// start_drag_resize starts resizing the window from the edge or corner
+// `direction` with the pressed mouse button, as if the user grabbed the
+// window's frame there (Bevy's `start_drag_resize`). Not supported on
+// macOS, as in winit.
+pub fn (mut w Window) start_drag_resize(direction math.CompassOctant) {
+	w.internal.drag_resize_request = direction
 }
 
 // set_maximized asks the backend to maximize or restore the window.

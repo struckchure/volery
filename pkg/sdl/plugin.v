@@ -228,9 +228,20 @@ fn (mut s SdlState) sync_windows(mut w ecs.World) {
 		}
 		win := unsafe { &window.Window(p) }
 		if *win != nw.cache {
+			old_scale := nw.cache.scale_factor()
 			mp := w.get_mut_by_id(e, wid) or { continue }
 			mut mwin := unsafe { &window.Window(mp) }
 			nw.sync(s, mut mwin)
+			if mwin.scale_factor() != old_scale {
+				// The app changed the scale factor (an override): tell the
+				// camera and UI systems (Bevy's `changed_windows`).
+				m := window.WindowScaleFactorChanged{
+					window:       e
+					scale_factor: f64(mwin.scale_factor())
+				}
+				w.write_message(m)
+				w.write_message(window.WindowEvent(m))
+			}
 		}
 		s.update_on_monitor(mut w, e, mut nw)
 		if cp := w.get_by_id(e, cid) {

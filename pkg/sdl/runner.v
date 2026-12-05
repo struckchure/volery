@@ -56,6 +56,8 @@ mut:
 	user_event       bool
 	sdl_up           bool
 	quit_done        bool
+	settings_id      ecs.ComponentId
+	has_settings_id  bool
 }
 
 // Runner.new prepares a runner for `a`; `init` starts it.
@@ -147,9 +149,16 @@ fn (r &Runner) should_update() bool {
 // current_settings reads `SdlSettings` from the world (systems may change
 // it), falling back to the plugin's.
 fn (mut r Runner) current_settings() SdlSettings {
-	w := r.a.world_mut()
-	if s := w.get_resource[SdlSettings]() {
-		return *s
+	mut w := r.a.world_mut()
+	// By component id: a generic `get_resource[SdlSettings]` called from
+	// here was not instantiated by the pinned V in some programs
+	// (cross-module generic bug, as for `Converter.window_of`).
+	if !r.has_settings_id {
+		r.settings_id = w.register_component[SdlSettings]()
+		r.has_settings_id = true
+	}
+	if p := w.resource_ptr_by_id(r.settings_id) {
+		return *unsafe { &SdlSettings(p) }
 	}
 	return r.settings
 }

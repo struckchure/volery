@@ -360,6 +360,10 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`multi_window_text.v`](window/multi_window_text.v) | Bevy's window/multi_window_text: UI text and `Text2d` in two windows with scale-factor overrides 1 and 2 and render layers; checks the second capture is twice the first's size. | window |
 | [`multiple_windows.v`](window/multiple_windows.v) | Bevy's window/multiple_windows: a torus seen from two windows, each with its own camera and UI label; captures both windows and checks them. | window |
 | [`low_power.v`](window/low_power.v) | Bevy's window/low_power: Space cycles `game()`, `desktop_app()`, and `desktop_app()` with `RequestRedraw` or an `EventLoopProxy` wake-up every frame; the text shows the mode and frame count. | window, scripted |
+| [`persisting_window_settings.v`](window/persisting_window_settings.v) | Bevy's window/persisting_window_settings: window size, position and fullscreen kept in a settings group, saved after changes and on close, restored at start; scripted runs play two sessions. | window, scripted |
+| [`scale_factor_override.v`](window/scale_factor_override.v) | Bevy's window/scale_factor_override: Enter toggles a scale-factor override, Up and Down change it; the title shows the effective factor. | window, scripted |
+| [`transparent_window.v`](window/transparent_window.v) | Bevy's window/transparent_window: an undecorated transparent window with one sprite; checks transparent corners in a capture. | window |
+| [`window_drag_move.v`](window/window_drag_move.v) | Bevy's window/window_drag_move: drag an undecorated window to move or resize it (A, S, D choose the action and edge). | window, scripted |
 | [`window_resizing.v`](window/window_resizing.v) | Bevy's window/window_resizing: keys 1–3 set the window size; the text shows each `WindowResized`. | window, interactive |
 | [`clear_color.v`](window/clear_color.v) | The window is cleared to a custom colour, and pressing Space changes it. | window, scripted |
 | [`screenshot.v`](window/screenshot.v) | Bevy's window/screenshot: Space saves the window to `build/screenshot-<n>.png`; a bounded run presses Space twice and checks both captures. | window |

@@ -283,6 +283,9 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 		} else {
 			$if macos {
 				nw.metal_view = sdl3.metal_create_view(handle)
+				if win.transparent && win.composite_alpha_mode != .opaque {
+					sdl3.set_layer_opaque(sdl3.metal_get_layer(nw.metal_view), false)
+				}
 			}
 		}
 	}
@@ -360,11 +363,12 @@ fn (mut nw NativeWindow) sync(s &SdlState, mut win window.Window) {
 		s.apply_mode(h, win.mode)
 	}
 	if win.resolution.physical_width() != old.resolution.physical_width()
-		|| win.resolution.physical_height() != old.resolution.physical_height()
-		|| win.resolution.scale_factor() != old.resolution.scale_factor() {
-		// SDL sizes windows in window coordinates: physical / density.
-		lw := int(f32(win.resolution.width()) * win.scale_factor() / nw.density)
-		lh := int(f32(win.resolution.height()) * win.scale_factor() / nw.density)
+		|| win.resolution.physical_height() != old.resolution.physical_height() {
+		// SDL sizes windows in window coordinates: physical / density. A
+		// scale-factor change alone keeps the physical size (Bevy's
+		// `changed_windows`).
+		lw := int(f32(win.resolution.physical_width()) / nw.density)
+		lh := int(f32(win.resolution.physical_height()) / nw.density)
 		sdl3.set_window_size(h, lw, lh)
 	}
 	if win.position != old.position {
@@ -387,6 +391,16 @@ fn (mut nw NativeWindow) sync(s &SdlState, mut win window.Window) {
 			sdl3.start_text_input(h)
 		} else {
 			sdl3.stop_text_input(h)
+		}
+	}
+	if win.internal.take_move_request() {
+		if !sdl3.drag_move(h) {
+			log.warn('start_drag_move is not supported on this platform or outside a left-button press')
+		}
+	}
+	if dir := win.internal.take_resize_request() {
+		if !sdl3.drag_resize(h, int(dir)) {
+			log.warn('start_drag_resize is not supported on this platform')
 		}
 	}
 	if m := win.internal.take_maximize_request() {

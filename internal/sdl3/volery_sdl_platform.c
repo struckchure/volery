@@ -1,0 +1,146 @@
+// Window operations SDL3 has no call for, done the way winit does them:
+// starting a drag move or a drag resize of a window with the mouse button
+// already pressed (Bevy's `Window::start_drag_move` / `start_drag_resize`),
+// and making a window's CAMetalLayer non-opaque for transparent windows.
+// macOS goes through the Objective-C runtime from plain C; Linux X11 loads
+// libX11 at run time (SDL does the same), so nothing new is linked.
+// Directions are Bevy's `CompassOctant` indices: 0 north, 1 north-east,
+// 2 east, 3 south-east, 4 south, 5 south-west, 6 west, 7 north-west.
+#include <stdbool.h>
+#include <SDL3/SDL.h>
+
+#if defined(__APPLE__)
+#include <objc/runtime.h>
+#include <objc/message.h>
+
+// Metal builds compile the program as Objective-C with ARC, where turning
+// a C pointer into `id` needs a bridged cast; plain C builds do not.
+#if defined(__has_feature) && __has_feature(objc_arc)
+#define VOLERY_ID(p) ((__bridge id)(p))
+#else
+#define VOLERY_ID(p) ((id)(p))
+#endif
+
+typedef id (*volery_msg_id)(id, SEL);
+typedef long (*volery_msg_long)(id, SEL);
+typedef void (*volery_msg_void_id)(id, SEL, id);
+typedef void (*volery_msg_void_bool)(id, SEL, BOOL);
+
+bool volery_sdl_drag_move(SDL_Window* window) {
+    void* nswindow = SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+        SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+    if (!nswindow) { return false; }
+    id app = ((volery_msg_id)objc_msgSend)((id)objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+    id event = ((volery_msg_id)objc_msgSend)(app, sel_registerName("currentEvent"));
+    if (!event) { return false; }
+    // performWindowDragWithEvent: wants the left mouse-down (1) or a drag (6).
+    long type = ((volery_msg_long)objc_msgSend)(event, sel_registerName("type"));
+    if (type != 1 && type != 6) { return false; }
+    ((volery_msg_void_id)objc_msgSend)(VOLERY_ID(nswindow), sel_registerName("performWindowDragWithEvent:"), event);
+    return true;
+}
+
+// macOS has no drag resize (winit returns NotSupported too).
+bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
+    (void)window; (void)direction;
+    return false;
+}
+
+void volery_sdl_set_layer_opaque(void* layer, bool opaque) {
+    if (!layer) { return; }
+    ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setOpaque:"), opaque ? YES : NO);
+}
+
+#elif defined(_WIN32)
+#include <windows.h>
+
+static bool volery_sdl_nc_button_down(SDL_Window* window, WPARAM hit) {
+    HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+        SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    if (!hwnd) { return false; }
+    POINT pt;
+    if (!GetCursorPos(&pt)) { return false; }
+    ReleaseCapture();
+    PostMessageW(hwnd, WM_NCLBUTTONDOWN, hit, MAKELPARAM(pt.x, pt.y));
+    return true;
+}
+
+bool volery_sdl_drag_move(SDL_Window* window) {
+    return volery_sdl_nc_button_down(window, HTCAPTION);
+}
+
+bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
+    static const WPARAM hits[8] = { HTTOP, HTTOPRIGHT, HTRIGHT, HTBOTTOMRIGHT,
+        HTBOTTOM, HTBOTTOMLEFT, HTLEFT, HTTOPLEFT };
+    if (direction < 0 || direction > 7) { return false; }
+    return volery_sdl_nc_button_down(window, hits[direction]);
+}
+
+void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+
+#elif defined(__linux__)
+#include <dlfcn.h>
+#include <string.h>
+#include <X11/Xlib.h>
+
+typedef Atom (*volery_XInternAtom)(Display*, const char*, Bool);
+typedef int (*volery_XUngrabPointer)(Display*, Time);
+typedef Status (*volery_XSendEvent)(Display*, Window, Bool, long, XEvent*);
+typedef int (*volery_XFlush)(Display*);
+typedef Bool (*volery_XQueryPointer)(Display*, Window, Window*, Window*, int*, int*, int*, int*, unsigned int*);
+
+// _NET_WM_MOVERESIZE (EWMH): 0-7 size from a corner or edge, 8 move.
+static bool volery_sdl_x11_moveresize(SDL_Window* window, long action) {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (!driver || strcmp(driver, "x11") != 0) { return false; } // Wayland: needs the press serial
+    SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    Display* display = (Display*)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+    Window xwindow = (Window)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    if (!display || !xwindow) { return false; }
+    static void* lib = NULL;
+    if (!lib) { lib = dlopen("libX11.so.6", RTLD_LAZY | RTLD_LOCAL); }
+    if (!lib) { return false; }
+    volery_XInternAtom intern = (volery_XInternAtom)dlsym(lib, "XInternAtom");
+    volery_XUngrabPointer ungrab = (volery_XUngrabPointer)dlsym(lib, "XUngrabPointer");
+    volery_XSendEvent send = (volery_XSendEvent)dlsym(lib, "XSendEvent");
+    volery_XFlush flush = (volery_XFlush)dlsym(lib, "XFlush");
+    volery_XQueryPointer query = (volery_XQueryPointer)dlsym(lib, "XQueryPointer");
+    if (!intern || !ungrab || !send || !flush || !query) { return false; }
+    Window root, child;
+    int root_x, root_y, win_x, win_y;
+    unsigned int mask;
+    if (!query(display, xwindow, &root, &child, &root_x, &root_y, &win_x, &win_y, &mask)) { return false; }
+    XEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.xclient.type = ClientMessage;
+    ev.xclient.window = xwindow;
+    ev.xclient.message_type = intern(display, "_NET_WM_MOVERESIZE", False);
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = root_x;
+    ev.xclient.data.l[1] = root_y;
+    ev.xclient.data.l[2] = action;
+    ev.xclient.data.l[3] = Button1;
+    ev.xclient.data.l[4] = 1; // source: a normal application
+    ungrab(display, CurrentTime);
+    send(display, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+    flush(display);
+    return true;
+}
+
+bool volery_sdl_drag_move(SDL_Window* window) {
+    return volery_sdl_x11_moveresize(window, 8);
+}
+
+bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
+    static const long actions[8] = { 1, 2, 3, 4, 5, 6, 7, 0 };
+    if (direction < 0 || direction > 7) { return false; }
+    return volery_sdl_x11_moveresize(window, actions[direction]);
+}
+
+void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+
+#else
+bool volery_sdl_drag_move(SDL_Window* window) { (void)window; return false; }
+bool volery_sdl_drag_resize(SDL_Window* window, int direction) { (void)window; (void)direction; return false; }
+void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+#endif
