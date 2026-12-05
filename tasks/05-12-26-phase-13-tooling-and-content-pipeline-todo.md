@@ -12,14 +12,24 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   order and nesting per thread, JSON shape; a disabled build emits nothing.
   Done 2026-12-05: `pkg/log/trace.v` (`trace_span`, `start_chrome_trace`,
   `flush_trace`, `finish_trace`), log spans recorded too; `LogPlugin.chrome_trace`
-  with a shutdown hook and `at_exit`. Spans: `frame`, `sub app`, `extract`,
+  with a shutdown hook and `at_exit`. Flags as `docs/features.md` maps Bevy's
+  (corrected in T13b): spans with `-d volery_trace`, the Chrome file started by
+  `LogPlugin` with `-d volery_trace_chrome`. Spans: `frame`, `sub app`, `extract`,
   `schedule`, each system by name, `system_commands`, render `prepare_view`,
   `main_pass` and post-processing stages. `trace_test.v` passes with and without
   the flag (4 tests); `examples/app/headless.v` with `-d volery_trace` writes 44
   nested events that load as JSON.
-- [ ] **T13b — Tracy.** Vendor the Tracy client, `internal/tracy` C API binding,
+- [x] **T13b — Tracy.** Vendor the Tracy client, `internal/tracy` C API binding,
   zones from spans, `FrameMark`, `-d volery_trace_tracy`. Test: build and a run
   with no profiler attached.
+  Done 2026-12-05: `vendor/tracy` v0.15.0 (`f2a4f25`), `tools/deps.vsh --tracy`
+  builds `libtracy.a` (about 4 s); `internal/tracy` (allowlisted for `log`) is
+  inert without the flag. Spans and log spans open zones with their argument
+  as zone text; `App.update` ends with `FrameMark`. `trace_test.v` passes in
+  the plain, chrome, tracy and tracy+chrome builds; `examples/app/headless.v`
+  built with Tracy runs and exits with no profiler attached (659 Tracy symbols
+  linked). Viewing in the Tracy GUI is left to a person (non-macOS todo's
+  "needs a person" list).
 - [ ] **T13c — diagnostics parity.** `DiagnosticPath`, `Diagnostics` param buffer
   (last write wins), `RegisterDiagnostic`, enable/disable, Bevy's EMA and
   history rules, `SystemInformationDiagnosticsPlugin` (macOS, Linux, Windows

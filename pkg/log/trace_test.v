@@ -3,9 +3,10 @@ module log
 import os
 import x.json2
 
-// Run with and without `-d volery_trace`:
+// Run without a tracing flag and with `-d volery_trace_chrome` (or
+// `-d volery_trace`; `-d volery_trace_tracy` needs `-cc cc`):
 //
-//	v -d volery_trace test pkg/log/trace_test.v
+//	v -d volery_trace_chrome test pkg/log/trace_test.v
 //	v test pkg/log/trace_test.v
 
 fn trace_file(name string) string {
@@ -23,10 +24,10 @@ fn read_events(path string) ![]map[string]json2.Any {
 }
 
 fn test_disabled_build_records_nothing() {
-	$if !volery_trace ? {
+	$if !volery_trace ?&& !volery_trace_chrome ?&& !volery_trace_tracy ? {
 		assert !tracing()
 		start_chrome_trace(trace_file('off')) or {
-			assert err.msg().contains('-d volery_trace')
+			assert err.msg().contains('-d volery_trace_chrome')
 			s := trace_span('schedule', 'volery.ecs', 'Update')
 			assert !s.open
 			s.end()
@@ -37,7 +38,7 @@ fn test_disabled_build_records_nothing() {
 }
 
 fn test_spans_nest_and_close() {
-	$if volery_trace ? {
+	$if volery_trace ?|| volery_trace_chrome ? {
 		reset()
 		install(level: .info, read_env: false, sinks: [LogSink(&CaptureSink{})])!
 		path := trace_file('nest')
@@ -78,7 +79,7 @@ fn test_spans_nest_and_close() {
 }
 
 fn test_threads_get_their_own_ids() {
-	$if volery_trace ? {
+	$if volery_trace ?|| volery_trace_chrome ? {
 		reset()
 		install(level: .info, read_env: false, sinks: [LogSink(&CaptureSink{})])!
 		path := trace_file('threads')
@@ -105,7 +106,7 @@ fn test_threads_get_their_own_ids() {
 }
 
 fn test_second_trace_is_refused() {
-	$if volery_trace ? {
+	$if volery_trace ?|| volery_trace_chrome ? {
 		reset()
 		path := trace_file('twice')
 		defer {

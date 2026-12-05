@@ -33,7 +33,7 @@ pub:
 	// (always on in Bevy; tests turn it off).
 	read_env bool = true
 	// chrome_trace is the Chrome trace file written by builds with
-	// `-d volery_trace` (Bevy's `trace_chrome` feature); empty means
+	// `-d volery_trace_chrome` (Bevy's `trace_chrome` feature); empty means
 	// `TRACE_CHROME`, then `trace-<unix microseconds>.json`.
 	chrome_trace string
 }
@@ -59,7 +59,7 @@ pub fn (p LogPlugin) build(mut a app.App) {
 		log.error('Could not set global logger as it is already set. Consider disabling LogPlugin.')
 		return
 	}
-	$if volery_trace ? {
+	$if volery_trace_chrome ? {
 		start_chrome(mut a, p.chrome_trace)
 	}
 }

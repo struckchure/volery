@@ -123,6 +123,7 @@ pub fn (mut a App) update() {
 	}
 	a.update_sub_apps()
 	a.s.world.clear_trackers()
+	vlog.frame_mark()
 }
 
 // run runs the app's runner and returns how the app exited. It panics

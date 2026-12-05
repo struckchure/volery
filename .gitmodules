@@ -55,3 +55,6 @@
 	path = vendor/taffy
 	url = https://github.com/DioxusLabs/taffy
 	shallow = true
+[submodule "vendor/tracy"]
+	path = vendor/tracy
+	url = https://github.com/wolfpld/tracy

@@ -247,8 +247,15 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **testbed/3d scenes on D3D11 (Phase 11 T11ak):** `testbed/3d`
   bounded run and per-scene comparison, as on GL 4.3.
 
+- [ ] **Tracy on Linux and Windows (Phase 13 T13b):** `v run tools/deps.vsh --tracy`,
+  then `v -cc cc -d volery_trace_tracy test pkg/log/trace_test.v` and a bounded run
+  of `examples/app/headless.v` built with the flag (`-lstdc++ -lpthread -ldl`;
+  Windows `-lws2_32 -ldbghelp -ladvapi32 -luser32`).
+
 ## Still owed on macOS (needs a person, not another OS)
 
 - [ ] Camera controllers driven by real mouse and keyboard
   (`free_camera_controller`, `pan_orbit_camera_cad` with `VOLERY_INTERACTIVE=1`).
 - [ ] Wuffs vs vlib decoder benchmarks (c-libraries todo W5).
+- [ ] Tracy GUI attached to a `-d volery_trace_tracy` build (Phase 13 T13b):
+  zones for frames, schedules and systems, frame marks.

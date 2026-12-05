@@ -30,6 +30,7 @@
 //   v run tools/deps.vsh --dr-wav    # volery_dr_wav.o only (combines with --wuffs)
 //   v run tools/deps.vsh --spirv     # the SPIR-V libraries and glue only (combines with --wuffs)
 //   v run tools/deps.vsh --text      # the text libraries only (combines with --wuffs)
+//   v run tools/deps.vsh --tracy     # the Tracy client only, for -d volery_trace_tracy
 //   v run tools/deps.vsh --all      # also sokol-shdc for every platform
 //   v run tools/deps.vsh --path      # sokol-shdc only; print its path
 //   v run tools/deps.vsh --sdl3-path # SDL3 only; print its directory (Linux: vendor/SDL must be checked out)
@@ -97,6 +98,9 @@ struct CLib {
 	sources  []string // relative to vendor/<name>; `@x` is x in the repo (our glue)
 	includes []string // relative to vendor/<name>; `@x` is x in the repo
 	defines  []string
+	// cxx_flags replaces the default C++ flags (no exceptions, RTTI or
+	// thread-safe statics) when not empty.
+	cxx_flags []string
 }
 
 // FreeType 2.15.0 (tag VER-2-15-0), only the modules text needs: TrueType,
@@ -152,6 +156,22 @@ const unibreak_lib = CLib{
 
 const text_libs = [freetype_lib, harfbuzz_lib, sheenbidi_lib, unibreak_lib]
 
+// Tracy 0.15.0 (tag v0.15.0): the profiler client's one-file build, for
+// builds with `-d volery_trace_tracy` only (Phase 13 T13b), so it is built on
+// request (`--tracy`), not by default. internal/tracy/tracy.c.v links
+// vendor/bin/tracy/<first 8>/libtracy.a. The client runs a thread of its own
+// and is called from every engine thread, so statics stay thread-safe.
+const tracy_lib = CLib{
+	name:      'tracy'
+	archive:   'tracy'
+	commit:    'f2a4f2529e7e71844c9e434b877770a21ecf7587'
+	cxx:       true
+	sources:   ['public/TracyClient.cpp']
+	includes:  ['public']
+	defines:   ['TRACY_ENABLE']
+	cxx_flags: ['-std=c++17']
+}
+
 // repo_or_vendor resolves a CLib path: `@x` is x in the repo, else a path in
 // the submodule directory `src`.
 fn repo_or_vendor(src string, f string) string {
@@ -186,7 +206,11 @@ fn build_clib(l CLib) !string {
 		flags << '-fPIC'
 	}
 	if l.cxx {
-		flags << ['-std=c++17', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
+		if l.cxx_flags.len > 0 {
+			flags << l.cxx_flags
+		} else {
+			flags << ['-std=c++17', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
+		}
 	}
 	for inc in l.includes {
 		flags << ['-I', repo_or_vendor(src, inc)]
@@ -630,7 +654,13 @@ fn build_dr_wav() !string {
 
 fn main() {
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
-		|| '--spirv' in os.args || '--text' in os.args {
+		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args {
+		if '--tracy' in os.args {
+			println(build_clib(tracy_lib) or {
+				eprintln('deps: ${err}')
+				exit(1)
+			})
+		}
 		if '--text' in os.args {
 			for a in build_text() or {
 				eprintln('deps: ${err}')

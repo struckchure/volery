@@ -6,13 +6,16 @@ import strings
 import sync
 import sync.stdatomic
 import time
+import volery.internal.tracy
 
-// Tracing (Bevy's `trace` feature with the `tracing-chrome` layer). Builds
-// with `-d volery_trace` record every entered span as a begin and an end
-// event; `start_chrome_trace` writes them to a Chrome trace file (Trace
-// Event Format, readable by Perfetto and `chrome://tracing`). Without the
-// flag the functions here do nothing and the engine's span calls are
-// compiled out at their call sites.
+// Tracing (Bevy's `trace`, `trace_chrome` and `trace_tracy` features).
+// Builds with `-d volery_trace`, `-d volery_trace_chrome` or
+// `-d volery_trace_tracy` record every entered span; `start_chrome_trace`
+// writes them as begin and end events to a Chrome trace file (Trace Event
+// Format, readable by Perfetto and `chrome://tracing`), which `LogPlugin`
+// starts in `-d volery_trace_chrome` builds. `-d volery_trace_tracy` also
+// opens a Tracy zone per span and marks frames (`frame_mark`). Without these
+// flags the functions here do nothing.
 
 // TraceEvent is one begin or end event.
 struct TraceEvent {
@@ -50,12 +53,15 @@ pub:
 	arg  string
 	tid  u64
 	open bool
+	zone tracy.Zone
 }
 
 // tracing reports whether trace events are being recorded.
 @[inline]
 pub fn tracing() bool {
-	$if volery_trace ? {
+	$if volery_trace_tracy ? {
+		return true
+	} $else $if volery_trace ?|| volery_trace_chrome ? {
 		return stdatomic.load_u64(&trace_active) != 0
 	} $else {
 		return false
@@ -67,13 +73,23 @@ pub fn tracing() bool {
 // `info_span!("system", name = ...)`). It records nothing unless a trace is
 // being written.
 pub fn trace_span(name string, cat string, arg string) TraceSpan {
-	$if volery_trace ? {
+	$if volery_trace_tracy ? {
+		zone := tracy.zone_begin(name, cat, arg)
+		if stdatomic.load_u64(&trace_active) == 0 {
+			return TraceSpan{
+				zone: zone
+			}
+		}
+		tid := sync.thread_id()
+		record(true, tid, name, cat, arg)
+		return TraceSpan{name, cat, arg, tid, true, zone}
+	} $else $if volery_trace ?|| volery_trace_chrome ? {
 		if stdatomic.load_u64(&trace_active) == 0 {
 			return TraceSpan{}
 		}
 		tid := sync.thread_id()
 		record(true, tid, name, cat, arg)
-		return TraceSpan{name, cat, arg, tid, true}
+		return TraceSpan{name, cat, arg, tid, true, tracy.Zone{}}
 	} $else {
 		return TraceSpan{}
 	}
@@ -81,10 +97,21 @@ pub fn trace_span(name string, cat string, arg string) TraceSpan {
 
 // end closes the span.
 pub fn (s TraceSpan) end() {
-	$if volery_trace ? {
+	$if volery_trace_tracy ? {
+		tracy.zone_end(s.zone)
+	}
+	$if volery_trace ?|| volery_trace_chrome ?|| volery_trace_tracy ? {
 		if s.open {
 			record(false, s.tid, s.name, s.cat, s.arg)
 		}
+	}
+}
+
+// frame_mark ends a frame for profilers that track frames (Tracy's
+// `FrameMark`, which Bevy emits after each app update).
+pub fn frame_mark() {
+	$if volery_trace_tracy ? {
+		tracy.frame_mark()
 	}
 }
 
@@ -105,10 +132,9 @@ fn record(begin bool, tid u64, name string, cat string, arg string) {
 // start_chrome_trace starts writing trace events to `path`. An empty path
 // uses `TRACE_CHROME`, then `./trace-<unix microseconds>.json`, as Bevy's
 // chrome layer does. It fails when a trace is already being written or the
-// file cannot be created, and does nothing in builds without
-// `-d volery_trace`.
+// file cannot be created, and in builds without a tracing flag.
 pub fn start_chrome_trace(path string) !string {
-	$if volery_trace ? {
+	$if volery_trace ?|| volery_trace_chrome ?|| volery_trace_tracy ? {
 		mut p := path
 		if p == '' {
 			p = os.getenv('TRACE_CHROME')
@@ -134,7 +160,7 @@ pub fn start_chrome_trace(path string) !string {
 		stdatomic.store_u64(&trace_active, 1)
 		return p
 	} $else {
-		return error('chrome traces need a build with `-d volery_trace`')
+		return error('chrome traces need a build with `-d volery_trace_chrome` (or `-d volery_trace`)')
 	}
 }
 
