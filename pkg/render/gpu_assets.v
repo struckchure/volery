@@ -81,14 +81,8 @@ pub:
 // prepare_image uploads an image; images with the default sampler use the
 // context's default sampler.
 pub fn prepare_image(img &image.Image, mut ctx RenderContext) !GpuImage {
-	t := create_texture(TextureDescriptor{
-		label:     'image'
-		width:     int(img.width)
-		height:    int(img.height)
-		layers:    if img.dimension == .d3 { int(img.depth) } else { 1 }
-		dimension: if img.dimension == .d3 { TextureDimension.d3 } else { TextureDimension.d2 }
-		format:    TextureFormat.from_image(img.format)
-	}, img.data)!
+	// Every mip level and layer, in the order sokol takes them.
+	t := create_texture(image_texture_descriptor(img)!, img.mip_major_data()!)!
 	s := if img.sampler.is_default {
 		ctx.default_sampler() or {
 			t.destroy()

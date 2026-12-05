@@ -197,9 +197,21 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T5 — textures
 
-- [ ] **T13o — image layout and compressed formats.** Mips, layers, views,
+- [x] **T13o — image layout and compressed formats.** Mips, layers, views,
   block-compressed `TextureFormat`s, `CompressedImageFormats`, GPU upload of
   every mip and layer.
+  Done 2026-12-05: `pkg/image/texture_format.v` (wgpu's formats that sokol
+  samples: the uncompressed ones, BC1–BC7, ETC2/EAC, ASTC 4×4; block sizes,
+  `surface_size`, `CompressedImageFormats`, `TextureDataOrder`,
+  `TextureViewDimension`); `Image.mip_level_count`, `data_order`,
+  `texture_view_descriptor`, mip sizes, layer-major to mip-major reordering,
+  `reinterpret_stacked_2d_as_array`; `render`: `image_pixel_format`,
+  `image_texture_descriptor` (2D, array, cube, 3D), `TextureDescriptor.image_format`,
+  a clear error for formats the device cannot sample, and
+  `RenderCapabilities.compressed_image_formats`. Gaps (sokol has none):
+  sRGB BC1/BC2/ETC2 RGB8A1, ASTC sizes other than 4×4 and HDR ASTC, cube
+  arrays, 1D views. Tests: sizes, families, reordering, stacking, uploads on
+  the dummy device; a hand-built 64×64 BC1 image with 7 mips draws on Metal.
 - [ ] **T13p — KTX2 and DDS.** Pure-V containers, zstd and zlib
   supercompression. Example `shader/array_texture`.
 - [ ] **T13q — Basis and EXR.** Transcoder and tinyexr bindings, loaders.

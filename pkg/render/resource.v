@@ -199,13 +199,21 @@ pub fn (f TextureFormat) is_depth() bool {
 	return f in [.depth32_float, .depth24_plus_stencil8]
 }
 
-// TextureFormat.from_image maps an `Image` format.
-pub fn TextureFormat.from_image(f image.TextureFormat) TextureFormat {
+// TextureFormat.from_image maps an `Image` format to a render format, for
+// the image formats render targets also use.
+pub fn TextureFormat.from_image(f image.TextureFormat) ?TextureFormat {
 	return match f {
 		.rgba8_unorm_srgb { .rgba8_unorm_srgb }
 		.rgba8_unorm { .rgba8_unorm }
 		.rgba32_float { .rgba32_float }
 		.r8_unorm { .r8_unorm }
+		.rg8_unorm { .rg8_unorm }
+		.rgba16_float { .rgba16_float }
+		.r16_float { .r16_float }
+		.r32_float { .r32_float }
+		.rg11b10_ufloat { .rg11b10_float }
+		.rgb9e5_ufloat { .rgb9e5_ufloat }
+		else { none }
 	}
 }
 
@@ -249,12 +257,16 @@ pub:
 	format       TextureFormat    = .rgba8_unorm_srgb
 	dimension    TextureDimension = .d2
 	usage        TextureUsages
+	// image_format, when set, is the texel format instead of `format`: an
+	// image's format, possibly block-compressed.
+	image_format ?image.TextureFormat
 }
 
 // key identifies descriptors that can share a texture.
 pub fn (d &TextureDescriptor) key() string {
 	u := d.usage
-	return '${d.width}x${d.height}x${d.layers}:${d.mip_levels}:${d.sample_count}:${int(d.format)}:${int(d.dimension)}:${u.texture_binding}${u.render_attachment}${u.resolve_target}${u.storage_binding}${u.transient}'
+	fmt := if f := d.image_format { 1000 + int(f) } else { int(d.format) }
+	return '${d.width}x${d.height}x${d.layers}:${d.mip_levels}:${d.sample_count}:${fmt}:${int(d.dimension)}:${u.texture_binding}${u.render_attachment}${u.resolve_target}${u.storage_binding}${u.transient}'
 }
 
 // Texture is a GPU image with the views its usage needs (Bevy's
@@ -273,14 +285,21 @@ pub fn create_texture(d TextureDescriptor, data []u8) !Texture {
 	if d.width <= 0 || d.height <= 0 {
 		return error('render: texture `${d.label}` has size ${d.width}x${d.height}')
 	}
-	depth := d.format.is_depth()
+	depth := d.image_format == none && d.format.is_depth()
+	mut pixel_format := d.format.pixel_format()
+	if f := d.image_format {
+		pixel_format = image_pixel_format(f)
+		if !sg.query_pixelformat(pixel_format).sample {
+			return error('render: texture `${d.label}`: this device cannot sample ${f}')
+		}
+	}
 	mut desc := sg.ImageDesc{
 		@type:        d.dimension.image_type()
 		width:        d.width
 		height:       d.height
 		num_slices:   d.layers
 		num_mipmaps:  d.mip_levels
-		pixel_format: d.format.pixel_format()
+		pixel_format: pixel_format
 		sample_count: d.sample_count
 		label:        &char(d.label.str)
 		usage:        C.sg_image_usage{

@@ -131,7 +131,10 @@ pub fn (mut c RenderContext) default_sampler() !Sampler {
 
 // on_device_ready creates the resources that need a device.
 fn (mut c RenderContext) on_device_ready() ! {
-	c.capabilities = RenderCapabilities.from(c.device.backend, sg.query_features(), sg.query_limits())
+	c.capabilities = RenderCapabilities{
+		...RenderCapabilities.from(c.device.backend, sg.query_features(), sg.query_limits())
+		compressed_image_formats: compressed_image_formats()
+	}
 	log.info('device ${c.device.backend}: ${c.capabilities.features}, ${c.capabilities.max_fragment_images} fragment images')
 	if d := dialect_for(c.device.backend) {
 		c.shaders = ShaderVariants{

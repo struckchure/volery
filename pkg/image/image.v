@@ -11,24 +11,6 @@ import volery.pkg.app
 import volery.pkg.math
 import volery.internal.wuffs
 
-// TextureFormat is the subset of wgpu formats images use so far (names as
-// in Bevy's serialised settings).
-pub enum TextureFormat {
-	rgba8_unorm_srgb
-	rgba8_unorm
-	rgba32_float
-	r8_unorm
-}
-
-// bytes_per_pixel returns the pixel size of the format.
-pub fn (f TextureFormat) bytes_per_pixel() int {
-	return match f {
-		.rgba8_unorm_srgb, .rgba8_unorm { 4 }
-		.rgba32_float { 16 }
-		.r8_unorm { 1 }
-	}
-}
-
 // ImageFormat is a file format (Bevy's `ImageFormat`).
 pub enum ImageFormat {
 	png
@@ -101,15 +83,119 @@ pub struct Image {
 pub mut:
 	width  u32
 	height u32
-	// depth is a 3D image's depth (Bevy's `size.depth_or_array_layers`
-	// with `TextureDimension::D3`); 1 for 2D images. Slices follow each
-	// other in `data`.
-	depth       u32 = 1
-	dimension   ImageDimension
-	format      TextureFormat = .rgba8_unorm_srgb
-	data        []u8
-	sampler     ImageSampler
-	asset_usage RenderAssetUsages
+	// depth is Bevy's `size.depth_or_array_layers`: a 3D image's depth, or
+	// a 2D image's array layers (6 for a cube map); 1 for a plain image.
+	depth     u32 = 1
+	dimension ImageDimension
+	format    TextureFormat = .rgba8_unorm_srgb
+	// mip_level_count is the number of mip levels in `data` (Bevy's
+	// `texture_descriptor.mip_level_count`).
+	mip_level_count u32 = 1
+	// data_order is how `data` orders layers and mips.
+	data_order TextureDataOrder
+	// texture_view_descriptor sets how the image is sampled, as an array or
+	// a cube map; none samples a 2D image with layers as an array.
+	texture_view_descriptor ?TextureViewDescriptor
+	data                    []u8
+	sampler                 ImageSampler
+	asset_usage             RenderAssetUsages
+}
+
+// array_layers returns the number of layers (1 for a 3D image).
+pub fn (img &Image) array_layers() u32 {
+	return if img.dimension == .d3 { u32(1) } else { img.depth }
+}
+
+// view_dimension returns how the image is sampled: its view descriptor's
+// dimension, else wgpu's default for its size.
+pub fn (img &Image) view_dimension() TextureViewDimension {
+	if d := img.texture_view_descriptor {
+		return d.dimension
+	}
+	return if img.dimension == .d3 {
+		.d3
+	} else if img.depth > 1 {
+		.d2_array
+	} else {
+		.d2
+	}
+}
+
+// mip_size returns mip level `level`'s width, height and depth (or layers).
+pub fn (img &Image) mip_size(level u32) (u32, u32, u32) {
+	w := if img.width >> level > 0 { img.width >> level } else { u32(1) }
+	h := if img.height >> level > 0 { img.height >> level } else { u32(1) }
+	d := if img.dimension != .d3 {
+		img.depth
+	} else if img.depth >> level > 0 {
+		img.depth >> level
+	} else {
+		u32(1)
+	}
+	return w, h, d
+}
+
+// mip_level_size returns the bytes of mip level `level`, every layer or
+// slice of it.
+pub fn (img &Image) mip_level_size(level u32) int {
+	w, h, d := img.mip_size(level)
+	return img.format.surface_size(w, h) * int(d)
+}
+
+// expected_data_size returns the bytes `data` must hold for the size,
+// format, layers and mip levels.
+pub fn (img &Image) expected_data_size() int {
+	mut n := 0
+	for level in 0 .. img.mip_level_count {
+		n += img.mip_level_size(level)
+	}
+	return n
+}
+
+// mip_major_data returns `data` ordered every layer of mip 0, then every
+// layer of mip 1, and so on (the order sokol uploads).
+pub fn (img &Image) mip_major_data() ![]u8 {
+	if img.data.len != img.expected_data_size() {
+		return error('image data is ${img.data.len} bytes, expected ${img.expected_data_size()}')
+	}
+	layers := img.array_layers()
+	if img.data_order == .mip_major || layers == 1 || img.mip_level_count == 1 {
+		return img.data
+	}
+	// Layer-major: layer 0 mips 0..n, layer 1 mips 0..n, ...
+	mut layer_offsets := []int{len: int(img.mip_level_count)}
+	mut per_layer := 0
+	for level in 0 .. img.mip_level_count {
+		layer_offsets[level] = per_layer
+		w, h, _ := img.mip_size(level)
+		per_layer += img.format.surface_size(w, h)
+	}
+	mut out := []u8{cap: img.data.len}
+	for level in 0 .. img.mip_level_count {
+		w, h, _ := img.mip_size(level)
+		size := img.format.surface_size(w, h)
+		for layer in 0 .. int(layers) {
+			start := layer * per_layer + layer_offsets[level]
+			out << img.data[start..start + size]
+		}
+	}
+	return out
+}
+
+// reinterpret_stacked_2d_as_array turns a 2D image of `layers` images
+// stacked vertically into an array of them (Bevy's method).
+pub fn (mut img Image) reinterpret_stacked_2d_as_array(layers u32) ! {
+	if img.dimension != .d2 || img.depth != 1 {
+		return error('reinterpret_stacked_2d_as_array needs a single-layer 2D image')
+	}
+	if layers == 0 || img.height % layers != 0 {
+		return error('image height ${img.height} is not a multiple of ${layers} layers')
+	}
+	img.height /= layers
+	img.depth = layers
+	img.texture_view_descriptor = TextureViewDescriptor{
+		dimension: .d2_array
+	}
 }
 
 // ImageDimension is an image's dimensionality (Bevy's `TextureDimension`
@@ -128,7 +214,7 @@ pub fn Image.new_3d(width u32, height u32, depth u32, format TextureFormat) Imag
 		depth:     depth
 		dimension: .d3
 		format:    format
-		data:      []u8{len: int(width * height * depth) * format.bytes_per_pixel()}
+		data:      []u8{len: format.surface_size(width, height) * int(depth)}
 	}
 }
 
@@ -138,7 +224,7 @@ pub fn Image.new(width u32, height u32, format TextureFormat) Image {
 		width:  width
 		height: height
 		format: format
-		data:   []u8{len: int(width * height) * format.bytes_per_pixel()}
+		data:   []u8{len: format.surface_size(width, height)}
 	}
 }
 
@@ -326,6 +412,9 @@ pub fn (img &Image) pixel_alpha(x u32, y u32) !f32 {
 		}
 		.r8_unorm {
 			f32(1)
+		}
+		else {
+			return error('UnsupportedTextureFormat(${img.format})')
 		}
 	}
 }

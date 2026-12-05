@@ -109,6 +109,7 @@ fn mask_red(img &image.Image, x int, y int) u8 {
 		.rgba8_unorm { srgb_encode(f32(img.data[i * 4]) / 255) }
 		.r8_unorm { srgb_encode(f32(img.data[i]) / 255) }
 		.rgba32_float { srgb_encode(unsafe { *(&f32(&img.data[i * 16])) }) }
+		else { u8(255) }
 	}
 }
 

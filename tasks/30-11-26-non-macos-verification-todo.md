@@ -269,6 +269,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   `v -W test pkg/asset/web` (local server) and
   `v -d volery_https run examples/asset/web_asset.v` (HTTPS through V's
   `net.http` TLS on each platform).
+- [ ] **Compressed images on GL and D3D11 (Phase 13 T13o):**
+  `v -W test pkg/render/image_format_test.v` on a real device, and a BC7 or
+  BC1 image with mips drawn (D3D11 samples BC; GL needs S3TC/BPTC; ETC2 and
+  ASTC are expected to be missing on desktop GL and D3D11).
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

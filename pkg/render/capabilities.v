@@ -1,6 +1,7 @@
 module render
 
 import volery.internal.sokol_gfx as sg
+import volery.pkg.image
 import log
 
 // Capability is a device feature an effect can depend on. Bevy asks the
@@ -38,6 +39,9 @@ pub:
 	max_storage_buffers int
 	// max_color_attachments is how many colour targets a pass may have.
 	max_color_attachments int
+	// compressed_image_formats are the block-compressed families the device
+	// samples (Bevy's `CompressedImageFormats`).
+	compressed_image_formats image.CompressedImageFormats
 }
 
 // RenderCapabilities.from maps sokol's features and limits.

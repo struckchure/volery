@@ -192,6 +192,11 @@ fn decal_texel(img &image.Image, x int, y int) [4]u8 {
 			}
 			out
 		}
+		else {
+			// Formats this CPU resampler cannot read (compressed ones,
+			// integers) come out opaque white.
+			[u8(255), 255, 255, 255]!
+		}
 	}
 }
 
