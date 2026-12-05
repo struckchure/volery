@@ -165,10 +165,23 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   `AssetHash` values (`[h]`) arrives as garbage; built with `<<`. Tests: meta,
   hashes, Bevy's meta file, settings round trip, save then load back; both
   examples run on Metal (asset_settings shows the three samplings as Bevy's).
-- [ ] **T13m — processor.** `AssetProcessor`, `Process`,
+- [x] **T13m — processor.** `AssetProcessor`, `Process`,
   `LoadTransformAndSave`, default processors, `imported_assets`, transaction
   log and recovery, gated reads, reprocessing on change. Example
   `asset/processing/asset_processing`.
+  Done 2026-12-05: `pkg/asset/processor.v` (`AssetMode.processed` on
+  `AssetPlugin` with `processed_file_path`; `register_load_transform_and_save`
+  named `LoadTransformAndSave<L, T, S>` with short type names as Bevy's;
+  `set_default_processor` by extension; a startup system runs the processor
+  on a thread; the `log` file's Begin/End lines and recovery of unfinished
+  assets; hashes skip unchanged assets and dependencies; processed `.meta`
+  with `processed_info`; reads from the default source wait for processing;
+  `LoadContext.load_value` / `load_value_with_settings`, which process
+  dependencies first and record them; watching reprocesses edited sources
+  and, transitively, the assets that read them). Test ports Bevy's example
+  (outputs `aX`, `b`, `caXb`, `dcaXbeE`), skips, edits, recovery, loading and
+  watching; the example prints Bevy's values, skips on the second run and
+  reprocesses with `--watch`.
 - [ ] **T13n — HTTP sources.** `http://` / `https://` with optional cache.
   Example `asset/web_asset`.
 

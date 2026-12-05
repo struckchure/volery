@@ -261,6 +261,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Remote protocol on Linux and Windows (Phase 13 T13g–T13j):**
   `v -W test pkg/remote` (real sockets on a per-process port), then
   `examples/remote/server.v` with `examples/remote/client.v` against it.
+- [ ] **Asset processor on Linux and Windows (Phase 13 T13m):**
+  `v -W test pkg/asset/processor_test.v` (path separators in processed paths
+  and the transaction log) and a bounded run of
+  `examples/asset/processing/asset_processing.v`, twice.
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

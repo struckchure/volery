@@ -68,9 +68,13 @@ mut:
 	// settings_transform changes the loader's settings after the `.meta`
 	// ones are read (`load_with_settings`).
 	settings_transform ?fn (settings voidptr)
-	labeled            []Labeled
-	deps               []string
-	request            u64
+	// processor is set while the processor runs the loader; `load_value`
+	// then processes dependencies first and records them.
+	processor            &AssetProcessor = unsafe { nil }
+	process_dependencies []ProcessDependencyInfo
+	labeled              []Labeled
+	deps                 []string
+	request              u64
 }
 
 struct Labeled {
@@ -174,6 +178,9 @@ struct LoaderEntry {
 	type_path  string
 	extensions []string
 	run        LoaderRun = unsafe { nil }
+	// default_settings returns the loader's default settings as a value
+	// (the processor writes them into the `.meta` of copied assets).
+	default_settings fn () reflect.Value = unsafe { nil }
 }
 
 struct AssetType {
@@ -225,6 +232,7 @@ mut:
 	root                 string
 	embedded             map[string][]u8
 	sources              map[string]AssetSource
+	processor            &AssetProcessor = unsafe { nil }
 	settings_transforms  map[string]fn (settings voidptr)
 	loaders              []LoaderEntry
 	types                map[int]AssetType
@@ -471,6 +479,13 @@ fn (mut st ServerState) spawn_load(path string, type_idx int, idx AssetIndex) {
 
 fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, request u64) LoadResult {
 	ap := AssetPath.parse(path)
+	// Processed assets are read once the processor is done (Bevy gates each
+	// asset; here the whole run).
+	if st.processor != unsafe { nil } && ap.source == '' {
+		for st.processor.get_state() != .finished {
+			time.sleep(2 * time.millisecond)
+		}
+	}
 	bytes := st.read_bytes(ap) or {
 		return LoadResult{
 			path:     path
@@ -635,8 +650,13 @@ fn (mut st ServerState) scan_changes() {
 // AssetPlugin sets up the server (Bevy's `AssetPlugin`).
 pub struct AssetPlugin {
 pub:
-	file_path         string = 'assets'
-	watch_for_changes bool
+	file_path string = 'assets'
+	// processed_file_path is where the processor writes (`processed` mode).
+	processed_file_path string = 'imported_assets/Default'
+	watch_for_changes   bool
+	// mode chooses whether the server reads the source assets or the
+	// processor's output (Bevy's `AssetMode`).
+	mode AssetMode
 }
 
 // build inserts the `AssetServer` and its systems.
@@ -650,18 +670,29 @@ pub fn (p AssetPlugin) build(mut a app.App) {
 	$if volery_hot_reload ? {
 		watch = true
 	}
+	processed_root := absolute_root(p.processed_file_path)
 	mut state := &ServerState{
-		root:  root
+		root:  if p.mode == .processed { processed_root } else { root }
 		watch: watch
 	}
 	// The default source reads `file_path`, `embedded://` the embedded
 	// assets; registered builders add or replace sources (Bevy builds them
 	// from `AssetSourceBuilders` here).
-	state.sources[''] = AssetSource{
-		id:     ''
-		reader: FileAssetReader{root}
-		writer: FileAssetWriter{root}
-		watch:  watch
+	state.sources[''] = if p.mode == .processed {
+		AssetSource{
+			id:               ''
+			reader:           FileAssetReader{processed_root}
+			processed_reader: FileAssetReader{processed_root}
+			processed_writer: FileAssetWriter{processed_root}
+			watch:            watch
+		}
+	} else {
+		AssetSource{
+			id:     ''
+			reader: FileAssetReader{root}
+			writer: FileAssetWriter{root}
+			watch:  watch
+		}
 	}
 	state.sources['embedded'] = AssetSource{
 		id:     'embedded'
@@ -678,6 +709,16 @@ pub fn (p AssetPlugin) build(mut a app.App) {
 		state: state
 	}
 	a.insert_resource(server)
+	if p.mode == .processed {
+		processor := new_processor(state, root, processed_root, watch)
+		state.processor = processor
+		a.insert_resource(AssetProcessorHandle{processor})
+		a.add_systems(app.startup, ecs.system(StartProcessor{}))
+		a.add_shutdown_hook('volery.asset.processor', fn [processor] (mut _ app.App) {
+			mut pr := unsafe { processor }
+			pr.stop()
+		}) or {}
+	}
 	a.add_systems(app.pre_update, ecs.system(HandleInternalAssetEvents{}))
 }
 
@@ -774,10 +815,14 @@ pub fn register_loader[L, A, S](mut a app.App, loader L) {
 		...loader
 	}
 	entry := LoaderEntry{
-		type_idx:   typeof[A]().idx
-		type_path:  reflect.type_path[L]()
-		extensions: l.extensions()
-		run:        fn [l] [L, A, S](bytes []u8, meta ?reflect.Value, mut ctx LoadContext) !voidptr {
+		type_idx:         typeof[A]().idx
+		type_path:        reflect.type_path[L]()
+		extensions:       l.extensions()
+		default_settings: fn [S]() reflect.Value {
+			s := S{}
+			return reflect.to_value(&s)
+		}
+		run:              fn [l] [L, A, S](bytes []u8, meta ?reflect.Value, mut ctx LoadContext) !voidptr {
 			mut settings := S{}
 			if m := meta {
 				if asset := m.field('asset') {

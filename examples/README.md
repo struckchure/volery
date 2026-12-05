@@ -160,6 +160,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`custom_asset_reader.v`](asset/custom_asset_reader.v) | The default asset source replaced by a reader that logs each read before the file reader. Pending screenshot recipe. | window |
 | [`extra_source.v`](asset/extra_source.v) | An `example_files` source (`assets/textures`) next to the default one, loaded as `example_files://volery_test.png`. Pending screenshot recipe. | window |
 | [`custom_asset.v`](asset/custom_asset.v) | Bevy's `examples/asset/custom_asset.rs`, adapted to run headless: a RON-based custom asset with a custom loader. | prints, exits |
+| [`processing/asset_processing.v`](asset/processing/asset_processing.v) | Bevy's asset processing example, headless: a custom loader, transformer and saver make the `LoadTransformAndSave` processor for `.cool.ron` files, which are processed to plain text in `volery_imported_assets/` under the temporary directory and loaded as text; `--watch` reprocesses edits. | prints, exits |
 | [`hot_asset_reloading.v`](asset/hot_asset_reloading.v) | Loads a text asset with the file watcher on, edits the file and prints the reloaded text. | prints |
 
 ### `audio/`
