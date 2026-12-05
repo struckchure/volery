@@ -94,6 +94,40 @@ mut:
 	compiler VariantCompiler
 	store    VariantStore
 	made     map[string]&ShaderVariant
+	// For hot reload: each made variant's request and composed source, and
+	// the sources' modification times when they were read.
+	requests map[string]VariantRequest
+	composed map[string]string
+	stamps   map[string]i64
+}
+
+// VariantRequest is a variant asked of a source table.
+pub struct VariantRequest {
+pub:
+	module  string
+	dialect Dialect
+	defs    []ShaderDefVal // canonical
+}
+
+// ReloadResult lists the variants a reload recompiled and the errors that
+// kept others at their last good version.
+pub struct ReloadResult {
+pub:
+	changed []VariantRequest
+	errors  []string
+}
+
+fn source_stamps(dirs []SourceDir) map[string]i64 {
+	mut out := map[string]i64{}
+	for sd in dirs {
+		mut files := []string{}
+		collect_glsl(sd.dir, sd.dir, ['gen'], mut files)
+		for f in files {
+			// The size too: two edits in one second can share a time.
+			out[f] = os.file_last_mod_unix(f) * 1_000_003 + i64(os.file_size(f))
+		}
+	}
+	return out
 }
 
 // VariantTable.from_sources is the table that compiles variants at run time
@@ -162,10 +196,59 @@ fn (mut s SourceVariants) library() !&SourceLibrary {
 		s.mu.unlock()
 	}
 	if !s.loaded {
+		s.stamps = source_stamps(s.dirs)
 		s.lib = load_sources(s.dirs, ['gen'])!
 		s.loaded = true
 	}
 	return &s.lib
+}
+
+// reload_changed reloads the sources when a `.glsl` file changed and
+// recompiles the variants made so far whose composed source changed (an
+// edited module or one it imports). A variant that no longer composes or
+// compiles keeps its last good version, and the error is returned.
+fn (mut s SourceVariants) reload_changed() ReloadResult {
+	s.mu.lock()
+	if !s.loaded {
+		s.mu.unlock()
+		return ReloadResult{}
+	}
+	stamps := source_stamps(s.dirs)
+	if stamps == s.stamps {
+		s.mu.unlock()
+		return ReloadResult{}
+	}
+	s.stamps = stamps.clone()
+	s.mu.unlock()
+	lib := load_sources(s.dirs, ['gen']) or {
+		return ReloadResult{
+			errors: ['shader reload: ${err.msg()}']
+		}
+	}
+	mut changed := []VariantRequest{}
+	mut errors := []string{}
+	s.mu.lock()
+	requests := s.requests.clone()
+	old := s.composed.clone()
+	s.mu.unlock()
+	for id, r in requests {
+		v, src := s.compile_variant(&lib, r) or {
+			errors << err.msg()
+			continue
+		}
+		if src == old[id] {
+			continue
+		}
+		s.mu.lock()
+		s.made[id] = v
+		s.composed[id] = src
+		s.mu.unlock()
+		changed << r
+	}
+	s.mu.lock()
+	s.lib = lib
+	s.mu.unlock()
+	return ReloadResult{changed, errors}
 }
 
 // get composes, then reads the variant from the store or compiles it.
@@ -182,6 +265,23 @@ fn (mut s SourceVariants) get(module string, dialect Dialect, defs []ShaderDefVa
 	}
 	s.mu.unlock()
 	lib := s.library()!
+	r := VariantRequest{module, dialect, canon}
+	v, src := s.compile_variant(lib, r)!
+	s.mu.lock()
+	s.made[id] = v
+	s.requests[id] = r
+	s.composed[id] = src
+	s.mu.unlock()
+	return v
+}
+
+// compile_variant composes the request from `lib`, then reads the variant
+// from the store or compiles it; it returns the composed source too.
+fn (mut s SourceVariants) compile_variant(lib &SourceLibrary, r VariantRequest) !(&ShaderVariant, string) {
+	module := r.module
+	canon := r.defs
+	dialect := r.dialect
+	key := variant_key(module, canon)
 	root := lib.shaders[module] or {
 		return error('shader `${module}`: no source among ${s.dirs.map(it.dir)}')
 	}
@@ -220,8 +320,5 @@ fn (mut s SourceVariants) get(module string, dialect Dialect, defs []ShaderDefVa
 		// used, and compiled again next run.
 		s.store.put(ck, *v) or {}
 	}
-	s.mu.lock()
-	s.made[id] = v
-	s.mu.unlock()
-	return v
+	return v, composed.source
 }

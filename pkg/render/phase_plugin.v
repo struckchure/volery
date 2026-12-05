@@ -157,6 +157,7 @@ mut:
 
 fn (mut s ProcessPipelineQueue) run() ! {
 	mut r := unsafe { &RenderPhases(s.phases) }
+	poll_shader_reload(mut r.pipeline_cache)
 	r.pipeline_cache.process_queue()
 }
 

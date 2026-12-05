@@ -308,7 +308,7 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | Example | What it does | Runs as |
 |---|---|---|
 | [`animate_shader.v`](shader/animate_shader.v) | A shader that uses dynamic data like the time since startup. | window |
-| [`array_texture.v`](shader/array_texture.v) | Bevy's shader/array_texture: a stacked image loaded as a four-layer array (`ImageLoaderSettings.array_layout`) and lit in a custom material; each cube's `MeshTag` picks its layer, cycling every 1.5 s. Volery's own texture. Pending screenshot recipe. | window |
+| [`array_texture.v`](shader/array_texture.v) | Bevy's shader/array_texture: a stacked image loaded as a four-layer array (`ImageLoaderSettings.array_layout`) and lit in a custom material; each cube's `MeshTag` picks its layer, cycling every 1.5 s. Volery's own texture. Built with `-d volery_hot_reload`, edits to assets/shaders/array_texture.glsl apply while it runs (a broken edit keeps the last good shader). Pending screenshot recipe. | window |
 | [`automatic_instancing.v`](shader/automatic_instancing.v) | Bevy's shader/automatic_instancing, simplified (a generated 128 x 128 image instead of the 256 x 256 icon, so 16 384 cubes): one mesh and one material drawn as one instanced draw, each cube coloured by the texel its `MeshTag` names in the vertex stage; the instance data is built by compute where the backend has it (`--cpu-instancing` for the CPU path); checks the quadrant colours reach the cubes and which path built them. | window, self-check |
 | [`fallback_image.v`](shader/fallback_image.v) | It tests that `FallbackImage` covers every texture dimension. | window |
 | [`shader_defs.v`](shader/shader_defs.v) | One material shader, two variants. | window |

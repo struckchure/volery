@@ -1,6 +1,8 @@
 @[has_globals]
 module render
 
+import log
+import time
 import volery.pkg.app
 import volery.pkg.shader
 import volery.internal.sokol_gfx as sg
@@ -62,7 +64,7 @@ __global shader_cache = map[string]sg.Shader{}
 // cached_shader returns the shader of `module` with `defs`, making it the
 // first time (from the program's tables, then the engine's).
 pub fn (c &RenderContext) cached_shader(module string, defs []shader.ShaderDefVal) !sg.Shader {
-	k := module + '|' + shader.defs_string(defs)
+	k := module + '|' + shader.defs_string(shader.canonical_defs(defs))
 	if s := shader_cache[k] {
 		return s
 	}
@@ -81,4 +83,61 @@ pub fn (c &RenderContext) shader_variant(module string, defs []shader.ShaderDefV
 		}
 	}
 	return engine.table.get(module, engine.dialect, defs)
+}
+
+// reported_shader_errors keeps shader reload errors already logged, so an
+// edit that stays broken logs once.
+__global reported_shader_errors = map[string]bool{}
+
+// shader_reload_last is when shader sources were last looked at.
+__global shader_reload_last = i64(0)
+
+// poll_shader_reload reloads changed shaders at most every 300 ms (the
+// asset watcher's debounce), with `-d volery_hot_reload`.
+fn poll_shader_reload(mut cache PipelineCache) {
+	$if volery_hot_reload ? {
+		now := time.ticks()
+		if now - shader_reload_last < 300 {
+			return
+		}
+		shader_reload_last = now
+		p := contexts[render_app.name] or { return }
+		ctx := unsafe { &RenderContext(p) }
+		ctx.reload_shaders(mut cache)
+	} $else {
+		_ = cache
+	}
+}
+
+// reload_shaders recompiles the shader variants whose `.glsl` sources (or
+// their imports) changed, then rebuilds the pipelines made from them in
+// place; a variant that does not compile keeps its last good pipeline and
+// logs the error once (Bevy reloads shaders as assets).
+pub fn (c &RenderContext) reload_shaders(mut cache PipelineCache) {
+	engine := c.shaders or { return }
+	mut tables := extra_shader_tables.clone()
+	tables << engine.table
+	for t in tables {
+		r := t.reload_changed()
+		for e in r.errors {
+			if !reported_shader_errors[e] {
+				reported_shader_errors[e] = true
+				log.error('shader reload: ${e}')
+			}
+		}
+		for v in r.changed {
+			if v.dialect != engine.dialect {
+				continue
+			}
+			defs := shader.defs_string(v.defs)
+			k := v.module + '|' + defs
+			old := shader_cache[k] or { sg.Shader{} }
+			shader_cache.delete(k)
+			n := cache.rebuild_shader_pipelines(v.module, defs)
+			if old.id != 0 {
+				sg.destroy_shader(old)
+			}
+			log.info('shader ${v.module} [${defs}] reloaded, ${n} pipelines rebuilt')
+		}
+	}
 }

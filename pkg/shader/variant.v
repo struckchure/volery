@@ -324,6 +324,16 @@ pub fn (t &VariantTable) len() int {
 // get returns the variant of `module` for `dialect` and `defs`, or an
 // error naming the shader and defs when the build did not enumerate that
 // def set (spec §3.5; the module's manifest entry must list it).
+// reload_changed recompiles the variants of a source table whose `.glsl`
+// changed since they were made (nothing for compiled-in or disk tables).
+pub fn (t &VariantTable) reload_changed() ReloadResult {
+	if isnil(t.src) {
+		return ReloadResult{}
+	}
+	mut s := unsafe { &SourceVariants(t.src) }
+	return s.reload_changed()
+}
+
 pub fn (t &VariantTable) get(module string, dialect Dialect, defs []ShaderDefVal) !&ShaderVariant {
 	if !isnil(t.src) {
 		mut s := unsafe { &SourceVariants(t.src) }

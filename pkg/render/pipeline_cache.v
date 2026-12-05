@@ -1,6 +1,7 @@
 module render
 
 import volery.pkg.mesh
+import volery.pkg.shader as shaders
 import volery.internal.sokol_gfx as sg
 import log
 
@@ -321,4 +322,48 @@ pub fn (mut s SpecializedMeshPipelines) specialize[S](mut cache PipelineCache, s
 
 fn (c &PipelineCache) needs_recreation(id CachedRenderPipelineId) bool {
 	return int(id) >= c.pipelines.len || c.pipelines[int(id)].device_lost
+}
+
+// rebuild_shader_pipelines creates again the pipelines of shader `module`
+// with canonical defs `defs` (after a reload), keeping a pipeline's old
+// version when the new one fails; it returns how many were rebuilt.
+pub fn (mut c PipelineCache) rebuild_shader_pipelines(module string, defs string) int {
+	mut n := 0
+	for i in 0 .. c.pipelines.len {
+		d := c.pipelines[i].descriptor
+		if d.shader_module != module || shaders.defs_string(shaders.canonical_defs(d.shader_defs)) != defs
+			|| c.pipelines[i].state == .queued {
+			continue
+		}
+		old, was := c.pipelines[i].pipeline, c.pipelines[i].state
+		c.create(u32(i))
+		if c.pipelines[i].state == .ok {
+			if was == .ok {
+				sg.destroy_pipeline(old)
+			}
+			n++
+		} else if was == .ok {
+			c.pipelines[i].pipeline = old
+			c.pipelines[i].state = .ok
+		}
+	}
+	for i in 0 .. c.compute.len {
+		d := c.compute[i].descriptor
+		if d.shader_module != module || shaders.defs_string(shaders.canonical_defs(d.shader_defs)) != defs
+			|| c.compute[i].state == .queued {
+			continue
+		}
+		old, was := c.compute[i].pipeline, c.compute[i].state
+		c.create_compute(u32(i))
+		if c.compute[i].state == .ok {
+			if was == .ok {
+				sg.destroy_pipeline(old)
+			}
+			n++
+		} else if was == .ok {
+			c.compute[i].pipeline = old
+			c.compute[i].state = .ok
+		}
+	}
+	return n
 }

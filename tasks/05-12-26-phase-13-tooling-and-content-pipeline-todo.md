@@ -268,8 +268,21 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
 
 ## T6 — shaders, reflection, hot patching
 
-- [ ] **T13s — `.glsl` hot reload.** Shader modules as assets, variant
+- [x] **T13s — `.glsl` hot reload.** Shader modules as assets, variant
   invalidation by import hash, pipeline rebuild, last good pipeline on error.
+  Done 2026-12-05: with `-d volery_hot_reload`, `render` looks at the shader
+  sources every 300 ms (`poll_shader_reload` before the pipeline queue);
+  `VariantTable.reload_changed` reloads the `.glsl` files of a source table
+  and recompiles each variant made so far whose composed source changed (an
+  edited module or one it imports), keeping the last good variant when the
+  new one does not compose or compile; `PipelineCache.rebuild_shader_pipelines`
+  recreates the render and compute pipelines of each recompiled variant in
+  place (ids kept, the old pipeline kept on failure); errors log once.
+  Not Bevy's shader assets: Volery's shaders are compiled from source
+  tables, so the tables are what reload. Test: an import edit recompiles
+  only its importer, a broken edit keeps the last good variant. On Metal,
+  `shader/array_texture` built with the flag logged one error for a broken
+  edit, then turned magenta on the next edit (one pipeline rebuilt).
 - [ ] **T13t — function reflection.** `DynamicFunction`, `FunctionRegistry`,
   methods by comptime, arity helpers. Example `reflection/function_reflection`.
 - [ ] **T13u — doc reflection.** `tools/reflect_docs.vsh`, `-d
