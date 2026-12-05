@@ -296,10 +296,14 @@ pub fn type_path[T]() string {
 	return v_name_to_path(T.name)
 }
 
-// v_name_to_path turns `volery.transform.Transform[foo.Bar]` into
-// `volery::transform::Transform<foo::Bar>`.
+// v_name_to_path turns `transform.Transform[foo.Bar]` into
+// `transform::Transform<foo::Bar>`. V names an engine type
+// `volery.pkg.app.AppExit` in some builds and `app.AppExit` in others
+// (inside the module's own tests), so the `volery.pkg.` prefix is dropped
+// and an engine type has one path everywhere (`app::AppExit`).
 pub fn v_name_to_path(name string) string {
-	return name.replace('.', '::').replace('[', '<').replace(']', '>')
+	return name.replace('volery.pkg.', '').replace('.', '::').replace('[', '<').replace(']',
+		'>')
 }
 
 fn new_registration[T]() &TypeRegistration {

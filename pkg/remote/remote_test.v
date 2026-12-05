@@ -192,3 +192,11 @@ fn test_decode_keeps_integers() {
 	}
 	assert false
 }
+
+fn test_encode_pretty_and_app_exit() {
+	assert encode_pretty(decode('{"a":[1,{"b":null}],"c":{}}')!) == '{\n  "a": [\n    1,\n    {\n      "b": null\n    }\n  ],\n  "c": {}\n}'
+	mut a := remote_app()
+	path := reflect.type_path[app.AppExit]()
+	r := ask(mut a, 'world.write_message', decode('{"message":"${path}","value":"Success"}')!)
+	assert r.ok, r.error.message
+}

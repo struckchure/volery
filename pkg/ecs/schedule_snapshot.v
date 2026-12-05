@@ -187,3 +187,11 @@ pub fn (mut w World) schedule_snapshot(label ScheduleLabel) !ScheduleSnapshot {
 	mut s := ss.get(label) or { return error('The schedule with the label ${label} was not found.') }
 	return s.snapshot(mut w)
 }
+
+// schedule_is_empty reports whether the schedule labelled `label` has no
+// systems (Bevy's `Schedules::get_empty_labels`).
+pub fn (w &World) schedule_is_empty(label ScheduleLabel) bool {
+	ss := w.get_schedules() or { return true }
+	s := ss.get(label) or { return true }
+	return s.graph.systems.len == 0
+}

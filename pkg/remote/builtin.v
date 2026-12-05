@@ -12,6 +12,7 @@ pub const rpc_discover_method = 'rpc.discover'
 pub fn builtin_methods() []NamedMethod {
 	mut out := world_methods()
 	out << watch_methods()
+	out << schema_methods()
 	out << NamedMethod{rpc_discover_method, RemoteMethod{
 		instant: process_remote_list_methods_request
 	}}

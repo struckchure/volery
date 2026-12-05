@@ -124,9 +124,20 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   frame); watching handlers get a `WatchState` (last-run tick, removal
   cursors: Bevy's system `Local`s). New ECS id helpers: component ticks,
   removal cursors. Tests: each watcher frame by frame, and SSE over a socket.
-- [ ] **T13j — schema and schedules.** `registry.schema`, `schedule.list`,
+- [x] **T13j — schema and schedules.** `registry.schema`, `schedule.list`,
   `schedule.graph`, render-world server on 15703. Examples `remote/server`,
   `remote/client`.
+  Done 2026-12-05: `pkg/remote/schema.v` (Bevy's `JsonSchemaBevyType` keys and
+  filters, reflect types Component/Resource/Event/Default/Serialize/Deserialize),
+  `schedule.list`, `schedule.graph` (the `schedule_data` shape as JSON, newtype
+  indices unwrapped); the render sub-app gets methods, mailbox and request
+  systems, `RemoteHttpPlugin` a second server on 15703; `AppExit` writable
+  from JSON (`"Success"`, `{"Error": n}`); `encode_pretty`. Derived type paths
+  now drop V's `volery.pkg.` prefix: V named engine types `volery.pkg.app.AppExit`
+  in apps but `app.AppExit` in module tests, so scene files and BRP paths
+  differed between the two (`reflect.v_name_to_path`). The examples run
+  together on Metal: the client's queries answer on both ports and its
+  `AppExit` ends the server with exit code 0.
 
 ## T4 — asset I/O and processor
 

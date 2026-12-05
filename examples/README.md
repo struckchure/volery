@@ -280,6 +280,13 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 | [`serialization.v`](reflection/serialization.v) | A value is serialised to RON keyed by its type path and deserialised through the registry, as Bevy's `ReflectSerializer` does. | prints, exits |
 | [`type_data.v`](reflection/type_data.v) | Custom type data (a table of functions) attached to a registration and used without knowing the type. | prints, exits |
 
+### `remote/`
+
+| Example | What it does | Runs as |
+|---|---|---|
+| [`server.v`](remote/server.v) | A 3D scene serving the remote protocol on 127.0.0.1:15702 (render world on 15703); Space removes the cube's `Cube` marker. | window |
+| [`client.v`](remote/client.v) | Queries a running `server.v` (transforms, root entities, everything) on both ports, then writes `app::AppExit`; prints each request and response as pretty JSON. | prints, exits (needs the server) |
+
 ### `scene/`
 
 | Example | What it does | Runs as |

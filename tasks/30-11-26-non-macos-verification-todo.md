@@ -256,6 +256,9 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
   with `examples/ci/pending/fps_overlay.ron` once its Metal reference is reviewed;
   the graph program compiles for `glsl410`, `glsl430` and `hlsl5` in
   `pkg/dev_tools/frame_time_graph` tests but has not run there.
+- [ ] **Remote protocol on Linux and Windows (Phase 13 T13g–T13j):**
+  `v -W test pkg/remote` (real sockets on a per-process port), then
+  `examples/remote/server.v` with `examples/remote/client.v` against it.
 - [ ] **System information on Linux and Windows (Phase 13 T13c):**
   `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
   `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of

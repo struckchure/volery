@@ -121,9 +121,26 @@ pub fn (p RemoteHttpPlugin) build(mut a app.App) {
 		port:    p.port
 		headers: p.headers
 	}))
-	a.add_shutdown_hook('volery.remote.http', fn [server] (mut _ app.App) {
-		mut s := unsafe { server }
-		s.stop()
+	mut servers := [server]
+	// The render world gets its own server, on `render_port` (Bevy's
+	// render-app half of `RemoteHttpPlugin`).
+	if a.get_sub_app(render_app_label) != none {
+		sub := a.sub_app(render_app_label)
+		rw := sub.world()
+		if rw.contains_resource[BrpMailbox]() {
+			mailbox := rw.resource[BrpMailbox]().ch
+			mut render_server := &HttpServer{}
+			start_server(mut render_server, p.address, p.render_port, mailbox, p.headers) or {
+				logger.error('could not start the render world remote server on ${p.address}:${p.render_port}: ${err.msg()}')
+			}
+			servers << render_server
+		}
+	}
+	a.add_shutdown_hook('volery.remote.http', fn [servers] (mut _ app.App) {
+		for server in servers {
+			mut s := unsafe { server }
+			s.stop()
+		}
 	}) or {}
 }
 
@@ -391,13 +408,11 @@ fn call_once(req BrpRequest, server &HttpServer, mailbox chan BrpMessage) BrpRep
 	reply := chan BrpReply{cap: 1}
 	mailbox <- BrpMessage{req.method, req.params, reply}
 	for !server.is_stopped() {
-		select {
-			r := <-reply {
-				return r
-			}
-			100 * time.millisecond {
-			}
+		mut r := BrpReply{}
+		if reply.try_pop(mut r) == .success {
+			return r
 		}
+		time.sleep(time.millisecond)
 	}
 	return BrpReply.err(BrpError{
 		code:    internal_error
@@ -417,17 +432,17 @@ fn stream(mut conn net.TcpConn, req BrpRequest, server &HttpServer, mailbox chan
 	conn.write_string(head('200 OK', 'text/event-stream', 'Transfer-Encoding: chunked\r\nCache-Control: no-cache\r\n',
 		headers)) or { return }
 	for !server.is_stopped() {
-		select {
-			r := <-reply {
-				frame := 'data: ${encode(response_json(req.id, r))}\n\n'
-				conn.write_string('${frame.len:x}\r\n${frame}\r\n') or { return }
-			}
-			100 * time.millisecond {
-				if reply.closed {
-					break
-				}
-			}
+		mut r := BrpReply{}
+		state := reply.try_pop(mut r)
+		if state == .success {
+			frame := 'data: ${encode(response_json(req.id, r))}\n\n'
+			conn.write_string('${frame.len:x}\r\n${frame}\r\n') or { return }
+			continue
 		}
+		if state == .closed {
+			break
+		}
+		time.sleep(time.millisecond)
 	}
 	conn.write_string('0\r\n\r\n') or {}
 }

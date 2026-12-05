@@ -24,6 +24,60 @@ pub fn encode(v json2.Any) string {
 	return sb.str()
 }
 
+// encode_pretty writes `v` as indented JSON, as serde_json's pretty
+// printer does (two spaces, `"key": value`).
+pub fn encode_pretty(v json2.Any) string {
+	mut sb := strings.new_builder(256)
+	write_pretty(mut sb, v, 0)
+	return sb.str()
+}
+
+fn write_pretty(mut sb strings.Builder, v json2.Any, depth int) {
+	pad := '  '.repeat(depth + 1)
+	end := '  '.repeat(depth)
+	match v {
+		[]json2.Any {
+			if v.len == 0 {
+				sb.write_string('[]')
+				return
+			}
+			sb.write_string('[\n')
+			for i, x in v {
+				sb.write_string(pad)
+				write_pretty(mut sb, x, depth + 1)
+				if i < v.len - 1 {
+					sb.write_u8(`,`)
+				}
+				sb.write_u8(`\n`)
+			}
+			sb.write_string(end + ']')
+		}
+		map[string]json2.Any {
+			if v.len == 0 {
+				sb.write_string('{}')
+				return
+			}
+			sb.write_string('{\n')
+			mut i := 0
+			for k, x in v {
+				sb.write_string(pad)
+				write_json_string(mut sb, k)
+				sb.write_string(': ')
+				write_pretty(mut sb, x, depth + 1)
+				if i < v.len - 1 {
+					sb.write_u8(`,`)
+				}
+				sb.write_u8(`\n`)
+				i++
+			}
+			sb.write_string(end + '}')
+		}
+		else {
+			write_any(mut sb, v)
+		}
+	}
+}
+
 fn write_any(mut sb strings.Builder, v json2.Any) {
 	match v {
 		json2.Null {

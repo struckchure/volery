@@ -208,3 +208,10 @@ fn schedule_value(s ecs.ScheduleSnapshot, mut w ecs.World) reflect.Value {
 		reflect.Field{'conflicts', reflect.list_value(conflicts)},
 	])
 }
+
+// schedule_value_of returns one schedule's `ScheduleData` as a RON value
+// (the remote protocol's `schedule.graph` uses it).
+pub fn schedule_value_of(mut w ecs.World, label ecs.ScheduleLabel) !reflect.Value {
+	snap := w.schedule_snapshot(label)!
+	return schedule_value(snap, mut w)
+}

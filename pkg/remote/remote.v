@@ -15,6 +15,7 @@ module remote
 import x.json2
 import volery.pkg.app
 import volery.pkg.ecs
+import volery.pkg.reflect
 
 // remote_last is the schedule that answers requests, after `Last` (Bevy's
 // `RemoteLast`).
@@ -230,6 +231,7 @@ pub fn (p RemotePlugin) build(mut a app.App) {
 		methods.insert(nm.name, nm.method)
 	}
 	a.insert_resource(methods)
+	register_app_exit(mut a)
 	a.insert_resource(BrpMailbox{
 		ch: chan BrpMessage{cap: 256}
 	})
@@ -244,6 +246,60 @@ pub fn (p RemotePlugin) build(mut a app.App) {
 	}
 	a.add_systems(remote_last, ecs.chain([ecs.system(ProcessRemoteRequests{}),
 		ecs.system(ProcessOngoingWatchingRequests{}), ecs.system(RemoveClosedWatchingRequests{})]))
+	// The render world answers its own requests at the end of its schedule
+	// (Bevy adds the same systems to the render app).
+	if a.get_sub_app(render_app_label) != none {
+		mut sub := a.sub_app_mut(render_app_label)
+		mut render_methods := RemoteMethods{}
+		for nm in builtin_methods() {
+			render_methods.insert(nm.name, nm.method)
+		}
+		sub.insert_resource(render_methods)
+		sub.insert_resource(BrpMailbox{
+			ch: chan BrpMessage{cap: 256}
+		})
+		sub.insert_resource(RemoteWatchingRequests{})
+		sub.add_systems(render_schedule_label, ecs.chain([
+			ecs.system(ProcessRemoteRequests{}),
+			ecs.system(ProcessOngoingWatchingRequests{}),
+			ecs.system(RemoveClosedWatchingRequests{}),
+		]))
+	}
+}
+
+// render_app_label and render_schedule_label name the render sub-app and its
+// schedule (`render.render_app`, `render.render_schedule`; written out so
+// this module does not pull in the renderer).
+pub const render_app_label = app.app_label('RenderApp')
+pub const render_schedule_label = ecs.schedule_label('Render')
+
+// register_app_exit makes `AppExit` writable through `world.write_message`
+// in Bevy's JSON forms: `"Success"`, or `{"Error": code}` (Bevy registers
+// `AppExit` as a reflected message in `bevy_app`).
+fn register_app_exit(mut a app.App) {
+	mut w := a.world_mut()
+	mut r := w.type_registry()
+	mut reg := r.register[app.AppExit]()
+	if _ := reflect.data[ReflectMessage](reg) {
+		return
+	}
+	reflect.insert_data(mut reg, &ReflectMessage{
+		write: fn (mut w ecs.World, v reflect.Value) ! {
+			exit := match true {
+				v.kind in [.str, .ident] && v.text == 'Success' {
+					app.AppExit.success()
+				}
+				v.kind in [.tuple, .struct_] && v.name == 'Error' {
+					code := if v.items.len > 0 { u8(v.items[0].as_i64()!) } else { u8(1) }
+					app.AppExit.from_code(code)
+				}
+				else {
+					reflect.from_value[app.AppExit](v)!
+				}
+			}
+			w.write_message(exit) or {}
+		}
+	})
 }
 
 // RemoteWatchingRequests are the open `+watch` requests (Bevy's resource).
