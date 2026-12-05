@@ -38,7 +38,7 @@ a.add_plugins(dev_tools.FpsOverlayPlugin{ config: dev_tools.FpsOverlayConfig{ te
 | Shader hot reload | `.glsl` modules and imports watched as assets; a change recompiles the affected variants and rebuilds their pipelines | `bevy_shader` (asset reload) |
 | Remote (BRP) | `RemotePlugin`, `RemoteHttpPlugin` (127.0.0.1:15702, headers), JSON-RPC 2.0 with batches, the `RemoteLast` schedule, every built-in method: `world.*` (components, resources, query, spawn, despawn, reparent, mutate, list, `trigger_event`, `write_message`), the `+watch` variants over SSE, `world.observe+watch`, `registry.schema`, `schedule.list`, `schedule.graph`, `rpc.discover`; Bevy's error codes; render-world server on 15703 | `bevy_remote` |
 | dev_tools | `FpsOverlayPlugin` with the frame-time graph, `DiagnosticsOverlayPlugin` with presets and statistics, `schedule_data` (`SerializeSchedulesPlugin`), `states::log_transitions`, `picking_debug`, `easy_camera`, `easy_screenshot` (no screen recording) | `bevy_dev_tools` |
-| Diagnostics | `DiagnosticPath`, `Diagnostics` param with its per-system buffer, `RegisterDiagnostic`, enabling and disabling, `SystemInformationDiagnosticsPlugin` (per-OS, no `sysinfo`), render diagnostics on the CPU side | `bevy_diagnostic` |
+| Diagnostics | `DiagnosticPath`, `Diagnostics` param with its per-system buffer, `RegisterDiagnostic`, enabling and disabling, `SystemInformationDiagnosticsPlugin` (per-OS through `internal/sysinfo`, no `sysinfo` crate), render diagnostics on the CPU side | `bevy_diagnostic` |
 | Log | Chrome trace output (`TRACE_CHROME`), Tracy, spans on schedules, systems, extraction and render passes; `custom_layer` as a user `LogSink` | `bevy_log` |
 | Reflect | Function reflection (`DynamicFunction`, `FunctionRegistry`, calling with reflected arguments), doc-comment reflection (`TypeInfo.docs`, field and variant docs) | `bevy_reflect/src/func`, `documentation` feature |
 | Hot patching | `@[live]` system bodies (built in Phase 4) checked against Bevy's `ecs/hotpatching_systems`; asset, shader and code reload under the one `-d volery_hot_reload` switch | `bevy_app` hotpatching |
@@ -130,7 +130,7 @@ vlib: `net` (TCP server), `net.http` (client for HTTP sources and `remote/client
 
 Ordered; ids are the todo's. Each slice lands with its focused tests and, where named, its example.
 
-- [ ] **T1 — tracing and diagnostics** [T13a–T13c]: Chrome trace and ECS spans; Tracy; diagnostics parity and system information; `diagnostics/custom_diagnostic`, `diagnostics/enabling_disabling_diagnostic`, `app/log_layers`.
+- [x] **T1 — tracing and diagnostics** [T13a–T13c]: Chrome trace and ECS spans; Tracy; diagnostics parity and system information; `diagnostics/custom_diagnostic`, `diagnostics/enabling_disabling_diagnostic`, `app/log_layers`. Done 2026-12-05; CPU render diagnostics moved to T13e.
 - [ ] **T2 — dev_tools** [T13d–T13f]: FPS overlay and frame-time graph; diagnostics overlay, `log_transitions`, `picking_debug`, `easy_camera`, `easy_screenshot`; schedule data; `dev_tools/fps_overlay`, `dev_tools/schedule_data`.
 - [ ] **T3 — remote** [T13g–T13j]: transport and JSON-RPC; world and resource methods; watching over SSE; schema, schedules, discovery, render port; `remote/server`, `remote/client`.
 - [ ] **T4 — asset I/O and processor** [T13k–T13n]: readers, writers and sources; full `.meta` and hashes; savers and transformers; processor; HTTP sources; `asset/processing/asset_processing`, `asset/asset_saving`, `asset/extra_source`, `asset/custom_asset_reader`, `asset/asset_settings`, `asset/web_asset`.

@@ -144,6 +144,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | Example | What it does | Runs as |
 |---|---|---|
 | [`drag_and_drop.v`](app/drag_and_drop.v) | Prints files dragged onto the window. | window, scripted |
+| [`log_layers.v`](app/log_layers.v) | `LogPlugin`'s `custom_layer` adds a sink that prints every record; `fmt_layer` replaces stderr output with a layout without timestamps. | prints, exits |
 | [`headless.v`](app/headless.v) | `ScheduleRunnerPlugin` runs an app without a window, once or in a loop. | prints, exits |
 | [`plugin.v`](app/plugin.v) | A custom plugin with configuration that logs a message every `wait_duration`. | prints, exits |
 | [`plugin_group.v`](app/plugin_group.v) | A custom plugin group adds its plugins together. | prints, exits |
@@ -187,7 +188,9 @@ VOLERY_AUDIO_DEVICE=1 v run examples/audio/audio.v
 
 | Example | What it does | Runs as |
 |---|---|---|
-| [`log_diagnostics.v`](diagnostics/log_diagnostics.v) | Frame-time and entity-count diagnostics logged every second of (fixed 1/60 s) real time. Values depend on the fixed frame time only. | prints, exits |
+| [`custom_diagnostic.v`](diagnostics/custom_diagnostic.v) | A diagnostic registered with `register_diagnostic` and measured through the `Diagnostics` param, logged every second. | prints, exits |
+| [`enabling_disabling_diagnostic.v`](diagnostics/enabling_disabling_diagnostic.v) | Every diagnostic toggled every 10 s; disabled ones are neither measured nor logged. Fixed 1/60 s frames, a 5 s log interval and 25 s of run time. | prints, exits |
+| [`log_diagnostics.v`](diagnostics/log_diagnostics.v) | Frame-time and entity-count diagnostics logged every second of (fixed 1/60 s) real time. | prints, exits |
 
 ### `ecs/`
 

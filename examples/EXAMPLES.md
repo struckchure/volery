@@ -58,7 +58,7 @@ for a screenshot. Behaviour is tested in the packages.
 
 ## Ran (until 2026-12-02, by `check.vsh`)
 
-Headless (print and exit): `hello_world.v`, `app/headless.v`, `app/plugin.v`, `app/plugin_group.v`, `app/settings.v`, `asset/custom_asset.v`, `audio/audio.v` (offline render; `VOLERY_AUDIO_DEVICE=1` for a real device), `async_tasks/async_compute.v`, `diagnostics/log_diagnostics.v`, every `ecs/` example, every `reflection/` example, every `state/` example, every `timing/` example.
+Headless (print and exit): `hello_world.v`, `app/headless.v`, `app/plugin.v`, `app/plugin_group.v`, `app/settings.v`, `asset/custom_asset.v`, `audio/audio.v` (offline render; `VOLERY_AUDIO_DEVICE=1` for a real device), `async_tasks/async_compute.v`, `app/log_layers.v`, every `diagnostics/` example, every `ecs/` example, every `reflection/` example, every `state/` example, every `timing/` example.
 
 Scripted window input: `app/drag_and_drop.v`, every `input/` example, `window/clear_color.v`, `window/window_settings.v`.
 

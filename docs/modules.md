@@ -90,6 +90,7 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.internal.glslang` | `shader` |
 | `volery.internal.spirv_cross` | `shader` |
 | `volery.internal.tracy` | `log` |
+| `volery.internal.sysinfo` | `diagnostic` |
 <!-- allowlist:end -->
 
 ## Submodules and notes (Phase 3)
@@ -99,7 +100,7 @@ Raw C bindings live in `internal/<lib>`, imported as `volery.internal.<lib>` (or
 | `volery.pkg.tasks` | D12 task pools (`tasks/` also holds the plan files) |
 | `volery.pkg.state` | `bevy_state` |
 | `volery.pkg.transform` | `bevy_transform` |
-| `volery.pkg.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`) |
+| `volery.pkg.diagnostic` | `bevy_diagnostic` (`FrameCount` stays in `app`); `SystemInfo` and `SystemInformationDiagnosticsPlugin` read the OS through `volery.internal.sysinfo` (Bevy's `sysinfo` crate) |
 
 Examples of Bevy's `examples/time/` are in `examples/timing/`: a directory named `time` under `examples/` shadows vlib's `time` for every program there.
 

@@ -1,62 +1,199 @@
 // Module diagnostic is Bevy's `bevy_diagnostic`: measurements kept with a
-// history (`DiagnosticsStore`), the frame-time and entity-count
-// diagnostics, and a plugin that logs them. `FrameCount` stays in
-// `volery.app` (V has no re-exports, and moving it would break the import
-// path users already have).
+// history (`DiagnosticsStore`), the `Diagnostics` system param, the
+// frame-time, entity-count and system-information diagnostics, and a plugin
+// that logs them. `FrameCount` stays in `volery.app` (V has no re-exports,
+// and moving it would break the import path users already have).
 module diagnostic
 
+import math
+import time
 import volery.pkg.app
 import volery.pkg.ecs
 import volery.pkg.log as vlog
-import volery.pkg.time as vtime
 
-const log = vlog.target('volery.diagnostic')
+const logger = vlog.target('volery.diagnostic')
 
-// Diagnostic is one measured value with its recent history (Bevy's
-// `Diagnostic`).
+// default_max_history_length is the history kept by a new diagnostic
+// (Bevy's `DEFAULT_MAX_HISTORY_LENGTH`).
+pub const default_max_history_length = 120
+
+// DiagnosticPath names a diagnostic: components separated by `/`, none of
+// them empty, no leading or trailing `/` (Bevy's `DiagnosticPath`). Paths
+// compare by their text.
+pub struct DiagnosticPath {
+pub:
+	path string
+}
+
+// DiagnosticPath.new returns a path; in debug builds it asserts Bevy's
+// rules.
+pub fn DiagnosticPath.new(path string) DiagnosticPath {
+	$if debug {
+		assert path != '', 'diagnostic path should not be empty'
+		assert !path.starts_with('/'), 'diagnostic path should not start with `/`'
+		assert !path.ends_with('/'), 'diagnostic path should not end with `/`'
+		assert !path.contains('//'), 'diagnostic path should not contain empty components'
+	}
+	return DiagnosticPath{path}
+}
+
+// DiagnosticPath.from_components joins `components` with `/`.
+pub fn DiagnosticPath.from_components(components []string) DiagnosticPath {
+	return DiagnosticPath.new(components.join('/'))
+}
+
+// as_str returns the full path.
+pub fn (p DiagnosticPath) as_str() string {
+	return p.path
+}
+
+// components returns the path's components.
+pub fn (p DiagnosticPath) components() []string {
+	return p.path.split('/')
+}
+
+// str returns the full path.
+pub fn (p DiagnosticPath) str() string {
+	return p.path
+}
+
+// Instant is a point on the monotonic clock in nanoseconds (Bevy's
+// `Instant`).
+pub type Instant = i64
+
+// now returns the current instant.
+pub fn now() Instant {
+	return Instant(i64(time.sys_mono_now()))
+}
+
+// DiagnosticMeasurement is one measured value and when it was taken.
+pub struct DiagnosticMeasurement {
+pub:
+	time  Instant
+	value f64
+}
+
+// Diagnostic is a measured value with its recent history (Bevy's
+// `Diagnostic`). Build one with `Diagnostic.new` and the `with_*` methods.
 pub struct Diagnostic {
 pub:
-	path               string
-	suffix             string
-	max_history_length int = 120
-	smoothing_factor   f64 = 2.0 / 21.0
+	path DiagnosticPath
 pub mut:
-	history    []f64
-	ema        f64
+	// suffix is printed after values, usually a unit.
+	suffix string
+	// is_enabled: disabled diagnostics are neither measured nor logged.
 	is_enabled bool = true
+mut:
+	history              []DiagnosticMeasurement
+	sum                  f64
+	ema                  f64
+	ema_smoothing_factor f64 = 2.0 / 21.0
+	max_history_length   int = default_max_history_length
 }
 
-// add_measurement records a value.
-pub fn (mut d Diagnostic) add_measurement(v f64) {
-	if d.history.len == 0 {
-		d.ema = v
+// Diagnostic.new returns an enabled diagnostic for `path` with Bevy's
+// defaults: 120 values of history, smoothing factor 2/21 s.
+pub fn Diagnostic.new(path DiagnosticPath) Diagnostic {
+	return Diagnostic{
+		path: path
+	}
+}
+
+// with_max_history_length sets how many measurements are kept.
+pub fn (d Diagnostic) with_max_history_length(n int) Diagnostic {
+	return Diagnostic{
+		...d
+		max_history_length: n
+	}
+}
+
+// with_suffix sets the suffix printed after values.
+pub fn (d Diagnostic) with_suffix(suffix string) Diagnostic {
+	return Diagnostic{
+		...d
+		suffix: suffix
+	}
+}
+
+// with_smoothing_factor sets the smoothing of `smoothed`, in seconds: a
+// measurement arriving `factor` seconds or more after the previous one
+// replaces the average, closer ones move it by `Δt / factor`; 0 disables
+// smoothing.
+pub fn (d Diagnostic) with_smoothing_factor(factor f64) Diagnostic {
+	return Diagnostic{
+		...d
+		ema_smoothing_factor: factor
+	}
+}
+
+// add_measurement records a measurement, with Bevy's rules: NaN values do
+// not move the moving average, non-finite values are not summed (an
+// infinite value is still subtracted when it leaves the history, a quirk of
+// Bevy's kept here), and a history of at most one keeps only the latest
+// value.
+pub fn (mut d Diagnostic) add_measurement(m DiagnosticMeasurement) {
+	if math.is_nan(m.value) {
+		// The moving average skips NaN.
+	} else if d.history.len > 0 {
+		previous := d.history.last()
+		delta := f64(m.time - previous.time) / f64(time.second)
+		mut alpha := if d.ema_smoothing_factor == 0 {
+			1.0
+		} else {
+			delta / d.ema_smoothing_factor
+		}
+		if alpha < 0 || math.is_nan(alpha) {
+			alpha = 0
+		} else if alpha > 1 {
+			alpha = 1
+		}
+		d.ema += alpha * (m.value - d.ema)
 	} else {
-		d.ema += d.smoothing_factor * (v - d.ema)
+		d.ema = m.value
 	}
-	d.history << v
-	if d.history.len > d.max_history_length {
-		d.history.delete(0)
+	if d.max_history_length > 1 {
+		if d.history.len >= d.max_history_length {
+			removed := d.history[0]
+			d.history.delete(0)
+			if !math.is_nan(removed.value) {
+				d.sum -= removed.value
+			}
+		}
+		if is_finite(m.value) {
+			d.sum += m.value
+		}
+	} else {
+		d.history.clear()
+		d.sum = if math.is_nan(m.value) { 0.0 } else { m.value }
 	}
+	d.history << m
 }
 
-// value returns the latest measurement.
-pub fn (d &Diagnostic) value() ?f64 {
+fn is_finite(v f64) bool {
+	return !math.is_nan(v) && !math.is_inf(v, 0)
+}
+
+// measurement returns the latest measurement.
+pub fn (d &Diagnostic) measurement() ?DiagnosticMeasurement {
 	if d.history.len == 0 {
 		return none
 	}
 	return d.history.last()
 }
 
-// average returns the mean of the history.
+// value returns the latest value.
+pub fn (d &Diagnostic) value() ?f64 {
+	m := d.measurement()?
+	return m.value
+}
+
+// average returns the mean of the history (the sum is kept, so this is
+// cheap).
 pub fn (d &Diagnostic) average() ?f64 {
 	if d.history.len == 0 {
 		return none
 	}
-	mut sum := 0.0
-	for v in d.history {
-		sum += v
-	}
-	return sum / f64(d.history.len)
+	return d.sum / f64(d.history.len)
 }
 
 // smoothed returns the exponential moving average.
@@ -67,34 +204,187 @@ pub fn (d &Diagnostic) smoothed() ?f64 {
 	return d.ema
 }
 
-// DiagnosticsStore holds every diagnostic by path (Bevy's resource).
+// history_len returns the number of measurements kept.
+pub fn (d &Diagnostic) history_len() int {
+	return d.history.len
+}
+
+// duration returns the time between the oldest and the newest
+// measurement; none with fewer than two.
+pub fn (d &Diagnostic) duration() ?time.Duration {
+	if d.history.len < 2 {
+		return none
+	}
+	return time.Duration(d.history.last().time - d.history[0].time)
+}
+
+// get_max_history_length returns the history limit.
+pub fn (d &Diagnostic) get_max_history_length() int {
+	return d.max_history_length
+}
+
+// values returns the kept values, oldest first.
+pub fn (d &Diagnostic) values() []f64 {
+	return d.history.map(it.value)
+}
+
+// measurements returns the kept measurements, oldest first.
+pub fn (d &Diagnostic) measurements() []DiagnosticMeasurement {
+	return d.history.clone()
+}
+
+// clear_history forgets every measurement and the averages.
+pub fn (mut d Diagnostic) clear_history() {
+	d.history.clear()
+	d.sum = 0
+	d.ema = 0
+}
+
+// DiagnosticsStore holds every diagnostic by path (Bevy's resource). It
+// iterates in registration order (Bevy's map is unordered).
 pub struct DiagnosticsStore {
-pub mut:
+mut:
 	diagnostics map[string]Diagnostic
 	order       []string
 }
 
-// add registers a diagnostic.
+// add adds or replaces a diagnostic (prefer `register_diagnostic`).
 pub fn (mut s DiagnosticsStore) add(d Diagnostic) {
-	if d.path !in s.diagnostics {
-		s.order << d.path
+	if d.path.path !in s.diagnostics {
+		s.order << d.path.path
 	}
-	s.diagnostics[d.path] = d
+	s.diagnostics[d.path.path] = d
 }
 
-// get returns a diagnostic.
-pub fn (s &DiagnosticsStore) get(path string) ?Diagnostic {
-	return s.diagnostics[path] or { return none }
+// get returns the diagnostic at `path`.
+pub fn (s &DiagnosticsStore) get(path DiagnosticPath) ?&Diagnostic {
+	if path.path in s.diagnostics {
+		return unsafe { &s.diagnostics[path.path] }
+	}
+	return none
 }
 
-// add_measurement records a value for `path`, if registered and enabled.
-pub fn (mut s DiagnosticsStore) add_measurement(path string, v f64) {
-	if mut d := s.diagnostics[path] {
-		if d.is_enabled {
-			d.add_measurement(v)
-			s.diagnostics[path] = d
+// get_mut returns the diagnostic at `path` for changing.
+pub fn (mut s DiagnosticsStore) get_mut(path DiagnosticPath) ?&Diagnostic {
+	if path.path in s.diagnostics {
+		return unsafe { &s.diagnostics[path.path] }
+	}
+	return none
+}
+
+// get_measurement returns the latest measurement of an enabled diagnostic.
+pub fn (s &DiagnosticsStore) get_measurement(path DiagnosticPath) ?DiagnosticMeasurement {
+	d := s.get(path)?
+	if !d.is_enabled {
+		return none
+	}
+	return d.measurement()
+}
+
+// iter returns every diagnostic, in registration order.
+pub fn (s &DiagnosticsStore) iter() []&Diagnostic {
+	mut out := []&Diagnostic{cap: s.order.len}
+	for p in s.order {
+		out << unsafe { &s.diagnostics[p] }
+	}
+	return out
+}
+
+// iter_mut returns every diagnostic for changing, in registration order.
+pub fn (mut s DiagnosticsStore) iter_mut() []&Diagnostic {
+	mut out := []&Diagnostic{cap: s.order.len}
+	for p in s.order {
+		out << unsafe { &s.diagnostics[p] }
+	}
+	return out
+}
+
+// len returns the number of diagnostics.
+pub fn (s &DiagnosticsStore) len() int {
+	return s.order.len
+}
+
+// DiagnosticsBuffer holds a system's measurements until its commands apply
+// (Bevy's `DiagnosticsBuffer`); the last measurement per path wins.
+pub struct DiagnosticsBuffer {
+mut:
+	measurements map[string]DiagnosticMeasurement
+	order        []string
+}
+
+// apply moves the buffered measurements into the store; without a store
+// they are dropped.
+pub fn (mut b DiagnosticsBuffer) apply(mut w ecs.World) {
+	defer {
+		b.measurements.clear()
+		b.order.clear()
+	}
+	if !w.contains_resource[DiagnosticsStore]() {
+		return
+	}
+	mut res := w.resource_mut[DiagnosticsStore]()
+	mut store := res.get_mut()
+	for p in b.order {
+		m := b.measurements[p] or { continue }
+		if mut d := store.get_mut(DiagnosticPath{p}) {
+			d.add_measurement(m)
 		}
 	}
+}
+
+// Diagnostics records measurements from a system (Bevy's `Diagnostics`
+// param). Use it as a field of a system struct:
+//
+//	struct MySystem {
+//	mut:
+//		diagnostics diagnostic.Diagnostics
+//	}
+//
+// Measurements reach the store when the system's commands apply.
+pub struct Diagnostics {
+mut:
+	store ecs.Res[DiagnosticsStore]
+	queue ecs.Deferred[DiagnosticsBuffer]
+}
+
+// is_enabled reports whether `path` is registered and enabled, so a costly
+// value can be skipped (Bevy passes a closure instead).
+pub fn (d &Diagnostics) is_enabled(path DiagnosticPath) bool {
+	st := d.store.get()
+	diag := st.get(path) or { return false }
+	return diag.is_enabled
+}
+
+// add_measurement records `value` for `path` now, if the diagnostic is
+// registered and enabled. The last value per path in one run wins.
+pub fn (mut d Diagnostics) add_measurement(path DiagnosticPath, value f64) {
+	if !d.is_enabled(path) {
+		return
+	}
+	mut buf := d.queue.get_mut()
+	if path.path !in buf.measurements {
+		buf.order << path.path
+	}
+	buf.measurements[path.path] = DiagnosticMeasurement{now(), value}
+}
+
+// add_measurement_with records the value `f` returns, calling it only when
+// the diagnostic is enabled (Bevy's closure form).
+pub fn (mut d Diagnostics) add_measurement_with(path DiagnosticPath, f fn () f64) {
+	if d.is_enabled(path) {
+		d.add_measurement(path, f())
+	}
+}
+
+// register_diagnostic adds `d` to the app's store, creating the store
+// (Bevy's `App::register_diagnostic`; a function because V cannot add
+// methods to `App` from another module).
+pub fn register_diagnostic(mut a app.App, d Diagnostic) {
+	ensure_store(mut a)
+	mut w := a.world()
+	mut res := w.resource_mut[DiagnosticsStore]()
+	mut store := res.get_mut()
+	store.add(d)
 }
 
 fn ensure_store(mut a app.App) {
@@ -103,161 +393,13 @@ fn ensure_store(mut a app.App) {
 	}
 }
 
-// register adds `d` to the store in `PreStartup` (through a system param:
-// generic world calls from this module miss the resource on the pinned V).
-fn register(mut a app.App, d Diagnostic) {
+// DiagnosticsPlugin adds the store and, unless built with
+// `-d volery_no_sysinfo_plugin`, `SystemInfo` (Bevy's `DiagnosticsPlugin`,
+// in `DefaultPlugins`).
+pub struct DiagnosticsPlugin {}
+
+// build adds the store and the system description.
+pub fn (p DiagnosticsPlugin) build(mut a app.App) {
 	ensure_store(mut a)
-	a.add_systems(app.pre_startup, ecs.system(RegisterDiagnostic{
-		d: d
-	}))
-}
-
-struct RegisterDiagnostic {
-	d Diagnostic
-mut:
-	store ecs.ResMut[DiagnosticsStore]
-}
-
-fn (mut s RegisterDiagnostic) run() ! {
-	mut st := s.store.bypass()
-	st.add(s.d)
-}
-
-// Paths of the built-in diagnostics (Bevy's constants).
-pub const fps = 'fps'
-pub const frame_time = 'frame_time'
-pub const frame_count = 'frame_count'
-pub const entity_count = 'entity_count'
-
-// FrameTimeDiagnosticsPlugin measures FPS, frame time (ms) and frame count
-// (Bevy's plugin of the same name).
-pub struct FrameTimeDiagnosticsPlugin {
-pub:
-	max_history_length int = 120
-	smoothing_factor   f64 = 2.0 / 21.0
-}
-
-// build registers the diagnostics and the measuring system.
-pub fn (p FrameTimeDiagnosticsPlugin) build(mut a app.App) {
-	register(mut a, Diagnostic{
-		path:               frame_time
-		suffix:             'ms'
-		max_history_length: p.max_history_length
-		smoothing_factor:   p.smoothing_factor
-	})
-	register(mut a, Diagnostic{
-		path:               fps
-		max_history_length: p.max_history_length
-		smoothing_factor:   p.smoothing_factor
-	})
-	register(mut a, Diagnostic{
-		path:               frame_count
-		max_history_length: 0
-		smoothing_factor:   0
-	})
-	a.add_systems(app.update, ecs.system(FrameTimeDiagnosticsSystem{}))
-}
-
-struct FrameTimeDiagnosticsSystem {
-mut:
-	store ecs.ResMut[DiagnosticsStore]
-	time  ecs.Res[vtime.Time[vtime.Real]]
-	count ecs.Res[app.FrameCount] @[optional]
-}
-
-fn (mut s FrameTimeDiagnosticsSystem) run() ! {
-	mut st := s.store.bypass()
-	if c := s.count.opt() {
-		st.add_measurement(frame_count, f64(c.count))
-	}
-	delta := s.time.get().delta_secs_f64()
-	if delta == 0 {
-		return
-	}
-	st.add_measurement(frame_time, delta * 1000.0)
-	st.add_measurement(fps, 1.0 / delta)
-}
-
-// EntityCountDiagnosticsPlugin measures the number of entities.
-pub struct EntityCountDiagnosticsPlugin {}
-
-// build registers the diagnostic and its system.
-pub fn (p EntityCountDiagnosticsPlugin) build(mut a app.App) {
-	register(mut a, Diagnostic{
-		path: entity_count
-	})
-	a.add_systems(app.update, ecs.system(EntityCountSystem{}))
-}
-
-struct AnyEntity {
-	e ecs.Entity
-}
-
-struct EntityCountSystem {
-mut:
-	q     ecs.Query[AnyEntity]
-	store ecs.ResMut[DiagnosticsStore]
-}
-
-fn (mut s EntityCountSystem) run() ! {
-	n := s.q.count()
-	mut st := s.store.bypass()
-	st.add_measurement(entity_count, f64(n))
-}
-
-// LogDiagnosticsPlugin logs every diagnostic every `wait_secs` of real time
-// (Bevy's plugin of the same name).
-pub struct LogDiagnosticsPlugin {
-pub:
-	wait_secs f32 = 1.0
-	debug     bool
-}
-
-// build adds the logging system.
-pub fn (p LogDiagnosticsPlugin) build(mut a app.App) {
-	ensure_store(mut a)
-	a.add_systems(app.post_update, ecs.system(LogDiagnosticsSystem{
-		timer: vtime.timer_from_seconds(p.wait_secs, .repeating)
-		debug: p.debug
-	}))
-}
-
-struct LogDiagnosticsSystem {
-	debug bool
-mut:
-	timer vtime.Timer
-	store ecs.Res[DiagnosticsStore]
-	time  ecs.Res[vtime.Time[vtime.Real]]
-}
-
-fn (mut s LogDiagnosticsSystem) run() ! {
-	mut t := &s.timer
-	t.tick(s.time.get().delta())
-	if !t.just_finished() {
-		return
-	}
-	st := s.store.get()
-	mut width := 0
-	for path in st.order {
-		if path.len > width {
-			width = path.len
-		}
-	}
-	for path in st.order {
-		d := st.diagnostics[path] or { continue }
-		if !d.is_enabled {
-			continue
-		}
-		v := d.smoothed() or { continue }
-		if s.debug {
-			log.debug('${d}')
-			continue
-		}
-		pad := ' '.repeat(width - path.len)
-		if avg := d.average() {
-			log.info('${path}${pad}: ${v:11.6f}${d.suffix:-2} (avg ${avg:.6f}${d.suffix})')
-		} else {
-			log.info('${path}${pad}: ${v:11.6f}${d.suffix}')
-		}
-	}
+	init_system_info(mut a)
 }

@@ -30,19 +30,31 @@ Tick each item here, in the spec's task list (§5) and in the roadmap's Progress
   built with Tracy runs and exits with no profiler attached (659 Tracy symbols
   linked). Viewing in the Tracy GUI is left to a person (non-macOS todo's
   "needs a person" list).
-- [ ] **T13c — diagnostics parity.** `DiagnosticPath`, `Diagnostics` param buffer
+- [x] **T13c — diagnostics parity.** `DiagnosticPath`, `Diagnostics` param buffer
   (last write wins), `RegisterDiagnostic`, enable/disable, Bevy's EMA and
   history rules, `SystemInformationDiagnosticsPlugin` (macOS, Linux, Windows
   code), CPU render diagnostics; `custom_layer` sink. Examples
   `diagnostics/custom_diagnostic`, `diagnostics/enabling_disabling_diagnostic`,
   `app/log_layers`.
+  Done 2026-12-05: `pkg/diagnostic` rewritten to Bevy's shape (timestamped
+  measurements, time-based EMA, cached sum with Bevy's NaN/infinity rules,
+  `Diagnostics` param over `Deferred[DiagnosticsBuffer]`, `register_diagnostic`,
+  `DiagnosticsPlugin` in `DefaultPlugins`, `LogDiagnosticsState` filters and
+  Bevy's line format); `SystemInfo` and `SystemInformationDiagnosticsPlugin`
+  (sampler thread every 200 ms, stopped by a shutdown hook) on the new
+  `internal/sysinfo` (macOS mach/sysctl, Linux `/proc`, Windows APIs; off with
+  `-d volery_no_sysinfo_plugin`). `custom_layer` already existed. 14 tests pass
+  in the default and `volery_no_sysinfo_plugin` builds; the three examples
+  and `log_diagnostics` run and exit. CPU render diagnostics move to T13e,
+  where the overlay presets read them.
 
 ## T2 — dev_tools
 
 - [ ] **T13d — FPS overlay.** `FpsOverlayPlugin`, `FpsOverlayConfig`,
   frame-time graph UI material (GLSL port). Example `dev_tools/fps_overlay`.
 - [ ] **T13e — diagnostics overlay and small tools.** `DiagnosticsOverlayPlugin`
-  with presets and statistics; `states::log_transitions`, `picking_debug`,
+  with presets and statistics; CPU render diagnostics (`RenderDiagnosticsPlugin`,
+  render-world values copied into the main store; moved from T13c); `states::log_transitions`, `picking_debug`,
   `easy_camera`, `easy_screenshot`.
 - [ ] **T13f — schedule data.** `SerializeSchedulesPlugin` with Bevy's output
   shape. Example `dev_tools/schedule_data`.

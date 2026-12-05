@@ -249,6 +249,10 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **testbed/3d scenes on D3D11 (Phase 11 T11ak):** `testbed/3d`
   bounded run and per-scene comparison, as on GL 4.3.
 
+- [ ] **System information on Linux and Windows (Phase 13 T13c):**
+  `v -W test pkg/diagnostic` (`/proc/stat`, `/proc/cpuinfo`, `/etc/os-release`;
+  `GetSystemTimes`, `GetProcessTimes`, the registry, `-ladvapi32`) and a run of
+  `examples/diagnostics/custom_diagnostic.v` showing a filled `SystemInfo`.
 - [ ] **Tracy on Linux and Windows (Phase 13 T13b):** `v run tools/deps.vsh --tracy`,
   then `v -cc cc -d volery_trace_tracy test pkg/log/trace_test.v` and a bounded run
   of `examples/app/headless.v` built with the flag (`-lstdc++ -lpthread -ldl`;

@@ -13,6 +13,7 @@
 module internal
 
 import volery.pkg.app
+import volery.pkg.diagnostic
 import volery.pkg.log.plugin as log_plugin
 import volery.pkg.state
 import volery.pkg.transform
@@ -39,9 +40,10 @@ pub fn minimal_plugins() app.PluginGroupBuilder {
 }
 
 // DefaultPlugins is Bevy's `DefaultPlugins`, in its order, with the plugins
-// Volery has so far (the headless subset): panic handler, log, task pools, frame count, time, transforms, states,
-// time, the schedule runner and the Ctrl-C handler. Windowing, input,
-// rendering and the rest join in later phases.
+// Volery has so far (the headless subset): panic handler, log, task pools,
+// frame count, time, transforms, diagnostics, the schedule runner, states
+// and the Ctrl-C handler. Windowing, input, rendering and the rest join in
+// later phases.
 pub struct DefaultPlugins {}
 
 // build returns the group's plugins.
@@ -53,6 +55,7 @@ pub fn (g DefaultPlugins) build() app.PluginGroupBuilder {
 		.add(app.FrameCountPlugin{})
 		.add(time.TimePlugin{})
 		.add(transform.TransformPlugin{})
+		.add(diagnostic.DiagnosticsPlugin{})
 		.add(app.ScheduleRunnerPlugin{})
 		.add(state.StatesPlugin{})
 		.add(app.TerminalCtrlCHandlerPlugin{})
