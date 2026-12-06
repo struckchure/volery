@@ -151,12 +151,17 @@ pub fn (mut d Deferred[T]) get_mut() &T {
 }
 
 // queue_command queues a custom command: a value with
-// `fn (mut c K) apply(mut w World) !` (Bevy's `Command`).
+// `fn (mut c K) apply(mut w World) !` (Bevy's `Command`). The value is
+// copied; no closure is made.
 pub fn (mut c Commands) queue_command[K](cmd K) {
-	c.queue.push_custom(K.name, fn [cmd] [K](mut w World) ! {
-		mut c2 := cmd
-		c2.apply(mut w)!
+	c.queue.push_plain(K.name, Entity{}, cmd_world_command[K], &K{
+		...cmd
 	})
+}
+
+fn cmd_world_command[K](arg voidptr, _ Entity, mut w World) ! {
+	mut k := unsafe { &K(arg) }
+	k.apply(mut w)!
 }
 
 // SystemId names a registered one-shot system (Bevy's `SystemId`): the
@@ -335,28 +340,53 @@ pub fn (mut c Commands) register_system[S](s S) SystemId {
 
 // run_system queues a run of a registered system.
 pub fn (mut c Commands) run_system(id SystemId) {
-	c.queue(fn [id] (mut w World) ! {
-		w.run_system(id)!
-	})
+	c.queue_command(RunSystemCommand{id})
 }
 
 // run_system_with queues a run with an input.
 pub fn (mut c Commands) run_system_with[I](id SystemId, input I) {
-	c.queue(fn [id, input] [I](mut w World) ! {
-		w.run_system_with(id, input)!
-	})
+	c.queue_command(RunSystemWithCommand[I]{id, input})
 }
 
 // run_system_cached queues `run_system_cached`.
 pub fn (mut c Commands) run_system_cached[S](s S) {
-	c.queue(fn [s] [S](mut w World) ! {
-		w.run_system_cached(s)!
-	})
+	c.queue_command(RunSystemCachedCommand[S]{s})
 }
 
 // unregister_system queues the removal of a registered system.
 pub fn (mut c Commands) unregister_system(id SystemId) {
-	c.queue(fn [id] (mut w World) ! {
-		w.unregister_system(id)!
-	})
+	c.queue_command(UnregisterSystemCommand{id})
+}
+
+struct RunSystemCommand {
+	id SystemId
+}
+
+fn (c RunSystemCommand) apply(mut w World) ! {
+	w.run_system(c.id)!
+}
+
+struct RunSystemWithCommand[I] {
+	id    SystemId
+	input I
+}
+
+fn (c RunSystemWithCommand[I]) apply(mut w World) ! {
+	w.run_system_with(c.id, c.input)!
+}
+
+struct RunSystemCachedCommand[S] {
+	s S
+}
+
+fn (c RunSystemCachedCommand[S]) apply(mut w World) ! {
+	w.run_system_cached(c.s)!
+}
+
+struct UnregisterSystemCommand {
+	id SystemId
+}
+
+fn (c UnregisterSystemCommand) apply(mut w World) ! {
+	w.unregister_system(c.id)!
 }

@@ -25,8 +25,20 @@ mut:
 	bundle_id int = -1           // the bundle's id while unmerged (edge cache key), else -1
 	mode      InsertMode
 	try_      bool // a missing entity is ignored
-	custom    ?fn (mut w World) !
+	// A custom command is one of: `plain` with its argument `arg` (the
+	// engine's commands and `queue_command`), a user function of the entity
+	// (`EntityCommands.queue`), or a user function of the world
+	// (`Commands.queue`). The engine queues no closures: on wasm32 each live
+	// closure holds one slot of a fixed pool, and V never frees them.
+	plain         CommandFn = unsafe { nil }
+	arg           voidptr
+	entity_custom fn (e Entity, mut w World) ! = unsafe { nil }
+	custom        ?fn (mut w World) !
 }
+
+// CommandFn is a command as a plain function: `arg` is the command's data
+// (a heap copy) and `e` its entity, if it has one.
+pub type CommandFn = fn (arg voidptr, e Entity, mut w World) !
 
 // CommandQueue holds commands until they are applied (Bevy's
 // `CommandQueue`).
@@ -97,7 +109,11 @@ fn (mut w World) apply_command(cmd Command) ! {
 			}
 		}
 		.custom {
-			if f := cmd.custom {
+			if cmd.plain != unsafe { nil } {
+				cmd.plain(cmd.arg, cmd.entity, mut w)!
+			} else if cmd.entity_custom != unsafe { nil } {
+				cmd.entity_custom(cmd.entity, mut w)!
+			} else if f := cmd.custom {
 				f(mut w)!
 			}
 		}
@@ -154,6 +170,17 @@ fn (mut q CommandQueue) push_custom(name string, f fn (mut w World) !) {
 		kind:   .custom
 		name:   name
 		custom: f
+	}
+}
+
+// push_plain queues command `f` with argument `arg` for entity `e`.
+fn (mut q CommandQueue) push_plain(name string, e Entity, f CommandFn, arg voidptr) {
+	q.cmds << Command{
+		kind:   .custom
+		entity: e
+		name:   name
+		plain:  f
+		arg:    arg
 	}
 }
 
@@ -310,8 +337,8 @@ pub fn (mut c Commands) queue(f fn (mut w World) !) {
 
 // insert_resource queues inserting or replacing resource `H`.
 pub fn (mut c Commands) insert_resource[H](value H) {
-	c.queue.push_custom('insert_resource', fn [value] [H](mut w World) ! {
-		w.insert_resource(value)
+	c.queue.push_plain('insert_resource', Entity{}, cmd_insert_resource[H], &H{
+		...value
 	})
 }
 
@@ -319,13 +346,23 @@ pub fn (mut c Commands) insert_resource[H](value H) {
 // only when the new value differs (so an equal value is not marked
 // changed).
 pub fn (mut c Commands) insert_resource_if_neq[H](value H) {
-	c.queue.push_custom('insert_resource_if_neq', fn [value] [H](mut w World) ! {
-		if mut r := w.get_resource_mut[H]() {
-			r.set_if_neq(value)
-		} else {
-			w.insert_resource(value)
-		}
-	})
+	c.queue.push_plain('insert_resource_if_neq', Entity{}, cmd_insert_resource_if_neq[H],
+		&H{
+			...value
+		})
+}
+
+fn cmd_insert_resource[H](arg voidptr, _ Entity, mut w World) ! {
+	w.insert_resource(unsafe { *&H(arg) })
+}
+
+fn cmd_insert_resource_if_neq[H](arg voidptr, _ Entity, mut w World) ! {
+	value := unsafe { *&H(arg) }
+	if mut r := w.get_resource_mut[H]() {
+		r.set_if_neq(value)
+	} else {
+		w.insert_resource(value)
+	}
 }
 
 // init_resource queues `init_resource[H]`.
@@ -352,9 +389,16 @@ pub fn (mut c Commands) despawn_all[Q]() {
 // despawn_all_where queues despawning every entity matching `Q` for which
 // `cond` returns true.
 pub fn (mut c Commands) despawn_all_where[Q](cond fn (Q) bool) {
-	c.queue.push_custom('despawn_all_where', fn [cond] [Q](mut w World) ! {
-		w.despawn_all_where[Q](cond)
-	})
+	c.queue.push_plain('despawn_all_where', Entity{}, cmd_despawn_all_where[Q], &DespawnWhere[Q]{cond})
+}
+
+struct DespawnWhere[Q] {
+	cond fn (Q) bool @[required]
+}
+
+fn cmd_despawn_all_where[Q](arg voidptr, _ Entity, mut w World) ! {
+	d := unsafe { &DespawnWhere[Q](arg) }
+	w.despawn_all_where[Q](d.cond)
 }
 
 // EntityCommands queues commands for one entity; calls chain.
@@ -458,33 +502,42 @@ pub fn (ec EntityCommands) try_insert_if_new_and[K](b K, cond fn () bool) Entity
 pub fn (ec EntityCommands) insert_if_neq[K](v K) EntityCommands {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('insert_if_neq', fn [e, v] [K](mut w World) ! {
-		if mut m := w.get_mut[K](e) {
-			m.set_if_neq(v)
-		} else {
-			w.insert(e, v)!
-		}
+	q.push_plain('insert_if_neq', e, cmd_insert_if_neq[K], &K{
+		...v
 	})
 	return ec
+}
+
+fn cmd_insert_if_neq[K](arg voidptr, e Entity, mut w World) ! {
+	v := unsafe { *&K(arg) }
+	if mut m := w.get_mut[K](e) {
+		m.set_if_neq(v)
+	} else {
+		w.insert(e, v)!
+	}
 }
 
 // remove queues removing the components of `K` the entity has.
 pub fn (ec EntityCommands) remove[K]() EntityCommands {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('remove', fn [e] [K](mut w World) ! {
-		w.remove[K](e)!
-	})
+	q.push_plain('remove', e, cmd_remove[K], unsafe { nil })
 	return ec
+}
+
+fn cmd_remove[K](_ voidptr, e Entity, mut w World) ! {
+	w.remove[K](e)!
+}
+
+fn cmd_try_remove[K](_ voidptr, e Entity, mut w World) ! {
+	w.remove[K](e) or {}
 }
 
 // try_remove is `remove` that ignores a missing entity.
 pub fn (ec EntityCommands) try_remove[K]() EntityCommands {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('try_remove', fn [e] [K](mut w World) ! {
-		w.remove[K](e) or {}
-	})
+	q.push_plain('try_remove', e, cmd_try_remove[K], unsafe { nil })
 	return ec
 }
 
@@ -492,10 +545,17 @@ pub fn (ec EntityCommands) try_remove[K]() EntityCommands {
 pub fn (ec EntityCommands) remove_by_id(id ComponentId) EntityCommands {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('remove_by_id', fn [e, id] (mut w World) ! {
-		w.remove_ids(e, [id])!
-	})
+	q.push_plain('remove_by_id', e, cmd_remove_by_id, &RemoveById{id})
 	return ec
+}
+
+struct RemoveById {
+	id ComponentId
+}
+
+fn cmd_remove_by_id(arg voidptr, e Entity, mut w World) ! {
+	r := unsafe { &RemoveById(arg) }
+	w.remove_ids(e, [r.id])!
 }
 
 // despawn queues despawning the entity; a missing entity is logged as a
@@ -503,19 +563,40 @@ pub fn (ec EntityCommands) remove_by_id(id ComponentId) EntityCommands {
 pub fn (ec EntityCommands) despawn() {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('despawn', fn [e] (mut w World) ! {
-		w.despawn(e)
-	})
+	q.push_plain('despawn', e, cmd_despawn, unsafe { nil })
+}
+
+fn cmd_despawn(_ voidptr, e Entity, mut w World) ! {
+	w.despawn(e)
 }
 
 // queue queues a custom command for this entity.
 pub fn (ec EntityCommands) queue(f fn (e Entity, mut w World) !) EntityCommands {
 	e := ec.entity
 	mut q := ec.queue
-	q.push_custom('entity_queue', fn [e, f] (mut w World) ! {
-		f(e, mut w)!
+	q.cmds << Command{
+		kind:          .custom
+		entity:        e
+		name:          'entity_queue'
+		entity_custom: f
+	}
+	return ec
+}
+
+// queue_command queues an entity command: a value with
+// `fn (mut c K) apply(e Entity, mut w World) !` (Bevy's `EntityCommand`).
+// The value is copied; no closure is made.
+pub fn (ec EntityCommands) queue_command[K](cmd K) EntityCommands {
+	mut q := ec.queue
+	q.push_plain(K.name, ec.entity, cmd_entity_command[K], &K{
+		...cmd
 	})
 	return ec
+}
+
+fn cmd_entity_command[K](arg voidptr, e Entity, mut w World) ! {
+	mut k := unsafe { &K(arg) }
+	k.apply(e, mut w)!
 }
 
 // entry returns an entry for the entity's `K` (Bevy's `entry`), to insert
@@ -540,12 +621,19 @@ pub fn (en EntityEntryCommands[K]) entity() EntityCommands {
 pub fn (en EntityEntryCommands[K]) and_modify(f fn (mut v Mut[K])) EntityEntryCommands[K] {
 	e := en.ec.entity
 	mut q := en.ec.queue
-	q.push_custom('entry.and_modify', fn [e, f] [K](mut w World) ! {
-		if mut m := w.get_mut[K](e) {
-			f(mut m)
-		}
-	})
+	q.push_plain('entry.and_modify', e, cmd_entry_and_modify[K], &EntryModify[K]{f})
 	return en
+}
+
+struct EntryModify[K] {
+	f fn (mut v Mut[K]) @[required]
+}
+
+fn cmd_entry_and_modify[K](arg voidptr, e Entity, mut w World) ! {
+	d := unsafe { &EntryModify[K](arg) }
+	if mut m := w.get_mut[K](e) {
+		d.f(mut m)
+	}
 }
 
 // or_insert queues inserting `v` when the entity lacks the component.
@@ -559,12 +647,19 @@ pub fn (en EntityEntryCommands[K]) or_insert(v K) EntityEntryCommands[K] {
 pub fn (en EntityEntryCommands[K]) or_insert_with(f fn () K) EntityEntryCommands[K] {
 	e := en.ec.entity
 	mut q := en.ec.queue
-	q.push_custom('entry.or_insert_with', fn [e, f] [K](mut w World) ! {
-		if w.get[K](e) == none {
-			w.insert(e, f())!
-		}
-	})
+	q.push_plain('entry.or_insert_with', e, cmd_entry_or_insert_with[K], &EntryInsertWith[K]{f})
 	return en
+}
+
+struct EntryInsertWith[K] {
+	f fn () K @[required]
+}
+
+fn cmd_entry_or_insert_with[K](arg voidptr, e Entity, mut w World) ! {
+	d := unsafe { &EntryInsertWith[K](arg) }
+	if w.get[K](e) == none {
+		w.insert(e, d.f())!
+	}
 }
 
 // or_default queues inserting `K{}` when the entity lacks the component.
@@ -578,14 +673,16 @@ pub fn (en EntityEntryCommands[K]) or_default() EntityEntryCommands[K] {
 pub fn (en EntityEntryCommands[K]) or_from_world() EntityEntryCommands[K] {
 	e := en.ec.entity
 	mut q := en.ec.queue
-	q.push_custom('entry.or_from_world', fn [e] [K](mut w World) ! {
-		if w.get[K](e) == none {
-			mut v := K{}
-			init_local(mut v, mut w)
-			w.insert(e, v)!
-		}
-	})
+	q.push_plain('entry.or_from_world', e, cmd_entry_or_from_world[K], unsafe { nil })
 	return en
+}
+
+fn cmd_entry_or_from_world[K](_ voidptr, e Entity, mut w World) ! {
+	if w.get[K](e) == none {
+		mut v := K{}
+		init_local(mut v, mut w)
+		w.insert(e, v)!
+	}
 }
 
 // commands returns commands over the world's own queue (Bevy's

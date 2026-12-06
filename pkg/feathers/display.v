@@ -51,11 +51,17 @@ pub fn (t ThemedIcon) required() []ecs.Required {
 
 // insert_image_node queues inserting an `ImageNode` loaded from `path`.
 pub fn insert_image_node(ec ecs.EntityCommands, path string) ecs.EntityCommands {
-	return ec.queue(fn [path] (e ecs.Entity, mut w ecs.World) ! {
-		w.insert(e, ui.ImageNode{
-			image: load_image(world_asset_server(w), path)
-		})!
-	})
+	return ec.queue_command(InsertImageNode{path})
+}
+
+struct InsertImageNode {
+	path string
+}
+
+fn (c InsertImageNode) apply(e ecs.Entity, mut w ecs.World) ! {
+	w.insert(e, ui.ImageNode{
+		image: load_image(world_asset_server(w), c.path)
+	})!
 }
 
 // icon spawns an icon tinted by the text colour (Bevy's `icon`).

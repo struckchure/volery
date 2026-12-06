@@ -295,16 +295,28 @@ fn (mut o MenuOnKeyEvent) run() ! {
 	o.ev.propagate(false)
 	f := unsafe { &input_focus.InputFocus(w.get_resource[input_focus.InputFocus]() or { return }) }
 	next := input_focus.tab_navigation(w).navigate(f, action) or {
-		o.commands.queue(fn (mut w ecs.World) ! {
-			mut f := w.resource_mut[input_focus.InputFocus]()
-			f.get_mut().clear()
-		})
+		o.commands.queue_command(MenuFocusCommand{})
 		return
 	}
-	o.commands.queue(fn [next] (mut w ecs.World) ! {
-		mut f := w.resource_mut[input_focus.InputFocus]()
-		f.get_mut().set(next, .navigated)
+	o.commands.queue_command(MenuFocusCommand{
+		next: next
+		set:  true
 	})
+}
+
+// MenuFocusCommand moves the focus to `next`, or clears it.
+struct MenuFocusCommand {
+	next ecs.Entity
+	set  bool
+}
+
+fn (c MenuFocusCommand) apply(mut w ecs.World) ! {
+	mut f := w.resource_mut[input_focus.InputFocus]()
+	if c.set {
+		f.get_mut().set(c.next, .navigated)
+	} else {
+		f.get_mut().clear()
+	}
 }
 
 struct MenuItemState {

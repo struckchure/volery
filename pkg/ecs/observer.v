@@ -524,24 +524,42 @@ fn (w &World) propagation_parent(e Entity) ?Entity {
 
 // trigger queues `world.trigger(ev)` (Bevy's `Commands::trigger`).
 pub fn (mut c Commands) trigger[E](ev E) {
-	c.queue(fn [ev] [E](mut w World) ! {
-		w.trigger(ev)
-	})
+	c.queue_command(TriggerCommand[E]{ev})
+}
+
+struct TriggerCommand[E] {
+	ev E
+}
+
+fn (c TriggerCommand[E]) apply(mut w World) ! {
+	w.trigger(c.ev)
+}
+
+struct AddObserverCommand {
+	o ObserverConfig
+}
+
+fn (c AddObserverCommand) apply(mut w World) ! {
+	w.add_observer(c.o)
+}
+
+struct ObserveCommand {
+	o ObserverConfig
+}
+
+fn (c ObserveCommand) apply(e Entity, mut w World) ! {
+	w.observe(e, c.o)
 }
 
 // add_observer queues the creation of an observer.
 pub fn (mut c Commands) add_observer(o ObserverConfig) {
-	c.queue(fn [o] (mut w World) ! {
-		w.add_observer(o)
-	})
+	c.queue_command(AddObserverCommand{o})
 }
 
 // observe queues an observer watching the entity (Bevy's
 // `EntityCommands::observe`).
 pub fn (ec EntityCommands) observe(o ObserverConfig) EntityCommands {
-	return ec.queue(fn [o] (e Entity, mut w World) ! {
-		w.observe(e, o)
-	})
+	return ec.queue_command(ObserveCommand{o})
 }
 
 // trigger_lifecycle_observers runs observers of a lifecycle event for each

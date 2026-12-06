@@ -331,10 +331,16 @@ fn (mut o HandleTabNavigation) run() ! {
 
 // set_focus_visible queues focusing `e` by navigation, with the focus drawn.
 fn set_focus_visible(mut c ecs.Commands, e ecs.Entity) {
-	c.queue(fn [e] (mut w ecs.World) ! {
-		mut f := w.resource_mut[InputFocus]()
-		f.get_mut().set(e, .navigated)
-		mut v := w.resource_mut[InputFocusVisible]()
-		v.get_mut().visible = true
-	})
+	c.queue_command(FocusVisibleCommand{e})
+}
+
+struct FocusVisibleCommand {
+	e ecs.Entity
+}
+
+fn (c FocusVisibleCommand) apply(mut w ecs.World) ! {
+	mut f := w.resource_mut[InputFocus]()
+	f.get_mut().set(c.e, .navigated)
+	mut v := w.resource_mut[InputFocusVisible]()
+	v.get_mut().visible = true
 }

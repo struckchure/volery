@@ -467,14 +467,38 @@ fn (mut st ServerState) spawn_load(path string, type_idx int, idx AssetIndex) {
 	mut pool := tasks.io_pool()
 	// A pointer, not `mut s := st`: that copies the struct, and results
 	// pushed to the copy are lost.
-	mut s := unsafe { &st }
-	pool.spawn(fn [mut s, path, type_idx, idx, request] (_ int) {
-		result := s.run_load(path, type_idx, idx, request)
-		res := LoadResult{ ...result, request: request }
-		s.mu.lock()
-		s.done << res
-		s.mu.unlock()
+	s := unsafe { &st }
+	// A function and its data, not a closure: one job per load, and on
+	// wasm32 every live closure holds a slot of a fixed pool.
+	pool.spawn_data(load_job, &LoadJob{
+		s:        s
+		path:     path
+		type_idx: type_idx
+		idx:      idx
+		request:  request
 	})
+}
+
+// LoadJob is one queued load on the IO pool.
+struct LoadJob {
+	s        &ServerState
+	path     string
+	type_idx int
+	idx      AssetIndex
+	request  u64
+}
+
+fn load_job(data voidptr, _ int) {
+	job := unsafe { &LoadJob(data) }
+	mut s := job.s
+	result := s.run_load(job.path, job.type_idx, job.idx, job.request)
+	res := LoadResult{
+		...result
+		request: job.request
+	}
+	s.mu.lock()
+	s.done << res
+	s.mu.unlock()
 }
 
 fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, request u64) LoadResult {

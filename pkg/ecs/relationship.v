@@ -112,51 +112,70 @@ fn relationship_hooks[R, T](_ T) (HookFn, HookFn) {
 			c.entity(source).try_remove[R]()
 			return
 		}
-		c.queue(fn [source, target] [R, T](mut w World) ! {
-			if !w.contains(target) {
-				return
-			}
-			id := w.register_component[T]()
-			if p := w.get_by_id(target, id) {
-				mut t := unsafe { &T(p) }
-				mut list := target_sources(t)
-				if source !in list {
-					list << source
-					set_target_sources(mut t, list)
-				}
-				if _, changed := w.tick_ptrs(target, id) {
-					unsafe {
-						*changed = w.change_tick
-					}
-				}
-			} else {
-				w.insert(target, new_target[T]([source]))!
-			}
-		})
+		c.queue_command(RelationAdd[R, T]{source, target})
 	}
 	on_discard := fn [R, T](mut dw DeferredWorld, ctx HookContext) {
 		r := dw.world.get[R](ctx.entity) or { return }
 		target := relation_target(r)
 		source := ctx.entity
 		mut c := dw.commands()
-		c.queue(fn [source, target] [R, T](mut w World) ! {
-			id := w.register_component[T]()
-			p := w.get_by_id(target, id) or { return }
-			mut t := unsafe { &T(p) }
-			list := target_sources(t).filter(it != source)
-			if list.len == 0 {
-				// Store the empty list first: the target's removal hook must not
-				// see `source`, which may already relate to `target` again
-				// (removed and re-inserted in one batch of commands; Bevy's
-				// collection is empty when the target goes).
-				set_target_sources(mut t, list)
-				w.remove[T](target) or {}
-			} else {
-				set_target_sources(mut t, list)
-			}
-		})
+		c.queue_command(RelationDrop[R, T]{source, target})
 	}
 	return on_insert, on_discard
+}
+
+// RelationAdd adds `source` to `target`'s relationship target `T`
+// (commands are records, not closures: see commands.v).
+struct RelationAdd[R, T] {
+	source Entity
+	target Entity
+}
+
+fn (c RelationAdd[R, T]) apply(mut w World) ! {
+	source, target := c.source, c.target
+	if !w.contains(target) {
+		return
+	}
+	id := w.register_component[T]()
+	if p := w.get_by_id(target, id) {
+		mut t := unsafe { &T(p) }
+		mut list := target_sources(t)
+		if source !in list {
+			list << source
+			set_target_sources(mut t, list)
+		}
+		if _, changed := w.tick_ptrs(target, id) {
+			unsafe {
+				*changed = w.change_tick
+			}
+		}
+	} else {
+		w.insert(target, new_target[T]([source]))!
+	}
+}
+
+// RelationDrop removes `source` from `target`'s relationship target `T`.
+struct RelationDrop[R, T] {
+	source Entity
+	target Entity
+}
+
+fn (c RelationDrop[R, T]) apply(mut w World) ! {
+	source, target := c.source, c.target
+	id := w.register_component[T]()
+	p := w.get_by_id(target, id) or { return }
+	mut t := unsafe { &T(p) }
+	list := target_sources(t).filter(it != source)
+	if list.len == 0 {
+		// Store the empty list first: the target's removal hook must not
+		// see `source`, which may already relate to `target` again
+		// (removed and re-inserted in one batch of commands; Bevy's
+		// collection is empty when the target goes).
+		set_target_sources(mut t, list)
+		w.remove[T](target) or {}
+	} else {
+		set_target_sources(mut t, list)
+	}
 }
 
 // target_hooks returns the despawn and remove hooks of target `T` whose
@@ -168,11 +187,7 @@ fn target_hooks[T, R](_ R, linked bool) (HookFn, HookFn) {
 		mut c := dw.commands()
 		for s in sources {
 			if linked {
-				c.queue(fn [s] (mut w World) ! {
-					if w.contains(s) {
-						w.despawn(s)
-					}
-				})
+				c.queue_command(DespawnIfAlive{s})
 			}
 		}
 	}
@@ -182,16 +197,35 @@ fn target_hooks[T, R](_ R, linked bool) (HookFn, HookFn) {
 		target := ctx.entity
 		mut c := dw.commands()
 		for s in sources {
-			c.queue(fn [s, target] [R](mut w World) ! {
-				if r := w.get[R](s) {
-					if relation_target(r) == target {
-						w.remove[R](s) or {}
-					}
-				}
-			})
+			c.queue_command(RelationRemoveSource[R]{s, target})
 		}
 	}
 	return on_despawn, on_remove
+}
+
+struct DespawnIfAlive {
+	e Entity
+}
+
+fn (c DespawnIfAlive) apply(mut w World) ! {
+	if w.contains(c.e) {
+		w.despawn(c.e)
+	}
+}
+
+// RelationRemoveSource removes `source`'s relationship `R` if it still
+// targets `target`.
+struct RelationRemoveSource[R] {
+	source Entity
+	target Entity
+}
+
+fn (c RelationRemoveSource[R]) apply(mut w World) ! {
+	if r := w.get[R](c.source) {
+		if relation_target(r) == c.target {
+			w.remove[R](c.source) or {}
+		}
+	}
 }
 
 // add_relationship_hooks wires relationship and target hooks into `h`
@@ -321,19 +355,24 @@ pub fn (em EntityWorldMut) despawn_children() EntityWorldMut {
 // add_child queues making `child` a child.
 pub fn (ec EntityCommands) add_child(child Entity) EntityCommands {
 	parent := ec.id()
-	return ec.queue(fn [child, parent] (_ Entity, mut w World) ! {
-		w.insert(child, ChildOf{parent})!
-	})
+	return ec.queue_command(AddChildren{[child], parent})
 }
 
 // add_children queues making `children` children, in order.
 pub fn (ec EntityCommands) add_children(children []Entity) EntityCommands {
 	parent := ec.id()
-	return ec.queue(fn [children, parent] (_ Entity, mut w World) ! {
-		for c in children {
-			w.insert(c, ChildOf{parent})!
-		}
-	})
+	return ec.queue_command(AddChildren{children, parent})
+}
+
+struct AddChildren {
+	children []Entity
+	parent   Entity
+}
+
+fn (c AddChildren) apply(_ Entity, mut w World) ! {
+	for ch in c.children {
+		w.insert(ch, ChildOf{c.parent})!
+	}
 }
 
 // with_child queues spawning `b` as a child.

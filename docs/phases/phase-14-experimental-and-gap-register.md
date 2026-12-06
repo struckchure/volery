@@ -279,7 +279,7 @@ no GPU risk; then the GPU-heavy ones in increasing size.
 ## 9. Risks and open questions
 
 - V `-freestanding` needed compiler patch I (qsort, closure pages); upstream only with the user's go.
-- Web closure pools (patch G, 256 per function type): long-lived engine records are closure-free (CF1), but Volery never destroys short-lived closures (queued commands, `Scope.spawn`, `par_for`), so a web program that queues many closure commands can run a pool out; such commands would become typed records, or `--closure-pool` grows.
+- Web closure pools (patch G, 256 per function type): long-lived engine records (CF1) and the engine's commands and asset loads (CF2) make no closures, but a program's own capturing closures (passed to `queue`, `Scope.spawn`, `par_for`) are never destroyed, so one that makes many per frame runs a pool out; `queue_command` records avoid it, or `--closure-pool` grows.
 - SPIRV-Cross's MSL output for ray queries and mesh shaders is less used than its
   other paths; a shader-compiler bug would be worked around in GLSL, not patched.
 - Raw Metal work inside sokol's encoder depends on `sg_reset_state_cache` covering

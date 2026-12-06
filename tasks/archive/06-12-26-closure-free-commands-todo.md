@@ -1,0 +1,10 @@
+# Closure-free commands: task list
+
+Plan: [06-12-26-closure-free-commands-plan.md](06-12-26-closure-free-commands-plan.md).
+
+- [x] **CF2a — command form.** `CommandFn` plus data in `Command`; `queue_command` on `Commands` and `EntityCommands`; the engine's commands in ecs, camera, state, input_focus, ui_widgets, feathers; asset loads through `spawn_data`; focused tests.
+  Done 2026-12-06: tests pass in ecs (32), asset (14), camera (6), state, input_focus (2), ui_widgets (13). feathers does not build on main with the pinned V (`?&camera.Visibility` option type missing in C, a V panic in cgen; same without this change), so its tests could not run. `demos/fps` C: closure creation sites 158 → 120; gone are every per-entity and per-event one (despawn, remove, `EntityCommands.queue` wrapper, the picking and focus `trigger`s, `insert_resource`).
+- [x] **CF2a+ — per-frame helper closures.** Found in the same C listing. The FPS thread's FD4 (`f1cf05a`, landed meanwhile) covered the atmosphere sky draw, the UI stack and layout systems and layout leaf measures; its versions are kept. This task did UI accessibility (`NodeEdit`), mesh picking (`PickingFilter`), animation event search (`partition(events, at, inclusive)`) and skinned bounds. Tests pass: ui (34), ui/layout (28), picking (3), animation (4), pbr skin_morph. Left as they are: closures made once (plugin builds, hooks, loaders), user-supplied ones, and ones made only on rare events (text input measure, tab navigation sort, feathers sliders).
+- [x] **CF2b — web.** `demos/fps`, `3d_scene` and `sprites` at 256 in headless Chrome; native `demos/fps`.
+  Done 2026-12-06: `3d_scene` (precompiled shaders) and `sprites` built with the default 256 run in headless Chrome as before. Native `demos/fps` autopilot runs to the end (3117 frames, sky, HUD, zombies). `demos/fps` on the web needs `platform.vsh` to take a directory and preload `demos/fps/assets`, which is the FPS thread's port; that thread rebuilds it at 256.
+- [x] **CF2c — notes.** PATCHES.md G, gap register (Phase 14 report, roadmap), Phase 14 risks; tell the FPS thread.

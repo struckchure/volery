@@ -130,9 +130,31 @@ pub fn visibility_class_id[K]() int {
 pub fn add_visibility_class[K](mut dw ecs.DeferredWorld, ctx ecs.HookContext) {
 	class := visibility_class_id[K]()
 	mut cmds := dw.commands()
-	cmds.entity(ctx.entity).queue(fn [class] (e ecs.Entity, mut w ecs.World) ! {
-		push_class(mut w, e, class)!
-	})
+	cmds.entity(ctx.entity).queue_command(AddVisibilityClass{class})
+}
+
+// AddVisibilityClass and AddRenderable are entity commands (records, not
+// closures: they run once per mesh entity, and on wasm32 every live closure
+// holds a slot of a fixed pool).
+struct AddVisibilityClass {
+	class int
+}
+
+fn (c AddVisibilityClass) apply(e ecs.Entity, mut w ecs.World) ! {
+	push_class(mut w, e, c.class)!
+}
+
+struct AddRenderable {
+	class int
+}
+
+fn (c AddRenderable) apply(e ecs.Entity, mut w ecs.World) ! {
+	v_id := w.register_component[Visibility]()
+	if _ := w.get_by_id(e, v_id) {
+	} else {
+		w.insert(e, Visibility.inherited)!
+	}
+	push_class(mut w, e, c.class)!
 }
 
 fn push_class(mut w ecs.World, e ecs.Entity, class int) ! {
@@ -711,14 +733,7 @@ pub fn (p VisibilityPlugin) build(mut a app.App) {
 
 fn add_renderable(mut dw ecs.DeferredWorld, entity ecs.Entity, class int) {
 	mut cmds := dw.commands()
-	cmds.entity(entity).queue(fn [class] (e ecs.Entity, mut w ecs.World) ! {
-		v_id := w.register_component[Visibility]()
-		if _ := w.get_by_id(e, v_id) {
-		} else {
-			w.insert(e, Visibility.inherited)!
-		}
-		push_class(mut w, e, class)!
-	})
+	cmds.entity(entity).queue_command(AddRenderable{class})
 }
 
 // CameraPlugin adds the `ClearColor` resource, `camera_system` and frustum

@@ -572,40 +572,28 @@ fn triggered_events(events []TimedAnimationEvent, a &ActiveAnimation) []TimedAni
 	this_time := a.seek_time
 	mut out := []TimedAnimationEvent{}
 	if !reverse && !looping {
-		start := partition(events, fn [last_time] (t f32) bool {
-			return t < last_time
-		})
+		start := partition(events, last_time, false)
 		end := if is_finished {
 			events.len
 		} else {
-			partition(events, fn [this_time] (t f32) bool {
-				return t < this_time
-			})
+			partition(events, this_time, false)
 		}
 		for i in start .. end {
 			out << events[i]
 		}
 	} else if reverse && !looping {
-		end := partition(events, fn [last_time] (t f32) bool {
-			return t <= last_time
-		})
+		end := partition(events, last_time, true)
 		start := if is_finished {
 			0
 		} else {
-			partition(events, fn [this_time] (t f32) bool {
-				return t <= this_time
-			})
+			partition(events, this_time, true)
 		}
 		for i := end - 1; i >= start; i-- {
 			out << events[i]
 		}
 	} else if !reverse {
-		upper_start := partition(events, fn [last_time] (t f32) bool {
-			return t < last_time
-		})
-		lower_end := partition(events, fn [this_time] (t f32) bool {
-			return t < this_time
-		})
+		upper_start := partition(events, last_time, false)
+		lower_end := partition(events, this_time, false)
 		for i in upper_start .. events.len {
 			out << events[i]
 		}
@@ -613,12 +601,8 @@ fn triggered_events(events []TimedAnimationEvent, a &ActiveAnimation) []TimedAni
 			out << events[i]
 		}
 	} else {
-		lower_end := partition(events, fn [last_time] (t f32) bool {
-			return t <= last_time
-		})
-		upper_start := partition(events, fn [this_time] (t f32) bool {
-			return t <= this_time
-		})
+		lower_end := partition(events, last_time, true)
+		upper_start := partition(events, this_time, true)
 		for i := lower_end - 1; i >= 0; i-- {
 			out << events[i]
 		}
@@ -629,13 +613,16 @@ fn triggered_events(events []TimedAnimationEvent, a &ActiveAnimation) []TimedAni
 	return out
 }
 
-// partition is Rust's `partition_point`.
-fn partition(events []TimedAnimationEvent, pred fn (t f32) bool) int {
+// partition returns the number of leading events before `at` (at or
+// before it when `inclusive`), by binary search. A time and a flag, not a
+// predicate closure: it runs every frame for every animation with events.
+fn partition(events []TimedAnimationEvent, at f32, inclusive bool) int {
 	mut lo := 0
 	mut hi := events.len
 	for lo < hi {
 		mid := lo + (hi - lo) / 2
-		if pred(events[mid].time) {
+		t := events[mid].time
+		if t < at || (inclusive && t == at) {
 			lo = mid + 1
 		} else {
 			hi = mid

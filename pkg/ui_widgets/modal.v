@@ -122,10 +122,16 @@ mut:
 fn (mut o ModalDialogBarrierOnSpawn) run() ! {
 	dialog := o.ev.entity()
 	vtime.delayed_secs(mut o.commands, 0.1, fn [dialog] (mut dc ecs.Commands) {
-		dc.queue(fn [dialog] (mut w ecs.World) ! {
-			focus_modal_dialog(mut w, dialog)
-		})
+		dc.queue_command(FocusModalCommand{dialog})
 	})
+}
+
+struct FocusModalCommand {
+	dialog ecs.Entity
+}
+
+fn (c FocusModalCommand) apply(mut w ecs.World) ! {
+	focus_modal_dialog(mut w, c.dialog)
 }
 
 // focus_modal_dialog shows the focus if it is inside the dialog already;

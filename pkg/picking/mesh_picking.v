@@ -86,6 +86,47 @@ pub mut:
 	visibility      RayCastVisibility = .visible_in_view
 	filter          ?fn (e ecs.Entity) bool
 	early_exit_test ?fn (e ecs.Entity) bool // none: every hit ends the cast
+mut:
+	// The picking backend's filter and early exit as one struct, used
+	// instead of `filter` and `early_exit_test` when set: the backend casts
+	// every frame, and closures are never freed (on wasm32 each holds a slot
+	// of a fixed pool).
+	picking ?&PickingFilter
+}
+
+// PickingFilter is the mesh picking backend's filter (`Pickable`, render
+// layers) and early exit (`should_block_lower`) for one camera.
+struct PickingFilter {
+	w               &ecs.World
+	require_markers bool
+	pick_cid        ?ecs.ComponentId
+	cam_layers      camera.RenderLayers
+}
+
+fn (f &PickingFilter) keep(e ecs.Entity) bool {
+	mut pk := ?&Pickable(none)
+	if pc := f.pick_cid {
+		if p := f.w.get_by_id(e, pc) {
+			pk = unsafe { &Pickable(p) }
+		}
+	}
+	if f.require_markers && pk == none {
+		return false
+	}
+	layers := if l := f.w.get[camera.RenderLayers](e) { *l } else { camera.RenderLayers{} }
+	if !f.cam_layers.intersects(&layers) {
+		return false
+	}
+	if p := pk {
+		return p.is_hoverable
+	}
+	return true
+}
+
+fn (f &PickingFilter) blocks(e ecs.Entity) bool {
+	pc := f.pick_cid or { return false }
+	p := f.w.get_by_id(e, pc) or { return false }
+	return unsafe { &Pickable(p) }.should_block_lower
 }
 
 // EntityRayHit is an entity and where the ray hit it.
@@ -126,34 +167,14 @@ pub fn mesh_picking(w &ecs.World) []PointerHits {
 		} else {
 			camera.RenderLayers{}
 		}
-		filter := fn [w, require_markers, pick_cid, cam_layers] (e ecs.Entity) bool {
-			mut pk := ?&Pickable(none)
-			if pc := pick_cid {
-				if p := w.get_by_id(e, pc) {
-					pk = unsafe { &Pickable(p) }
-				}
-			}
-			if require_markers && pk == none {
-				return false
-			}
-			layers := if l := w.get[camera.RenderLayers](e) { *l } else { camera.RenderLayers{} }
-			if !cam_layers.intersects(&layers) {
-				return false
-			}
-			if p := pk {
-				return p.is_hoverable
-			}
-			return true
-		}
-		early_exit := fn [w, pick_cid] (e ecs.Entity) bool {
-			pc := pick_cid or { return false }
-			p := w.get_by_id(e, pc) or { return false }
-			return unsafe { &Pickable(p) }.should_block_lower
-		}
 		hits := mesh_ray_cast(w, entry.ray, MeshRayCastSettings{
-			visibility:      settings.ray_cast_visibility
-			filter:          filter
-			early_exit_test: early_exit
+			visibility: settings.ray_cast_visibility
+			picking:    &PickingFilter{
+				w:               w
+				require_markers: require_markers
+				pick_cid:        pick_cid
+				cam_layers:      cam_layers
+			}
 		})
 		if hits.len == 0 {
 			continue
@@ -228,7 +249,11 @@ pub fn mesh_ray_cast(w &ecs.World, ray shape.Ray3d, settings MeshRayCastSettings
 	mut nearest_blocking := math.f32_infinity
 	mut hits := []EntityRayHit{}
 	for c in culled {
-		if f := settings.filter {
+		if pf := settings.picking {
+			if !pf.keep(c.entity) {
+				continue
+			}
+		} else if f := settings.filter {
 			if !f(c.entity) {
 				continue
 			}
@@ -258,7 +283,13 @@ pub fn mesh_ray_cast(w &ecs.World, ray shape.Ray3d, settings MeshRayCastSettings
 			Backfaces.cull
 		}
 		hit := ray_intersection_over_mesh(m, tf.affine, ray, backfaces) or { continue }
-		exits := if t := settings.early_exit_test { t(c.entity) } else { true }
+		exits := if pf := settings.picking {
+			pf.blocks(c.entity)
+		} else if t := settings.early_exit_test {
+			t(c.entity)
+		} else {
+			true
+		}
 		if exits && hit.distance < nearest_blocking {
 			nearest_blocking = hit.distance
 		}

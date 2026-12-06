@@ -280,10 +280,6 @@ pub fn skinned_mesh_bounds(m &mesh.Mesh, bindposes []math.Mat4) ?SkinnedMeshBoun
 	if idx.format != .uint16x4 || idx.data.len < positions.len * 8 || weights.len < positions.len {
 		return none
 	}
-	joint_of := fn [idx] (v int, k int) int {
-		o := v * 8 + k * 2
-		return int(u16(idx.data[o]) | (u16(idx.data[o + 1]) << 8))
-	}
 	mut mins := map[int]math.Vec3{}
 	mut maxs := map[int]math.Vec3{}
 	for v, p in positions {
@@ -291,7 +287,8 @@ pub fn skinned_mesh_bounds(m &mesh.Mesh, bindposes []math.Mat4) ?SkinnedMeshBoun
 			if weights[v][k] <= 0 {
 				continue
 			}
-			j := joint_of(v, k)
+			o := v * 8 + k * 2
+			j := int(u16(idx.data[o]) | (u16(idx.data[o + 1]) << 8))
 			ib := if j < bindposes.len { bindposes[j] } else { math.mat4_identity }
 			q := ib.transform_point3(math.vec3(p[0], p[1], p[2]))
 			if j in mins {

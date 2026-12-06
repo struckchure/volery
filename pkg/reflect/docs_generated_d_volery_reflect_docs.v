@@ -830,6 +830,11 @@ fn type_docs(path string) ?TypeDocs {
 				}
 			}
 		}
+		'asset::LoadJob' {
+			TypeDocs{
+				docs: 'LoadJob is one queued load on the IO pool.'
+			}
+		}
 		'asset::LoadState' {
 			TypeDocs{
 				docs: "LoadState is an asset's load state (Bevy's `LoadState`)."
@@ -1219,6 +1224,11 @@ fn type_docs(path string) ?TypeDocs {
 		'camera::Aabb' {
 			TypeDocs{
 				docs: "Aabb is an entity's local bounding box: a centre and half extents\n(Bevy's `Aabb` component)."
+			}
+		}
+		'camera::AddVisibilityClass' {
+			TypeDocs{
+				docs: 'AddVisibilityClass and AddRenderable are entity commands (records, not\nclosures: they run once per mesh entity, and on wasm32 every live closure\nholds a slot of a fixed pool).'
 			}
 		}
 		'camera::BlendState' {
@@ -2870,6 +2880,19 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'CombineProto makes combined conditions; CombineState is one instance.'
 			}
 		}
+		'ecs::Command' {
+			TypeDocs{
+				docs:   ''
+				fields: {
+					'plain': "A custom command is one of: `plain` with its argument `arg` (the\nengine's commands and `queue_command`), a user function of the entity\n(`EntityCommands.queue`), or a user function of the world\n(`Commands.queue`). The engine queues no closures: on wasm32 each live\nclosure holds one slot of a fixed pool, and V never frees them."
+				}
+			}
+		}
+		'ecs::CommandFn' {
+			TypeDocs{
+				docs: "CommandFn is a command as a plain function: `arg` is the command's data\n(a heap copy) and `e` its entity, if it has one."
+			}
+		}
 		'ecs::CommandQueue' {
 			TypeDocs{
 				docs: "CommandQueue holds commands until they are applied (Bevy's\n`CommandQueue`)."
@@ -3430,7 +3453,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ecs::ReferenceWrites' {
 			TypeDocs{
-				docs: 'Journal identities rather than storage pointers: archetype moves cannot\nleave dangling entries. Parallel writers enqueue; reconciliation is exclusive.'
+				docs: 'Journal identities rather than storage pointers: archetype moves cannot\nleave dangling entries. Parallel writers enqueue; reconciliation is exclusive.\nWrites are appended to a list (repeats allowed) and deduplicated when taken;\nthe two lists swap, so a steady frame allocates nothing here.'
 			}
 		}
 		'ecs::ReflectComponent' {
@@ -3461,6 +3484,21 @@ fn type_docs(path string) ?TypeDocs {
 		'ecs::RegisteredSystemErrorKind' {
 			TypeDocs{
 				docs: "RegisteredSystemErrorKind is the kind of a one-shot failure (Bevy's\n`RegisteredSystemError`)."
+			}
+		}
+		'ecs::RelationAdd' {
+			TypeDocs{
+				docs: "RelationAdd adds `source` to `target`'s relationship target `T`\n(commands are records, not closures: see commands.v)."
+			}
+		}
+		'ecs::RelationDrop' {
+			TypeDocs{
+				docs: "RelationDrop removes `source` from `target`'s relationship target `T`."
+			}
+		}
+		'ecs::RelationRemoveSource' {
+			TypeDocs{
+				docs: "RelationRemoveSource removes `source`'s relationship `R` if it still\ntargets `target`."
 			}
 		}
 		'ecs::Remove' {
@@ -6443,7 +6481,7 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'light::ClusterAssignment' {
 			TypeDocs{
-				docs: 'ClusterAssignment stores original input indices, ascending and without\nduplicates in each cell. Even empty cells have an entry. No truncation,\nnearest-light selection, packed GPU offsets, or persistent IDs are implied.'
+				docs: "ClusterAssignment stores original input indices, ascending and without\nduplicates in each cell. Even empty cells have an entry. No truncation,\nnearest-light selection, packed GPU offsets, or persistent IDs are implied.\n\nIt comes in two shapes: `light_indices`, a list per cell, or the flat one\n`assign_lights_flat` makes every frame (Bevy's clusterable object index\nlists): `offsets` (cells + 1 entries) into `indices`, two arrays in place of\none per cell. Read either through `cell_count` and `cell`."
 			}
 		}
 		'light::ClusterBounds' {
@@ -7454,6 +7492,11 @@ fn type_docs(path string) ?TypeDocs {
 				}
 			}
 		}
+		'pbr::ClusterGridCache' {
+			TypeDocs{
+				docs: "The last cluster grid, by projection and dimensions: the grid's bounds\ndepend only on them, so a camera that does not change its projection\nreuses one grid instead of building thousands of cell bounds each frame."
+			}
+		}
 		'pbr::ClusteredDecalLayers' {
 			TypeDocs{
 				docs: 'ClusteredDecalLayers is the CPU side of the decal array: rgba8 layers of\n`size` x `size` texels.'
@@ -7876,6 +7919,7 @@ fn type_docs(path string) ?TypeDocs {
 				fields: {
 					'decal_layers':     "Clustered decals (T11v): every view's decal images in one array."
 					'irradiance_atlas': "Irradiance volumes (T11t): every view's voxels in one 3D atlas."
+					'pack_buffers':     "pack_buffers hold each view's packed texels, reused every frame; a\nview's `snapshots` texture bytes are this buffer."
 					'probe_arrays':     "Reflection probes (T11s): each view's environment and probe maps in\none array, whether it is ready this frame, and the copy sampler."
 					'texture_layers':   'The light-texture array (light_texture.v), shared by the views.'
 				}
@@ -7922,7 +7966,8 @@ fn type_docs(path string) ?TypeDocs {
 			TypeDocs{
 				docs:   'PrepassState owns attachments only. Meshes/images/pipelines are borrowed from\ncanonical stores and auxiliary geometry is the ShadowState frame snapshot.'
 				fields: {
-					'draws':          'draws by request variant (normal, motion): PrepassRequest.variant.'
+					'draws':          'draws by request variant (normal, motion): PrepassRequest.variant.\nCleared each frame, keeping their capacity.'
+					'pipelines':      "pipelines caches each draw's pipeline by `aux_pipeline_key`."
 					'prepared':       "prepared is set once PreparePrepasses queued this frame's pipelines and\ndraws; without it (no device yet) render_view skips the frame."
 					'previous_world': "previous_world and previous_clip are last frame's mesh transforms (by\nentity) and views' clip_from_world (by view), for motion vectors\n(Bevy's PreviousGlobalTransform and PreviousViewData)."
 				}
@@ -8037,6 +8082,7 @@ fn type_docs(path string) ?TypeDocs {
 			TypeDocs{
 				docs:   'ShadowState owns auxiliary snapshots and shadow attachments, never a device,\nmesh/image upload store, shader store, pipeline cache or frame submission.'
 				fields: {
+					'pipelines':  "pipelines caches each draw's pipeline by `aux_pipeline_key`."
 					'skin_morph': "skin_morph holds the joint matrices and morph weights of every\nauxiliary mesh this frame, for shadows and prepasses alike (they may\nbe off-screen, so the forward pass's buffers do not cover them)."
 				}
 			}
@@ -8249,7 +8295,10 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'picking::MeshRayCastSettings' {
 			TypeDocs{
-				docs: "MeshRayCastSettings (Bevy's `MeshRayCastSettings`): which meshes to test and\nwhich hits end the cast. Bevy's borrowed closures are optional functions."
+				docs:   "MeshRayCastSettings (Bevy's `MeshRayCastSettings`): which meshes to test and\nwhich hits end the cast. Bevy's borrowed closures are optional functions."
+				fields: {
+					'picking': "The picking backend's filter and early exit as one struct, used\ninstead of `filter` and `early_exit_test` when set: the backend casts\nevery frame, and closures are never freed (on wasm32 each holds a slot\nof a fixed pool)."
+				}
 			}
 		}
 		'picking::MousePickEvents' {
@@ -8270,6 +8319,11 @@ fn type_docs(path string) ?TypeDocs {
 		'picking::Pickable' {
 			TypeDocs{
 				docs: "Pickable says how an entity takes part in picking (Bevy's `Pickable`).\nEntities without it hover and block what is below them."
+			}
+		}
+		'picking::PickingFilter' {
+			TypeDocs{
+				docs: "PickingFilter is the mesh picking backend's filter (`Pickable`, render\nlayers) and early exit (`should_block_lower`) for one camera."
 			}
 		}
 		'picking::PickingInteraction' {
@@ -12416,6 +12470,11 @@ fn type_docs(path string) ?TypeDocs {
 				docs: "Node describes a UI node's layout style (Bevy's `Node`). Values are logical pixels."
 			}
 		}
+		'ui::NodeEdit' {
+			TypeDocs{
+				docs: 'NodeEdit is what `update_node` changes: the label (set, or cleared when\nnone) or the value. Data, not a closure: this runs every frame for every\nimage and label node.'
+			}
+		}
 		'ui::NodeImageMode' {
 			TypeDocs{
 				docs: "NodeImageMode is Bevy's `NodeImageMode`: keep aspect (`auto`), stretch, nine-slice\n(`slicer`) or tile (`tile_x`, `tile_y`, `stretch_value`)."
@@ -12428,7 +12487,10 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ui::NodeMeasure' {
 			TypeDocs{
-				docs: "NodeMeasure sizes a leaf node from its content (Bevy's `NodeMeasure`). Text and\nimage measures plug in as `custom` functions."
+				docs:   "NodeMeasure sizes a leaf node from its content (Bevy's `NodeMeasure`, an enum\nwith `Fixed`, `Text`, `Image` and `Custom`). Text is its own kind, as in Bevy,\nso a changed text makes no closure; other measures plug in as `custom`\nfunctions."
+				fields: {
+					'text_info': "text_info and text_buf are a `text` measure's sizes and its own copy of\nthe block (Bevy's `TextMeasure`)."
+				}
 			}
 		}
 		'ui::NodeMeasureKind' {
@@ -12877,7 +12939,10 @@ fn type_docs(path string) ?TypeDocs {
 		}
 		'ui::layout::LayoutTree' {
 			TypeDocs{
-				docs: "LayoutTree is an arena of layout nodes (Taffy's `TaffyTree` without node\ncontexts; see `TaffyTree[C]`)."
+				docs:   "LayoutTree is an arena of layout nodes (Taffy's `TaffyTree` without node\ncontexts; see `TaffyTree[C]`)."
+				fields: {
+					'measure_data': "measure_data and measure_with_data, when set, replace `measure`: the\nmeasurement's data and a plain function, without a closure."
+				}
 			}
 		}
 		'ui::layout::LeafMeasure' {
@@ -12888,6 +12953,11 @@ fn type_docs(path string) ?TypeDocs {
 		'ui::layout::LineBool' {
 			TypeDocs{
 				docs: "LineBool is a start and end flag (Taffy's `Line<bool>`)."
+			}
+		}
+		'ui::layout::MeasureDataFunction' {
+			TypeDocs{
+				docs: 'MeasureDataFunction is a `MeasureFunction` taking its data as an argument.'
 			}
 		}
 		'ui::layout::MeasureFunction' {
@@ -13023,6 +13093,14 @@ fn type_docs(path string) ?TypeDocs {
 				docs: 'UiRenderPlugin draws UI nodes (extraction and meshing are in the `quads`\nsubmodule, which does not import `render`). Add it after `render.RenderPlugin`\nand `ui.UiPlugin`.'
 			}
 		}
+		'ui_render::UiRenderState' {
+			TypeDocs{
+				docs:   ''
+				fields: {
+					'vertex_buffer': "One pair of transient buffers for the whole frame's UI mesh (Bevy's\n`RawBufferVec`s in `UiMeta`): written each frame, grown when the mesh\noutgrows them, shared by the views."
+				}
+			}
+		}
 		'ui_render::quads::ClipVertex' {
 			TypeDocs{
 				docs: 'ClipVertex is a polygon vertex with its interpolated attributes: `uv` (texture\ncoordinates) and `point` (node-local position).'
@@ -13095,6 +13173,11 @@ fn type_docs(path string) ?TypeDocs {
 		'ui_render::quads::UiMesh' {
 			TypeDocs{
 				docs: "UiMesh is the vertex and index data of a frame's UI, with its batches."
+			}
+		}
+		'ui_render::quads::UiOrder' {
+			TypeDocs{
+				docs: "UiOrder is a node's place in the draw order: its z order, then its index\n(a stable sort without a capturing closure)."
 			}
 		}
 		'ui_widgets::Activate' {
@@ -13235,6 +13318,11 @@ fn type_docs(path string) ?TypeDocs {
 		'ui_widgets::MenuFocus' {
 			TypeDocs{
 				docs: "MenuFocus is a popup's focus state (Bevy's `MenuFocusState` variants)."
+			}
+		}
+		'ui_widgets::MenuFocusCommand' {
+			TypeDocs{
+				docs: 'MenuFocusCommand moves the focus to `next`, or clears it.'
 			}
 		}
 		'ui_widgets::MenuFocusState' {
@@ -13822,6 +13910,7 @@ fn type_docs(path string) ?TypeDocs {
 				docs:   "Window is an OS window (Bevy's `Window`, the single-window field set).\nSpawn one to open a window; change its fields and the backend applies\nthem; despawn it to close it. It requires `CursorOptions`."
 				fields: {
 					'composite_alpha_mode':    "composite_alpha_mode is how a transparent window blends with what is\nbehind it (Bevy's `CompositeAlphaMode`)."
+					'fit_canvas_to_parent':    "fit_canvas_to_parent makes the web canvas fill the page and follow its\nsize (Bevy's `fit_canvas_to_parent`; SDL's fill-document mode, so it\nfills the whole page rather than a parent element). Web only."
 					'recognize_pan_gesture':   'recognize_pan_gesture enables pans with this many touches.'
 					'recognize_pinch_gesture': "recognize_* turn on the iOS gesture recognizers (Bevy's fields;\nmacOS always reports its trackpad gestures)."
 				}

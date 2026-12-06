@@ -61,14 +61,20 @@ pub:
 // of an inherited one: `patch_node(feathers.list_view(mut c), fn (n ui.Node)
 // ui.Node { return ui.Node{ ...n, max_height: ui.px(130) } })`.
 pub fn patch_node(ec ecs.EntityCommands, f fn (n ui.Node) ui.Node) ecs.EntityCommands {
-	return ec.queue(fn [f] (e ecs.Entity, mut w ecs.World) ! {
-		mut m := w.get_mut[ui.Node](e) or { return }
-		n := f(*m.get())
-		mut dst := m.get_mut()
-		unsafe {
-			*dst = n
-		}
-	})
+	return ec.queue_command(PatchNode{f})
+}
+
+struct PatchNode {
+	f fn (n ui.Node) ui.Node @[required]
+}
+
+fn (c PatchNode) apply(e ecs.Entity, mut w ecs.World) ! {
+	mut m := w.get_mut[ui.Node](e) or { return }
+	n := c.f(*m.get())
+	mut dst := m.get_mut()
+	unsafe {
+		*dst = n
+	}
 }
 
 // select_box spawns a select (`select` is a V keyword): a `menu` with a `menu_button` showing the selected

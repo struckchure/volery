@@ -102,33 +102,51 @@ fn (mut s UiAccessibilitySystem) run() ! {
 	if cid := w.component_id[ImageNode]() {
 		for e in w.entities_with_id(cid) {
 			label := calc_label(w, e)
-			update_node(mut w, e, .image, fn [label] (mut n a11y.AccessibilityNode) {
-				if l := label {
-					n.set_label(l)
-				} else {
-					n.clear_label()
-				}
+			update_node(mut w, e, .image, NodeEdit{
+				label:     label
+				set_label: true
 			})
 		}
 	}
 	if cid := w.component_id[Label]() {
 		for e in w.entities_with_id(cid) {
 			value := node_text(w, e) or { '' }
-			update_node(mut w, e, .label, fn [value] (mut n a11y.AccessibilityNode) {
-				n.set_value(value)
+			update_node(mut w, e, .label, NodeEdit{
+				value: value
 			})
 		}
 	}
 	sync_bounds_and_transforms(mut w)
 }
 
-// update_node applies `f` to `e`'s accessibility node with `role` (a new node
-// if it has none), writing only when something changed.
-fn update_node(mut w ecs.World, e ecs.Entity, role a11y.Role, f fn (mut n a11y.AccessibilityNode)) {
+// NodeEdit is what `update_node` changes: the label (set, or cleared when
+// none) or the value. Data, not a closure: this runs every frame for every
+// image and label node.
+struct NodeEdit {
+	set_label bool
+	label     ?string
+	value     string
+}
+
+fn (ed NodeEdit) apply(mut n a11y.AccessibilityNode) {
+	if ed.set_label {
+		if l := ed.label {
+			n.set_label(l)
+		} else {
+			n.clear_label()
+		}
+	} else {
+		n.set_value(ed.value)
+	}
+}
+
+// update_node applies `ed` to `e`'s accessibility node with `role` (a new
+// node if it has none), writing only when something changed.
+fn update_node(mut w ecs.World, e ecs.Entity, role a11y.Role, ed NodeEdit) {
 	if cur := w.get[a11y.AccessibilityNode](e) {
 		mut next := *cur
 		next.set_role(role)
-		f(mut next)
+		ed.apply(mut next)
 		if !same_node(cur, next) {
 			mut m := w.get_mut[a11y.AccessibilityNode](e) or { return }
 			mut p := m.get_mut()
@@ -139,7 +157,7 @@ fn update_node(mut w ecs.World, e ecs.Entity, role a11y.Role, f fn (mut n a11y.A
 		return
 	}
 	mut n := a11y.accessibility_node(role)
-	f(mut n)
+	ed.apply(mut n)
 	w.insert(e, n) or {}
 }
 

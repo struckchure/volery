@@ -335,7 +335,13 @@ pub fn set_state[S](mut w ecs.World, s S) {
 // queue_set_state queues a state transition from a system (Bevy's
 // `Commands::set_state`).
 pub fn queue_set_state[S](mut c ecs.Commands, s S) {
-	c.queue(fn [s] [S](mut w ecs.World) ! {
-		set_state(mut w, s)
-	})
+	c.queue_command(SetStateCommand[S]{s})
+}
+
+struct SetStateCommand[S] {
+	s S
+}
+
+fn (c SetStateCommand[S]) apply(mut w ecs.World) ! {
+	set_state(mut w, c.s)
 }

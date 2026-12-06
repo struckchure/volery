@@ -73,13 +73,21 @@ fn (mut o OnChangedFont) run() ! {
 // insert_text_font queues inserting a `TextFont` loaded from `path` (Bevy's
 // `TextFont { font: FontSourceTemplate::Handle(path), .. }`).
 pub fn insert_text_font(ec ecs.EntityCommands, path string, size text.FontSize, weight text.FontWeight) ecs.EntityCommands {
-	return ec.queue(fn [path, size, weight] (e ecs.Entity, mut w ecs.World) ! {
-		w.insert(e, text.TextFont{
-			font:      load_font(world_asset_server(w), path)
-			font_size: size
-			weight:    weight
-		})!
-	})
+	return ec.queue_command(InsertTextFont{path, size, weight})
+}
+
+struct InsertTextFont {
+	path   string
+	size   text.FontSize
+	weight text.FontWeight
+}
+
+fn (c InsertTextFont) apply(e ecs.Entity, mut w ecs.World) ! {
+	w.insert(e, text.TextFont{
+		font:      load_font(world_asset_server(w), c.path)
+		font_size: c.size
+		weight:    c.weight
+	})!
 }
 
 // load_image returns the image at `path` (a default handle without an
