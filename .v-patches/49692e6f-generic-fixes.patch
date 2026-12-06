@@ -72,14 +72,14 @@ index b5844f6b..0210267a 100644
  	}
  	unsafe {
 diff --git a/vlib/builtin/closure/closure.c.v b/vlib/builtin/closure/closure.c.v
-index 2cf39c94..320961c5 100644
+index 2cf39c94..8b4834c1 100644
 --- a/vlib/builtin/closure/closure.c.v
 +++ b/vlib/builtin/closure/closure.c.v
 @@ -86,6 +86,8 @@ mut:
  	free_lifetime_states     &ClosureLifetimeState = unsafe { nil }
  	next_lifetime_generation u64
  	lifetime_state_allocs    u64
-+	// wasm32: the slot of each live closure, by trampoline (see closure_wasm32.c.v)
++	// wasm32: the slot of each live closure, by trampoline (see closure_pool.c.v)
 +	wasm_slots map[voidptr]voidptr
  }
  
@@ -88,7 +88,7 @@ index 2cf39c94..320961c5 100644
  
  @[inline]
  fn closure_slot_meta(exec_ptr voidptr) &voidptr {
-+	$if wasm32 {
++	$if wasm32 || ios {
 +		return unsafe { &voidptr(g_closure.wasm_slots[exec_ptr] or { nil }) }
 +	}
  	return unsafe { &voidptr(&u8(exec_ptr) - assumed_page_size) }
@@ -98,7 +98,7 @@ index 2cf39c94..320961c5 100644
  	if isnil(exec_ptr) {
  		return false
  	}
-+	$if wasm32 {
++	$if wasm32 || ios {
 +		return exec_ptr in g_closure.wasm_slots
 +	}
  	exec_addr := unsafe { uint(exec_ptr) }
@@ -108,7 +108,7 @@ index 2cf39c94..320961c5 100644
  fn closure_slot_data(exec_ptr voidptr) voidptr {
  	unsafe {
  		mut p := closure_slot_meta(exec_ptr)
-+		$if wasm32 {
++		$if wasm32 || ios {
 +			if isnil(p) {
 +				return nil
 +			}
@@ -120,7 +120,7 @@ index 2cf39c94..320961c5 100644
  		}
  		unsafe { free(data) }
  	}
-+	$if wasm32 {
++	$if wasm32 || ios {
 +		closure_wasm_release_slot(exec_ptr)
 +		return true
 +	}
@@ -131,9 +131,9 @@ index 2cf39c94..320961c5 100644
  	// Initialize thread-safety lock
  	closure_mtx_lock_init_platform()
  
-+	$if wasm32 {
++	$if wasm32 || ios {
 +		// No executable pages: closures are trampolines of the pools the C backend
-+		// emits (closure_wasm32.c.v).
++		// emits (closure_pool.c.v).
 +		g_closure.closure_get_data = closure_wasm_get_data
 +		return
 +	}
@@ -145,9 +145,9 @@ index 2cf39c94..320961c5 100644
  // closure_create_with_data_and_drop creates an owned closure context with type-aware cleanup(INTERNAL COMPILER USE ONLY).
  @[direct_array_access]
  fn closure_create_with_data_and_drop(func voidptr, data voidptr, owns_data bool, drop_data voidptr) voidptr {
-+	$if wasm32 {
++	$if wasm32 || ios {
 +		// The C backend creates wasm32 closures with closure_create_in_pool.
-+		panic('closure: a closure was created without a trampoline pool on wasm32')
++		panic('closure: a closure was created without a trampoline pool on wasm32 or iOS')
 +	}
  	closure_ensure_initialized()
  	closure_mtx_lock_platform()
@@ -183,18 +183,20 @@ index 7a4138d3..4f38ffcf 100644
  		// No memory protection in freestanding mode
  	} $else {
  		match attr {
-diff --git a/vlib/builtin/closure/closure_wasm32.c.v b/vlib/builtin/closure/closure_wasm32.c.v
+diff --git a/vlib/builtin/closure/closure_pool.c.v b/vlib/builtin/closure/closure_pool.c.v
 new file mode 100644
-index 00000000..5ed81907
+index 00000000..0e552e68
 --- /dev/null
-+++ b/vlib/builtin/closure/closure_wasm32.c.v
-@@ -0,0 +1,92 @@
++++ b/vlib/builtin/closure/closure_pool.c.v
+@@ -0,0 +1,94 @@
 +@[has_globals]
 +module closure
 +
 +// wasm32 can not execute memory written at run time, and its function pointers
 +// are indexes into a table of functions fixed when the module is linked, so the
-+// machine-code thunks of the other targets can not exist there. Instead, for
++// machine-code thunks of the other targets can not exist there. iOS devices do
++// not run memory written at run time either (pages not signed with the app
++// are killed with CODESIGNING / Invalid Page); both use pools. Instead, for
 +// every function type a program makes closures of, the C backend emits a pool:
 +// `closure_pool_size` (default 256, `-d closure_pool_size=<n>`) data slots and as
 +// many trampolines, the trampoline `k` storing the data of slot `k` in
@@ -705,7 +707,7 @@ index 00000000..f1108ea3
 +	assert !c.contains('embedded-payload-marker')
 +}
 diff --git a/vlib/v/gen/c/cleanc.v b/vlib/v/gen/c/cleanc.v
-index 51afe93a..d3de0310 100644
+index 51afe93a..daeec858 100644
 --- a/vlib/v/gen/c/cleanc.v
 +++ b/vlib/v/gen/c/cleanc.v
 @@ -1291,6 +1291,7 @@ mut:
@@ -732,7 +734,7 @@ index 51afe93a..d3de0310 100644
 +}
 +
 +// The data of the wasm32 closure being called is per thread, like the registers
-+// that carry it on other targets (see vlib/builtin/closure/closure_wasm32.c.v).
++// that carry it on other targets (see vlib/builtin/closure/closure_pool.c.v).
 +fn (g &FlatGen) is_closure_wasm_data(name string) bool {
 +	return name == 'closure.g_closure_wasm_data'
  }
@@ -740,17 +742,17 @@ index 51afe93a..d3de0310 100644
  // Each thread has its own stack of scoped arenas (see
 diff --git a/vlib/v/gen/c/closure_wasm.v b/vlib/v/gen/c/closure_wasm.v
 new file mode 100644
-index 00000000..bd302804
+index 00000000..41828203
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm.v
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,182 @@
 +module c
 +
 +import strings
 +import v.flat
 +import v.gen.c.naming
 +
-+// wasm32 closures (see vlib/builtin/closure/closure_wasm32.c.v). wasm can not run
++// wasm32 closures (see vlib/builtin/closure/closure_pool.c.v). wasm can not run
 +// machine code written at run time, so every closure is one of a fixed set of
 +// trampolines emitted here, `closure_pool_size` per function type. A closure is
 +// created where its value is cast to its function type, the only place that type
@@ -759,8 +761,10 @@ index 00000000..bd302804
 +
 +const closure_wasm_default_pool_size = 256
 +
++// closure_wasm_target reports whether closures are pool trampolines: on wasm32,
++// and on iOS, whose devices do not execute memory written at run time.
 +fn (g &FlatGen) closure_wasm_target() bool {
-+	return g.target.arch == 'wasm32'
++	return g.target.arch == 'wasm32' || g.target.os == 'ios'
 +}
 +
 +fn (g &FlatGen) closure_wasm_pool_size() int {
@@ -926,10 +930,10 @@ index 00000000..bd302804
 +}
 diff --git a/vlib/v/gen/c/closure_wasm_test.v b/vlib/v/gen/c/closure_wasm_test.v
 new file mode 100644
-index 00000000..d31b6339
+index 00000000..487bbd2e
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm_test.v
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,169 @@
 +module c
 +
 +import os
@@ -1075,6 +1079,29 @@ index 00000000..d31b6339
 +	run := cmdexec.run(node, [js])
 +	assert run.exit_code == 0, run.output
 +	assert run.output.trim_space().split_into_lines() == ['1', '15', '5', 'abab', '42400']
++}
++
++// iOS devices do not execute memory written at run time (CODESIGNING / Invalid
++// Page), so iOS closures are pool trampolines too; host builds keep their thunks.
++fn test_ios_closures_are_created_from_trampoline_pools() {
++	root := closure_wasm_tmp_dir('ios')
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	source := os.join_path(root, 'probe.v')
++	os.write_file(source, closure_wasm_probe) or { panic(err) }
++	c_file := os.join_path(root, 'probe.c')
++	// Cross C output: V writes the C, then may fail to build its helper
++	// objects for the host; only the C is checked.
++	cmdexec.run(@VEXE, ['-os', 'ios', '-gc', 'none', '-o', c_file, source])
++	c_code := os.read_file(c_file) or { panic(err) }
++	assert c_code.count('closure__closure_create_in_pool(&_v_cpool_') >= 4
++	assert !c_code.contains('closure__closure_create_with_data((void*)')
++	host_c := os.join_path(root, 'host.c')
++	res := cmdexec.run(@VEXE, ['-gc', 'none', '-o', host_c, source])
++	assert res.exit_code == 0, res.output
++	host_code := os.read_file(host_c) or { panic(err) }
++	assert !host_code.contains('closure__closure_create_in_pool(&_v_cpool_')
 +}
 diff --git a/vlib/v/gen/c/fn.v b/vlib/v/gen/c/fn.v
 index 49d8b163..0bece19c 100644

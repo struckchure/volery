@@ -21,6 +21,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
 | J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311, PR prepared, not opened |
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
+| L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -211,6 +212,18 @@ An earlier version (same day, not pushed) changed only the C backend's signature
 **Test.** `vlib/v/embed_file/tests/embed_file_device_targets_test.v` writes C for `android`, `ios` and `wasm32_emscripten` and checks the embedded bytes are in it, and that a host debug build still leaves them out. It fails on `ios` without the patch. `vlib/v/embed_file` (14 files) passes.
 
 **Alternative not taken.** `-prod` embeds too, but also makes warnings errors and changes the C optimisation flags; `tools/platform.vsh` compiles the C itself.
+
+**Upstream.** Not sent (needs the user's go).
+
+## L. Closures on iOS devices
+
+**Problem.** V makes a capturing closure a machine-code thunk in pages it maps executable at run time (`closure_nix.c.v`). iOS devices run only code signed with the app, so the first closure call kills the app: `EXC_BAD_ACCESS (SIGKILL)`, `KERN_PROTECTION_FAILURE`, termination namespace `CODESIGNING`, indicator `Invalid Page` (`demos/fps` died in `asset.init_asset[Image]` from `ImagePlugin`'s build, before the first frame). The iOS simulator runs on macOS and allows it, as does Android, so only a device shows it.
+
+**What the patch does.** Patch G's trampoline pools (closures as C trampolines over a fixed pool per function type, no executable memory) are used for `-os ios` as well as wasm32: `closure_wasm_target` in the C backend is `arch == 'wasm32' || os == 'ios'`, the runtime's six `$if wasm32` branches are `$if wasm32 || ios`, and the pool runtime moves from `closure_wasm32.c.v` to `closure_pool.c.v` so both targets compile it. iOS gets the web's limit too: `closure_pool_size` (256) live closures per function type, which Volery stays within since the closure-free work (CF1, CF2).
+
+**Test.** `vlib/v/gen/c/closure_wasm_test.v` gains `test_ios_closures_are_created_from_trampoline_pools`: C for `-os ios` creates every closure from a pool, a host build none. V's closure tests (`vlib/builtin/closure`, `vlib/v/tests/fns/closure*_test.v`, 13 files) pass natively.
+
+**Checked** (2026-12-06). `demos/fps` on an iPad (A16, iOS 26): starts, plays through wave 1 (the user).
 
 **Upstream.** Not sent (needs the user's go).
 

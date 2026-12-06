@@ -1200,7 +1200,10 @@ fn (mut g Game) autopilot_capture(mut w ecs.World) {
 		println('fps: t=${g.time:.1f}s wave ${g.wave} kills ${g.kills} hp ${g.player.health:.0f} zombies ${g.zombies.len} particles ${g.particles.len} heap ${u.heap_size >> 20} MB, live ${(after.heap_size - after.free_bytes) >> 20} MB, allocated ${u.total_bytes >> 20} MB so far')
 		g.shot_index++
 	}
-	if g.shot_index == shot_times.len && g.time > shot_times[shot_times.len - 1] + 1 {
+	// `FPS_AUTOPILOT_SECS` keeps the bot playing longer (waves, restarts).
+	end := os.getenv('FPS_AUTOPILOT_SECS').f32()
+	if g.shot_index == shot_times.len
+		&& g.time > if end > 0 { end } else { shot_times[shot_times.len - 1] + 1 } {
 		g.report_frame_times()
 		w.write_message(app.AppExit.success())
 		g.shot_index++

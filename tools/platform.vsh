@@ -246,6 +246,13 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 	mut f := target_flags(os.read_lines(flags_file)!, t)!
 	f.compile << ['-I', os.join_path(vroot, 'thirdparty', 'libgc', 'include'), '-I',
 		os.join_path(root, 'tools', 'ios', 'include')]
+	if '-DLARGE_CONFIG=1' !in f.compile {
+		// Boehm registers the data of every loaded image as a root, and an
+		// iOS app loads hundreds of system images: with the default 2048 root
+		// sets it aborts at startup ("Too many root sets"). Host builds get
+		// LARGE_CONFIG (8192) from V's flags.
+		f.compile << '-DLARGE_CONFIG=1'
+	}
 
 	// 4. Compile and link.
 	opt := if debug { ['-O0', '-g'] } else { ['-O2'] }
