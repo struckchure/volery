@@ -154,7 +154,13 @@ fn run_android(c &Ctx, o Opts, dir string, a Artifact) !int {
 			return error('the selected device does not support arm64-v8a')
 		}
 	}
-	c.check([...base, 'install', '-r', os.join_path(dir, a.path)], RunOpts{ timeout: 180 })!
+	install := c.run([...base, 'install', '-r', os.join_path(dir, a.path)], RunOpts{ timeout: 180 })!
+	if install != 0 {
+		if install != 124 && install != 130 {
+			eprintln('If Android reports a different signing key, reuse the original keystore or rebuild with a different --package. Volery did not uninstall the existing app.')
+		}
+		return install
+	}
 	c.check([...base, 'shell', 'am', 'force-stop', a.id], RunOpts{ timeout: 15 })!
 	defer {
 		c.run([...base, 'shell', 'am', 'force-stop', a.id], RunOpts{
@@ -196,6 +202,10 @@ fn run_android(c &Ctx, o Opts, dir string, a Artifact) !int {
 fn follow_android(o Opts, base []string, package_id string) !int {
 	status, output := capture([...base, 'shell', 'pidof', '-s', package_id])
 	pid := output.trim_space()
+	if status == 1 && pid == '' {
+		println('The activity launched and exited before logcat attached.')
+		return 0
+	}
 	if status != 0 || pid == '' || !pid.bytes().all(it.is_digit()) {
 		return error('app did not stay running; inspect `adb logcat -d`')
 	}

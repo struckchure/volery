@@ -80,7 +80,9 @@ target (it keeps Android's debug keystore).
   activity and follows its log. Omit `--serial` if exactly one device is
   online. `--package` overrides the generated package name. The APK is
   debug-signed by default, even with an optimized build. The CLI doesn't
-  start or stop the emulator itself.
+  start or stop the emulator itself. If a previous install used another
+  signing key, use that same keystore or choose a different `--package`;
+  the CLI won't uninstall the existing app and erase its data.
 
 `--env KEY=value` is repeatable. On desktop it sets the child environment;
 on iOS it uses the launcher environment; on Android it uses the debug APK's
