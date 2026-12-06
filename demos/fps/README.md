@@ -97,7 +97,7 @@ The game pauses when the app goes to the background or the page is hidden, and o
 
 ## Memory
 
-The demo was the test case for a memory pass (`tasks/05-12-26-fps-demo-platforms-plan.md`). Metal `high`, autopilot, 2026-12-06:
+The demo was the test case for a memory pass ([report](../../tasks/06-12-26-fps-demo-platforms-report.md)). Metal `high`, autopilot, 2026-12-06:
 
 | | Before | After |
 |---|---|---|

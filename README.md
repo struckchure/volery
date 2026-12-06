@@ -12,11 +12,11 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 | macOS | GL 4.1 | Supported: verified, used as the GLES3 / WebGL2 tier |
 | Linux (X11, Wayland) | GL | Implemented, not yet verified (runs owed in CI) |
 | Windows | D3D11 | Implemented, not yet verified (runs owed in CI) |
-| iOS | Metal | Runs on the iOS simulator (user-tested); physical devices not yet run |
-| Android | GLES3 | Runs on the Android emulator (user-tested); physical devices not yet run |
-| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v>`, optional `--precompiled-shaders`) |
+| iOS | Metal | Runs on the simulator and on an iPad (`demos/fps`, user-tested 2026-12-06; compiler patch L makes closures work on devices) |
+| Android | GLES3 | Runs on the emulator and on a phone (`demos/fps`, user-tested 2026-12-06) |
+| Web | WebGL2 | Supported: verified in headless Chrome and by the user's browser test (`v run tools/platform.vsh web <prog.v or dir>`, optional `--precompiled-shaders`); `demos/fps` runs at the default 256 closures per type |
 
-The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md).
+The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md). [demos/fps](demos/fps/README.md) has build and run steps for the web, iOS and Android.
 
 ## Setup
 

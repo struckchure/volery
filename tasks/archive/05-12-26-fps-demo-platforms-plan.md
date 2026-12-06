@@ -1,6 +1,6 @@
 # FPS demo on web, iOS and Android, and its memory
 
-Task list: [05-12-26-fps-demo-platforms-todo.md](05-12-26-fps-demo-platforms-todo.md).
+Task list: [05-12-26-fps-demo-platforms-todo.md](05-12-26-fps-demo-platforms-todo.md). Report: [06-12-26-fps-demo-platforms-report.md](../06-12-26-fps-demo-platforms-report.md).
 Commits: `FD<n>: …`.
 
 ## Goal
