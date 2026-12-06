@@ -90,6 +90,11 @@ In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm 
 
 ### 3. Install `volery` and fetch dependencies
 
+Download the CLI for your OS from [GitHub Releases](https://github.com/struckchure/volery/releases),
+or build it from this checkout as shown below. Released binaries pin new
+projects to the engine commit shipped with that release. See
+[CLI releases](docs/cli-releases.md) for the downloads and release workflow.
+
 ```sh
 v run cmd/volery install              # ~/.local/bin, or pass --prefix <bin-dir>
 volery doctor                         # shows what's missing, with fixes

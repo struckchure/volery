@@ -12,8 +12,10 @@ The only game source is [`src/main.v`](../cmd/volery/template/main.v). Move
 the cube with WASD or the arrow keys, hold Shift to run, and drag the mouse
 or press Q/E to orbit the third-person camera. No game assets are needed.
 
-`new` pins the engine as a Git submodule at `volery/`. Use `--ref <commit>`
-to select a revision, `--volery <url-or-checkout>` to change the source,
+`new` pins the engine as a Git submodule at `volery/`. A released CLI
+defaults to the exact engine commit shown by `volery --version`; a CLI
+built from source without a release stamp uses the remote default branch.
+Use `--ref <commit>` to select a revision, `--volery <url-or-checkout>` to change the source,
 or `--no-setup` to defer installing V and building dependencies. `--clone`
 uses a plain clone instead of a submodule; you then manage its revision
 yourself. Commit `.v-version` and, for a submodule, `.gitmodules` and the

@@ -12,7 +12,7 @@ fn C.volery_terminal_group() int
 fn C.volery_foreground(pid int) int
 fn C.volery_enter_job() u32
 
-const default_engine_url = 'https://github.com/struckchure/volery.git'
+const default_engine_url = $d('volery_engine_url', 'https://github.com/struckchure/volery.git')
 const all_targets = ['macos', 'linux', 'windows', 'web', 'ios', 'android']
 const desktop_targets = ['macos', 'linux', 'windows']
 

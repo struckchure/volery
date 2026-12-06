@@ -1,0 +1,172 @@
+name: Volery CLI release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: volery-cli-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VVM_VERSION: v0.2.0
+  V_MACOS_V3_NO_FALLBACK: '1'
+  VJOBS: '2'
+
+jobs:
+  build:
+    name: CLI (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x64
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: macos-15-intel
+            platform: macos-x64
+          - runner: windows-2025
+            platform: windows-x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up UCRT64 GCC
+        id: msys2
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: UCRT64
+          path-type: minimal
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Add UCRT64 GCC to PATH
+        if: runner.os == 'Windows'
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: printf '%s\\ucrt64\\bin\n' "$MSYS2_LOCATION" >> "$GITHUB_PATH"
+
+      - name: Install vvm
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/struckchure/vvm/$VVM_VERSION/install.sh" |
+            VVM_BIN_DIR="$HOME/.local/bin" sh
+          bin="$HOME/.local/bin"
+          if [[ "$RUNNER_OS" == Windows ]]; then bin="$(cygpath -w "$bin")"; fi
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Build, check and package the CLI
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'preview' }}
+        run: |
+          vvm install --strict
+          compiler="$(vvm which --strict)"
+          commit="$(git rev-parse HEAD)"
+          executable=volery
+          cc=()
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            compiler="$(cygpath -u "$compiler")"
+            executable=volery.exe
+            cc=(-cc gcc)
+          fi
+          mkdir -p build/release dist
+          "$compiler" "${cc[@]}" -W test cmd/volery/project_test.v cmd/volery/targets_test.v
+          "$compiler" "${cc[@]}" -prod \
+            -d "volery_release_tag=$RELEASE_TAG" -d "volery_release_commit=$commit" \
+            -d "volery_engine_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
+            -o "build/release/$executable" cmd/volery
+          "build/release/$executable" --version | tr -d '\r' > build/release/version.txt
+          printf 'volery %s\nengine %s\n' "$RELEASE_TAG" "$commit" | diff - build/release/version.txt
+          "build/release/$executable" new build/release-demo --no-setup --dry-run \
+            > build/release/scaffold.txt
+          grep -F "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" build/release/scaffold.txt
+          grep -F "checkout --detach $commit" build/release/scaffold.txt
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            (cd build/release && 7z a -tzip "../../dist/volery-$PLATFORM.zip" "$executable")
+          else
+            tar -czf "dist/volery-$PLATFORM.tar.gz" -C build/release "$executable"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.platform }}
+          path: dist/volery-*
+          if-no-files-found: error
+          compression-level: 0
+
+  assemble:
+    name: Assemble CLI and engine snapshot
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.snapshot.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: release
+          merge-multiple: true
+      - name: Archive the same commit and write checksums
+        id: snapshot
+        run: |
+          git rev-parse HEAD > release/ENGINE_COMMIT
+          echo "commit=$(cat release/ENGINE_COMMIT)" >> "$GITHUB_OUTPUT"
+          git archive --format=tar.gz --prefix=volery/ -o release/volery-source.tar.gz HEAD
+          cd release
+          for asset in volery-linux-x64.tar.gz volery-macos-arm64.tar.gz \
+            volery-macos-x64.tar.gz volery-windows-x64.zip volery-source.tar.gz; do
+            test -s "$asset"
+          done
+          sha256sum ENGINE_COMMIT volery-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volery-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: assemble
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: volery-release
+          path: release
+      - name: Publish the verified tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          ENGINE_COMMIT: ${{ needs.assemble.outputs.commit }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$ENGINE_COMMIT"
+          test "$(cat release/ENGINE_COMMIT)" = "$ENGINE_COMMIT"
+          (cd release && sha256sum --check SHA256SUMS)
+          gh release create "$RELEASE_TAG" release/* --verify-tag --generate-notes \
+            --title "Volery $RELEASE_TAG" \
+            --notes "Default engine snapshot: \`$ENGINE_COMMIT\`. Download the CLI for your OS and verify it with SHA256SUMS."
