@@ -117,3 +117,30 @@ fn test_setup_uses_shared_engine_pin_and_target_slice() {
 	assert dependency_slice('ios', true) == 'ios'
 	assert dependency_slice('android', false) == 'android-arm64'
 }
+
+fn test_submodule_init_selects_only_missing_paths() ! {
+	ref := 'a'.repeat(40)
+	status := ' ${ref} vendor/ready (heads/main)\n-${ref} vendor/SDL\n-${ref} vendor/missing'
+	assert missing_submodules(status, true)! == ['vendor/missing']
+	assert missing_submodules(status, false)! == ['vendor/SDL', 'vendor/missing']
+	if _ := missing_submodules(status + '\n+${ref} vendor/local (heads/work)', true) {
+		return error('accepted a mismatched submodule')
+	}
+}
+
+fn test_doctor_reads_but_does_not_install_compiler() ! {
+	exe := os.executable()
+	assert ready_compiler('state    up to date: ${exe}')? == exe
+	assert ready_compiler('edits    unsaved changes\nstate    up to date: ${exe}') == none
+	assert ready_compiler('state    V is not installed yet; `vvm install` builds it') == none
+}
+
+fn test_compiler_env_prioritizes_vendored_engine() {
+	root := os.join_path(os.temp_dir(), 'volery-engine-priority')
+	ctx := Ctx{.project, root, os.join_path(root, 'volery'), host_target(), false}
+	env := ctx.compiler_env({
+		'MODE': 'record-shaders'
+	})
+	assert env['VMODULES'].split(os.path_delimiter)[0] == root
+	assert env['MODE'] == 'record-shaders'
+}

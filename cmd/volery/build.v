@@ -19,6 +19,22 @@ fn output_dir(c &Ctx, target string, p Program) string {
 	return os.join_path(c.root, 'build', target, '${p.name}-${identity}')
 }
 
+fn artifact_dir(c &Ctx, target string, p Program, o Opts) string {
+	mut dir := output_dir(c, target, p)
+	if target == 'ios' && o.has('--device') {
+		dir += '-device'
+	}
+	if o.release {
+		dir += '-release'
+	} else if o.debug {
+		dir += '-debug'
+	}
+	if o.gl && target in desktop_targets {
+		dir += '-gl'
+	}
+	return dir
+}
+
 fn desktop_command(c &Ctx, o Opts, p Program, target string, exe string) []string {
 	mut args := c.vcmd()
 	if target == 'windows' {
@@ -62,7 +78,7 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if target !in desktop_targets {
 		return build_platform(c, o, p, target, launch)
 	}
-	dir := output_dir(c, target, p)
+	dir := artifact_dir(c, target, p, o)
 	exe := os.join_path(dir, p.name + if target == 'windows' { '.exe' } else { '' })
 	env := o.env_map()
 	if o.has('--no-build') {
@@ -71,16 +87,7 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if !c.dry_run {
 		os.mkdir_all(dir)!
 	}
-	mut build_env := map[string]string{}
-	if c.kind == .external {
-		// Keep V's normal module resolution, but put the selected checkout
-		// first. Explicit -path changes V3's type identities in generic code.
-		search := os.vmodules_paths()
-		engine_parent := os.dir(c.engine)
-		build_env['VMODULES'] = [engine_parent, ...search.filter(it != engine_parent)].join(os.path_delimiter)
-	}
 	code := c.run(desktop_command(c, o, p, target, exe), RunOpts{
-		env:     build_env
 		dir:     if c.kind == .external { c.engine } else { c.root }
 		timeout: setup_timeout
 	})!
@@ -126,8 +133,8 @@ fn validate_build_flags(o Opts, target string, launch bool) ! {
 	if o.timeout > 0 && !launch {
 		return error('--timeout is for run or serve; builds have a separate watchdog')
 	}
-	if o.has('--no-build') && (!launch || o.debug || o.release || o.gl) {
-		return error('--no-build requires run and cannot change the build profile or renderer')
+	if o.has('--no-build') && !launch {
+		return error('--no-build requires run')
 	}
 	for t, flags in {
 		'web':     ['--precompiled-shaders', '--shader-keys', '--shader-keys-only', '--closure-pool',
@@ -195,11 +202,7 @@ fn platform_command(c &Ctx, o Opts, p Program, target string, dir string) []stri
 }
 
 fn build_platform(c &Ctx, o Opts, p Program, target string, launch bool) !int {
-	dir := output_dir(c, target, p) + if target == 'ios' && o.has('--device') {
-		'-device'
-	} else {
-		''
-	}
+	dir := artifact_dir(c, target, p, o)
 	if !o.has('--no-build') {
 		code := c.run(platform_command(c, o, p, target, dir), RunOpts{
 			env:     if o.has('--precompiled-shaders') && !o.has('--shader-keys-only') {
@@ -260,9 +263,17 @@ fn cmd_clean(c &Ctx, o Opts) !int {
 	mut paths := []string{}
 	if arg != '' {
 		p := resolve_program(c, arg)!
-		paths << output_dir(c, target, p)
-		if target == 'ios' {
-			paths << os.join_path(dir, '${p.name}-device')
+		for device in if target == 'ios' { [false, true] } else { [false] } {
+			for gl in if target in desktop_targets { [false, true] } else { [false] } {
+				for profile in ['', 'debug', 'release'] {
+					paths << artifact_dir(c, target, p, Opts{
+						switches: if device { ['--device'] } else { []string{} }
+						gl:       gl
+						debug:    profile == 'debug'
+						release:  profile == 'release'
+					})
+				}
+			}
 		}
 	} else if os.is_dir(dir) {
 		for entry in os.ls(dir)! {

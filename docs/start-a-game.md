@@ -73,12 +73,16 @@ No `v.mod`, global Volery install or symlinks are needed. For Windows, use
 dependencies, engine submodules and shader tables for the requested target.
 They create a missing project `.v-version` from the vendored engine, but
 won't replace an existing, mismatched pin; use `volery sync` after updating
-the engine. Use `volery doctor --target <target>` for missing system tools or `volery deps
---target <target>` to prepare dependencies ahead of time. `--no-setup`
+the engine. Setup initializes missing submodules without switching existing
+ones to a different revision. Use `volery doctor --target <target>` to
+check system tools without installing V, or `volery deps --target <target>`
+to prepare dependencies ahead of time. `--no-setup`
 skips automatic dependency and shader preparation; `run --no-build` only
 launches an existing artifact. A build writes to `build/<target>/<program>-<source-id>/`;
-the ID distinguishes programs with the same name. Rebuild once before using
-`--no-build` if your artifacts predate this layout.
+the ID distinguishes programs with the same name. Explicit profiles and
+desktop OpenGL append `-release`, `-debug`, or `-gl` to the directory name.
+Pass the same flags to `run --no-build` (or `serve` for web) to select that
+build. Rebuild once before reusing an artifact from the old layout.
 `volery clean [<program>] --target <target>` removes the output for that
 target (it keeps Android's debug keystore).
 
@@ -87,7 +91,8 @@ target (it keeps Android's debug keystore).
   runs until Ctrl-C or `--timeout`. Open the URL yourself, pass `--open`
   to launch your default browser, or use `--headless` to capture
   `screenshot.png` with Chrome and exit. `volery serve
-  [<program-or-build-dir>] --port 8000` serves an existing build.
+  [<program-or-build-dir>] --port 8000` serves an existing build;
+  an explicit build directory works without a Volery checkout.
   To ship already-recorded shader keys without launching the game during
   the build, use `--precompiled-shaders --shader-keys keys.txt --shader-keys-only`.
   URL query values are visible in the browser; don't pass secrets this way.

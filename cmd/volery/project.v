@@ -105,8 +105,7 @@ fn cmd_toolchain(c &Ctx, o Opts) !int {
 		}
 		return c.run(args, RunOpts{ timeout: setup_timeout })
 	}
-	c.check(['vvm', 'status'], RunOpts{ quiet: true, timeout: 15 })!
-	return c.run(['vvm', 'which', '--strict'], RunOpts{ quiet: true, timeout: 15 })
+	return c.run(['vvm', 'status'], RunOpts{ quiet: true, timeout: 15 })
 }
 
 fn cmd_new(o Opts) !int {
@@ -172,8 +171,7 @@ fn cmd_new(o Opts) !int {
 	} else {
 		cmd_sync(ctx, Opts{})!
 	}
-	ctx.check(['git', '-C', 'volery', 'submodule', 'update', '--init', '--recursive'],
-		RunOpts{ timeout: 600 }) or {
+	ctx.init_engine_sources() or {
 		return error('${err}; starter files are in ${root}. Retry with `git -C volery submodule update --init --recursive` from the game directory.')
 	}
 	if !o.has('--no-setup') {

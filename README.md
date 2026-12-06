@@ -135,6 +135,10 @@ volery run touch_input --target android           # one online arm64 emulator or
 
 Use `volery build` to skip launch, `volery run --no-build` to reuse a build, and `volery serve` to serve an existing web build. Desktop defaults to the host backend and V's default build profile; `--release` selects `-prod`, `--debug` adds symbols, and `--gl` selects OpenGL. Web and mobile builds default to `-O2`; `--debug` selects `-O0 -g`. `--timeout <seconds>` stops the running app or server (exit 124 on timeout). Use `--dry-run` to see commands without executing them.
 
+Explicit `--release`, `--debug`, and desktop `--gl` builds write to separate
+directories. Use the same flags with `volery run --no-build` to select the
+build you want to launch.
+
 Inside the engine checkout, use a path or an unambiguous example/demo name. [examples/README.md](examples/README.md) describes their options and whether they exit on their own. In a game project, `volery run` defaults to `src/`. See [Start a game](docs/start-a-game.md) for mobile device selection, environment options and the manual bootstrap.
 
 ## Production builds

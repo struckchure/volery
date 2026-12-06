@@ -130,3 +130,27 @@ fn test_windows_android_fails_before_running_sdk_tools() ! {
 		assert false
 	}
 }
+
+fn test_build_profiles_and_device_clean_share_output_paths() ! {
+	root := os.join_path(os.temp_dir(), 'volery-profiles-${rand.uuid_v4()}')
+	os.mkdir(root)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	c := Ctx{.engine, os.real_path(root), root, host_target(), false}
+	path := os.join_path(c.root, 'demo.v')
+	os.write_file(path, '')!
+	p := resolve_program(c, path)!
+	rel := Opts{ release: true }
+	debug := Opts{ debug: true }
+	assert artifact_dir(c, c.host, p, rel) != artifact_dir(c, c.host, p, debug)
+	assert artifact_dir(c, c.host, p, rel) != artifact_dir(c, c.host, p, Opts{})
+	validate_build_flags(parse_args(['run', '--no-build', '--release'])!, c.host, true)!
+	device := artifact_dir(c, 'ios', p, Opts{ release: true, switches: ['--device'] })
+	sim := artifact_dir(c, 'ios', p, debug)
+	os.mkdir_all(device)!
+	os.mkdir_all(sim)!
+	assert cmd_clean(c, Opts{ target: 'ios', positional: [path] })! == 0
+	assert !os.exists(device)
+	assert !os.exists(sim)
+}

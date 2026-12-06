@@ -188,12 +188,6 @@ fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 }
 
 fn cmd_serve(c &Ctx, o Opts) !int {
-	arg := program_arg(o)!
-	path := os.real_path(arg)
-	dir := if arg != '' && os.is_file(os.join_path(path, 'index.html')) {
-		path
-	} else {
-		output_dir(c, 'web', resolve_program(c, arg)!)
-	}
+	dir := artifact_dir(c, 'web', resolve_program(c, program_arg(o)!)!, o)
 	return serve_web(dir, o, false, c.dry_run)
 }

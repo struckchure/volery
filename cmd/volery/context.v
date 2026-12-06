@@ -141,6 +141,19 @@ fn (c &Ctx) tool(name string) string {
 	return c.rel(os.join_path(c.engine, 'tools', name))
 }
 
+fn (c &Ctx) compiler_env(env map[string]string) map[string]string {
+	mut out := env.clone()
+	parent := os.dir(c.engine)
+	search := os.vmodules_paths()
+	// V searches VMODULES before falling back to ancestor directories.
+	out['VMODULES'] = [parent, ...search.filter(it != parent)].join(os.path_delimiter)
+	return out
+}
+
+fn is_vvm_compile(args []string) bool {
+	return args.len >= 2 && args[0] == 'vvm' && args[1] == 'v'
+}
+
 // rel is `path` relative to the root when it lies inside it.
 fn (c &Ctx) rel(path string) string {
 	if path.starts_with(c.root + os.path_separator) {
@@ -204,14 +217,19 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 	exe := find_exe(args[0]) or { return error('`${args[0]}` not found on PATH') }
 	mut p := supervised_process(exe, args[1..], ro.detach)
 	p.set_work_folder(dir)
-	if ro.env.len > 0 {
+	env := if is_vvm_compile(args) { c.compiler_env(ro.env) } else { ro.env }
+	set_child_env(mut p, env)
+	return wait_process(mut p, ro.timeout, args[0], ro.cleanup, !ro.detach)
+}
+
+fn set_child_env(mut p os.Process, overrides map[string]string) {
+	if overrides.len > 0 {
 		mut env := os.environ()
-		for k, v in ro.env {
+		for k, v in overrides {
 			env[k] = v
 		}
 		p.set_environment(env)
 	}
-	return wait_process(mut p, ro.timeout, args[0], ro.cleanup, !ro.detach)
 }
 
 const job_worker_flag = '--internal-windows-job-worker'
@@ -307,9 +325,17 @@ fn capture(args []string) (int, string) {
 }
 
 fn capture_with_timeout(args []string, timeout time.Duration) (int, string) {
+	return capture_in(args, timeout, '', {})
+}
+
+fn capture_in(args []string, timeout time.Duration, dir string, env map[string]string) (int, string) {
 	exe := find_exe(args[0]) or { return 127, '' }
 	C.volery_watch_signals()
 	mut p := supervised_process(exe, args[1..], false)
+	if dir != '' {
+		p.set_work_folder(dir)
+	}
+	set_child_env(mut p, env)
 	p.set_redirect_stdio_merged()
 	p.run()
 	sw := time.new_stopwatch()
@@ -342,12 +368,8 @@ fn capture_with_timeout(args []string, timeout time.Duration) (int, string) {
 }
 
 fn (c &Ctx) capture(args []string) (int, string) {
-	cwd := os.getwd()
-	os.chdir(c.root) or { return 1, err.msg() }
-	defer {
-		os.chdir(cwd) or {}
-	}
-	return capture(args)
+	env := if is_vvm_compile(args) { c.compiler_env({}) } else { map[string]string{} }
+	return capture_in(args, 25 * time.second, c.root, env)
 }
 
 // find_exe is `name` resolved on PATH (or itself when it has a directory).

@@ -1,6 +1,7 @@
 module main
 
 import os
+import time
 
 fn (c &Ctx) vcmd(args ...string) []string {
 	return ['vvm', 'v', ...args]
@@ -113,17 +114,14 @@ fn (c &Ctx) prepare_for_build(o Opts, target string) ! {
 			missing << t
 		}
 	}
-	if missing.len > 0 || ctx.engine_sources_missing()! {
-		ctx.init_engine_sources()!
-	}
+	ctx.init_engine_sources()!
 	for t in missing {
 		println('Preparing ${t} dependencies')
 		for flags in dep_flags(t, '')! {
 			ctx.prepare_native(t, flags)!
 		}
 	}
-	if target == 'android' && target !in missing
-		&& !os.is_dir(os.join_path(ctx.engine, 'vendor', 'SDL', 'android-project')) {
+	if target == 'android' && target !in missing {
 		ctx.init_sdl_source()!
 	}
 	if missing_tables {
@@ -151,35 +149,79 @@ fn (c &Ctx) shader_tables_missing() bool {
 	return shader_tables.any(!os.is_file(os.join_path(c.engine, it)))
 }
 
-fn (c &Ctx) engine_sources_missing() !bool {
-	if !os.is_file(os.join_path(c.engine, '.gitmodules')) {
-		return false
-	}
-	code, output := c.capture(['git', '-C', c.engine, 'submodule', 'status'])
-	if code != 0 {
-		return error('could not check Volery’s git submodules:\n${output.trim_space()}')
-	}
-	for line in output.split_into_lines() {
+// Inspect initialized submodules before making changes. A broad `update`
+// would also detach a checked-out submodule at a different commit.
+fn missing_submodules(status string, skip_sdl bool) ![]string {
+	mut missing := []string{}
+	for line in status.split_into_lines() {
+		if line.starts_with('+') || line.starts_with('U') {
+			return error('engine submodule does not match its recorded revision: ${line}\nReview its local changes before updating the submodule.')
+		}
 		if line.starts_with('-') {
-			path := line.fields()[1] or { continue }
-			// Desktop setup intentionally leaves SDL uninitialized when a
-			// prebuilt SDL is available. Cross setup initializes it separately.
-			if path != 'vendor/SDL' {
-				return true
+			path := line[1..].all_after(' ')
+			if !skip_sdl || path != 'vendor/SDL' {
+				missing << path
 			}
 		}
 	}
-	return false
+	return missing
 }
 
 fn (c &Ctx) init_engine_sources() ! {
-	c.check(['git', '-C', c.engine, 'submodule', 'update', '--init', '--recursive'],
-		RunOpts{ timeout: 600 })!
+	if c.dry_run {
+		println('Would initialize missing engine submodules')
+		return
+	}
+	if !os.is_file(os.join_path(c.engine, '.gitmodules')) {
+		return
+	}
+	// Newly initialized parents can reveal nested missing submodules.
+	mut previous := []string{}
+	for {
+		code, output := c.capture(['git', '-C', c.engine, 'submodule', 'status', '--recursive'])
+		if code != 0 {
+			return error('could not check Volery’s git submodules:\n${output.trim_space()}')
+		}
+		missing := missing_submodules(output, true)!
+		if missing.len == 0 {
+			return
+		}
+		if missing == previous {
+			return error('could not initialize engine submodules: ${missing.join(', ')}')
+		}
+		previous = missing.clone()
+		mut by_repo := map[string][]string{}
+		for path in missing {
+			full := os.join_path(c.engine, path)
+			mut owner := os.dir(full)
+			for owner != c.engine && !os.exists(os.join_path(owner, '.git')) {
+				parent := os.dir(owner)
+				if parent == owner || parent == '' {
+					return error('could not find the repository owning ${path}')
+				}
+				owner = parent
+			}
+			by_repo[owner] << full[owner.len + 1..]
+		}
+		for repo, paths in by_repo {
+			c.check(['git', '-C', repo, 'submodule', 'update', '--init', '--', ...paths],
+				RunOpts{ timeout: 600 })!
+		}
+	}
 }
 
 fn (c &Ctx) init_sdl_source() ! {
+	if !c.dry_run {
+		code, output := c.capture(['git', '-C', c.engine, 'submodule', 'status', '--', 'vendor/SDL'])
+		if code != 0 {
+			return error('could not check vendor/SDL:\n${output.trim_space()}')
+		}
+		if missing_submodules(output, false)!.len == 0 {
+			return
+		}
+	}
 	c.check(['git', '-C', c.engine, 'submodule', 'update', '--init', '--checkout', '--depth', '1',
-		'vendor/SDL'], RunOpts{ timeout: 300 })!
+		'--', 'vendor/SDL'], RunOpts{ timeout: 300 })!
 }
 
 struct Doctor {
@@ -219,9 +261,36 @@ fn android_tool(name string, dir string) string {
 	return name
 }
 
+// vvm status reports the compiler path without installing or updating V.
+fn ready_compiler(status string) ?string {
+	prefix := 'state    up to date: '
+	for line in status.split_into_lines() {
+		if line.starts_with('edits    ') {
+			return none
+		}
+	}
+	for line in status.split_into_lines() {
+		if line.starts_with(prefix) {
+			path := line[prefix.len..].trim_space()
+			if os.is_file(path) {
+				return path
+			}
+		}
+	}
+	return none
+}
+
 fn cmd_doctor(c &Ctx, o Opts) !int {
 	if o.positional.len != 0 {
 		return error('usage: volery doctor [--target T] [--all]')
+	}
+	if c.dry_run {
+		println('Would check system tools, the pinned V and dependencies for ${if o.has('--all') {
+			'all targets'
+		} else {
+			c.target(o)
+		}}')
+		return 0
 	}
 	mut d := Doctor{}
 	c.require_project_pin() or {
@@ -229,8 +298,13 @@ fn cmd_doctor(c &Ctx, o Opts) !int {
 	}
 	d.tool('git', 'Install Git and put it on PATH.')
 	d.tool('vvm', 'Install vvm from https://github.com/struckchure/vvm.')
-	pin_status, _ := c.capture(['vvm', 'which', '--strict'])
-	d.report(pin_status == 0, 'pinned V and patches', 'Run `volery sync` in a game project, then `volery toolchain install`.')
+	pin_status, toolchain_status := c.capture(['vvm', 'status'])
+	compiler := if pin_status == 0 {
+		ready_compiler(toolchain_status) or { '' }
+	} else {
+		''
+	}
+	d.report(compiler != '', 'pinned V and patches', 'Check `volery toolchain status`. Run `volery sync` if the project pin is stale, then `volery toolchain install`.')
 	d.tool('cmake', 'Install CMake (see the engine README).')
 	d.tool('python3', 'Install Python 3 and put it on PATH.')
 	cc := if c.host == 'windows' { 'gcc' } else { 'cc' }
@@ -303,8 +377,9 @@ fn cmd_doctor(c &Ctx, o Opts) !int {
 			}
 			else {}
 		}
-		if pin_status == 0 {
-			code, output := c.capture(c.vcmd('run', c.tool('deps.vsh'), '--check', slice))
+		if compiler != '' {
+			code, output := capture_in([compiler, 'run', c.tool('deps.vsh'), '--check', slice],
+				25 * time.second, c.root, c.compiler_env({}))
 			if code != 0 {
 				println(output.trim_space())
 			}

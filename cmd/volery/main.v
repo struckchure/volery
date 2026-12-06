@@ -120,6 +120,12 @@ fn dispatch(o Opts) !int {
 			ctx := build_context(os.getwd(), o)!
 			return cmd_clean(ctx, o)
 		}
+		'serve' {
+			arg := program_arg(o)!
+			if arg != '' && os.is_file(os.join_path(arg, 'index.html')) {
+				return serve_web(os.real_path(arg), o, false, o.dry_run)
+			}
+		}
 		else {}
 	}
 	ctx := detect_context(os.getwd(), o.dry_run)!
