@@ -58,6 +58,11 @@ fn desktop_command(c &Ctx, o Opts, p Program, target string, exe string) []strin
 	return args
 }
 
+fn (c &Ctx) can_reuse_build(o Opts, target string) bool {
+	return c.kind == .project && target == 'macos' && !c.dry_run && !o.release && !o.debug
+		&& !o.has('--nocache') && !o.has('--no-build')
+}
+
 fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	target := c.target(o)
 	c.require_target(target)!
@@ -69,11 +74,8 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	dir := artifact_dir(c, target, p, o)
 	exe := os.join_path(dir, p.name + if target == 'windows' { '.exe' } else { '' })
 	env := o.env_map()
-	reuse := o.has('--reuse')
-	if reuse && c.kind != .project {
-		return error('--reuse requires a vendored game project')
-	}
-	if reuse && !c.dry_run && os.is_file('${exe}.receipt.json') {
+	reuse := c.can_reuse_build(o, target)
+	if reuse && os.is_file('${exe}.receipt.json') {
 		if inputs := c.reuse_inputs(o, p) {
 			if receipt_matches('${exe}.receipt.json', inputs.key, exe) {
 				println('Up to date: ${c.rel(exe)}')
@@ -103,7 +105,7 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 		os.mkdir_all(dir)!
 	}
 	mut inputs := ReuseInputs{}
-	if reuse && !c.dry_run {
+	if reuse {
 		inputs = c.reuse_inputs(o, p) or {
 			println('Reuse unavailable: ${err.msg()}; building normally')
 			ReuseInputs{}
@@ -150,8 +152,8 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 }
 
 fn validate_build_flags(o Opts, target string, launch bool) ! {
-	if o.has('--reuse') && (target != 'macos' || o.release || o.debug || o.has('--no-build')) {
-		return error('--reuse requires a default macOS development build and cannot be combined with --no-build')
+	if o.has('--nocache') && o.has('--no-build') {
+		return error('--nocache and --no-build cannot be combined')
 	}
 	if o.gl && target !in desktop_targets {
 		return error('--gl is a desktop option')

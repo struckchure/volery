@@ -53,19 +53,30 @@ fn test_reuse_requires_a_matching_executable() ! {
 	}
 }
 
-fn test_reuse_flags_are_desktop_development_only() ! {
-	dev := parse_args(['build', '--reuse'])!
-	validate_build_flags(dev, 'macos', false)!
-	for target in ['linux', 'windows', 'ios', 'android', 'web'] {
-		if _ := validate_build_flags(dev, target, false) {
-			return error('reuse was accepted on ${target}')
-		}
+fn test_reuse_is_default_only_for_macos_development_projects() ! {
+	dev := parse_args(['build'])!
+	run := parse_args(['run'])!
+	project := Ctx{ kind: .project }
+	assert project.can_reuse_build(dev, 'macos')
+	assert project.can_reuse_build(run, 'macos')
+	assert project.can_reuse_build(parse_args(['build', '--gl'])!, 'macos')
+	for kind in [Kind.engine, .external] {
+		ctx := Ctx{ kind: kind }
+		assert !ctx.can_reuse_build(dev, 'macos')
 	}
-	for args in [['build', '--reuse', '--release'], ['build', '--reuse', '--debug'],
-		['run', '--reuse', '--no-build']] {
-		if _ := validate_build_flags(parse_args(args)!, 'macos', args[0] == 'run') {
-			return error('reuse was accepted with ${args}')
-		}
+	for target in ['linux', 'windows', 'ios', 'android', 'web'] {
+		assert !project.can_reuse_build(dev, target)
+	}
+	for args in [['build', '--release'], ['build', '--debug'], ['build', '--nocache'],
+		['run', '--nocache'], ['run', '--no-build']] {
+		opts := parse_args(args)!
+		validate_build_flags(opts, 'macos', args[0] == 'run')!
+		assert !project.can_reuse_build(opts, 'macos')
+	}
+	dry := Ctx{ kind: .project, dry_run: true }
+	assert !dry.can_reuse_build(dev, 'macos')
+	if _ := validate_build_flags(parse_args(['run', '--nocache', '--no-build'])!, 'macos', true) {
+		return error('--nocache was accepted with --no-build')
 	}
 }
 

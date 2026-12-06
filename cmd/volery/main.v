@@ -46,7 +46,7 @@ Building:
   --env K=V            set a program environment variable (repeatable)
   --timeout <s>        stop the running program after s seconds
   --no-build           reuse the existing build with run
-  --reuse              skip verified no-op macOS development builds (game projects)
+  --nocache            build without reusing a verified executable
   --no-setup           skip automatic dependency and shader preparation on build/run
   -- <args>            pass arguments to the desktop program
 Web: --port <n>, --headless, --open (opt in), --precompiled-shaders,

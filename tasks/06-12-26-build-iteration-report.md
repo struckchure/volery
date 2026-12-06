@@ -7,10 +7,12 @@ these measurements.
 
 ## BI1: verified no-op CLI builds
 
-The CLI's opt-in `--reuse` is a local executable receipt, not a compiler
-cache. The checked inputs include V's current source and native
-dependency report, embedded files, shader tables, the compiler and
-patches, the Xcode toolchain, the compilation flags and the executable.
+The CLI originally exposed its local executable receipt through `--reuse`
+for these measurements. Eligible macOS development builds now use it by
+default; `--nocache` bypasses it. This is not a compiler cache. The checked
+inputs include V's current source and native dependency report, embedded
+files, shader tables, the compiler and patches, the Xcode toolchain, the
+compilation flags and the executable.
 The CLI recomputes the dependency list before a hit, so a new source
 file is not invisible to an old receipt. A failed or unverified build
 does not publish a receipt. Release and cross-platform builds don't use
@@ -26,6 +28,13 @@ Editing the title rebuilt the binary in **58.41 s** and embedded the new string.
 invalid source edit failed compilation rather than launching or reporting
 the old binary as up to date. Restoring the source hit the last successful
 receipt again.
+
+After making reuse the default, a fresh macOS starter took **54.38 s**
+to compile and record its receipt (excluding toolchain setup). The
+next plain `volery build` took **4.16 s** and reported `Up to date`.
+Plain `volery run` also hit the receipt and exited after eight Metal
+frames. `volery build --no-setup --nocache` bypassed the receipt and
+built in **47.16 s**.
 
 `v -nocache -W test cmd/volery` passed all three test files with the
 pinned V. Formatting and changed-file vet passed. Whole CLI vet still

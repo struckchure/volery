@@ -134,19 +134,19 @@ remain [to be verified](../tasks/30-11-26-non-macos-verification-todo.md).
 
 ## Faster repeat builds on macOS
 
-For a game project with a vendored engine, try `volery build --reuse` or
-`volery run --reuse`. The first command compiles with system Clang and
-records the inputs and executable. Later commands recheck those inputs
-before skipping compilation. A source, dependency or toolchain change
-still triggers a build. If the inputs can't be verified, the CLI compiles
-instead of reusing the executable.
+By default, `volery build` and `volery run` reuse an unchanged macOS
+development executable in game projects with a vendored engine. The first
+build compiles with system Clang and records its inputs. Later builds recheck
+those inputs and the executable before skipping compilation. A source,
+dependency or toolchain change still triggers a build.
 
-This is opt-in for macOS development builds, not incremental compilation.
-It does not apply to `--debug`, `--release`, web or mobile. Omit `--reuse`
-to compile directly. Reuse is intended for the standard Xcode and vendored
-dependency setup; custom flags and SDK overrides fall back to a normal
-build. `run --no-build` skips validation as well, so use it only when you
-know you want the existing executable.
+Pass `--nocache` to skip executable reuse and build normally. This does
+not clear caches or change V's own compiler-cache settings. Reuse is not
+incremental compilation and does not apply to `--debug`, `--release`,
+or other platforms. Custom build flags, SDK overrides and other inputs
+that cannot be verified also fall back to a normal build.
+`run --no-build` instead launches an existing executable without checking
+whether it is current; it cannot be combined with `--nocache`.
 
 ## Build a loose V file
 
