@@ -19,7 +19,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR vlang/v#33310 |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
 | I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
-| J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311, PR prepared, not opened |
+| J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311; local, not sent upstream (user's decision) |
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 
@@ -201,7 +201,7 @@ An earlier version (same day, not pushed) changed only the C backend's signature
 
 **Still in that web check, not J.** `pkg/ecs` `bundle_parts` passes `b->set_ctx` for `&b.$(f.name)` of a function-typed field, and `v &K` with `K = fn (voidptr)` becomes `void (*)(void **)`: a separate V bug in comptime field addresses of function type (it also makes that field's bundle offset wrong). Builds without `--precompiled-shaders` also pass spirv_cross decorations as `i32 **` for `const SpvDecoration **`, so `tools/platform.vsh` keeps `-Wno-incompatible-pointer-types` and `-Wno-incompatible-function-pointer-types`. A third one, `voidptr(collect)` passed as `collect` to CoreText's `const char*` callback (V drops a `voidptr` cast of a function name in call arguments), is worked around in `internal/coretext`.
 
-**Upstream.** Issue vlang/v#33311 (2026-12-06). The same change and test are on a local branch of V master `704ce5b`, PR not opened (needs the user's go).
+**Upstream.** Issue vlang/v#33311 (2026-12-06). Local only for now: the user decided on 2026-12-06 not to open a PR yet. The same change and test are on branch `fix-backed-enum-params` of the user's fork (one commit on V master `704ce5b`), ready if that changes.
 
 ## K. `$embed_file` bytes for iOS and the web
 
