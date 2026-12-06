@@ -351,6 +351,10 @@ pub mut:
 	ime_position         math.Vec2
 	window_theme         ?WindowTheme
 	visible              bool = true
+	// fit_canvas_to_parent makes the web canvas fill the page and follow its
+	// size (Bevy's `fit_canvas_to_parent`; SDL's fill-document mode, so it
+	// fills the whole page rather than a parent element). Web only.
+	fit_canvas_to_parent bool
 	internal             WindowInternal
 }
 

@@ -27,13 +27,19 @@ import volery.pkg.ui_render
 import volery.pkg.window
 
 fn main() {
-	assets_dir := os.real_path(os.join_path(os.dir(@FILE), 'assets'))
+	// On the desktop the assets are beside the sources; a web, iOS or
+	// Android build ships them as `assets/` at the asset root
+	// (tools/platform.vsh), where the default relative path finds them.
+	source_assets := os.join_path(os.dir(@FILE), 'assets')
+	assets_dir := if os.is_dir(source_assets) { os.real_path(source_assets) } else { 'assets' }
 	mut a := app.App.new()
 	a.add_plugins(volery.DefaultPlugins{})
 		.add_plugins(window.WindowPlugin{
 			primary_window: window.Window{
-				title:      'Volery FPS: zombie town'
-				resolution: window.WindowResolution.new(1280, 720)
+				title:                'Volery FPS: zombie town'
+				resolution:           window.WindowResolution.new(1280, 720)
+				// On the web the canvas fills the page (phones, tablets).
+				fit_canvas_to_parent: true
 			}
 		})
 		.add_plugins(input.InputPlugin{})

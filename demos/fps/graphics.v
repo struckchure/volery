@@ -52,9 +52,21 @@ const effect_names = ['taa', 'ssao', 'sky', 'bloom', 'vignette', 'decals', 'dof'
 fn quality_from_env() Quality {
 	return match os.getenv('FPS_QUALITY') {
 		'low' { .low }
+		'high' { .high }
 		'ultra' { .ultra }
-		else { .high }
+		else { default_quality() }
 	}
+}
+
+// default_quality is `high` on the desktop and `low` on the web, iOS and
+// Android: their GLES3 / WebGL2 tier has no compute (no SSAO, no
+// atmosphere), and phones and browsers have less to spend on TAA, bloom and
+// depth of field at full resolution.
+fn default_quality() Quality {
+	$if wasm32_emscripten || ios || android {
+		return .low
+	}
+	return .high
 }
 
 fn effects_for(q Quality) Effects {

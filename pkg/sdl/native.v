@@ -251,6 +251,11 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 		win: handle
 		id:  sdl3.get_window_id(handle)
 	}
+	$if wasm32_emscripten {
+		if win.fit_canvas_to_parent {
+			sdl3.set_window_fill_document(handle, true)
+		}
+	}
 	d := sdl3.get_window_pixel_density(handle)
 	nw.density = if d > 0 { d } else { 1 }
 	if _ := win.resolution.scale_factor_override() {

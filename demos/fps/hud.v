@@ -33,6 +33,7 @@ mut:
 	sub        ecs.Entity
 	vignette   ecs.Entity
 	cross      []ecs.Entity
+	help       ecs.Entity
 	fps_avg    f32 = 60
 }
 
@@ -106,7 +107,7 @@ fn (mut s SetupHud) run() ! {
 	h.info = label(mut w, font, 'WAVE 0', 26, white, absolute(16, 20, none, none))!
 	h.fps = label(mut w, font, '', 15, color.srgb(0.45, 1, 0.45), absolute(52, 20, none,
 		none))!
-	label(mut w, font, controls_help, 15, soft, ui.Node{
+	h.help = label(mut w, font, controls_help, 15, soft, ui.Node{
 		position_type: .absolute
 		top:           ui.px(16)
 		right:         ui.px(20)
@@ -203,20 +204,25 @@ fn (mut s UpdateHud) run() ! {
 	mut sub := ''
 	if g.phase == .dead {
 		banner = 'YOU DIED'
-		sub = 'Wave ${g.wave}, ${g.kills} kills, ${g.score} points. Press Enter to try again.'
+		again := if g.touch.active { 'Tap' } else { 'Press Enter' }
+		sub = 'Wave ${g.wave}, ${g.kills} kills, ${g.score} points. ${again} to try again.'
 	} else if g.banner_t > 0 {
 		banner = g.banner
-		if g.banner == 'CLICK TO PLAY' {
+		if g.banner in ['CLICK TO PLAY', 'TAP TO PLAY'] {
 			sub = 'Survive the waves. Headshots score more.'
 		}
 	} else if !g.grabbed && !g.autopilot && g.time > 1 {
 		banner = 'PAUSED'
-		sub = 'Click to play'
+		sub = if g.touch.active { 'Tap to play' } else { 'Click to play' }
 	}
 	if g.viewtest {
 		banner, sub = '', ''
 	}
 	set_text(mut w, h.banner, banner)
+	if g.touch.active {
+		// The keyboard help would sit under the touch buttons.
+		set_text(mut w, h.help, '')
+	}
 	set_text(mut w, h.sub, sub)
 	// The crosshair opens with movement and recoil, and turns red on a hit.
 	// Aiming down the sights tightens it to a short, close cross.

@@ -21,6 +21,7 @@ pub const prop_window_x11_window_number = 'SDL.window.x11.window'
 
 fn C.SDL_GetCurrentVideoDriver() &char
 fn C.SDL_CreateWindow(title &char, w i32, h i32, flags u64) &C.SDL_Window
+fn C.SDL_SetWindowFillDocument(window &C.SDL_Window, fill bool) bool
 fn C.SDL_DestroyWindow(window &C.SDL_Window)
 fn C.SDL_ShowWindow(window &C.SDL_Window) bool
 fn C.SDL_SetWindowSize(window &C.SDL_Window, w i32, h i32) bool
@@ -174,4 +175,10 @@ pub fn gl_set_swap_interval(interval int) bool {
 // gl_get_proc_address looks up a GL function; nil when missing.
 pub fn gl_get_proc_address(name string) voidptr {
 	return C.SDL_GL_GetProcAddress(&char(name.str))
+}
+
+// set_window_fill_document makes an emscripten canvas fill the page and
+// resize with it (SDL 3.4; no effect elsewhere).
+pub fn set_window_fill_document(window &Window, fill bool) bool {
+	return C.SDL_SetWindowFillDocument(window, fill)
 }

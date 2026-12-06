@@ -235,6 +235,13 @@ mut:
 	// Wall-clock frame times in milliseconds, kept by the autopilot.
 	frame_ms   []f64
 	last_frame time.Time
+	// touch is the touch controls' state (touch.v).
+	touch TouchState
+	// lifecycle reads `window.AppLifecycle`: the game pauses when the app
+	// goes to the background or the web page is hidden.
+	lifecycle ecs.MessageCursor
+	// lock_seen: the browser has granted the pointer lock (web.v).
+	lock_seen bool
 }
 
 fn Game.new(autopilot bool) Game {
@@ -308,10 +315,11 @@ fn (mut s GameLoop) run() ! {
 		g.ambience_on = true
 		g.play(mut w, 'ambience', 0.35)
 		if !g.autopilot && !g.viewtest {
-			g.banner = 'CLICK TO PLAY'
+			g.banner = $if ios || android { 'TAP TO PLAY' } $else { 'CLICK TO PLAY' }
 			g.banner_t = 4
 		}
 	}
+	g.follow_lifecycle(mut w)
 	c := if g.viewtest {
 		g.viewtest_controls()
 	} else if g.autopilot {
@@ -319,6 +327,7 @@ fn (mut s GameLoop) run() ! {
 	} else {
 		g.device_controls(mut w)
 	}
+	g.update_touch_hud(mut w)!
 	attach_zombie_players(mut w, mut g)!
 	// The HUD says PAUSED while the mouse is free, so the world stands still.
 	paused := !g.grabbed && !g.autopilot && !g.viewtest
@@ -362,7 +371,26 @@ fn (mut s GameLoop) run() ! {
 	}
 }
 
+// follow_lifecycle pauses the game when the app is suspended (iOS and
+// Android in the background, a hidden web page): it lets the mouse go, or
+// waits for a tap, as after Esc.
+fn (mut g Game) follow_lifecycle(mut w ecs.World) {
+	messages := w.resource[ecs.Messages[window.AppLifecycle]]()
+	for l in g.lifecycle.read(messages) {
+		if l in [.will_suspend, .suspended] && g.grabbed {
+			if g.touch.active {
+				g.grabbed = false
+			} else {
+				g.set_grab(mut w, false)
+			}
+		}
+	}
+}
+
 fn (mut g Game) device_controls(mut w ecs.World) Controls {
+	if c := g.touch_controls(mut w) {
+		return c
+	}
 	keys := w.resource[input.ButtonInput[input.KeyCode]]()
 	buttons := w.resource[input.ButtonInput[input.MouseButton]]()
 	motion := w.resource[input.AccumulatedMouseMotion]()
@@ -376,7 +404,7 @@ fn (mut g Game) device_controls(mut w ecs.World) Controls {
 		c.restart = keys.just_pressed(.enter)
 		return c
 	}
-	if keys.just_pressed(.escape) {
+	if keys.just_pressed(.escape) || g.pointer_lock_lost() {
 		g.set_grab(mut w, false)
 		return c
 	}
@@ -413,6 +441,9 @@ fn (mut g Game) set_grab(mut w ecs.World, grab bool) {
 		}) or {}
 	}
 	g.grabbed = grab
+	if !grab {
+		g.lock_seen = false
+	}
 	if grab && g.banner == 'CLICK TO PLAY' {
 		g.banner_t = 0
 	}
@@ -1147,11 +1178,22 @@ const shot_times = [f32(4), 14, 22, 32]!
 // autopilot_capture saves screenshots at fixed times and then exits.
 fn (mut g Game) autopilot_capture(mut w ecs.World) {
 	if g.shot_index < shot_times.len && g.time >= shot_times[g.shot_index] {
-		os.mkdir_all('build') or {}
-		w.spawn(render.Screenshot{
-			path: 'build/fps-${g.shot_index}.png'
-		})
-		println('fps: t=${g.time:.1f}s wave ${g.wave} kills ${g.kills} hp ${g.player.health:.0f} zombies ${g.zombies.len} particles ${g.particles.len}')
+		// No PNGs in a browser (the page's harness takes its own), and
+		// `FPS_SHOTS=0` skips them for memory runs: encoding one 2560x1440
+		// PNG allocates ~118 MB.
+		$if !wasm32_emscripten {
+			if os.getenv('FPS_SHOTS') != '0' {
+				os.mkdir_all('build') or {}
+				w.spawn(render.Screenshot{
+					path: 'build/fps-${g.shot_index}.png'
+				})
+			}
+		}
+		u := gc_heap_usage()
+		// A full collection first, so `live` is what is still reachable.
+		gc_collect()
+		after := gc_heap_usage()
+		println('fps: t=${g.time:.1f}s wave ${g.wave} kills ${g.kills} hp ${g.player.health:.0f} zombies ${g.zombies.len} particles ${g.particles.len} heap ${u.heap_size >> 20} MB, live ${(after.heap_size - after.free_bytes) >> 20} MB, allocated ${u.total_bytes >> 20} MB so far')
 		g.shot_index++
 	}
 	if g.shot_index == shot_times.len && g.time > shot_times[shot_times.len - 1] + 1 {
