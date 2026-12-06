@@ -1214,8 +1214,5 @@ fn build_web(b BuildPaths, debug bool, closure_pool int, precompiled bool, shade
 		})
 	}
 	println('platform: built ${dest.replace(root + '/', '')}/index.html (${sizes.join(', ')})')
-	println('
-Open it in a browser over HTTP (file:// cannot load the .wasm and .data):
-  python3 -m http.server 8000 --bind 127.0.0.1 --directory ${dest}
-  then http://127.0.0.1:8000/ (Chrome, Edge, Firefox or Safari with WebGL2)')
+	println('\nServe it with `volery serve ${os.quoted_path(dest)}`, then open the printed URL in a WebGL2 browser.')
 }

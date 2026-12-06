@@ -1,11 +1,11 @@
 module main
 
-import io
 import net
 import net.urllib
 import os
 import strconv
 import time
+import veb
 
 fn web_content_type(path string) string {
 	return match os.file_ext(path) {
@@ -17,74 +17,81 @@ fn web_content_type(path string) string {
 	}
 }
 
-// Serve only the flat build artifacts, not C sources, build files or directory
-// listings. Do not decode the path or follow symlinks out of the build.
-fn web_file(request string) ?string {
-	fields := request.all_before('\r\n').fields()
-	if fields.len != 3 || fields[0] !in ['GET', 'HEAD'] || !fields[1].starts_with('/') {
-		return none
-	}
-	path := fields[1].all_before('?')[1..]
-	if path == '' {
-		return 'index.html'
-	}
-	if path.starts_with('.') || path.bytes().any(!it.is_alnum() && it !in [`_`, `-`, `.`])
-		|| web_content_type(path) == '' {
-		return none
-	}
-	return path
+// Register only flat, regular web artifacts, not intermediates or directories.
+fn is_web_artifact(name string) bool {
+	return !name.starts_with('.') && name.bytes().all(it.is_alnum() || it in [`_`, `-`, `.`])
+		&& web_content_type(name) != ''
 }
 
-fn reply_web(mut client net.TcpConn, dir string) ! {
-	mut buf := []u8{len: 8192}
-	mut len := 0
-	mut request := ''
-	client.set_read_deadline(time.now().add_seconds(2))
-	client.set_write_timeout(2 * time.second)
-	for len < buf.len {
-		n := client.read(mut buf[len..])!
-		if n == 0 {
-			return
-		}
-		len += n
-		request = buf[..len].bytestr()
-		if request.contains('\r\n\r\n') {
-			break
-		}
-	}
-	if !request.contains('\r\n\r\n') {
-		return
-	}
-	file := web_file(request) or { '' }
-	path := os.join_path(dir, file)
-	if file == '' || !os.is_file(path) || os.is_link(path) {
-		client.write_string('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')!
-		return
-	}
-	mut src := os.open(path)!
-	defer {
-		src.close()
-	}
-	client.write_string('HTTP/1.1 200 OK\r\nContent-Type: ${web_content_type(file)}\r\nContent-Length: ${os.file_size(path)}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n')!
-	if !request.starts_with('HEAD ') {
-		io.copy(mut client, mut src)!
-	}
+const web_worker_flag = '--internal-web-server'
+const web_ready = 'volery: web server ready'
+
+pub struct WebContext {
+	veb.Context
 }
 
-fn web_loop(mut listener net.TcpListener, dir string, stop chan bool) {
-	listener.set_accept_timeout(100 * time.millisecond)
-	for {
-		select {
-			_ := <-stop {
-				return
-			}
-			else {
+struct WebServer {
+	veb.StaticHandler
+}
+
+pub fn (mut app WebServer) before_accept_loop() {
+	println(web_ready)
+	flush_stdout()
+}
+
+fn run_web_worker(dir string, port int) ! {
+	mut app := &WebServer{}
+	for name in os.ls(dir)! {
+		path := os.join_path(dir, name)
+		if is_web_artifact(name) && os.is_file(path) && !os.is_link(path) {
+			app.static_mime_types[os.file_ext(name)] = web_content_type(name)
+			app.serve_static('/${name}', path)!
+			if name == 'index.html' {
+				app.serve_static('/', path)!
 			}
 		}
-		mut client := listener.accept() or { continue }
-		reply_web(mut client, dir) or {}
-		client.close() or {}
 	}
+	if '/' !in app.static_files {
+		return error('no regular index.html in ${dir}')
+	}
+	veb.run_at[WebServer, WebContext](mut app,
+		host:                  '127.0.0.1'
+		family:                .ip
+		port:                  port
+		timeout_in_seconds:    3
+		max_request_body_size: 4096
+	)!
+}
+
+fn start_web_worker(dir string, port int) !&os.Process {
+	mut p := supervised_process(os.executable(), [web_worker_flag, dir, port.str()], false)
+	p.set_redirect_stdio_merged()
+	// veb's port-conflict prompt must never read the user's terminal.
+	p.set_stdin_path(if host_target() == 'windows' { 'NUL' } else { '/dev/null' })
+	p.run()
+	sw := time.new_stopwatch()
+	mut output := ''
+	for p.is_alive() && C.volery_interrupted() == 0 && sw.elapsed() < 5 * time.second {
+		output += p.stdout_read()
+		if output.contains(web_ready) {
+			return p
+		}
+		time.sleep(20 * time.millisecond)
+	}
+	output += p.stdout_read()
+	stop_web_worker(mut p)
+	if C.volery_interrupted() != 0 {
+		return error_with_code('web server interrupted', 130)
+	}
+	return error('could not start the web server on port ${port}:\n${output.trim_space()}')
+}
+
+fn stop_web_worker(mut p os.Process) {
+	if p.is_alive() {
+		stop_process_tree(mut p)
+	}
+	p.wait()
+	p.close()
 }
 
 fn web_query(env map[string]string) string {
@@ -99,7 +106,7 @@ fn web_query(env map[string]string) string {
 
 fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 	headless := o.has('--headless')
-	open := !o.has('--no-open') && (launch || o.has('--open'))
+	open := o.has('--open') && !o.has('--no-open')
 	port_arg := o.value('--port')
 	port := if port_arg == '' {
 		if launch { 0 } else { 8000 }
@@ -126,17 +133,21 @@ fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 		return error('no index.html in ${dir}; build with `volery build --target web`')
 	}
 	mut listener := net.listen_tcp(.ip, '127.0.0.1:${port}')!
-	defer {
+	bound := listener.addr()!.port() or {
 		listener.close() or {}
+		return err
 	}
-	bound := listener.addr()!.port()!
+	listener.close()!
 	url := 'http://127.0.0.1:${bound}/${web_query(o.env_map())}'
 	C.volery_watch_signals()
-	stop := chan bool{cap: 1}
-	server := spawn web_loop(mut listener, dir, stop)
+	mut server := start_web_worker(dir, bound) or {
+		if err.code() == 130 {
+			return 130
+		}
+		return err
+	}
 	defer {
-		stop <- true
-		server.wait()
+		stop_web_worker(mut server)
 	}
 	println('Serving ${dir} at ${url} (Ctrl-C to stop)')
 	ctx := Ctx{ root: dir, host: host_target() }
@@ -165,6 +176,9 @@ fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 	}
 	sw := time.new_stopwatch()
 	for C.volery_interrupted() == 0 {
+		if !server.is_alive() {
+			return error('the web server stopped unexpectedly')
+		}
 		if o.timeout > 0 && sw.elapsed() >= i64(o.timeout) * time.second {
 			return 124
 		}

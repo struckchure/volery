@@ -965,6 +965,7 @@ fn build_android() ![]string {
 	$if windows {
 		return error('Android builds need macOS or Linux; Windows SDK and NDK launchers are not supported yet')
 	}
+	init_default_sources()!
 	t := android_target
 	mut out := [build_sdl3_android()!]
 	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
@@ -984,6 +985,7 @@ fn build_web() ![]string {
 	if !os.exists_in_system_path('emcc') || !os.exists_in_system_path('emcmake') {
 		return error('--web needs emscripten (emcc, emcmake) on PATH')
 	}
+	init_default_sources()!
 	mut out := [build_sdl3_web()!]
 	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
 		out << build_glue(g, t)!
@@ -1027,12 +1029,13 @@ fn build_sdl3_web() !string {
 	return dest
 }
 
-// check_sdl3_source is the vendor/SDL submodule, checked out at
-// `sdl3_commit`.
+// SDL is skipped by default. Initialize it when building a target that
+// needs its source, but do not replace a checkout at another revision.
 fn check_sdl3_source() !string {
 	src := os.join_path(root, 'vendor', 'SDL')
 	if !os.exists(os.join_path(src, 'CMakeLists.txt')) {
-		return error('vendor/SDL is not checked out; run `git submodule update --init --checkout --depth 1 vendor/SDL`')
+		run(['git', '-C', root, 'submodule', 'update', '--init', '--checkout', '--depth', '1',
+			'--', 'vendor/SDL'])!
 	}
 	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
 	if head != sdl3_commit {
@@ -1052,14 +1055,7 @@ fn build_sdl3_android() !string {
 	if os.exists(marker) && os.read_file(marker)!.trim_space() == sdl3_commit {
 		return dest
 	}
-	src := os.join_path(root, 'vendor', 'SDL')
-	if !os.exists(os.join_path(src, 'CMakeLists.txt')) {
-		return error('vendor/SDL is not checked out; run `git submodule update --init --checkout --depth 1 vendor/SDL`')
-	}
-	head := os.exec(['git', '-C', src, 'rev-parse', 'HEAD']).output.trim_space()
-	if head != sdl3_commit {
-		return error('vendor/SDL is at ${head}, want ${sdl3_commit} (release-${sdl3_version}); run `git submodule update --checkout vendor/SDL`')
-	}
+	src := check_sdl3_source()!
 	build := dest + '.build'
 	out := dest + '.part'
 	os.rmdir_all(build) or {}

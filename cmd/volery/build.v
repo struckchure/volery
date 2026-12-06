@@ -131,7 +131,7 @@ fn validate_build_flags(o Opts, target string, launch bool) ! {
 	}
 	for t, flags in {
 		'web':     ['--precompiled-shaders', '--shader-keys', '--shader-keys-only', '--closure-pool',
-			'--headless', '--port', '--no-open']
+			'--headless', '--port', '--open', '--no-open']
 		'ios':     ['--device', '--udid', '--simulator', '--bundle-id']
 		'android': ['--serial', '--package']
 	} {

@@ -80,12 +80,12 @@ the ID distinguishes programs with the same name. Rebuild once before using
 `volery clean [<program>] --target <target>` removes the output for that
 target (it keeps Android's debug keystore).
 
-- **Web:** `volery run --target web --env KEY=value` opens a browser with the
-  URL query `?KEY=value`. The loopback server runs until Ctrl-C or
-  `--timeout`. Use `--no-open` to print the local address without opening a
-  browser, or `--headless` to capture `screenshot.png` using Chrome and
-  exit. `volery serve [<program-or-build-dir>] --port 8000` serves an existing
-  build, without launching a browser unless you pass `--open`.
+- **Web:** `volery run --target web --env KEY=value` prints a localhost URL
+  with the query `?KEY=value`. The built-in Veb server needs no Python and
+  runs until Ctrl-C or `--timeout`. Open the URL yourself, pass `--open`
+  to launch your default browser, or use `--headless` to capture
+  `screenshot.png` with Chrome and exit. `volery serve
+  [<program-or-build-dir>] --port 8000` serves an existing build.
   To ship already-recorded shader keys without launching the game during
   the build, use `--precompiled-shaders --shader-keys keys.txt --shader-keys-only`.
   URL query values are visible in the browser; don't pass secrets this way.

@@ -127,7 +127,7 @@ To use an installed SDL3 on macOS or Windows instead, build with `-d volery_syst
 volery list
 volery run hello_world
 volery run examples/window/clear_color.v --env VOLERY_INTERACTIVE=1
-volery run clear_color --target web               # localhost server and browser; Ctrl-C stops serving
+volery run clear_color --target web               # print a localhost URL; Ctrl-C stops serving
 volery run clear_color --target web --headless    # prints the screenshot path
 volery run touch_input --target ios               # one booted iOS simulator
 volery run touch_input --target android           # one online arm64 emulator or device

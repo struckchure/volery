@@ -48,7 +48,7 @@ Building:
   --no-build           reuse the existing build with run
   --no-setup           skip automatic dependency and shader preparation on build/run
   -- <args>            pass arguments to the desktop program
-Web: --port <n>, --headless, --no-open, --precompiled-shaders,
+Web: --port <n>, --headless, --open (opt in), --precompiled-shaders,
      --shader-keys <file> [--shader-keys-only], --closure-pool <n>
 iOS: --simulator <name|udid>, --device --udid <id>, --bundle-id <id>, --landscape
 Android: --serial <id>, --package <name>, --landscape
@@ -73,6 +73,13 @@ fn main() {
 	$if macos {
 		// The fallback compiler is not the patched V that this project pinned.
 		os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
+	}
+	if os.args.len == 4 && os.args[1] == web_worker_flag {
+		run_web_worker(os.args[2], os.args[3].int()) or {
+			eprintln('volery: ${err}')
+			exit(1)
+		}
+		return
 	}
 	opts := parse_args(os.args[1..]) or {
 		eprintln('volery: ${err}')

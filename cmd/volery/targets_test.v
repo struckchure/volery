@@ -28,12 +28,12 @@ fn test_target_commands() ! {
 }
 
 fn test_web_artifacts_and_query() ! {
-	assert web_file('GET /?FPS_MUTE=1 HTTP/1.1\r\n')? == 'index.html'
-	assert web_file('HEAD /game.wasm HTTP/1.1\r\n')? == 'game.wasm'
-	assert web_file('GET /../game.wasm HTTP/1.1\r\n') == none
-	assert web_file('GET /%2e%2e%2fgame.wasm HTTP/1.1\r\n') == none
-	assert web_file('GET /app.c HTTP/1.1\r\n') == none
-	assert web_file('GET /volery-artifact.json HTTP/1.1\r\n') == none
+	assert is_web_artifact('index.html')
+	assert is_web_artifact('game.wasm')
+	assert !is_web_artifact('../game.wasm')
+	assert !is_web_artifact('%2e%2e%2fgame.wasm')
+	assert !is_web_artifact('app.c')
+	assert !is_web_artifact('volery-artifact.json')
 	assert web_query({
 		'MODE': 'a&b=c'
 	}) == '?MODE=a%26b%3Dc'
