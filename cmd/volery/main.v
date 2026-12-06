@@ -10,6 +10,9 @@
 // tasks/archive/06-12-26-volery-cli-plan.md has the design.
 import os
 
+const release_tag = $d('volery_release_tag', 'development')
+const release_commit = $d('volery_release_commit', '')
+
 const usage_text = 'volery: build and run Volery games
 
 Usage: volery <command> [options]
@@ -18,7 +21,7 @@ Projects:
   new <dir>            make a game project: src/main.v, the engine vendored in
                        volery/, the engine\'s V and patches in .v-version
       --volery <url|path>  engine source (default: ${default_engine_url})
-      --ref <commit>       engine revision to check out
+      --ref <commit>       override the engine revision bundled with a release
       --clone              plain clone instead of a git submodule
       --no-setup           skip toolchain install, deps and shaders
   sync                 copy the engine\'s V pin and patches into .v-version
@@ -35,6 +38,7 @@ Building:
   clean [<program>]    remove build output for --target
   list                 examples and demos (in the engine checkout)
   install              build this tool into --prefix (default ~/.local/bin)
+  version              show the CLI version and default engine revision
 
   --target <t>         macos, linux, windows, web, ios, android (default: host)
   --release | --debug  choose a build profile
@@ -89,6 +93,13 @@ fn dispatch(o Opts) !int {
 		}
 		'new' {
 			return cmd_new(o)
+		}
+		'version', '--version' {
+			println('volery ${release_tag}')
+			if release_commit != '' {
+				println('engine ${release_commit}')
+			}
+			return 0
 		}
 		'install' {
 			return cmd_install(o)

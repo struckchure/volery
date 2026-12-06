@@ -37,3 +37,11 @@ fn test_args_keep_literal_env_and_program_args() ! {
 	assert !o.release
 	assert o.prog_args == ['--release']
 }
+
+fn test_default_engine_ref_pins_only_the_release_source() {
+	assert engine_ref('', '', '123abc') == '123abc'
+	assert engine_ref('', '456def', '123abc') == '456def'
+	assert engine_ref('/path/to/fork', '', '123abc') == ''
+	assert engine_ref('/path/to/fork', '456def', '123abc') == '456def'
+	assert engine_ref('', '', '') == ''
+}

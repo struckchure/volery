@@ -102,6 +102,9 @@ fn parse_args(args []string) !Opts {
 				o.positional << o.cmd
 				o.cmd = 'help'
 			}
+			'--version' {
+				o.cmd = 'version'
+			}
 			else {
 				if name in value_options {
 					o.values[name] = value

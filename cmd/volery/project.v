@@ -6,6 +6,13 @@ const template_source = $embed_file('template/main.v')
 const project_readme = $embed_file('template/README.md')
 const setup_timeout = 1800
 
+fn engine_ref(source string, requested string, release_commit string) string {
+	if requested != '' || source != '' {
+		return requested
+	}
+	return release_commit
+}
+
 // vvm applies explicit patches before the files in the engine's .v-patches.
 // Preserve that order, rebasing only the explicit patch paths.
 fn project_pin(engine string) !string {
@@ -127,7 +134,7 @@ fn cmd_new(o Opts) !int {
 		add << ['submodule', 'add', '--', source, 'volery']
 		ctx.check(add, RunOpts{ timeout: 300 })!
 	}
-	ref := o.value('--ref')
+	ref := engine_ref(o.value('--volery'), o.value('--ref'), release_commit)
 	if ref != '' {
 		ctx.check(['git', '-C', 'volery', 'rev-parse', '--verify', '--end-of-options',
 			'${ref}^{commit}'],
