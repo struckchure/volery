@@ -1,8 +1,8 @@
 # Your first Volery game
 
-`src/main.v` is the whole game. Use WASD or the arrow keys to move the cube,
-Shift to run, and Q/E or mouse drag to orbit the camera. No game assets are
-needed.
+`src/main.v` sets up the app and scene. `src/player.v` handles movement and
+the third-person camera. Use WASD or the arrow keys to move the cube, Shift
+to run, and Q/E or mouse drag to orbit the camera. No game assets are needed.
 
 ## Set up without the CLI
 
@@ -22,8 +22,8 @@ Windows builds use GCC (set `VFLAGS='-cc gcc'` in Git Bash); put the vendored
 `SDL3.dll` directory on PATH before running. The engine README has the
 platform-specific prerequisites.
 
-To make the same layout by hand, put this `main.v` in `src/` and clone the
-Volery repository into `volery/` or add it as a git submodule. Copy its
+To make the same layout by hand, clone Volery into `volery/` or add it as
+a git submodule, then copy `volery/cmd/volery/template/*.v` into `src/`. Copy its
 `.v-version` to the project root, prefix the paths on any existing `patch`
 lines with `volery/`, and append `patch volery/.v-patches/<file>` for each
 vendored `.patch` file in name order. Do this again whenever you update the

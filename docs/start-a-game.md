@@ -8,9 +8,11 @@ cd mygame
 volery run
 ```
 
-The only game source is [`src/main.v`](../cmd/volery/template/main.v). Move
-the cube with WASD or the arrow keys, hold Shift to run, and drag the mouse
-or press Q/E to orbit the third-person camera. No game assets are needed.
+[`src/main.v`](../cmd/volery/template/main.v) sets up the app and scene;
+[`src/player.v`](../cmd/volery/template/player.v) handles movement and the
+third-person camera. Move the cube with WASD or the arrow keys, hold Shift
+to run, and drag the mouse or press Q/E to orbit the camera. No game assets
+are needed.
 
 `new` pins the engine as a Git submodule at `volery/`. A released CLI
 defaults to the exact engine commit shown by `volery --version`; a CLI
@@ -40,7 +42,7 @@ git init
 git submodule add https://github.com/struckchure/volery.git volery
 git submodule update --init --recursive
 mkdir src
-cp volery/cmd/volery/template/main.v src/main.v
+cp volery/cmd/volery/template/*.v src/
 sed 's|^[[:space:]]*patch[[:space:]][[:space:]]*|patch volery/|' volery/.v-version > .v-version
 for patch in volery/.v-patches/*.patch; do
     [ ! -f "$patch" ] || printf 'patch %s\n' "$patch" >> .v-version

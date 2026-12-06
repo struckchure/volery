@@ -45,3 +45,18 @@ fn test_default_engine_ref_pins_only_the_release_source() {
 	assert engine_ref('/path/to/fork', '456def', '123abc') == '456def'
 	assert engine_ref('', '', '') == ''
 }
+
+fn test_write_starter_sources() ! {
+	root := os.join_path(os.temp_dir(), 'volery-starter-${rand.uuid_v4()}')
+	os.mkdir(root)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_starter_sources(root)!
+	src := os.join_path(root, 'src')
+	mut sources := os.ls(src)!
+	sources.sort()
+	assert sources == ['main.v', 'player.v']
+	assert os.read_file(os.join_path(src, 'main.v'))!.contains('fn main()')
+	assert os.read_file(os.join_path(src, 'player.v'))!.contains('struct Move')
+}

@@ -2,9 +2,17 @@ module main
 
 import os
 
-const template_source = $embed_file('template/main.v')
+const template_main = $embed_file('template/main.v')
+const template_player = $embed_file('template/player.v')
 const project_readme = $embed_file('template/README.md')
 const setup_timeout = 1800
+
+fn write_starter_sources(root string) ! {
+	src := os.join_path(root, 'src')
+	os.mkdir(src)!
+	os.write_file(os.join_path(src, 'main.v'), template_main.to_string())!
+	os.write_file(os.join_path(src, 'player.v'), template_player.to_string())!
+}
 
 fn engine_ref(source string, requested string, release_commit string) string {
 	if requested != '' || source != '' {
@@ -150,10 +158,9 @@ fn cmd_new(o Opts) !int {
 	ctx.check(['git', '-C', 'volery', 'submodule', 'update', '--init', '--recursive'],
 		RunOpts{ timeout: 600 })!
 	if o.dry_run {
-		println('Would write src/main.v, .gitignore, README.md and the vendored V pin and patches in .v-version')
+		println('Would write src/main.v, src/player.v, .gitignore, README.md and the vendored V pin and patches in .v-version')
 	} else {
-		os.mkdir(os.join_path(root, 'src'))!
-		os.write_file(os.join_path(root, 'src', 'main.v'), template_source.to_string())!
+		write_starter_sources(root)!
 		os.write_file(os.join_path(root, 'README.md'), project_readme.to_string())!
 		os.write_file(os.join_path(root, '.gitignore'), '/build/\n/src.exe\n/screenshot-*.png\n' +
 			if o.has('--clone') { '/volery/\n' } else { '' })!

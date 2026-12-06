@@ -167,7 +167,7 @@ Commits don't wait for `tools/check.vsh`. Run the focused tests and examples of 
 | `vendor/` | The C libraries: git submodules, plus downloaded and built binaries in the git-ignored `vendor/bin/` ([vendor/README.md](vendor/README.md)) |
 | `shaders/`, `assets/shaders/` | Engine GLSL and example program shaders, with their variant manifests |
 | `examples/` | Examples ([examples/README.md](examples/README.md)), CI configs and reference screenshots |
-| `cmd/volery/` | The `volery` CLI and single-file starter game |
+| `cmd/volery/` | The `volery` CLI and two-file starter game |
 | `tools/` | Check, shader build, screenshot, dependency and toolchain scripts |
 | `docs/` | Design notes, phase specs and module map |
 | `tasks/` | Per-phase plans and task lists |

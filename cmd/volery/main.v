@@ -18,7 +18,7 @@ const usage_text = 'volery: build and run Volery games
 Usage: volery <command> [options]
 
 Projects:
-  new <dir>            make a game project: src/main.v, the engine vendored in
+  new <dir>            make a game project: starter code in src/, the engine in
                        volery/, the engine\'s V and patches in .v-version
       --volery <url|path>  engine source (default: ${default_engine_url})
       --ref <commit>       override the engine revision bundled with a release
