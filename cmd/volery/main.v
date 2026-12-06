@@ -7,7 +7,7 @@
 //   v -prod -o ~/.local/bin/volery cmd/volery     # or: v run cmd/volery install
 //   volery new mygame && cd mygame && volery run
 //
-// tasks/06-12-26-volery-cli-plan.md has the design.
+// tasks/archive/06-12-26-volery-cli-plan.md has the design.
 import os
 
 const usage_text = 'volery: build and run Volery games
