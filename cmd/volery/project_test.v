@@ -1,0 +1,39 @@
+module main
+
+import os
+import rand
+
+fn test_vendored_pin_and_context() ! {
+	root := os.join_path(os.temp_dir(), 'volery-project-${rand.uuid_v4()}')
+	os.mkdir(root)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	engine := os.join_path(root, 'volery')
+	os.mkdir_all(os.join_path(engine, 'tools'))!
+	os.mkdir_all(os.join_path(engine, 'pkg'))!
+	os.mkdir_all(os.join_path(engine, '.v-patches'))!
+	os.write_file(os.join_path(engine, 'tools', 'platform.vsh'), '')!
+	os.write_file(os.join_path(engine, '.v-version'), '49692e6\nvc linux abc\npatch fixes/a.patch\n')!
+	os.write_file(os.join_path(engine, '.v-patches', '20.patch'), '')!
+	os.write_file(os.join_path(engine, '.v-patches', '10.patch'), '')!
+	standalone := context_at(engine, false) or { return error('no engine checkout') }
+	assert standalone.kind == .engine
+	os.mkdir(os.join_path(root, 'src'))!
+	os.write_file(os.join_path(root, 'src', 'main.v'), '')!
+	ctx := context_at(os.join_path(engine, 'tools'), false) or { return error('no project') }
+	assert ctx.kind == .project
+	assert ctx.root == os.real_path(root)
+	assert resolve_program(ctx, '')!.path == os.join_path(ctx.root, 'src')
+	pin := project_pin(engine)!
+	assert pin.split_into_lines()[1..] == ['49692e6', 'vc linux abc', 'patch volery/fixes/a.patch',
+		'patch volery/.v-patches/10.patch', 'patch volery/.v-patches/20.patch']
+}
+
+fn test_args_keep_literal_env_and_program_args() ! {
+	o := parse_args(['run', 'fps', '--target=web', '--env', 'TOKEN=a=b', '--', '--release'])!
+	assert o.target == 'web'
+	assert o.env_map()['TOKEN'] == 'a=b'
+	assert !o.release
+	assert o.prog_args == ['--release']
+}
