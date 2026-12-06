@@ -33,7 +33,12 @@ fn desktop_command(c &Ctx, o Opts, p Program, target string, exe string) []strin
 	if o.gl {
 		args << ['-d', 'volery_gl']
 	}
-	args << ['-o', c.rel(exe), c.rel(p.path)]
+	if c.kind == .external {
+		// vvm runs in the engine checkout; the files belong to the caller.
+		args << ['-o', exe, p.path]
+	} else {
+		args << ['-o', c.rel(exe), c.rel(p.path)]
+	}
 	return args
 }
 
@@ -44,6 +49,9 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	validate_build_flags(o, target, launch)!
 	p := resolve_program(c, program_arg(o)!)!
 	if target !in desktop_targets {
+		if c.kind == .external {
+			return error('loose source files currently build for desktop only; use a project created with `volery new` for ${target}')
+		}
 		return build_platform(c, o, p, target, launch)
 	}
 	dir := output_dir(c, target, p)
@@ -55,7 +63,17 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if !c.dry_run {
 		os.mkdir_all(dir)!
 	}
+	mut build_env := map[string]string{}
+	if c.kind == .external {
+		// Keep V's normal module resolution, but put the selected checkout
+		// first. Explicit -path changes V3's type identities in generic code.
+		search := os.vmodules_paths()
+		engine_parent := os.dir(c.engine)
+		build_env['VMODULES'] = [engine_parent, ...search.filter(it != engine_parent)].join(os.path_delimiter)
+	}
 	code := c.run(desktop_command(c, o, p, target, exe), RunOpts{
+		env:     build_env
+		dir:     if c.kind == .external { c.engine } else { c.root }
 		timeout: setup_timeout
 	})!
 	if code != 0 {
@@ -65,7 +83,13 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 		if c.dry_run {
 			println('Would copy vendored SDL3.dll to ${c.rel(dir)} (if dependencies are installed)')
 		} else {
-			status, output := c.capture(c.vcmd('run', c.tool('deps.vsh'), '--sdl3-bin-dir'))
+			compiler := if c.kind == .external {
+				Ctx{.engine, c.engine, c.engine, c.host, false}
+			} else {
+				*c
+			}
+			status, output := compiler.capture(compiler.vcmd('run', compiler.tool('deps.vsh'),
+				'--sdl3-bin-dir'))
 			if status != 0 {
 				return error('could not locate SDL3.dll:\n${output}')
 			}

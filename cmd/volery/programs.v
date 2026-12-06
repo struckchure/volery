@@ -24,6 +24,18 @@ fn resolve_program(c &Ctx, arg string) !Program {
 	for cand in [arg, os.join_path(c.root, arg)] {
 		if os.is_file(cand) && cand.ends_with('.v') {
 			p := os.real_path(cand)
+			if c.kind != .engine && os.file_name(p) == 'main.v' {
+				dir := os.dir(p)
+				if c.kind == .project && dir == os.join_path(c.root, 'src') {
+					return Program{dir, project_name(c.root)}
+				}
+				if c.kind == .project && dir == c.root {
+					return error('move your game sources to `src/` beside `volery/`, then run `volery build`')
+				}
+				if c.kind == .external && os.is_file(os.join_path(dir, 'player.v')) {
+					return named_program(dir, os.file_name(dir))
+				}
+			}
 			return named_program(p, os.file_name(p).all_before_last('.v'))
 		}
 		if os.is_dir(cand) {

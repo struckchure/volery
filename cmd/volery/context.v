@@ -21,6 +21,7 @@ const desktop_targets = ['macos', 'linux', 'windows']
 enum Kind {
 	project
 	engine
+	external // loose sources using a separately installed engine and its V pin
 }
 
 // Ctx is the place commands run in.
@@ -52,7 +53,8 @@ fn is_engine(dir string) bool {
 fn is_project(dir string) bool {
 	return is_engine(os.join_path(dir, 'volery'))
 		&& (os.is_file(os.join_path(dir, '.v-version'))
-			|| os.is_file(os.join_path(dir, 'src', 'main.v')))
+			|| os.is_file(os.join_path(dir, 'src', 'main.v'))
+			|| os.is_file(os.join_path(dir, 'main.v')))
 }
 
 // detect_context finds the project or engine checkout containing `start`.
@@ -65,7 +67,47 @@ fn detect_context(start string, dry_run bool) !Ctx {
 	if ctx := context_at(os.getenv('VOLERY_ROOT'), dry_run) {
 		return ctx
 	}
-	return error('not in a Volery game project or engine checkout (make one with `volery new <dir>`, or set VOLERY_ROOT)')
+	if engine := installed_engine(os.vmodules_paths()) {
+		return Ctx{.engine, engine, engine, host_target(), dry_run}
+	}
+	return error('no Volery checkout found. Run `volery new <dir>` and enter that directory, or set VOLERY_ROOT to a Volery checkout.')
+}
+
+fn installed_engine(paths []string) ?string {
+	for path in paths {
+		if path != '' {
+			engine := os.join_path(path, 'volery')
+			if is_engine(engine) {
+				return os.real_path(engine)
+			}
+		}
+	}
+	return none
+}
+
+fn build_context(start string, o Opts) !Ctx {
+	arg := o.positional[0] or { '' }
+	if ctx := context_at(start, o.dry_run) {
+		return ctx
+	}
+	if (arg != '' && (os.is_file(arg) || os.is_dir(arg))) || o.cmd == 'clean' {
+		override := os.getenv('VOLERY_ROOT')
+		engine := if override != '' {
+			if !is_engine(override) {
+				return error('VOLERY_ROOT must point to a Volery engine checkout: ${override}')
+			}
+			os.real_path(override)
+		} else {
+			installed_engine(os.vmodules_paths()) or {
+				return error('found ${arg}, but no Volery engine. Set VOLERY_ROOT to a Volery checkout named `volery`, or run `volery new <dir>`.')
+			}
+		}
+		if os.file_name(engine) != 'volery' {
+			return error('the engine checkout must be named `volery`: ${engine}')
+		}
+		return Ctx{.external, os.real_path(start), engine, host_target(), o.dry_run}
+	}
+	return detect_context(start, o.dry_run)
 }
 
 fn context_at(start string, dry_run bool) ?Ctx {

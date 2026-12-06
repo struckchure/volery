@@ -14,6 +14,12 @@ third-person camera. Move the cube with WASD or the arrow keys, hold Shift
 to run, and drag the mouse or press Q/E to orbit the camera. No game assets
 are needed.
 
+Use `volery new <dir> --no-setup` to generate the project and skip building V
+and native libraries. You can also use `volery new .` in an empty directory.
+If submodule setup fails, your starter sources are already in `src/`.
+Retry with `git -C volery submodule update --init --recursive`, then run
+`volery toolchain install` and `volery deps` from the project root.
+
 `new` pins the engine as a Git submodule at `volery/`. A released CLI
 defaults to the exact engine commit shown by `volery --version`; a CLI
 built from source without a release stamp uses the remote default branch.
@@ -112,3 +118,29 @@ The script prints the commands to serve, install or launch the result.
 No cross-compiling desktop binaries, store packaging, hot reload or
 automatic emulator provisioning yet. Native Linux and Windows CLI runs
 remain [to be verified](../tasks/30-11-26-non-macos-verification-todo.md).
+
+## Build a loose V file
+
+For a desktop program outside a game project, keep a separate engine
+checkout named `volery`. For example, clone the release into V's default
+module directory:
+
+```sh
+git clone --branch v0.1.0 --recurse-submodules https://github.com/struckchure/volery.git ~/.vmodules/volery
+```
+
+Then run these from your program's directory:
+
+```sh
+volery toolchain install
+volery deps
+volery build main.v
+```
+
+The CLI uses the engine checkout's patched V and writes output to your
+local `build/`. You can reuse the same checkout across projects; `volery
+deps` keeps its native libraries in that checkout. Set `VOLERY_ROOT` if
+you keep the checkout elsewhere, or use V's `VMODULES` setting. This flow
+requires a CLI with installed-engine discovery; it is not in `v0.1.0`.
+`v install --git <url>` is not supported yet: VPM requires a root `v.mod`,
+and that layout trips module-resolution and compiler bugs at Volery's V pin.

@@ -104,6 +104,14 @@ fn dispatch(o Opts) !int {
 		'install' {
 			return cmd_install(o)
 		}
+		'build', 'run' {
+			ctx := build_context(os.getwd(), o)!
+			return cmd_build(ctx, o, o.cmd == 'run')
+		}
+		'clean' {
+			ctx := build_context(os.getwd(), o)!
+			return cmd_clean(ctx, o)
+		}
 		else {}
 	}
 	ctx := detect_context(os.getwd(), o.dry_run)!
@@ -113,10 +121,7 @@ fn dispatch(o Opts) !int {
 		'list' { cmd_list(ctx, o) }
 		'doctor' { cmd_doctor(ctx, o) }
 		'deps' { cmd_deps(ctx, o) }
-		'build' { cmd_build(ctx, o, false) }
-		'run' { cmd_build(ctx, o, true) }
 		'serve' { cmd_serve(ctx, o) }
-		'clean' { cmd_clean(ctx, o) }
 		else { error('unknown command `${o.cmd}`') }
 	}
 }

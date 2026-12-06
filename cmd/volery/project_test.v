@@ -60,3 +60,34 @@ fn test_write_starter_sources() ! {
 	assert os.read_file(os.join_path(src, 'main.v'))!.contains('fn main()')
 	assert os.read_file(os.join_path(src, 'player.v'))!.contains('struct Move')
 }
+
+fn test_find_engine_in_vmodules() ! {
+	root := os.join_path(os.temp_dir(), 'volery-vmodules-${rand.uuid_v4()}')
+	defer {
+		if os.is_dir(root) {
+			os.rmdir_all(root) or {}
+		}
+	}
+	engine := os.join_path(root, 'volery')
+	os.mkdir_all(os.join_path(engine, 'tools'))!
+	os.mkdir_all(os.join_path(engine, 'pkg'))!
+	os.write_file(os.join_path(engine, '.v-version'), '')!
+	os.write_file(os.join_path(engine, 'tools', 'platform.vsh'), '')!
+	found := installed_engine([os.join_path(root, 'missing'), root]) or {
+		return error('engine not found in VMODULES')
+	}
+	assert found == os.real_path(engine)
+}
+
+fn test_vendored_main_file_selects_both_starter_sources() ! {
+	root := os.join_path(os.temp_dir(), 'volery-entry-${rand.uuid_v4()}')
+	os.mkdir(root)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_starter_sources(root)!
+	resolved := os.real_path(root)
+	c := Ctx{.project, resolved, os.join_path(resolved, 'volery'), host_target(), false}
+	program := resolve_program(c, os.join_path(resolved, 'src', 'main.v'))!
+	assert program.path == os.join_path(resolved, 'src')
+}

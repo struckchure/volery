@@ -111,7 +111,9 @@ fn cmd_new(o Opts) !int {
 	}
 	root := os.abs_path(o.positional[0])
 	if os.exists(root) {
-		return error('${root} already exists; choose a new directory')
+		if !os.is_dir(root) || (os.ls(root)!).len != 0 {
+			return error('${root} already exists and is not empty; choose a new or empty directory')
+		}
 	}
 	engine := os.join_path(root, 'volery')
 	ctx := Ctx{.project, root, engine, host_target(), o.dry_run}
@@ -123,14 +125,20 @@ fn cmd_new(o Opts) !int {
 	if source == '' {
 		source = default_engine_url
 	}
-	if !o.has('--no-setup') && !o.dry_run && !have('vvm') {
-		return error('install vvm first (https://github.com/struckchure/vvm), or use --no-setup')
-	}
 	if !o.dry_run {
 		os.mkdir_all(root)!
 	}
 	println('Creating ${root}')
 	ctx.check(['git', 'init', '-q'], RunOpts{ timeout: 15 })!
+	if o.dry_run {
+		println('Would write src/main.v, src/player.v, .gitignore and README.md')
+	} else {
+		write_starter_sources(root)!
+		os.write_file(os.join_path(root, 'README.md'), project_readme.to_string())!
+		os.write_file(os.join_path(root, '.gitignore'), '/build/\n/src.exe\n/screenshot-*.png\n' +
+			if o.has('--clone') { '/volery/\n' } else { '' })!
+		println('Wrote src/main.v and src/player.v')
+	}
 	if o.has('--clone') {
 		ctx.check(['git', 'clone', '--', source, 'volery'], RunOpts{ timeout: 300 })!
 	} else {
@@ -155,18 +163,19 @@ fn cmd_new(o Opts) !int {
 			ctx.check(['git', 'add', '--', 'volery'], RunOpts{ timeout: 30 })!
 		}
 	}
-	ctx.check(['git', '-C', 'volery', 'submodule', 'update', '--init', '--recursive'],
-		RunOpts{ timeout: 600 })!
 	if o.dry_run {
-		println('Would write src/main.v, src/player.v, .gitignore, README.md and the vendored V pin and patches in .v-version')
+		println('Would write the vendored V pin and patches in .v-version')
 	} else {
-		write_starter_sources(root)!
-		os.write_file(os.join_path(root, 'README.md'), project_readme.to_string())!
-		os.write_file(os.join_path(root, '.gitignore'), '/build/\n/src.exe\n/screenshot-*.png\n' +
-			if o.has('--clone') { '/volery/\n' } else { '' })!
 		cmd_sync(ctx, Opts{})!
 	}
+	ctx.check(['git', '-C', 'volery', 'submodule', 'update', '--init', '--recursive'],
+		RunOpts{ timeout: 600 }) or {
+		return error('${err}; starter files are in ${root}. Retry with `git -C volery submodule update --init --recursive` from the game directory.')
+	}
 	if !o.has('--no-setup') {
+		if !o.dry_run && !have('vvm') {
+			return error('the starter is ready in ${root}; install vvm (https://github.com/struckchure/vvm), then run `volery toolchain install` and `volery deps` there')
+		}
 		code := cmd_toolchain(ctx, Opts{ positional: ['install'] })!
 		if code != 0 {
 			return code
