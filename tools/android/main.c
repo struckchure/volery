@@ -107,6 +107,26 @@ static void volery_copy_assets(const char* dest) {
 }
 
 int SDL_main(int argc, char* argv[]) {
+    // The activity transforms only private launch settings into these
+    // arguments. Apply them before the V runtime starts, then strip them.
+    const char prefix[] = "--volery-env=";
+    int kept = argc > 0 ? 1 : 0;
+    for (int i = 1; i < argc; ++i) {
+        char* arg = argv[i];
+        if (strncmp(arg, prefix, sizeof prefix - 1) == 0) {
+            char* key = arg + sizeof prefix - 1;
+            char* equals = strchr(key, '=');
+            if (equals && equals != key) {
+                *equals = '\0';
+                setenv(key, equals + 1, 1);
+                *equals = '=';
+            }
+        } else {
+            argv[kept++] = arg;
+        }
+    }
+    if (argv) argv[kept] = NULL;
+    argc = kept;
 #ifdef VOLERY_LANDSCAPE
     // `platform.vsh android --landscape`: SDL's activity picks the screen
     // orientation from this hint when the window is created.

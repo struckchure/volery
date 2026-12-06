@@ -41,6 +41,7 @@
 //   v run tools/deps.vsh --ios       # macOS only: the iOS builds for tools/platform.vsh (below)
 //   v run tools/deps.vsh --android   # the Android (arm64-v8a) builds for tools/platform.vsh (below)
 //   v run tools/deps.vsh --web       # the web (wasm32, emscripten) builds for tools/platform.vsh (below)
+//   v run tools/deps.vsh --check <target> # check for already-built files; no downloads or builds
 //
 // `--ios` sets up the same libraries for iOS devices and the simulator
 // (arm64, iOS 15+), each in a `ios/` or `ios-simulator/` directory beside
@@ -1133,7 +1134,54 @@ fn fetch_sdl3_ios() ![]string {
 	return dirs
 }
 
+// Use the build pins for diagnostics too, so old artifacts cannot satisfy doctor.
+fn check_binaries(target string) ! {
+	sdl := match target {
+		'macos', 'ios', 'ios-simulator' { ['SDL3.framework', 'SDL3'] }
+		'windows' { ['bin', 'SDL3.dll'] }
+		'linux', 'android-arm64' { ['lib', 'libSDL3.so'] }
+		'web' { ['lib', 'libSDL3.a'] }
+		else { return error('unknown dependency target: ${target}') }
+	}
+	desktop := target in ['macos', 'linux', 'windows']
+	t := Target{ name: if desktop { '' } else { target } }
+	mut expected := [os.join_path(vendor_bin, 'sdl3', sdl3_version, target, sdl.join(os.path_separator))]
+	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
+		dir := t.dir(os.join_path(vendor_bin, g.lib, g.commit[..8]))
+		expected << os.join_path(dir, 'volery_${g.name}.o')
+	}
+	for l in [...text_libs, zstd_lib] {
+		dir := t.dir(os.join_path(vendor_bin, l.name, l.commit[..8]))
+		expected << os.join_path(dir, 'lib${l.archive}.a')
+	}
+	spirv := t.dir(os.join_path(vendor_bin, 'spirv', spirv_id()))
+	for lib in ['glslang', 'MachineIndependent', 'GenericCodeGen', 'OSDependent', 'SPIRV',
+		'glslang-default-resource-limits', 'SPIRV-Tools', 'SPIRV-Tools-opt', 'spirv-cross-c',
+		'spirv-cross-glsl', 'spirv-cross-hlsl', 'spirv-cross-msl', 'spirv-cross-core'] {
+		expected << os.join_path(spirv, 'lib', 'lib${lib}.a')
+	}
+	for glue in ['glslang', 'spirv_cross'] {
+		expected << os.join_path(spirv, 'volery_${glue}.o')
+	}
+	missing := expected.filter(!os.is_file(it))
+	if missing.len > 0 {
+		return error('missing:\n' + missing.map(it.replace(root + os.path_separator, '')).join('\n'))
+	}
+	println('OK SDL3 and native libraries (${target})')
+}
+
 fn main() {
+	if '--check' in os.args {
+		check_binaries(os.args[os.args.index('--check') + 1] or { '' }) or {
+			eprintln('deps: ${err}')
+			exit(1)
+		}
+		return
+	}
+	if '--sdl3-bin-dir' in os.args {
+		println(os.join_path(sdl3_dir(), 'bin'))
+		return
+	}
 	if '--wuffs' in os.args || '--stb-vorbis' in os.args || '--dr-wav' in os.args
 		|| '--spirv' in os.args || '--text' in os.args || '--tracy' in os.args
 		|| '--zstd' in os.args || '--exr' in os.args || '--basis' in os.args

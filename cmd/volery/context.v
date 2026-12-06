@@ -3,6 +3,12 @@ module main
 import os
 import time
 
+#include "@DIR/interrupt.h"
+
+fn C.volery_watch_signals()
+fn C.volery_interrupted() int
+fn C.volery_terminate_group(pid int)
+
 const default_engine_url = 'https://github.com/struckchure/volery.git'
 const all_targets = ['macos', 'linux', 'windows', 'web', 'ios', 'android']
 const desktop_targets = ['macos', 'linux', 'windows']
@@ -109,6 +115,7 @@ struct RunOpts {
 	dir     string            // working directory (default: the root)
 	timeout int               // seconds; 0: none
 	quiet   bool              // do not echo the command
+	cleanup bool              // run even after Ctrl-C (terminate remote apps)
 }
 
 // shell_quote quotes one argument for printing.
@@ -127,8 +134,8 @@ fn shell_quote(a string) string {
 
 fn command_line(args []string, env map[string]string) string {
 	mut parts := []string{}
-	for k, v in env {
-		parts << '${k}=${shell_quote(v)}'
+	for k in env.keys() {
+		parts << '${k}=<set>'
 	}
 	for a in args {
 		parts << shell_quote(a)
@@ -150,6 +157,7 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 	}
 	exe := find_exe(args[0]) or { return error('`${args[0]}` not found on PATH') }
 	mut p := os.new_process(exe)
+	p.use_pgroup = true
 	p.set_args(args[1..])
 	p.set_work_folder(dir)
 	if ro.env.len > 0 {
@@ -159,36 +167,34 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 		}
 		p.set_environment(env)
 	}
-	return wait_process(mut p, ro.timeout, args[0])
+	return wait_process(mut p, ro.timeout, args[0], ro.cleanup)
 }
 
 // wait_process starts `p` and waits for it, killing it after `timeout`
-// seconds. Ctrl-C reaches the child through the terminal; volery waits
-// for it to exit instead of dying first.
-fn wait_process(mut p os.Process, timeout int, name string) int {
-	os.signal_ignore(.int)
+// seconds, or on Ctrl-C. Use a process group so V's C compiler (or Chrome's
+// renderer processes) do not outlive the command.
+fn wait_process(mut p os.Process, timeout int, name string, cleanup bool) int {
+	C.volery_watch_signals()
+	if !cleanup && C.volery_interrupted() != 0 {
+		return 130
+	}
 	p.run()
-	if timeout > 0 {
-		deadline := time.now().add_seconds(timeout)
-		for p.is_alive() {
-			if time.now() > deadline {
+	sw := time.new_stopwatch()
+	for p.is_alive() {
+		interrupted := !cleanup && C.volery_interrupted() != 0
+		timed_out := timeout > 0 && sw.elapsed() >= i64(timeout) * time.second
+		if interrupted || timed_out {
+			if timed_out {
 				eprintln('volery: ${name} still running after ${timeout} s; stopping it')
-				p.signal_term()
-				for _ in 0 .. 30 {
-					if !p.is_alive() {
-						break
-					}
-					time.sleep(100 * time.millisecond)
-				}
-				if p.is_alive() {
-					p.signal_kill()
-				}
-				p.wait()
-				p.close()
-				return 124
 			}
-			time.sleep(100 * time.millisecond)
+			C.volery_terminate_group(p.pid)
+			time.sleep(300 * time.millisecond)
+			p.signal_pgkill()
+			p.wait()
+			p.close()
+			return if interrupted { 130 } else { 124 }
 		}
+		time.sleep(50 * time.millisecond)
 	}
 	p.wait()
 	code := p.code
@@ -200,8 +206,39 @@ fn wait_process(mut p os.Process, timeout int, name string) int {
 // (never dry: doctor and the run steps read real state).
 fn capture(args []string) (int, string) {
 	exe := find_exe(args[0]) or { return 127, '' }
-	res := os.exec([exe, ...args[1..]])
-	return res.exit_code, res.output
+	C.volery_watch_signals()
+	mut p := os.new_process(exe)
+	p.use_pgroup = true
+	p.set_args(args[1..])
+	p.set_redirect_stdio_merged()
+	p.run()
+	sw := time.new_stopwatch()
+	mut output := []string{}
+	for p.is_alive() {
+		chunk := p.stdout_read()
+		if chunk != '' {
+			output << chunk
+		} else {
+			time.sleep(20 * time.millisecond)
+		}
+		if sw.elapsed() >= 25 * time.second || C.volery_interrupted() != 0 {
+			p.signal_pgkill()
+			p.wait()
+			p.close()
+			return if C.volery_interrupted() != 0 { 130 } else { 124 }, '${args[0]} interrupted or timed out'
+		}
+	}
+	for {
+		chunk := p.stdout_read()
+		if chunk == '' {
+			break
+		}
+		output << chunk
+	}
+	p.wait()
+	code := p.code
+	p.close()
+	return code, output.join('')
 }
 
 fn (c &Ctx) capture(args []string) (int, string) {

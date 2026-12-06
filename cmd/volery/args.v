@@ -1,5 +1,7 @@
 module main
 
+import strconv
+
 // Opts is a parsed command line.
 struct Opts {
 mut:
@@ -19,9 +21,9 @@ mut:
 
 // value_options take a value; switch_options do not.
 const value_options = ['--volery', '--ref', '--with', '--prefix', '--port', '--shader-keys',
-	'--closure-pool', '--udid', '--simulator', '--bundle-id', '--serial', '--avd', '--package']
+	'--closure-pool', '--udid', '--simulator', '--bundle-id', '--serial', '--package']
 const switch_options = ['--clone', '--no-setup', '--headless', '--precompiled-shaders', '--device',
-	'--landscape', '--open', '--shaders', '--force', '--all']
+	'--landscape', '--open', '--no-open', '--no-build', '--force', '--all']
 
 fn parse_args(args []string) !Opts {
 	mut o := Opts{}
@@ -72,16 +74,17 @@ fn parse_args(args []string) !Opts {
 				o.target = value
 			}
 			'--env', '-e' {
-				if !value.contains('=') || value.starts_with('=') {
+				if !value.contains('=') || !valid_env_key(value.all_before('=')) {
 					return error('--env wants K=V, got `${value}`')
 				}
 				o.env << value
 			}
 			'--timeout' {
-				if value.int() <= 0 {
-					return error('--timeout wants a number of seconds')
+				seconds := strconv.atoi(value) or { return error('--timeout wants a positive number of seconds') }
+				if seconds <= 0 || seconds > 86400 {
+					return error('--timeout wants 1 to 86400 seconds')
 				}
-				o.timeout = value.int()
+				o.timeout = seconds
 			}
 			'--release' {
 				o.release = true
@@ -118,6 +121,11 @@ fn parse_args(args []string) !Opts {
 
 fn (o Opts) has(name string) bool {
 	return name in o.switches
+}
+
+fn valid_env_key(key string) bool {
+	return key.len > 0 && (key[0].is_letter() || key[0] == `_`)
+		&& key.bytes().all(it.is_alnum() || it == `_`)
 }
 
 fn (o Opts) value(name string) string {

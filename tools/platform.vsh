@@ -81,6 +81,7 @@
 // VOLERY_ANDROID_KEY_ALIAS, VOLERY_ANDROID_KEY_PASS).
 import os
 import crypto.sha256
+import json2
 
 const root = os.real_path(os.join_path(os.dir(@FILE), '..'))
 const vendor_bin = os.join_path(root, 'vendor', 'bin')
@@ -124,6 +125,7 @@ fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v|dir> [--device] [--debug] [--bundle-id <id>]')
 	eprintln('       v run tools/platform.vsh android <program.v|dir> [--debug] [--package <name>]')
 	eprintln('       v run tools/platform.vsh web <program.v|dir> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file>]]')
+	eprintln('       all targets: [--project] [--out <output-dir>] [--name <program-name>]')
 	exit(2)
 }
 
@@ -144,30 +146,79 @@ fn main() {
 	if args.len < 2 || args[0] !in ['ios', 'android', 'web'] {
 		usage()
 	}
-	if args[0] == 'web' {
-		pool := option_value(args, '--closure-pool')
-		build_web(os.real_path(args[1]), '--debug' in args, if pool == '' {
-			default_closure_pool
-		} else {
-			pool.int()
-		}, '--precompiled-shaders' in args, option_value(args, '--shader-keys')) or {
-			eprintln('platform: ${err}')
-			exit(1)
-		}
-		return
-	}
-	if args[0] == 'android' {
-		build_android(os.real_path(args[1]), '--debug' in args, option_value(args, '--package')) or {
-			eprintln('platform: ${err}')
-			exit(1)
-		}
-		return
-	}
-	build_ios(os.real_path(args[1]), '--device' in args, '--debug' in args, option_value(args,
-		'--bundle-id')) or {
+	build_platform(args) or {
 		eprintln('platform: ${err}')
 		exit(1)
 	}
+}
+
+struct BuildPaths {
+	program string
+	name    string
+	work    string
+	project string // game root, or empty for engine examples
+}
+
+// For the CLI. Paths are relative to the build's output directory.
+struct Artifact {
+	path   string
+	id     string // bundle ID / Android package
+	signed bool
+}
+
+fn build_platform(args []string) ! {
+	target := args[0]
+	program := os.real_path(args[1])
+	check_program(program)!
+	n := option_value(args, '--name')
+	name := if n == '' { program_name(program) } else { n }
+	if name == '' || name.bytes().any(!it.is_alnum() && it !in [`_`, `-`]) {
+		return error('program name must contain only letters, digits, underscores and hyphens')
+	}
+	device := '--device' in args
+	output := option_value(args, '--out')
+	work := if output == '' {
+		os.join_path(root, 'build', target, if target == 'ios' && device {
+			'${name}-device'
+		} else {
+			name
+		})
+	} else {
+		os.abs_path(output)
+	}
+	project := if '--project' in args { os.getwd() } else { '' }
+	paths := BuildPaths{program, name, work, project}
+	debug := '--debug' in args
+	keys := option_value(args, '--shader-keys')
+	shader_keys := if keys == '' { '' } else { os.abs_path(keys) }
+	os.chdir(if project == '' { root } else { project })!
+	manifest := os.join_path(work, 'volery-artifact.json')
+	if os.is_file(manifest) {
+		os.rm(manifest)!
+	}
+	if args[0] == 'web' {
+		pool := option_value(args, '--closure-pool')
+		if pool != '' && (!pool.bytes().all(it.is_digit()) || pool.int() < 1) {
+			return error('--closure-pool must be a positive integer')
+		}
+		build_web(paths, debug, if pool == '' {
+			default_closure_pool
+		} else {
+			pool.int()
+		}, '--precompiled-shaders' in args, shader_keys)!
+		os.write_file(manifest, json2.encode(Artifact{ path: 'index.html' },
+			escape_unicode: true
+			time_as_unix:   true
+		))!
+		return
+	}
+	if args[0] == 'android' {
+		artifact := build_android(paths, debug, option_value(args, '--package'))!
+		os.write_file(manifest, json2.encode(artifact, escape_unicode: true, time_as_unix: true))!
+		return
+	}
+	artifact := build_ios(paths, device, debug, option_value(args, '--bundle-id'))!
+	os.write_file(manifest, json2.encode(artifact, escape_unicode: true, time_as_unix: true))!
 }
 
 // program_name is the name of `program`: a `.v` file's stem, or a program
@@ -189,15 +240,23 @@ fn check_program(program string) ! {
 // asset_dirs are the directories shipped as `assets/` and `shaders/`: a
 // program directory with its own `assets/` (such as `demos/fps`) ships that
 // instead of the checkout's, which holds every example's assets.
-fn asset_dirs(program string) map[string]string {
-	own := os.join_path(program, 'assets')
-	return {
-		'assets':  if os.is_dir(program) && os.is_dir(own) {
-			own
-		} else {
-			os.join_path(root, 'assets')
-		}
+fn copy_assets(b BuildPaths, dest string) ! {
+	own := os.join_path(b.program, 'assets')
+	assets := if os.is_dir(own) {
+		own
+	} else {
+		os.join_path(if b.project != '' { b.project } else { root }, 'assets')
+	}
+	for dir, src in {
+		'assets':  assets
 		'shaders': os.join_path(root, 'shaders')
+	} {
+		out := os.join_path(dest, dir)
+		if os.is_dir(src) {
+			run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/', out + '/'])!
+		} else {
+			os.mkdir_all(out)!
+		}
 	}
 }
 
@@ -215,24 +274,27 @@ mut:
 	sources []string // host objects to compile again from these sources
 }
 
-fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
+fn build_ios(b BuildPaths, device bool, debug bool, bundle_id_arg string) !Artifact {
 	$if !macos {
 		return error('iOS builds need macOS with Xcode')
 	}
-	check_program(program)!
 	t := if device { ios_device } else { ios_simulator }
-	name := program_name(program)
+	name := b.name
+	program := b.program
 	exe := app_name(name)
 	bundle_id := if bundle_id_arg != '' {
 		bundle_id_arg
 	} else {
 		'org.volery.examples.${name.replace('_', '-')}'
 	}
+	if bundle_id.split('.').any(it == '' || it.bytes().any(!it.is_alnum() && it != `-`)) {
+		return error('invalid iOS bundle ID `${bundle_id}`')
+	}
 	sdl_dir := os.join_path(vendor_bin, 'sdl3', sdl3_version, t.name)
 	if !os.exists(os.join_path(sdl_dir, 'SDL3.framework')) {
 		return error('${sdl_dir} is missing; run `v run tools/deps.vsh --ios`')
 	}
-	work := os.join_path(root, 'build', 'ios', if device { '${name}-device' } else { name })
+	work := b.work
 	os.mkdir_all(os.join_path(work, 'obj'))!
 	c_file := os.join_path(work, 'app.c')
 	flags_file := os.join_path(work, 'flags.txt')
@@ -318,10 +380,7 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 			os.rm(p) or {}
 		}
 	}
-	for dir, src in asset_dirs(program) {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
-			os.join_path(bundle, dir) + '/'])!
-	}
+	copy_assets(b, bundle)!
 	signed := sign(bundle, fw_dest, bundle_id, t, work)!
 	size := os.exec(['du', '-sh', bundle]).output.fields()[0] or { '?' }
 	println('platform: built ${bundle.replace(root + '/', '')} (${size}, bundle id ${bundle_id})')
@@ -349,6 +408,7 @@ Install and run in a booted simulator:
   xcrun simctl install booted ${bundle}
   xcrun simctl launch --console-pty booted ${bundle_id}')
 	}
+	return Artifact{os.file_name(bundle), bundle_id, signed}
 }
 
 // v_to_c writes `program` as one C file for `target_os` with the C flags V
@@ -358,7 +418,6 @@ Install and run in a booted simulator:
 // before that, so the failure is expected and ignored.
 fn v_to_c(program string, target_os string, v_args []string, c_file string, flags_file string) !string {
 	println('platform: v -os ${target_os} ${v_args.join(' ')} ${program.replace(root + '/', '')}')
-	os.chdir(root)!
 	v := os.getenv_opt('VEXE') or { 'v' }
 	mut cmd := [v, '-os', target_os]
 	cmd << v_args
@@ -645,11 +704,16 @@ fn android_package(name string) string {
 
 // build_android builds `program` as an arm64-v8a debug APK in
 // build/android/<name>/<name>.apk (the file header says how).
-fn build_android(program string, debug bool, package_arg string) ! {
-	check_program(program)!
+fn build_android(b BuildPaths, debug bool, package_arg string) !Artifact {
 	t := android_arm64
-	name := program_name(program)
+	program := b.program
+	name := b.name
 	pkg := if package_arg != '' { package_arg } else { android_package(name) }
+	segments := pkg.split('.')
+	if segments.len < 2 || segments.any(it == '' || !it[0].is_letter()
+		|| it.bytes().any(!it.is_alnum() && it != `_`)) {
+		return error('invalid Android package `${pkg}`')
+	}
 	sdk := android_sdk()!
 	bt := os.join_path(sdk, 'build-tools', android_build_tools)
 	android_jar := os.join_path(sdk, 'platforms', 'android-${android_target_sdk}', 'android.jar')
@@ -668,7 +732,7 @@ fn build_android(program string, debug bool, package_arg string) ! {
 	if !os.is_dir(sdl_java) {
 		return error('${sdl_java} is missing; check out vendor/SDL (`git submodule update --init --checkout vendor/SDL`)')
 	}
-	work := os.join_path(root, 'build', 'android', name)
+	work := b.work
 	obj_dir := os.join_path(work, 'obj')
 	os.mkdir_all(obj_dir)!
 	c_file := os.join_path(work, 'app.c')
@@ -760,10 +824,7 @@ fn build_android(program string, debug bool, package_arg string) ! {
 	asset_dir := os.join_path(work, 'assets')
 	os.rmdir_all(asset_dir) or {}
 	os.mkdir_all(asset_dir)!
-	for dir, src in asset_dirs(program) {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
-			os.join_path(asset_dir, dir) + '/'])!
-	}
+	copy_assets(b, asset_dir)!
 	mut files := os.walk_ext(asset_dir, '').map(it[asset_dir.len + 1..])
 	files.sort()
 	mut h := sha256.new()
@@ -781,13 +842,8 @@ fn build_android(program string, debug bool, package_arg string) ! {
 	act_dir := os.join_path(java_dir, pkg.replace('.', '/'))
 	os.mkdir_all(act_dir)!
 	act_file := os.join_path(act_dir, 'VoleryActivity.java')
-	os.write_file(act_file, 'package ${pkg};
-
-// Generated by tools/platform.vsh: SDL\'s activity loads libSDL3.so and
-// libmain.so and runs SDL_main (tools/android/main.c).
-public class VoleryActivity extends org.libsdl.app.SDLActivity {
-}
-')!
+	activity := os.read_file(os.join_path(root, 'tools', 'android', 'VoleryActivity.java'))!
+	os.write_file(act_file, activity.replace('VOLERY_PACKAGE', pkg))!
 	mut java_srcs := os.ls(sdl_java)!.filter(it.ends_with('.java')).map(os.join_path(sdl_java,
 		it))
 	java_srcs << act_file
@@ -825,13 +881,16 @@ public class VoleryActivity extends org.libsdl.app.SDLActivity {
 	run([os.join_path(bt, 'aapt2'), 'link', '-o', unsigned, '-I', android_jar, '--manifest', manifest,
 		'-A', asset_dir, '--min-sdk-version', android_api, '--target-sdk-version', android_target_sdk,
 		'--version-code', '1', '--version-name', '0.0.0'])!
-	os.chdir(stage)!
-	run(['zip', '-q', '-r', unsigned, 'classes.dex', 'lib'])!
-	os.chdir(root)!
+	zip_apk(stage, unsigned)!
 	run([os.join_path(bt, 'zipalign'), '-P', '16', '-f', '4', unsigned, aligned])!
-	ks := debug_keystore()!
-	run([os.join_path(bt, 'apksigner'), 'sign', '--ks', ks.path, '--ks-pass', 'pass:${ks.pass}',
-		'--ks-key-alias', ks.alias, '--key-pass', 'pass:${ks.key_pass}', '--out', apk, aligned])!
+	ks := debug_keystore(os.dir(work))!
+	signing := os.exec([os.join_path(bt, 'apksigner'), 'sign', '--ks', ks.path, '--ks-pass',
+		'pass:${ks.pass}', '--ks-key-alias', ks.alias, '--key-pass', 'pass:${ks.key_pass}', '--out',
+		apk, aligned])
+	if signing.exit_code != 0 {
+		// Do not include the command line: it can contain signing credentials.
+		return error('apksigner failed (exit ${signing.exit_code}); check your keystore and credentials')
+	}
 	os.rm(unsigned) or {}
 	os.rm(aligned) or {}
 	size := os.exec(['du', '-h', apk]).output.fields()[0] or { '?' }
@@ -841,6 +900,16 @@ Install and run on a connected device (USB debugging on) or a running emulator:
   adb install -r ${apk}
   adb shell am start -n ${pkg}/.VoleryActivity
   adb logcat | grep -E "SDL|volery"   # the log (V\'s println is tagged volery)')
+	return Artifact{os.file_name(apk), pkg, true}
+}
+
+fn zip_apk(stage string, unsigned string) ! {
+	cwd := os.getwd()
+	os.chdir(stage)!
+	defer {
+		os.chdir(cwd) or {}
+	}
+	run(['zip', '-q', '-r', unsigned, 'classes.dex', 'lib'])!
 }
 
 struct Keystore {
@@ -854,7 +923,7 @@ struct Keystore {
 // from VOLERY_ANDROID_KEYSTORE_PASS, VOLERY_ANDROID_KEY_ALIAS and
 // VOLERY_ANDROID_KEY_PASS), else build/android/debug.keystore, created once
 // like Android Studio's debug key.
-fn debug_keystore() !Keystore {
+fn debug_keystore(dir string) !Keystore {
 	if path := os.getenv_opt('VOLERY_ANDROID_KEYSTORE') {
 		pass := os.getenv_opt('VOLERY_ANDROID_KEYSTORE_PASS') or { 'android' }
 		return Keystore{
@@ -864,7 +933,7 @@ fn debug_keystore() !Keystore {
 			key_pass: os.getenv_opt('VOLERY_ANDROID_KEY_PASS') or { pass }
 		}
 	}
-	ks := Keystore{os.join_path(root, 'build', 'android', 'debug.keystore'), 'android', 'androiddebugkey', 'android'}
+	ks := Keystore{os.join_path(dir, 'debug.keystore'), 'android', 'androiddebugkey', 'android'}
 	if !os.exists(ks.path) {
 		println('platform: creating ${ks.path.replace(root + '/', '')}')
 		run(['keytool', '-genkeypair', '-keystore', ks.path, '-storepass', ks.pass, '-alias', ks.alias,
@@ -956,7 +1025,8 @@ fn record_shader_keys(program string, work string, extra string) !string {
 	exe := os.join_path(work, 'record')
 	println('platform: recording the shader variants ${os.file_name(program)} uses (GL 4.1 run)')
 	run([@VEXE, '-d', 'volery_gl', '-o', exe, program])!
-	r := os.execute('VOLERY_SHADER_KEYS=${os.quoted_path(keys)} VOLERY_INTERACTIVE= timeout 300 ${os.quoted_path(exe)}')
+	r := os.exec(['env', 'VOLERY_SHADER_KEYS=${keys}', 'VOLERY_INTERACTIVE=', 'timeout', '300',
+		exe])
 	os.rm(exe) or {}
 	if r.exit_code != 0 {
 		return error('the recording run of ${program} failed (exit ${r.exit_code}):\n${r.output}')
@@ -971,20 +1041,20 @@ fn record_shader_keys(program string, work string, extra string) !string {
 	return keys
 }
 
-fn build_web(program string, debug bool, closure_pool int, precompiled bool, shader_keys string) ! {
-	check_program(program)!
+fn build_web(b BuildPaths, debug bool, closure_pool int, precompiled bool, shader_keys string) ! {
+	program := b.program
 	for tool in ['emcc', 'em++'] {
 		if !os.exists_in_system_path(tool) {
 			return error('${tool} is missing; install emscripten (brew install emscripten)')
 		}
 	}
 	t := web
-	name := program_name(program)
+	name := b.name
 	sdl_dir := os.join_path(vendor_bin, 'sdl3', sdl3_version, t.name)
 	if !os.exists(os.join_path(sdl_dir, 'lib', 'libSDL3.a')) {
 		return error('${sdl_dir} is missing; run `v run tools/deps.vsh --web`')
 	}
-	work := os.join_path(root, 'build', 'web', name)
+	work := b.work
 	obj_dir := os.join_path(work, 'obj')
 	os.mkdir_all(obj_dir)!
 	c_file := os.join_path(work, 'app.c')
@@ -1063,10 +1133,7 @@ fn build_web(program string, debug bool, closure_pool int, precompiled bool, sha
 	stage := os.join_path(work, 'fs')
 	os.rmdir_all(stage) or {}
 	os.mkdir_all(stage)!
-	for dir, src in asset_dirs(program) {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
-			os.join_path(stage, dir) + '/'])!
-	}
+	copy_assets(b, stage)!
 	if precompiled {
 		keys := record_shader_keys(program, work, shader_keys)!
 		// The recorded variants for WebGL2, compiled on the host into the
@@ -1112,7 +1179,7 @@ fn build_web(program string, debug bool, closure_pool int, precompiled bool, sha
 		name)
 	os.write_file(os.join_path(out_dir, 'index.html'), page)!
 	// The final directory: the four files only.
-	dest := os.join_path(root, 'build', 'web', name)
+	dest := work
 	for ext in ['js', 'wasm', 'data'] {
 		os.mv(os.join_path(out_dir, '${name}.${ext}'), os.join_path(dest, '${name}.${ext}'))!
 	}

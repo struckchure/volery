@@ -35,6 +35,24 @@ fn project_pin(engine string) !string {
 	return lines.join('\n') + '\n'
 }
 
+fn pin_lines(content string) []string {
+	return content.split_into_lines().map(it.trim_space()).filter(it != '' && !it.starts_with('#'))
+}
+
+// Do not silently build with the previous compiler after the engine moves.
+// Compare directives, not comments, so the hand-written bootstrap works too.
+fn (c &Ctx) require_project_pin() ! {
+	if c.kind != .project || c.dry_run {
+		return
+	}
+	actual := os.read_file(os.join_path(c.root, '.v-version')) or {
+		return error('project .v-version is missing; run `volery sync`')
+	}
+	if pin_lines(actual) != pin_lines(project_pin(c.engine)!) {
+		return error('project .v-version does not match the vendored engine; run `volery sync`')
+	}
+}
+
 fn cmd_sync(c &Ctx, o Opts) !int {
 	if c.kind != .project || o.positional.len != 0 {
 		return error('use `volery sync` in a game project')
@@ -61,6 +79,7 @@ fn cmd_toolchain(c &Ctx, o Opts) !int {
 		return error('project .v-version is missing; run `volery sync`')
 	}
 	if sub == 'install' {
+		c.require_project_pin()!
 		mut args := ['vvm', 'install', '--strict']
 		if o.has('--force') {
 			args << '--force'
@@ -138,8 +157,10 @@ fn cmd_new(o Opts) !int {
 		if code != 0 {
 			return code
 		}
-		ctx.check(['v', 'run', ctx.tool('deps.vsh')], RunOpts{ timeout: setup_timeout })!
-		ctx.check(['v', 'run', ctx.tool('shaders.vsh')], RunOpts{ timeout: 300 })!
+		code_deps := cmd_deps(ctx, Opts{})!
+		if code_deps != 0 {
+			return code_deps
+		}
 	}
 	println('Next: cd ${shell_quote(root)}, then v run src (see README.md).')
 	return 0
@@ -161,7 +182,7 @@ fn cmd_install(o Opts) !int {
 		os.mkdir_all(dir)!
 	}
 	cmd_dir := ctx.rel(os.join_path(ctx.engine, 'cmd', 'volery'))
-	mut args := ['v']
+	mut args := ctx.vcmd()
 	if ctx.host == 'windows' {
 		args << ['-cc', 'gcc']
 	}

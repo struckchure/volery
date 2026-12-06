@@ -17,9 +17,8 @@ Usage: volery <command> [options]
 Projects:
   new <dir>            make a game project: src/main.v, the engine vendored in
                        volery/, the engine\'s V and patches in .v-version
-      --volery <url|path>  where the engine comes from (default: this checkout
-                           when run from one, else ${default_engine_url})
-      --ref <commit>       engine commit or branch to check out
+      --volery <url|path>  engine source (default: ${default_engine_url})
+      --ref <commit>       engine revision to check out
       --clone              plain clone instead of a git submodule
       --no-setup           skip toolchain install, deps and shaders
   sync                 copy the engine\'s V pin and patches into .v-version
@@ -27,13 +26,35 @@ Projects:
                        builds it (vvm install)
 
 Building:
+  doctor               check the tools and installed dependencies for --target
+  deps                 build native libraries and generate shader tables
+      --with <a,b>         desktop extras: tracy, texcomp, basis, exr
+  build [<program>]    build a program (game projects default to src/)
+  run [<program>]      build and run a program
+  serve [<program>|<dir>]  serve a built web program on localhost
+  clean [<program>]    remove build output for --target
   list                 examples and demos (in the engine checkout)
   install              build this tool into --prefix (default ~/.local/bin)
 
+  --target <t>         macos, linux, windows, web, ios, android (default: host)
+  --release | --debug  choose a build profile
+  --gl                 use the desktop OpenGL backend
+  --env K=V            set a program environment variable (repeatable)
+  --timeout <s>        stop the running program after s seconds
+  --no-build           reuse the existing build with run
+  -- <args>            pass arguments to the desktop program
+Web: --port <n>, --headless, --no-open, --precompiled-shaders,
+     --shader-keys <file>, --closure-pool <n>
+iOS: --simulator <name|udid>, --device --udid <id>, --bundle-id <id>, --landscape
+Android: --serial <id>, --package <name>, --landscape
   --dry-run            print changes and commands without running them
 '
 
 fn main() {
+	$if macos {
+		// The fallback compiler is not the patched V that this project pinned.
+		os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)
+	}
 	opts := parse_args(os.args[1..]) or {
 		eprintln('volery: ${err}')
 		eprintln('run `volery help` for the commands')
@@ -65,6 +86,12 @@ fn dispatch(o Opts) !int {
 		'sync' { cmd_sync(ctx, o) }
 		'toolchain' { cmd_toolchain(ctx, o) }
 		'list' { cmd_list(ctx, o) }
+		'doctor' { cmd_doctor(ctx, o) }
+		'deps' { cmd_deps(ctx, o) }
+		'build' { cmd_build(ctx, o, false) }
+		'run' { cmd_build(ctx, o, true) }
+		'serve' { cmd_serve(ctx, o) }
+		'clean' { cmd_clean(ctx, o) }
 		else { error('unknown command `${o.cmd}`') }
 	}
 }

@@ -51,7 +51,12 @@ fn resolve_program(c &Ctx, arg string) !Program {
 
 // project_name is the project directory's name as a program name.
 fn project_name(root string) string {
-	return os.file_name(root).replace(' ', '_')
+	name := os.file_name(root).bytes().map(if it.is_alnum() || it in [`_`, `-`] {
+		it
+	} else {
+		u8(`_`)
+	}).bytestr()
+	return if name == '' { 'game' } else { name }
 }
 
 struct Listed {
