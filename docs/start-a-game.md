@@ -132,6 +132,22 @@ No cross-compiling desktop binaries, store packaging, hot reload or
 automatic emulator provisioning yet. Native Linux and Windows CLI runs
 remain [to be verified](../tasks/30-11-26-non-macos-verification-todo.md).
 
+## Faster repeat builds on macOS
+
+For a game project with a vendored engine, try `volery build --reuse` or
+`volery run --reuse`. The first command compiles with system Clang and
+records the inputs and executable. Later commands recheck those inputs
+before skipping compilation. A source, dependency or toolchain change
+still triggers a build. If the inputs can't be verified, the CLI compiles
+instead of reusing the executable.
+
+This is opt-in for macOS development builds, not incremental compilation.
+It does not apply to `--debug`, `--release`, web or mobile. Omit `--reuse`
+to compile directly. Reuse is intended for the standard Xcode and vendored
+dependency setup; custom flags and SDK overrides fall back to a normal
+build. `run --no-build` skips validation as well, so use it only when you
+know you want the existing executable.
+
 ## Build a loose V file
 
 For a desktop program outside a game project, keep a separate engine

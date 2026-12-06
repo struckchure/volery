@@ -66,6 +66,24 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if target !in desktop_targets && c.kind == .external {
 		return error('loose source files currently build for desktop only; use a project created with `volery new` for ${target}')
 	}
+	dir := artifact_dir(c, target, p, o)
+	exe := os.join_path(dir, p.name + if target == 'windows' { '.exe' } else { '' })
+	env := o.env_map()
+	reuse := o.has('--reuse')
+	if reuse && c.kind != .project {
+		return error('--reuse requires a vendored game project')
+	}
+	if reuse && !c.dry_run && os.is_file('${exe}.receipt.json') {
+		if inputs := c.reuse_inputs(o, p) {
+			if receipt_matches('${exe}.receipt.json', inputs.key, exe) {
+				println('Up to date: ${c.rel(exe)}')
+				if launch {
+					return c.run([exe, ...o.prog_args], RunOpts{ env: env, timeout: o.timeout })
+				}
+				return 0
+			}
+		}
+	}
 	if !o.has('--no-build') {
 		if o.has('--no-setup') {
 			c.require_project_pin()!
@@ -78,19 +96,27 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if target !in desktop_targets {
 		return build_platform(c, o, p, target, launch)
 	}
-	dir := artifact_dir(c, target, p, o)
-	exe := os.join_path(dir, p.name + if target == 'windows' { '.exe' } else { '' })
-	env := o.env_map()
 	if o.has('--no-build') {
 		return c.run([exe, ...o.prog_args], RunOpts{ env: env, timeout: o.timeout })
 	}
 	if !c.dry_run {
 		os.mkdir_all(dir)!
 	}
-	code := c.run(desktop_command(c, o, p, target, exe), RunOpts{
-		dir:     if c.kind == .external { c.engine } else { c.root }
-		timeout: setup_timeout
-	})!
+	mut inputs := ReuseInputs{}
+	if reuse && !c.dry_run {
+		inputs = c.reuse_inputs(o, p) or {
+			println('Reuse unavailable: ${err.msg()}; building normally')
+			ReuseInputs{}
+		}
+	}
+	code := if inputs.key != '' {
+		c.build_with_receipt(o, p, exe, inputs)!
+	} else {
+		c.run(desktop_command(c, o, p, target, exe), RunOpts{
+			dir:     if c.kind == .external { c.engine } else { c.root }
+			timeout: setup_timeout
+		})!
+	}
 	if code != 0 {
 		return code
 	}
@@ -124,6 +150,9 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 }
 
 fn validate_build_flags(o Opts, target string, launch bool) ! {
+	if o.has('--reuse') && (target != 'macos' || o.release || o.debug || o.has('--no-build')) {
+		return error('--reuse requires a default macOS development build and cannot be combined with --no-build')
+	}
 	if o.gl && target !in desktop_targets {
 		return error('--gl is a desktop option')
 	}
