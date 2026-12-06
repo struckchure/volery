@@ -55,7 +55,10 @@ pub struct GltfImage {
 pub:
 	name      string
 	mime_type string
-	bytes     []u8
+	// uri is the image's URI when it is a file beside the glTF (empty for
+	// embedded images and `data:` URIs): loaders share such files as assets.
+	uri   string
+	bytes []u8
 	// Pixels are decoded as linear storage. Material slots decide sRGB usage;
 	// a single glTF image may be shared by colour and data textures.
 	image  image.Image
@@ -173,6 +176,7 @@ fn parse_document(bytes []u8, resources map[string][]u8, handlers []ExtensionHan
 		out.images << GltfImage{
 			name:      text(im, 'name', '')!
 			mime_type: mime
+			uri:       if uri.starts_with('data:') { '' } else { uri }
 			bytes:     data
 			image:     pixels
 			extras:    meta_optional(im, 'extras')

@@ -86,6 +86,11 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, settings &gltf.GltfLoaderSetti
 		g.asset_dependencies << asset.ExplicitDependency{handle.id.untyped()}
 	}
 	for index, pixels in g.images {
+		if pixels.uri != '' && shares_external_images(ctx) {
+			// A file beside the glTF is its own asset (materials load it by
+			// path), as in Bevy; no labelled copy per glTF file.
+			continue
+		}
 		handle := ctx.add_labeled_asset[image.Image]('Image${index}', pixels.image)
 		g.asset_dependencies << asset.ExplicitDependency{handle.id.untyped()}
 	}
@@ -152,6 +157,20 @@ pub fn (loader &GltfSceneLoader) load(bytes []u8, settings &gltf.GltfLoaderSetti
 			dependencies: used.values()
 		}
 		scenes << ctx.add_labeled_asset[world_serialization.WorldAsset]('Scene${index}', scene)
+	}
+	if shares_external_images(ctx) {
+		// The asset keeps its source document, but not the pixels of image
+		// files it shares as assets (1 MB a file for a kit's colour map).
+		for i, im in g.images {
+			if im.uri != '' {
+				g.images[i] = gltf.GltfImage{
+					name:      im.name
+					mime_type: im.mime_type
+					uri:       im.uri
+					extras:    im.extras
+				}
+			}
+		}
 	}
 	return GltfSceneAsset{
 		source:           g

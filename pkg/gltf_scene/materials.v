@@ -46,6 +46,19 @@ fn publish_gltf_materials(g &gltf.Gltf, mut ctx asset.LoadContext, handlers []pb
 	mut remapped := map[string]asset.Handle[image.Image]{}
 	for label, original in converted.images {
 		pixels := images.get_handle(original) or { return error('pbr: missing converted pixels') }
+		// A colour texture whose image is a file beside the glTF is loaded
+		// as that file's asset, with the glTF sampler (Bevy's loader does
+		// the same): files sharing one texture, as a kit's models share
+		// their colour map, then share one image on the CPU and the GPU.
+		if !shares_external_images(ctx) {
+		} else if path := external_srgb_image(g, label, ctx.path) {
+			remapped[original.id.str()] = ctx.load_with_settings_value[image.Image, image.ImageLoaderSettings](path,
+				image.ImageLoaderSettings{
+					is_srgb: true
+					sampler: pixels.sampler
+				})
+			continue
+		}
 		remapped[original.id.str()] = ctx.add_labeled_asset[image.Image](label, *pixels)
 	}
 	mut handles := []asset.Handle[pbr.StandardMaterial]{}
@@ -69,4 +82,30 @@ fn remap_gltf_texture(source pbr.MaterialTexture, remapped map[string]asset.Hand
 		return error('pbr: material handler supplied an external texture without a published label')
 	}
 	return pbr.MaterialTexture{ ...source, handle: handle }
+}
+
+// external_srgb_image is the asset path of the file behind texture label
+// `Texture<i>/sRGB` when its image is a file beside the glTF, else none.
+// Linear uses of a file keep their own decoded copy (a path is loaded with
+// one colour space).
+fn external_srgb_image(g &gltf.Gltf, label string, base asset.AssetPath) ?string {
+	if !label.starts_with('Texture') || !label.ends_with('/sRGB') {
+		return none
+	}
+	index := label.all_after('Texture').all_before('/').int()
+	if index < 0 || index >= g.textures.len {
+		return none
+	}
+	source := g.textures[index].source
+	if source < 0 || source >= g.images.len || g.images[source].uri == '' {
+		return none
+	}
+	return gltf.resolve_uri(base, g.images[source].uri) or { return none }
+}
+
+// shares_external_images reports whether this app loads image files as
+// assets (an image loader is registered); without one, a glTF keeps its own
+// decoded copies.
+fn shares_external_images(ctx &asset.LoadContext) bool {
+	return ctx.has_loader_for[image.Image]('x.png')
 }

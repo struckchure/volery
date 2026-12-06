@@ -68,6 +68,9 @@ mut:
 	// settings_transform changes the loader's settings after the `.meta`
 	// ones are read (`load_with_settings`).
 	settings_transform ?fn (settings voidptr)
+	// settings_value replaces the loader's settings with a given value
+	// (`LoadContext.load_with_settings_value`).
+	settings_value ?SettingsValue
 	// processor is set while the processor runs the loader; `load_value`
 	// then processes dependencies first and records them.
 	processor            &AssetProcessor = unsafe { nil }
@@ -153,6 +156,58 @@ pub fn (mut c LoadContext) load[B](path string) Handle[B] {
 	return st.load_dependency[B](path, c.path.str(), c.request, false)
 }
 
+// load_with_settings_value requests another asset as a dependency, loaded
+// with `settings` as its loader's settings (Bevy's nested
+// `load_builder().with_settings(..)`, as a value: a glTF file passes its
+// texture's sampler and colour space this way). The first request of a path
+// decides its settings, as in Bevy.
+pub fn (mut c LoadContext) load_with_settings_value[B, S](path string, settings S) Handle[B] {
+	if path == c.path.str() {
+		return Handle[B]{}
+	}
+	mut st := c.server
+	st.mu.lock()
+	if path !in st.settings_values {
+		st.settings_values[path] = SettingsValue{
+			data:  voidptr(&S{
+				...settings
+			})
+			apply: assign_settings[S]
+		}
+	}
+	st.mu.unlock()
+	return c.load[B](path)
+}
+
+// has_loader_for reports whether a loader of `B` is registered for `path`'s
+// extension, so a loader can choose between loading a file as its own asset
+// and keeping a copy of its own.
+pub fn (c &LoadContext) has_loader_for[B](path string) bool {
+	st := c.server
+	if st == unsafe { nil } {
+		return false
+	}
+	st.mu.lock()
+	defer {
+		st.mu.unlock()
+	}
+	_ := st.find_loader(AssetPath.parse(path), typeof[B]().idx, none) or { return false }
+	return true
+}
+
+// SettingsValue is a loader settings value and how to copy it, without a
+// closure (closures are a fixed pool on the web).
+struct SettingsValue {
+	data  voidptr
+	apply fn (dst voidptr, src voidptr) = unsafe { nil }
+}
+
+fn assign_settings[S](dst voidptr, src voidptr) {
+	unsafe {
+		*(&S(dst)) = *(&S(src))
+	}
+}
+
 // load_owned loads a dependency retained by the successfully inserted root,
 // even when its payload has no handle field. Each call owns one claim, including
 // repeated paths. Claims end on replacement, removal or store detach; failed
@@ -234,6 +289,7 @@ mut:
 	sources              map[string]AssetSource
 	processor            &AssetProcessor = unsafe { nil }
 	settings_transforms  map[string]fn (settings voidptr)
+	settings_values      map[string]SettingsValue
 	loaders              []LoaderEntry
 	types                map[int]AssetType
 	paths                map[string]PathInfo
@@ -529,6 +585,7 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, requ
 	}
 	st.mu.lock()
 	transform := st.settings_transforms[path] or { unsafe { nil } }
+	settings_value := st.settings_values[path] or { SettingsValue{} }
 	st.mu.unlock()
 	mut ctx := LoadContext{
 		path:    ap
@@ -537,6 +594,9 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, requ
 	}
 	if transform != unsafe { nil } {
 		ctx.settings_transform = transform
+	}
+	if settings_value.data != unsafe { nil } {
+		ctx.settings_value = settings_value
 	}
 	value := loader.run(bytes, meta, mut ctx) or {
 		return LoadResult{
@@ -857,6 +917,9 @@ pub fn register_loader[L, A, S](mut a app.App, loader L) {
 			}
 			if f := ctx.settings_transform {
 				f(voidptr(&settings))
+			}
+			if sv := ctx.settings_value {
+				sv.apply(voidptr(&settings), sv.data)
 			}
 			value := l.load(bytes, &settings, mut ctx)!
 			mut p := &A{

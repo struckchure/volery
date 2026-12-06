@@ -452,3 +452,61 @@ fn test_convert_coordinates_from_meta_settings() ! {
 		owner.release()!
 	}
 }
+
+// Two glTF files using the same image file share one image asset when an
+// image loader is registered (Bevy's loader loads it by path), with the glTF
+// sampler; no `Image0` label is published for it.
+fn test_external_images_are_shared_between_gltf_files() ! {
+	mut application := app.App.new()
+	application.add_plugins(asset.AssetPlugin{})
+	application.add_plugins(image.ImagePlugin{})
+	application.add_plugins(transform.TransformPlugin{})
+	application.add_plugins(GltfScenePlugin{})
+	server := application.world().resource[asset.AssetServer]()
+	fixture := os.read_file(os.join_path(os.dir(@FILE), '..', 'gltf', 'testdata', 'triangle.gltf'))!
+	text := fixture.replace('"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]',
+		'"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]').replace('"nodes": [{"name": "Triangle", "mesh": 0}]',
+		'"images":[{"uri":"pixel.png"}],"samplers":[{"magFilter":9728,"wrapS":33071}],
+		"textures":[{"source":0,"sampler":0}],
+		"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],
+		"nodes":[{"name":"Triangle","mesh":0}]')
+	server.embed('models/a.gltf', text.bytes())
+	server.embed('models/b.gltf', text.bytes())
+	server.embed('models/pixel.png', image.encode_png(image.Image.new_fill(1, 1,
+		[u8(100), 150, 200, 255], .rgba8_unorm))!)
+	a := server.load[GltfSceneAsset]('embedded://models/a.gltf')
+	b := server.load[GltfSceneAsset]('embedded://models/b.gltf')
+	mut store := asset.Assets[GltfSceneAsset]{
+		store: application.world().resource[asset.Assets[GltfSceneAsset]]().store
+	}
+	owner_a := store.retain(a)!
+	owner_b := store.retain(b)!
+	defer {
+		owner_a.release() or {}
+		owner_b.release() or {}
+	}
+	wait_scene_asset(mut application, server, 'embedded://models/a.gltf')!
+	wait_scene_asset(mut application, server, 'embedded://models/b.gltf')!
+	world := application.world()
+	models := world.resource[asset.Assets[GltfSceneAsset]]()
+	materials := world.resource[asset.Assets[pbr.StandardMaterial]]()
+	ma := materials.get_handle(models.get_handle(a)?.materials[0])?
+	mb := materials.get_handle(models.get_handle(b)?.materials[0])?
+	ta := ma.base_color_texture?.handle
+	assert ta == mb.base_color_texture?.handle
+	assert ta == server.get_handle[image.Image]('embedded://models/pixel.png')?
+	if _ := server.get_handle[image.Image]('embedded://models/a.gltf#Image0') {
+		assert false, 'an external image needs no labelled copy'
+	}
+	for _ in 0 .. 200 {
+		application.update()
+		if server.is_loaded('embedded://models/pixel.png') {
+			break
+		}
+		time.sleep(2 * time.millisecond)
+	}
+	img := application.world().resource[asset.Assets[image.Image]]().get_handle(ta)?
+	assert img.format == .rgba8_unorm_srgb
+	assert img.sampler.descriptor.mag_filter == .nearest
+	assert img.sampler.descriptor.address_mode_u == .clamp_to_edge
+}

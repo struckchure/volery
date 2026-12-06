@@ -56,14 +56,18 @@ pub fn read_asset(bytes []u8, handlers []ExtensionHandler, mut ctx asset.LoadCon
 	root, _ := document(bytes)!
 	mut resources := map[string][]u8{}
 	for uri in external_uris(root)! {
-		relative := local_uri(uri)!
-		path := asset.AssetPath{
-			source: ctx.path.source
-			path:   os.join_path(os.dir(ctx.path.path), relative)
-		}
-		resources[uri] = ctx.read_asset_bytes(path.str())!
+		resources[uri] = ctx.read_asset_bytes(resolve_uri(ctx.path, uri)!)!
 	}
 	return parse_with_handlers(bytes, resources, handlers)!
+}
+
+// resolve_uri is the asset path of a relative glTF URI next to `base`.
+pub fn resolve_uri(base asset.AssetPath, uri string) !string {
+	relative := local_uri(uri)!
+	return asset.AssetPath{
+		source: base.source
+		path:   os.join_path(os.dir(base.path), relative)
+	}.str()
 }
 
 // publish_assets publishes the reader's renderer-neutral labels.
