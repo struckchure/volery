@@ -6,7 +6,6 @@ import net.urllib
 import os
 import strconv
 import time
-import rand
 
 fn web_content_type(path string) string {
 	return match os.file_ext(path) {
@@ -98,20 +97,6 @@ fn web_query(env map[string]string) string {
 	return if pairs.len == 0 { '' } else { '?' + pairs.join('&') }
 }
 
-fn chrome_path() ?string {
-	for bin in [os.getenv('VOLERY_CHROME'), 'google-chrome', 'chromium', 'chromium-browser',
-		'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-		'/Applications/Chromium.app/Contents/MacOS/Chromium',
-		os.join_path(os.getenv('ProgramFiles'), 'Google', 'Chrome', 'Application', 'chrome.exe')] {
-		if bin != '' {
-			if exe := find_exe(bin) {
-				return exe
-			}
-		}
-	}
-	return none
-}
-
 fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 	headless := o.has('--headless')
 	open := !o.has('--no-open') && (launch || o.has('--open'))
@@ -156,30 +141,19 @@ fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 	println('Serving ${dir} at ${url} (Ctrl-C to stop)')
 	ctx := Ctx{ root: dir, host: host_target() }
 	if headless {
-		chrome := chrome_path() or { return error('Chrome not found; set VOLERY_CHROME to the browser executable') }
-		profile := os.join_path(os.temp_dir(), 'volery-chrome-${rand.uuid_v4()}')
-		os.mkdir(profile)!
-		defer {
-			os.rmdir_all(profile) or {}
-		}
 		screenshot := os.join_path(dir, 'screenshot.png')
 		if os.is_file(screenshot) {
 			os.rm(screenshot)!
 		}
-		code := ctx.run([chrome, '--headless', '--user-data-dir=${profile}', '--no-first-run',
-			'--no-default-browser-check', '--use-gl=angle', '--use-angle=swiftshader',
-			'--enable-unsafe-swiftshader', '--window-size=1280,720', '--virtual-time-budget=1000',
-			'--screenshot=${screenshot}', url], RunOpts{
-			quiet:   true
-			timeout: if o.timeout > 0 { o.timeout } else { 60 }
-		})!
-		if code == 0 && !os.is_file(screenshot) {
-			return error('Chrome did not write ${screenshot}')
+		chrome_screenshot(url, screenshot, if o.timeout > 0 { o.timeout } else { 60 }) or {
+			if err.code() in [124, 130] {
+				eprintln('volery: ${err}')
+				return err.code()
+			}
+			return err
 		}
-		if code == 0 {
-			println('Screenshot: ${screenshot}')
-		}
-		return code
+		println('Screenshot: ${screenshot}')
+		return 0
 	}
 	if open {
 		args := match host_target() {
