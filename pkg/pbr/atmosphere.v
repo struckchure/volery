@@ -940,14 +940,16 @@ fn draw_atmosphere_sky(view &render.ExtractedView, mut ctx render.RenderContext)
 	if !(st.ready[key] or { false }) {
 		return
 	}
-	ptr := voidptr(st)
-	format := view.format
-	ctx.draw_over_view_main_pass(fn [ptr, key, format] (depth render.Texture, mut pass render.TrackedRenderPass) {
-		mut state := unsafe { &AtmosphereState(ptr) }
-		state.draw_sky(key, format, depth, mut pass) or {
-			state.warn_once('sky ${err.msg()}', 'atmosphere: sky: ${err.msg()}')
-		}
-	}) or { st.warn_once('sky split', 'atmosphere: ${err.msg()}') }
+	// Begin and end instead of a draw closure: this runs every frame, and
+	// closures are a fixed pool on the web.
+	depth, mut pass := ctx.begin_over_view_main_pass() or {
+		st.warn_once('sky split', 'atmosphere: ${err.msg()}')
+		return
+	}
+	st.draw_sky(key, view.format, depth, mut pass) or {
+		st.warn_once('sky ${err.msg()}', 'atmosphere: sky: ${err.msg()}')
+	}
+	ctx.end_over_view_main_pass(mut pass)
 }
 
 fn (mut st AtmosphereState) draw_sky(key u64, format render.ViewTargetFormat, depth render.Texture, mut pass render.TrackedRenderPass) ! {

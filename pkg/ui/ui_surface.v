@@ -120,17 +120,25 @@ pub fn (mut s UiSurface) compute_layout(root ecs.Entity, resolution math.UVec2) 
 	viewport := s.get_or_insert_taffy_viewport_node(root)
 	avail := layout.AvailableSize{layout.definite(f32(resolution.x)), layout.definite(f32(resolution.y))}
 	s.taffy.compute_layout_with_context(viewport, avail, fn (inputs layout.LayoutInput, _ layout.NodeId, ctx ?&NodeMeasure, style &layout.Style) layout.LayoutOutput {
-		return layout.compute_leaf_layout(inputs, style, fn [ctx] (known layout.Size, available layout.AvailableSize) layout.Size {
-			c := ctx or { return layout.size_zero }
-			size := c.measure(MeasureArgs{
-				known_width:      if layout.is_some(known.width) { known.width } else { none }
-				known_height:     if layout.is_some(known.height) { known.height } else { none }
-				available_width:  available.width
-				available_height: available.height
-			})
-			return layout.Size{size.x, size.y}
-		})
+		// The context goes to a plain function: a capturing closure here
+		// would be made for every measured leaf on every layout.
+		measure := ctx or { unsafe { &NodeMeasure(nil) } }
+		return layout.compute_leaf_layout_with[&NodeMeasure](inputs, style, measure, measure_leaf)
 	}) or {}
+}
+
+// measure_leaf measures a leaf with its `NodeMeasure`; nil: no content.
+fn measure_leaf(c &NodeMeasure, known layout.Size, available layout.AvailableSize) layout.Size {
+	if c == unsafe { nil } {
+		return layout.size_zero
+	}
+	size := c.measure(MeasureArgs{
+		known_width:      if layout.is_some(known.width) { known.width } else { none }
+		known_height:     if layout.is_some(known.height) { known.height } else { none }
+		available_width:  available.width
+		available_height: available.height
+	})
+	return layout.Size{size.x, size.y}
 }
 
 // remove_entities removes the layout nodes of `entities`.

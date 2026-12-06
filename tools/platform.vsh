@@ -119,9 +119,9 @@ fn run(args []string) ! {
 }
 
 fn usage() {
-	eprintln('usage: v run tools/platform.vsh ios <program.v> [--device] [--debug] [--bundle-id <id>]')
-	eprintln('       v run tools/platform.vsh android <program.v> [--debug] [--package <name>]')
-	eprintln('       v run tools/platform.vsh web <program.v> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file>]]')
+	eprintln('usage: v run tools/platform.vsh ios <program.v|dir> [--device] [--debug] [--bundle-id <id>]')
+	eprintln('       v run tools/platform.vsh android <program.v|dir> [--debug] [--package <name>]')
+	eprintln('       v run tools/platform.vsh web <program.v|dir> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file>]]')
 	exit(2)
 }
 
@@ -168,6 +168,37 @@ fn main() {
 	}
 }
 
+// program_name is the name of `program`: a `.v` file's stem, or a program
+// directory's name (`demos/fps` is `fps`).
+fn program_name(program string) string {
+	if os.is_dir(program) {
+		return os.file_name(program.trim_right('/'))
+	}
+	return os.file_name(program).all_before_last('.v')
+}
+
+// check_program fails unless `program` is a `.v` file or a directory.
+fn check_program(program string) ! {
+	if !os.is_file(program) && !os.is_dir(program) {
+		return error('no such program: ${program}')
+	}
+}
+
+// asset_dirs are the directories shipped as `assets/` and `shaders/`: a
+// program directory with its own `assets/` (such as `demos/fps`) ships that
+// instead of the checkout's, which holds every example's assets.
+fn asset_dirs(program string) map[string]string {
+	own := os.join_path(program, 'assets')
+	return {
+		'assets':  if os.is_dir(program) && os.is_dir(own) {
+			own
+		} else {
+			os.join_path(root, 'assets')
+		}
+		'shaders': os.join_path(root, 'shaders')
+	}
+}
+
 // app_name turns `3d_scene` into `3dScene`, the bundle and executable name.
 fn app_name(name string) string {
 	return name.split('_').filter(it != '').map(it.capitalize()).join('')
@@ -186,11 +217,9 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 	$if !macos {
 		return error('iOS builds need macOS with Xcode')
 	}
-	if !os.is_file(program) {
-		return error('no such program: ${program}')
-	}
+	check_program(program)!
 	t := if device { ios_device } else { ios_simulator }
-	name := os.file_name(program).all_before_last('.v')
+	name := program_name(program)
 	exe := app_name(name)
 	bundle_id := if bundle_id_arg != '' {
 		bundle_id_arg
@@ -280,9 +309,9 @@ fn build_ios(program string, device bool, debug bool, bundle_id_arg string) ! {
 			os.rm(p) or {}
 		}
 	}
-	for dir in ['assets', 'shaders'] {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
-			os.join_path(root, dir) + '/', os.join_path(bundle, dir) + '/'])!
+	for dir, src in asset_dirs(program) {
+		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
+			os.join_path(bundle, dir) + '/'])!
 	}
 	signed := sign(bundle, fw_dest, bundle_id, t, work)!
 	size := os.exec(['du', '-sh', bundle]).output.fields()[0] or { '?' }
@@ -594,11 +623,9 @@ fn android_package(name string) string {
 // build_android builds `program` as an arm64-v8a debug APK in
 // build/android/<name>/<name>.apk (the file header says how).
 fn build_android(program string, debug bool, package_arg string) ! {
-	if !os.is_file(program) {
-		return error('no such program: ${program}')
-	}
+	check_program(program)!
 	t := android_arm64
-	name := os.file_name(program).all_before_last('.v')
+	name := program_name(program)
 	pkg := if package_arg != '' { package_arg } else { android_package(name) }
 	sdk := android_sdk()!
 	bt := os.join_path(sdk, 'build-tools', android_build_tools)
@@ -705,9 +732,9 @@ fn build_android(program string, debug bool, package_arg string) ! {
 	asset_dir := os.join_path(work, 'assets')
 	os.rmdir_all(asset_dir) or {}
 	os.mkdir_all(asset_dir)!
-	for dir in ['assets', 'shaders'] {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
-			os.join_path(root, dir) + '/', os.join_path(asset_dir, dir) + '/'])!
+	for dir, src in asset_dirs(program) {
+		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
+			os.join_path(asset_dir, dir) + '/'])!
 	}
 	mut files := os.walk_ext(asset_dir, '').map(it[asset_dir.len + 1..])
 	files.sort()
@@ -917,16 +944,14 @@ fn record_shader_keys(program string, work string, extra string) !string {
 }
 
 fn build_web(program string, debug bool, closure_pool int, precompiled bool, shader_keys string) ! {
-	if !os.is_file(program) {
-		return error('no such program: ${program}')
-	}
+	check_program(program)!
 	for tool in ['emcc', 'em++'] {
 		if !os.exists_in_system_path(tool) {
 			return error('${tool} is missing; install emscripten (brew install emscripten)')
 		}
 	}
 	t := web
-	name := os.file_name(program).all_before_last('.v')
+	name := program_name(program)
 	sdl_dir := os.join_path(vendor_bin, 'sdl3', sdl3_version, t.name)
 	if !os.exists(os.join_path(sdl_dir, 'lib', 'libSDL3.a')) {
 		return error('${sdl_dir} is missing; run `v run tools/deps.vsh --web`')
@@ -1010,9 +1035,9 @@ fn build_web(program string, debug bool, closure_pool int, precompiled bool, sha
 	stage := os.join_path(work, 'fs')
 	os.rmdir_all(stage) or {}
 	os.mkdir_all(stage)!
-	for dir in ['assets', 'shaders'] {
-		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store',
-			os.join_path(root, dir) + '/', os.join_path(stage, dir) + '/'])!
+	for dir, src in asset_dirs(program) {
+		run(['rsync', '-a', '--exclude', 'gen/', '--exclude', '.DS_Store', src + '/',
+			os.join_path(stage, dir) + '/'])!
 	}
 	if precompiled {
 		keys := record_shader_keys(program, work, shader_keys)!

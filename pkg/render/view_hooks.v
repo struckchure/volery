@@ -113,6 +113,16 @@ pub type ViewMainPassDraw = fn (depth Texture, mut pass TrackedRenderPass)
 // `ViewMainPassSplitQuery` and a `ViewDepthTextureQuery` asked for; pass
 // state must be applied again afterwards.
 pub fn (mut ctx RenderContext) draw_over_view_main_pass(draw ViewMainPassDraw) ! {
+	depth, mut pass := ctx.begin_over_view_main_pass()!
+	draw(depth, mut pass)
+	ctx.end_over_view_main_pass(mut pass)
+}
+
+// begin_over_view_main_pass is the first half of `draw_over_view_main_pass`,
+// for a caller that draws without a closure: it suspends the open view main
+// pass and returns its depth texture and a pass on its colour target. Draw,
+// then call `end_over_view_main_pass`.
+pub fn (mut ctx RenderContext) begin_over_view_main_pass() !(Texture, TrackedRenderPass) {
 	open := ctx.open_view_pass or { return error('render: draw_over_view_main_pass outside a view main pass') }
 	if !open.splits || !open.depth.descriptor.usage.texture_binding {
 		return error('render: the view main pass cannot be split with its depth bound; register a ViewMainPassSplitQuery and a ViewDepthTextureQuery')
@@ -128,9 +138,15 @@ pub fn (mut ctx RenderContext) draw_over_view_main_pass(draw ViewMainPassDraw) !
 	vp := open.viewport
 	pass.set_viewport(vp[0], vp[1], vp[2], vp[3])
 	pass.set_scissor_rect(vp[0], vp[1], vp[2], vp[3])
-	draw(open.depth, mut pass)
+	return open.depth, pass
+}
+
+// end_over_view_main_pass ends `pass` and resumes the view main pass.
+pub fn (mut ctx RenderContext) end_over_view_main_pass(mut pass TrackedRenderPass) {
 	pass.end()
-	resume_view_main_pass(open)
+	if open := ctx.open_view_pass {
+		resume_view_main_pass(open)
+	}
 }
 
 // restart_view_main_pass ends the open view main pass and resumes it in a

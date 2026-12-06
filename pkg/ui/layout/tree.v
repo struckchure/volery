@@ -53,7 +53,14 @@ mut:
 	count        int
 	use_rounding bool            = true
 	measure      MeasureFunction = default_measure
+	// measure_data and measure_with_data, when set, replace `measure`: the
+	// measurement's data and a plain function, without a closure.
+	measure_data      voidptr
+	measure_with_data ?MeasureDataFunction
 }
+
+// MeasureDataFunction is a `MeasureFunction` taking its data as an argument.
+pub type MeasureDataFunction = fn (data voidptr, inputs LayoutInput, node NodeId, style &Style) LayoutOutput
 
 fn default_measure(inputs LayoutInput, _ NodeId, style &Style) LayoutOutput {
 	return compute_leaf_layout(inputs, style, fn (known Size, available AvailableSize) Size {
@@ -338,6 +345,25 @@ pub fn (mut t LayoutTree) compute_layout_with_measure(root NodeId, available_spa
 	t.measure = default_measure
 }
 
+// compute_layout_with_measure_data is `compute_layout_with_measure` with the
+// measurement as `data` and a plain function `f`.
+pub fn (mut t LayoutTree) compute_layout_with_measure_data(root NodeId, available_space AvailableSize, data voidptr, f MeasureDataFunction) ! {
+	t.check(root)!
+	t.measure_data = data
+	t.measure_with_data = f
+	defer {
+		t.measure_with_data = none
+		t.measure_data = unsafe { nil }
+		// Also keeps `default_measure` referenced from code: the pinned V's
+		// dead-code pass misses a function used only as a field default.
+		t.measure = default_measure
+	}
+	t.compute_root_layout(root, available_space)
+	if t.use_rounding {
+		t.round_layout(root, 0, 0)
+	}
+}
+
 // compute_layout lays out the tree with every leaf measured as empty.
 pub fn (mut t LayoutTree) compute_layout(root NodeId, available_space AvailableSize) ! {
 	t.compute_layout_with_measure(root, available_space, default_measure)!
@@ -372,7 +398,11 @@ fn (mut t LayoutTree) compute_node_layout(node NodeId, inputs LayoutInput, in_pa
 	out := if display == .none {
 		t.compute_hidden_layout(node)
 	} else if !has_children {
-		t.measure(inputs, node, &t.nodes[i].style)
+		if f := t.measure_with_data {
+			f(t.measure_data, inputs, node, &t.nodes[i].style)
+		} else {
+			t.measure(inputs, node, &t.nodes[i].style)
+		}
 	} else {
 		match display {
 			.block { t.compute_block_layout(node, inputs, in_parent_bfc) }
@@ -591,14 +621,26 @@ pub fn (mut t TaffyTree[C]) remove_node(node NodeId) !NodeId {
 // compute_layout_with_context lays out the tree, calling `measure` for leaves with
 // their context (`none` when the leaf has no context).
 pub fn (mut t TaffyTree[C]) compute_layout_with_context(root NodeId, available_space AvailableSize, measure fn (inputs LayoutInput, node NodeId, context ?&C, style &Style) LayoutOutput) ! {
-	// Not named `contexts`: the pinned compiler binds a captured local to a
-	// same-named `__global` of another module (render's `contexts`).
-	node_contexts := &t.contexts
-	t.LayoutTree.compute_layout_with_measure(root, available_space, fn [node_contexts, measure] [C](inputs LayoutInput, node NodeId, style &Style) LayoutOutput {
-		key := u64(node)
-		if key in node_contexts {
-			return measure(inputs, node, unsafe { &node_contexts[key] }, style)
-		}
-		return measure(inputs, node, none, style)
-	})!
+	// The contexts and `measure` travel as data to a plain function, not in a
+	// closure made on every layout.
+	data := ContextMeasure[C]{
+		contexts: &t.contexts
+		measure:  measure
+	}
+	t.LayoutTree.compute_layout_with_measure_data(root, available_space, voidptr(&data),
+		measure_with_context[C])!
+}
+
+struct ContextMeasure[C] {
+	contexts &map[u64]C
+	measure  fn (inputs LayoutInput, node NodeId, context ?&C, style &Style) LayoutOutput @[required]
+}
+
+fn measure_with_context[C](data voidptr, inputs LayoutInput, node NodeId, style &Style) LayoutOutput {
+	d := unsafe { &ContextMeasure[C](data) }
+	key := u64(node)
+	if key in d.contexts {
+		return d.measure(inputs, node, unsafe { &d.contexts[key] }, style)
+	}
+	return d.measure(inputs, node, none, style)
 }

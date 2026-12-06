@@ -78,30 +78,18 @@ fn (mut s UiStackSystem) run() ! {
 	stack.partition.clear()
 	stack.uinodes.clear()
 
-	changed := fn [w, last, this, first] (e ecs.Entity, id ecs.ComponentId) bool {
-		if first {
-			return true
-		}
-		t := w.ticks_by_id(e, id) or { return false }
-		return t.is_changed(last, this)
-	}
-	z_of := fn [w] (e ecs.Entity, id ecs.ComponentId) ?int {
-		p := w.get_by_id(e, id) or { return none }
-		return unsafe { &ZIndex(p) }.z
-	}
-
 	mut roots := []StackRoot{}
 	mut visited := map[u64]bool{}
 	for e in ui_root_nodes(w, ids) {
 		previous := previous_order[e.to_bits()] or { -1 }
-		gz := z_of(e, gz_id)
-		lz := z_of(e, z_id)
+		gz := z_index_of(w, e, gz_id)
+		lz := z_index_of(w, e, z_id)
 		roots << StackRoot{
 			entity:         e
 			global_z:       gz or { 0 }
 			local_z:        lz or { 0 }
-			new_or_changed: previous < 0 || (gz != none && changed(e, gz_id))
-				|| (lz != none && changed(e, z_id))
+			new_or_changed: previous < 0 || (gz != none && component_changed(w, last, this, first, e, gz_id))
+				|| (lz != none && component_changed(w, last, this, first, e, z_id))
 			previous_index: if previous < 0 { max_int_value } else { previous }
 		}
 		visited[e.to_bits()] = true
@@ -111,12 +99,12 @@ fn (mut s UiStackSystem) run() ! {
 			continue
 		}
 		previous := previous_order[e.to_bits()] or { -1 }
-		lz := z_of(e, z_id)
+		lz := z_index_of(w, e, z_id)
 		roots << StackRoot{
 			entity:         e
-			global_z:       z_of(e, gz_id) or { 0 }
+			global_z:       z_index_of(w, e, gz_id) or { 0 }
 			local_z:        lz or { 0 }
-			new_or_changed: previous < 0 || changed(e, gz_id) || (lz != none && changed(e, z_id))
+			new_or_changed: previous < 0 || component_changed(w, last, this, first, e, gz_id) || (lz != none && component_changed(w, last, this, first, e, z_id))
 			previous_index: if previous < 0 { max_int_value } else { previous }
 		}
 	}
@@ -171,4 +159,10 @@ fn update_uistack_recursive(w &ecs.World, ids UiIds, gz_id ecs.ComponentId, z_id
 	for c in children {
 		update_uistack_recursive(w, ids, gz_id, z_id, si_id, c.entity, mut out)
 	}
+}
+
+// z_index_of reads a `ZIndex` or `GlobalZIndex` (same layout) by component id.
+fn z_index_of(w &ecs.World, e ecs.Entity, id ecs.ComponentId) ?int {
+	p := w.get_by_id(e, id) or { return none }
+	return unsafe { &ZIndex(p) }.z
 }

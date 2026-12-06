@@ -445,6 +445,12 @@ fn build_clib(l CLib, t Target) !string {
 			flags << '-fPIC'
 		}
 	}
+	if t.web {
+		// setjmp/longjmp (FreeType's error handling) through wasm exception
+		// handling, as the program is linked (-fwasm-exceptions); emscripten's
+		// default JS longjmp leaves `emscripten_longjmp` undefined there.
+		flags << '-sSUPPORT_LONGJMP=wasm'
+	}
 	if l.cxx {
 		if l.cxx_flags.len > 0 {
 			flags << l.cxx_flags

@@ -10,6 +10,17 @@ pub type LeafMeasure = fn (known_dimensions Size, available_space AvailableSize)
 // compute_leaf_layout applies padding, border, size styles and aspect ratio to a
 // node without children, deferring to `measure` for the content size.
 pub fn compute_leaf_layout(inputs LayoutInput, style &Style, measure LeafMeasure) LayoutOutput {
+	return compute_leaf_layout_with[LeafMeasure](inputs, style, measure, call_leaf_measure)
+}
+
+fn call_leaf_measure(f LeafMeasure, known_dimensions Size, available_space AvailableSize) Size {
+	return f(known_dimensions, available_space)
+}
+
+// compute_leaf_layout_with is `compute_leaf_layout` with the measurement as
+// data and a plain function, for callers that would otherwise capture the data
+// in a closure on every measured leaf (closures are a fixed pool on the web).
+pub fn compute_leaf_layout_with[D](inputs LayoutInput, style &Style, data D, measure fn (data D, known_dimensions Size, available_space AvailableSize) Size) LayoutOutput {
 	known_dimensions := inputs.known_dimensions
 	parent_size := inputs.parent_size
 	run_mode := inputs.run_mode
@@ -68,8 +79,11 @@ pub fn compute_leaf_layout(inputs LayoutInput, style &Style, measure LeafMeasure
 			content_box_inset.vertical_axis_sum())
 	}
 
-	measured_size := measure(if run_mode == .compute_size { known_dimensions } else { size_none },
-		available_space)
+	measured_size := measure(data, if run_mode == .compute_size {
+		known_dimensions
+	} else {
+		size_none
+	}, available_space)
 	clamped_size := known_dimensions.or(node_size).or(measured_size + content_box_inset.sum_axes()).maybe_clamp(node_min_size,
 		node_max_size)
 	mut size := Size{

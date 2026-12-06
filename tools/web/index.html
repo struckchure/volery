@@ -35,6 +35,13 @@
     setStatus: (text) => { statusEl.textContent = text; },
     onRuntimeInitialized: () => { statusEl.textContent = ''; document.getElementById('canvas').focus(); },
     onAbort: (what) => { statusEl.textContent = 'Aborted: ' + what; },
+    // URL query parameters become environment variables before main runs
+    // (`index.html?FPS_QUALITY=high`), as the variables a desktop run takes.
+    preRun: [() => {
+      for (const [key, value] of new URLSearchParams(location.search)) {
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) Module.ENV[key] = value;
+      }
+    }],
   };
   window.addEventListener('error', (e) => logLine('error: ' + e.message));
 </script>

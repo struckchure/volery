@@ -179,18 +179,11 @@ fn (mut s UiLayoutSystem) run() ! {
 	mut surf := w.resource_ptr[UiSurface]()
 
 	// Sync Node and ContentSize to the layout tree
-	changed := fn [w, last, this, first] (e ecs.Entity, id ecs.ComponentId) bool {
-		if first {
-			return true
-		}
-		t := w.ticks_by_id(e, id) or { return false }
-		return t.is_changed(last, this)
-	}
 	nodes := w.entities_with_id(ids.node)
 	for e in nodes {
-		content_changed := changed(e, content_id)
-		if !(changed(e, ids.node) || content_changed || changed(e, info_id) || rem_changed
-			|| changed(e, em_id)) {
+		content_changed := component_changed(w, last, this, first, e, content_id)
+		if !(component_changed(w, last, this, first, e, ids.node) || content_changed || component_changed(w, last, this, first, e, info_id) || rem_changed
+			|| component_changed(w, last, this, first, e, em_id)) {
 			continue
 		}
 		node := unsafe { &Node(w.get_by_id(e, ids.node) or { continue }) }
@@ -376,4 +369,16 @@ fn update_uinode_geometry_recursive(mut w ecs.World, g GeometryIds, ids UiIds, r
 			target_size, inherited_transform, inverse_target_scale_factor, layout_size,
 			physical_scroll_position, rem_size)
 	}
+}
+
+// component_changed reports whether component `id` of `e` changed since the
+// system's last run (everything counts on its first run). A plain function:
+// these systems run every frame, and a capturing closure per run would use
+// up the web's fixed closure pool.
+fn component_changed(w &ecs.World, last u32, this u32, first bool, e ecs.Entity, id ecs.ComponentId) bool {
+	if first {
+		return true
+	}
+	t := w.ticks_by_id(e, id) or { return false }
+	return t.is_changed(last, this)
 }
