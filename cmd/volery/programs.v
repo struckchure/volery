@@ -17,30 +17,31 @@ fn resolve_program(c &Ctx, arg string) !Program {
 			if !os.is_dir(src) {
 				return error('no src/ directory; specify a program path')
 			}
-			return Program{src, project_name(c.root)}
+			return Program{os.real_path(src), project_name(c.root)}
 		}
 		return error('which program? (`volery list` shows the examples and demos)')
 	}
 	for cand in [arg, os.join_path(c.root, arg)] {
 		if os.is_file(cand) && cand.ends_with('.v') {
 			p := os.real_path(cand)
-			return Program{p, os.file_name(p).all_before_last('.v')}
+			return named_program(p, os.file_name(p).all_before_last('.v'))
 		}
 		if os.is_dir(cand) {
 			p := os.real_path(cand)
-			name := if c.kind == .project && p == os.join_path(c.root, 'src') {
+			name := if c.kind == .project && p == os.real_path(os.join_path(c.root, 'src')) {
 				project_name(c.root)
 			} else {
 				os.file_name(p)
 			}
-			return Program{p, name}
+			return named_program(p, name)
 		}
 	}
 	if c.kind == .engine {
 		matches := list_programs(c.engine).filter(it.name == arg
 			|| it.name == arg.all_before_last('.v'))
 		if matches.len == 1 {
-			return Program{os.join_path(c.engine, matches[0].rel), matches[0].name}
+			return named_program(os.real_path(os.join_path(c.engine, matches[0].rel)),
+				matches[0].name)
 		}
 		if matches.len > 1 {
 			return error('`${arg}` is ambiguous: ${matches.map(it.rel).join(', ')}')
@@ -51,12 +52,24 @@ fn resolve_program(c &Ctx, arg string) !Program {
 
 // project_name is the project directory's name as a program name.
 fn project_name(root string) string {
-	name := os.file_name(root).bytes().map(if it.is_alnum() || it in [`_`, `-`] {
+	name := portable_name(os.file_name(root))
+	return if name.bytes().any(it.is_alnum()) { name } else { 'game' }
+}
+
+fn portable_name(raw string) string {
+	return raw.bytes().map(if it.is_alnum() || it in [`_`, `-`] {
 		it
 	} else {
 		u8(`_`)
 	}).bytestr()
-	return if name == '' { 'game' } else { name }
+}
+
+fn named_program(path string, raw_name string) !Program {
+	name := portable_name(raw_name)
+	if !name.bytes().any(it.is_alnum()) {
+		return error('program name must contain a letter or digit: ${path}')
+	}
+	return Program{path, name}
 }
 
 struct Listed {

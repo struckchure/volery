@@ -61,7 +61,7 @@ Run the steps below in Git Bash. Rendering is D3D11 (OpenGL with `--gl`).
 |---|---|
 | Web | Emscripten (`emcc`, `em++`, `emcmake`) on PATH. Optional: Chrome or Chromium for `--headless`, or set `VOLERY_CHROME` to the browser executable. |
 | iOS | Full Xcode on macOS, selected by `xcode-select`. Install an iOS runtime and create an arm64 simulator. Physical devices also need Developer Mode, a development signing identity and a matching provisioning profile. |
-| Android | JDK 17 or newer, Android SDK platform 36, build-tools 36.0.0, NDK 29.0.14206865 and platform-tools (`adb`). Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`), and set `ANDROID_NDK_HOME` if the NDK is outside the SDK. Boot an arm64 AVD or connect a phone with USB debugging. |
+| Android | Build on macOS or Linux. Install JDK 17 or newer, SDK platform 36, build-tools 36.0.0, NDK 29.0.14206865 and platform-tools (`adb`). Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`), and set `ANDROID_NDK_HOME` if the NDK is outside the SDK. Boot an arm64 AVD or connect a phone with USB debugging. |
 
 The native library builds also use Python 3. The cross-platform scripts need `rsync`, and Android packaging needs `zip`.
 
@@ -121,7 +121,7 @@ volery list
 volery run hello_world
 volery run examples/window/clear_color.v --env VOLERY_INTERACTIVE=1
 volery run clear_color --target web               # localhost server and browser; Ctrl-C stops serving
-volery run clear_color --target web --headless    # screenshot in build/web/clear_color/
+volery run clear_color --target web --headless    # prints the screenshot path
 volery run touch_input --target ios               # one booted iOS simulator
 volery run touch_input --target android           # one online arm64 emulator or device
 ```

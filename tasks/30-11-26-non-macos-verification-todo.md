@@ -159,6 +159,12 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
 
+- [ ] **CLI Windows watchdog:** run a desktop fixture that starts a child
+  process, both with `--timeout` and with Ctrl-C. Check that the Job Object
+  also stops the descendant and that captured command output still works.
+  Windows-host Android builds are rejected until the SDK and NDK launcher
+  path is supported; use macOS or Linux in the meantime.
+
 - [ ] **CLI7 (Windows):** install `cmd/volery` with `-cc gcc`, then run
   `volery deps --target windows`, `volery doctor --target windows`,
   `volery run hello_world --timeout 10`, and

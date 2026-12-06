@@ -58,7 +58,9 @@ No `v.mod`, global Volery install or symlinks are needed. For Windows, use
 ## Other targets
 
 Run `volery doctor --target <target>` and `volery deps --target <target>`
-once for each target. A build writes to `build/<target>/<program>/`;
+once for each target. A build writes to `build/<target>/<program>-<source-id>/`;
+the ID distinguishes programs with the same name. Rebuild once before using
+`--no-build` if your artifacts predate this layout.
 `volery clean [<program>] --target <target>` removes the output for that
 target (it keeps Android's debug keystore).
 
@@ -68,6 +70,8 @@ target (it keeps Android's debug keystore).
   browser, or `--headless` to capture `screenshot.png` using Chrome and
   exit. `volery serve [<program-or-build-dir>] --port 8000` serves an existing
   build, without launching a browser unless you pass `--open`.
+  To ship already-recorded shader keys without launching the game during
+  the build, use `--precompiled-shaders --shader-keys keys.txt --shader-keys-only`.
   URL query values are visible in the browser; don't pass secrets this way.
 - **iOS:** `volery run --target ios` uses a single booted simulator. Use
   `--simulator <name-or-UDID>` to choose one. If the CLI boots it, the CLI
@@ -75,7 +79,8 @@ target (it keeps Android's debug keystore).
   For a physical device, set `VOLERY_IOS_SIGN_IDENTITY` and
   `VOLERY_IOS_PROFILE`, then use `--device --udid <id>` (from
   `xcrun devicectl list devices`). `--bundle-id` overrides the generated ID.
-- **Android:** With an arm64 emulator booted or a phone connected,
+- **Android:** Build on macOS or Linux; Windows-host Android builds are not
+  supported. With an arm64 emulator booted or a phone connected,
   `volery run --target android --serial <id>` installs the APK, launches the
   activity and follows its log. Omit `--serial` if exactly one device is
   online. `--package` overrides the generated package name. The APK is
@@ -83,6 +88,8 @@ target (it keeps Android's debug keystore).
   start or stop the emulator itself. If a previous install used another
   signing key, use that same keystore or choose a different `--package`;
   the CLI won't uninstall the existing app and erase its data.
+  If Android cannot confirm a clean exit, the CLI reports failure rather
+  than treating a missing process or a lost connection as success.
 
 `--env KEY=value` is repeatable. On desktop it sets the child environment;
 on iOS it uses the launcher environment; on Android it uses the debug APK's

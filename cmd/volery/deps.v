@@ -7,6 +7,9 @@ fn (c &Ctx) vcmd(args ...string) []string {
 }
 
 fn (c &Ctx) require_target(target string) ! {
+	if target == 'android' && c.host == 'windows' {
+		return error('Android builds need macOS or Linux; the Windows SDK and NDK launchers are not supported yet')
+	}
 	if c.dry_run {
 		return
 	}
@@ -112,6 +115,10 @@ fn cmd_doctor(c &Ctx, o Opts) !int {
 	d.tool(cc, 'Install the host C/C++ toolchain (see the engine README).')
 	for target in if o.has('--all') { all_targets } else { [c.target(o)] } {
 		println('\n${target}:')
+		if target == 'android' && c.host == 'windows' {
+			c.require_target(target) or { d.report(false, 'Android build host', err.msg()) }
+			continue
+		}
 		slice := match target {
 			'ios' {
 				if o.has('--device') { 'ios' } else { 'ios-simulator' }

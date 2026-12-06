@@ -71,16 +71,14 @@ fn chrome_screenshot(url string, path string, seconds int) ! {
 	defer {
 		os.rmdir_all(profile) or {}
 	}
-	mut p := os.new_process(chrome)
-	p.use_pgroup = true
-	p.set_args(['--headless', '--user-data-dir=${profile}', '--no-first-run',
+	mut p := supervised_process(chrome, ['--headless', '--user-data-dir=${profile}', '--no-first-run',
 		'--no-default-browser-check', '--use-gl=angle', '--use-angle=swiftshader',
 		'--enable-unsafe-swiftshader', '--window-size=1280,720', '--remote-debugging-address=127.0.0.1',
-		'--remote-debugging-port=0', url])
+		'--remote-debugging-port=0', url], false)
 	p.run()
 	defer {
 		if p.is_alive() {
-			p.signal_pgkill()
+			stop_process_tree(mut p)
 		}
 		p.wait()
 		p.close()

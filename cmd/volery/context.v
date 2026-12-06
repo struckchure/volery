@@ -8,6 +8,9 @@ import time
 fn C.volery_watch_signals()
 fn C.volery_interrupted() int
 fn C.volery_terminate_group(pid int)
+fn C.volery_terminal_group() int
+fn C.volery_foreground(pid int) int
+fn C.volery_enter_job() u32
 
 const default_engine_url = 'https://github.com/struckchure/volery.git'
 const all_targets = ['macos', 'linux', 'windows', 'web', 'ios', 'android']
@@ -116,6 +119,7 @@ struct RunOpts {
 	timeout int               // seconds; 0: none
 	quiet   bool              // do not echo the command
 	cleanup bool              // run even after Ctrl-C (terminate remote apps)
+	detach  bool              // the user's default browser may outlive its opener
 }
 
 // shell_quote quotes one argument for printing.
@@ -156,9 +160,7 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 		return 0
 	}
 	exe := find_exe(args[0]) or { return error('`${args[0]}` not found on PATH') }
-	mut p := os.new_process(exe)
-	p.use_pgroup = true
-	p.set_args(args[1..])
+	mut p := supervised_process(exe, args[1..], ro.detach)
 	p.set_work_folder(dir)
 	if ro.env.len > 0 {
 		mut env := os.environ()
@@ -167,18 +169,72 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 		}
 		p.set_environment(env)
 	}
-	return wait_process(mut p, ro.timeout, args[0], ro.cleanup)
+	return wait_process(mut p, ro.timeout, args[0], ro.cleanup, !ro.detach)
+}
+
+const job_worker_flag = '--internal-windows-job-worker'
+
+fn supervised_process(exe string, args []string, detach bool) &os.Process {
+	$if windows {
+		if !detach {
+			mut p := os.new_process(os.executable())
+			p.use_pgroup = true
+			p.set_args([job_worker_flag, exe, ...args])
+			return p
+		}
+	}
+	mut p := os.new_process(exe)
+	p.use_pgroup = true
+	p.set_args(args)
+	return p
+}
+
+fn stop_process_tree(mut p os.Process) {
+	$if windows {
+		p.signal_kill() // killing the supervisor closes the job handle
+	} $else {
+		p.signal_pgkill()
+	}
 }
 
 // wait_process starts `p` and waits for it, killing it after `timeout`
 // seconds, or on Ctrl-C. Use a process group so V's C compiler (or Chrome's
 // renderer processes) do not outlive the command.
-fn wait_process(mut p os.Process, timeout int, name string, cleanup bool) int {
+fn wait_process(mut p os.Process, timeout int, name string, cleanup bool, foreground bool) !int {
 	C.volery_watch_signals()
 	if !cleanup && C.volery_interrupted() != 0 {
 		return 130
 	}
-	p.run()
+	mut parent_group := 0
+	$if !windows {
+		if foreground {
+			parent_group = C.volery_terminal_group()
+		}
+	}
+	defer {
+		$if !windows {
+			if parent_group > 0 {
+				C.volery_foreground(parent_group)
+			}
+		}
+	}
+	$if !windows {
+		if parent_group > 0 {
+			// Avoid a race where the child reads before we hand it the terminal.
+			p.run_stopped()!
+			if C.volery_foreground(p.pid) != 0 {
+				stop_process_tree(mut p)
+				p.wait()
+				p.close()
+				return error('could not give ${name} terminal input')
+			}
+			p.signal_continue()
+		} else {
+			p.run()
+		}
+	} $else {
+		p.run()
+	}
 	sw := time.new_stopwatch()
 	for p.is_alive() {
 		interrupted := !cleanup && C.volery_interrupted() != 0
@@ -189,7 +245,7 @@ fn wait_process(mut p os.Process, timeout int, name string, cleanup bool) int {
 			}
 			C.volery_terminate_group(p.pid)
 			time.sleep(300 * time.millisecond)
-			p.signal_pgkill()
+			stop_process_tree(mut p)
 			p.wait()
 			p.close()
 			return if interrupted { 130 } else { 124 }
@@ -205,11 +261,13 @@ fn wait_process(mut p os.Process, timeout int, name string, cleanup bool) int {
 // capture runs `args` without echoing and returns its exit code and output
 // (never dry: doctor and the run steps read real state).
 fn capture(args []string) (int, string) {
+	return capture_with_timeout(args, 25 * time.second)
+}
+
+fn capture_with_timeout(args []string, timeout time.Duration) (int, string) {
 	exe := find_exe(args[0]) or { return 127, '' }
 	C.volery_watch_signals()
-	mut p := os.new_process(exe)
-	p.use_pgroup = true
-	p.set_args(args[1..])
+	mut p := supervised_process(exe, args[1..], false)
 	p.set_redirect_stdio_merged()
 	p.run()
 	sw := time.new_stopwatch()
@@ -221,8 +279,8 @@ fn capture(args []string) (int, string) {
 		} else {
 			time.sleep(20 * time.millisecond)
 		}
-		if sw.elapsed() >= 25 * time.second || C.volery_interrupted() != 0 {
-			p.signal_pgkill()
+		if sw.elapsed() >= timeout || C.volery_interrupted() != 0 {
+			stop_process_tree(mut p)
 			p.wait()
 			p.close()
 			return if C.volery_interrupted() != 0 { 130 } else { 124 }, '${args[0]} interrupted or timed out'

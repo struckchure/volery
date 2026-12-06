@@ -44,13 +44,27 @@ Building:
   --no-build           reuse the existing build with run
   -- <args>            pass arguments to the desktop program
 Web: --port <n>, --headless, --no-open, --precompiled-shaders,
-     --shader-keys <file>, --closure-pool <n>
+     --shader-keys <file> [--shader-keys-only], --closure-pool <n>
 iOS: --simulator <name|udid>, --device --udid <id>, --bundle-id <id>, --landscape
 Android: --serial <id>, --package <name>, --landscape
   --dry-run            print changes and commands without running them
 '
 
 fn main() {
+	$if windows {
+		if os.args.len >= 3 && os.args[1] == job_worker_flag {
+			C.volery_watch_signals()
+			status := C.volery_enter_job()
+			if status != 0 {
+				eprintln('volery: could not start Windows process job (error ${status})')
+				exit(1)
+			}
+			mut child := os.new_process(os.args[2])
+			child.set_args(os.args[3..])
+			child.wait()
+			exit(child.code)
+		}
+	}
 	$if macos {
 		// The fallback compiler is not the patched V that this project pinned.
 		os.setenv('V_MACOS_V3_NO_FALLBACK', '1', true)

@@ -2,6 +2,7 @@ module main
 
 import os
 import json2
+import crypto.sha256
 
 fn program_arg(o Opts) !string {
 	if o.positional.len > 1 {
@@ -11,7 +12,11 @@ fn program_arg(o Opts) !string {
 }
 
 fn output_dir(c &Ctx, target string, p Program) string {
-	return os.join_path(c.root, 'build', target, p.name)
+	// Key by the source, not just the stem. Use a project-relative identity
+	// where possible so moving a checkout doesn't change its artifact paths.
+	source := c.rel(p.path).replace(os.path_separator, '/')
+	identity := sha256.hexhash(source)[..16]
+	return os.join_path(c.root, 'build', target, '${p.name}-${identity}')
 }
 
 fn desktop_command(c &Ctx, o Opts, p Program, target string, exe string) []string {
@@ -93,8 +98,8 @@ fn validate_build_flags(o Opts, target string, launch bool) ! {
 		return error('--no-build requires run and cannot change the build profile or renderer')
 	}
 	for t, flags in {
-		'web':     ['--precompiled-shaders', '--shader-keys', '--closure-pool', '--headless', '--port',
-			'--no-open']
+		'web':     ['--precompiled-shaders', '--shader-keys', '--shader-keys-only', '--closure-pool',
+			'--headless', '--port', '--no-open']
 		'ios':     ['--device', '--udid', '--simulator', '--bundle-id']
 		'android': ['--serial', '--package']
 	} {
@@ -106,6 +111,17 @@ fn validate_build_flags(o Opts, target string, launch bool) ! {
 	}
 	if '--shader-keys' in o.values && !o.has('--precompiled-shaders') {
 		return error('--shader-keys requires --precompiled-shaders')
+	}
+	if o.has('--shader-keys-only') && (!o.has('--precompiled-shaders') || o.value('--shader-keys') == '') {
+		return error('--shader-keys-only requires --precompiled-shaders and --shader-keys <file>')
+	}
+	if o.has('--no-build') {
+		for flag in ['--package', '--bundle-id', '--precompiled-shaders', '--shader-keys',
+			'--closure-pool', '--landscape'] {
+			if o.has(flag) || flag in o.values {
+				return error('${flag} cannot change an existing build; remove --no-build')
+			}
+		}
 	}
 	if target == 'ios' && o.has('--device') && launch && o.value('--udid') == '' {
 		return error('pass --udid <id> for a physical device (`xcrun devicectl list devices`)')
@@ -133,7 +149,7 @@ fn platform_command(c &Ctx, o Opts, p Program, target string, dir string) []stri
 	if o.debug {
 		args << '--debug'
 	}
-	for flag in ['--device', '--precompiled-shaders', '--landscape'] {
+	for flag in ['--device', '--precompiled-shaders', '--landscape', '--shader-keys-only'] {
 		if o.has(flag) {
 			args << flag
 		}
@@ -154,7 +170,11 @@ fn build_platform(c &Ctx, o Opts, p Program, target string, launch bool) !int {
 	}
 	if !o.has('--no-build') {
 		code := c.run(platform_command(c, o, p, target, dir), RunOpts{
-			env:     if o.has('--precompiled-shaders') { o.env_map() } else { map[string]string{} }
+			env:     if o.has('--precompiled-shaders') && !o.has('--shader-keys-only') {
+				o.env_map()
+			} else {
+				map[string]string{}
+			}
 			timeout: setup_timeout
 		})!
 		if code != 0 {
@@ -190,7 +210,7 @@ fn launch_platform(c &Ctx, o Opts, target string, dir string, result Artifact) !
 fn read_artifact(dir string) !Artifact {
 	manifest := os.join_path(dir, 'volery-artifact.json')
 	result := json2.decode[Artifact](os.read_file(manifest)!)!
-	if result.path == '' || os.file_name(result.path) != result.path
+	if result.path in ['', '.', '..'] || os.file_name(result.path) != result.path
 		|| !os.exists(os.join_path(dir, result.path)) {
 		return error('invalid platform artifact in ${manifest}')
 	}
@@ -214,12 +234,16 @@ fn cmd_clean(c &Ctx, o Opts) !int {
 		}
 	} else if os.is_dir(dir) {
 		for entry in os.ls(dir)! {
-			if target != 'android' || entry != 'debug.keystore' {
-				paths << os.join_path(dir, entry)
-			}
+			paths << os.join_path(dir, entry)
 		}
 	}
 	for path in paths {
+		if os.dir(path) != dir {
+			return error('refusing to clean outside ${dir}: ${path}')
+		}
+		if target == 'android' && os.file_name(path).to_lower() == 'debug.keystore' {
+			continue
+		}
 		if c.dry_run {
 			println('Would remove ${c.rel(path)}')
 		} else if os.is_link(path) || os.is_file(path) {

@@ -32,6 +32,7 @@
 //   --shader-keys <file>    # with --precompiled-shaders: keys recorded by your
 //                           # own runs (VOLERY_SHADER_KEYS=<file>), added to the
 //                           # tool's recording run
+//   --shader-keys-only      # use --shader-keys as-is; skip the recording run
 //
 // Web output: build/web/<name>/{index.html,<name>.js,<name>.wasm,<name>.data}
 // (see build_web below); serve the directory over HTTP to open it.
@@ -124,7 +125,7 @@ fn run(args []string) ! {
 fn usage() {
 	eprintln('usage: v run tools/platform.vsh ios <program.v|dir> [--device] [--debug] [--bundle-id <id>]')
 	eprintln('       v run tools/platform.vsh android <program.v|dir> [--debug] [--package <name>]')
-	eprintln('       v run tools/platform.vsh web <program.v|dir> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file>]]')
+	eprintln('       v run tools/platform.vsh web <program.v|dir> [--debug] [--closure-pool <n>] [--precompiled-shaders [--shader-keys <file> [--shader-keys-only]]]')
 	eprintln('       all targets: [--project] [--out <output-dir>] [--name <program-name>]')
 	exit(2)
 }
@@ -197,6 +198,19 @@ fn build_platform(args []string) ! {
 		os.rm(manifest)!
 	}
 	if args[0] == 'web' {
+		precompiled := '--precompiled-shaders' in args
+		keys_only := '--shader-keys-only' in args
+		if keys_only && (!precompiled || shader_keys == '') {
+			return error('--shader-keys-only requires --precompiled-shaders and --shader-keys <file>')
+		}
+		if shader_keys != '' {
+			if !precompiled {
+				return error('--shader-keys requires --precompiled-shaders')
+			}
+			if !os.is_file(shader_keys) || os.file_size(shader_keys) == 0 {
+				return error('shader keys file is missing or empty: ${shader_keys}')
+			}
+		}
 		pool := option_value(args, '--closure-pool')
 		if pool != '' && (!pool.bytes().all(it.is_digit()) || pool.int() < 1) {
 			return error('--closure-pool must be a positive integer')
@@ -205,7 +219,7 @@ fn build_platform(args []string) ! {
 			default_closure_pool
 		} else {
 			pool.int()
-		}, '--precompiled-shaders' in args, shader_keys)!
+		}, precompiled, shader_keys, keys_only)!
 		os.write_file(manifest, json2.encode(Artifact{ path: 'index.html' },
 			escape_unicode: true
 			time_as_unix:   true
@@ -705,6 +719,9 @@ fn android_package(name string) string {
 // build_android builds `program` as an arm64-v8a debug APK in
 // build/android/<name>/<name>.apk (the file header says how).
 fn build_android(b BuildPaths, debug bool, package_arg string) !Artifact {
+	$if windows {
+		return error('Android builds need macOS or Linux; Windows SDK and NDK launchers are not supported yet')
+	}
 	t := android_arm64
 	program := b.program
 	name := b.name
@@ -1041,7 +1058,7 @@ fn record_shader_keys(program string, work string, extra string) !string {
 	return keys
 }
 
-fn build_web(b BuildPaths, debug bool, closure_pool int, precompiled bool, shader_keys string) ! {
+fn build_web(b BuildPaths, debug bool, closure_pool int, precompiled bool, shader_keys string, keys_only bool) ! {
 	program := b.program
 	for tool in ['emcc', 'em++'] {
 		if !os.exists_in_system_path(tool) {
@@ -1135,7 +1152,11 @@ fn build_web(b BuildPaths, debug bool, closure_pool int, precompiled bool, shade
 	os.mkdir_all(stage)!
 	copy_assets(b, stage)!
 	if precompiled {
-		keys := record_shader_keys(program, work, shader_keys)!
+		keys := if keys_only {
+			shader_keys
+		} else {
+			record_shader_keys(program, work, shader_keys)!
+		}
 		// The recorded variants for WebGL2, compiled on the host into the
 		// cache directory the web app reads (XDG_CACHE_HOME=/tmp/cache in
 		// tools/web/main.c; pkg/shader's `VariantTable.from_sources`).

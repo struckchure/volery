@@ -190,33 +190,140 @@ fn run_android(c &Ctx, o Opts, dir string, a Artifact) !int {
 			}
 		}
 	}
-	c.check([...base, 'shell', 'am', 'start', '-W', '-n', '${a.id}/.VoleryActivity'],
-		RunOpts{ timeout: 45 })!
+	launch := [...base, 'shell', 'am', 'start', '-W', '-n', '${a.id}/.VoleryActivity']
 	if c.dry_run {
+		c.check(launch, RunOpts{ timeout: 45 })!
 		println('Would follow logcat for the app PID until exit or Ctrl-C')
 		return 0
 	}
-	return follow_android(o, base, a.id)
+	before_status, before := capture_with_timeout(android_exit_info(base, a.id), 3 * time.second)
+	println('\$ ${command_line(launch, {})}')
+	status, output := capture_with_timeout(launch, 45 * time.second)
+	print(output)
+	if status in [124, 130] {
+		return status
+	}
+	if status != 0 || !output.split_into_lines().any(it.trim_space() == 'Status: ok') {
+		return error('Android did not launch ${a.id}; see adb output above')
+	}
+	return follow_android(o, base, a.id, if before_status == 0 { before } else { '' },
+		before_status == 0)
 }
 
-fn follow_android(o Opts, base []string, package_id string) !int {
-	status, output := capture([...base, 'shell', 'pidof', '-s', package_id])
-	pid := output.trim_space()
-	if status == 1 && pid == '' {
-		println('The activity launched and exited before logcat attached.')
-		return 0
+fn android_exit_info(base []string, package_id string) []string {
+	return [...base, 'shell', 'dumpsys', 'activity', 'exit-info', package_id]
+}
+
+struct AndroidExit {
+	key    string
+	pid    string
+	reason string
+	status string
+}
+
+// Use the numeric reason/status, not the translated reason label. Unsupported
+// Android versions or unrecognized output never imply a successful exit.
+fn android_exits(output string, package_id string) []AndroidExit {
+	mut exits := []AndroidExit{}
+	blocks := output.split('ApplicationExitInfo ')
+	for i in 1 .. blocks.len {
+		block := blocks[i]
+		lines := block.split_into_lines()
+		if lines.len < 3 {
+			continue
+		}
+		info := lines[1].fields()
+		result := lines[2].fields()
+		pid := info.filter(it.starts_with('pid='))[0] or { continue }
+		reason := result.filter(it.starts_with('reason='))[0] or { continue }
+		status := result.filter(it.starts_with('status='))[0] or { continue }
+		if 'process=${package_id}' in result && pid[4..].bytes().all(it.is_digit()) && pid.len > 4 {
+			exits << AndroidExit{lines[1].trim_space(), pid[4..], reason[7..], status[7..]}
+		}
 	}
-	if status != 0 || pid == '' || !pid.bytes().all(it.is_digit()) {
-		return error('app did not stay running; inspect `adb logcat -d`')
+	return exits
+}
+
+fn android_exit_result(base []string, package_id string, pid string, before string, have_before bool) !int {
+	if pid == '' && !have_before {
+		android_exit_logs(base, package_id, '')
+		return error('Android app disappeared before logcat attached and no exit history was available; inspect adb logcat')
+	}
+	old := android_exits(before, package_id).map(it.key)
+	for _ in 0 .. 4 {
+		code, output := capture_with_timeout(android_exit_info(base, package_id), 3 * time.second)
+		if code == 130 {
+			return 130
+		}
+		for report in android_exits(output, package_id) {
+			if (pid != '' && pid != report.pid) || report.key in old {
+				continue
+			}
+			if report.reason == '1' && report.status == '0' {
+				return 0
+			}
+			android_exit_logs(base, package_id, report.pid)
+			return error('Android app exited unexpectedly (PID ${report.pid}, reason ${report.reason}, status ${report.status})')
+		}
+		time.sleep(150 * time.millisecond)
+	}
+	android_exit_logs(base, package_id, pid)
+	return error('Android app disappeared without a confirmed exit; inspect adb logcat and check the device connection')
+}
+
+fn android_exit_logs(base []string, package_id string, pid string) {
+	mut args := base.clone()
+	args << ['logcat', '-d', '-t', '80']
+	if pid == '' {
+		args << ['-b', 'crash']
+	} else {
+		args << '--pid=${pid}'
+	}
+	code, output := capture_with_timeout(args, 3 * time.second)
+	if code != 0 {
+		return
+	}
+	logs := if pid == '' {
+		// Without a PID, do not dump other apps' crash logs.
+		output.split_into_lines().filter(it.contains('Process: ${package_id},')
+			|| it.contains('>>> ${package_id} <<<')).join('\n')
+	} else {
+		output.trim_space()
+	}
+	if logs != '' {
+		eprintln(logs)
+	}
+}
+
+fn android_pid(base []string, package_id string) !string {
+	code, output := capture_with_timeout([...base, 'shell', 'pidof', '-s', package_id], 3 * time.second)
+	pid := output.trim_space()
+	if code == 1 && pid == '' {
+		return ''
+	}
+	if code == 130 {
+		return error_with_code('Android run interrupted', 130)
+	}
+	if code != 0 || pid == '' || !pid.bytes().all(it.is_digit()) {
+		return error('cannot query the Android app PID; check the device connection: ${pid}')
+	}
+	return pid
+}
+
+fn follow_android(o Opts, base []string, package_id string, before string, have_before bool) !int {
+	pid := android_pid(base, package_id) or {
+		if err.code() == 130 { return 130 }
+		return err
+	}
+	if pid == '' {
+		return android_exit_result(base, package_id, '', before, have_before)
 	}
 	exe := find_exe(base[0]) or { return error('adb not found') }
-	mut log := os.new_process(exe)
-	log.use_pgroup = true
-	log.set_args([...base[1..], 'logcat', '--pid=${pid}'])
+	mut log := supervised_process(exe, [...base[1..], 'logcat', '--pid=${pid}'], false)
 	log.run()
 	defer {
 		if log.is_alive() {
-			log.signal_pgkill()
+			stop_process_tree(mut log)
 		}
 		log.wait()
 		log.close()
@@ -226,9 +333,15 @@ fn follow_android(o Opts, base []string, package_id string) !int {
 		if o.timeout > 0 && sw.elapsed() >= i64(o.timeout) * time.second {
 			return 124
 		}
-		code, now := capture([...base, 'shell', 'pidof', '-s', package_id])
-		if code != 0 || now.trim_space() != pid {
-			return 0
+		now := android_pid(base, package_id) or {
+			if err.code() == 130 { return 130 }
+			return err
+		}
+		if now == '' {
+			return android_exit_result(base, package_id, pid, before, have_before)
+		}
+		if now != pid {
+			return error('Android restarted the app (PID ${pid} → ${now})')
 		}
 		if !log.is_alive() {
 			return error('adb logcat stopped; check the device connection')

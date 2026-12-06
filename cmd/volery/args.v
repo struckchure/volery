@@ -23,7 +23,7 @@ mut:
 const value_options = ['--volery', '--ref', '--with', '--prefix', '--port', '--shader-keys',
 	'--closure-pool', '--udid', '--simulator', '--bundle-id', '--serial', '--package']
 const switch_options = ['--clone', '--no-setup', '--headless', '--precompiled-shaders', '--device',
-	'--landscape', '--open', '--no-open', '--no-build', '--force', '--all']
+	'--landscape', '--open', '--no-open', '--no-build', '--force', '--all', '--shader-keys-only']
 
 fn parse_args(args []string) !Opts {
 	mut o := Opts{}

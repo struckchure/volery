@@ -962,6 +962,9 @@ fn build_ios() ![]string {
 // (arm64-v8a): libSDL3.so, the C glue, the text libraries and the SPIR-V
 // libraries with their glue. Returns what it built.
 fn build_android() ![]string {
+	$if windows {
+		return error('Android builds need macOS or Linux; Windows SDK and NDK launchers are not supported yet')
+	}
 	t := android_target
 	mut out := [build_sdl3_android()!]
 	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {

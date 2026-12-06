@@ -161,7 +161,7 @@ fn serve_web(dir string, o Opts, launch bool, dry bool) !int {
 			'windows' { ['rundll32.exe', 'url.dll,FileProtocolHandler', url] }
 			else { ['xdg-open', url] }
 		}
-		ctx.check(args, RunOpts{ quiet: true, timeout: 15 })!
+		ctx.check(args, RunOpts{ quiet: true, timeout: 15, detach: true })!
 	}
 	sw := time.new_stopwatch()
 	for C.volery_interrupted() == 0 {
