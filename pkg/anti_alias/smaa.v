@@ -99,13 +99,13 @@ pub fn smaa_info_uniform(width int, height int) []u8 {
 // smaa_area_lut_file returns SMAA's area texture (Bevy's
 // `SMAAAreaLUT.ktx2`, 160x560 Rg8Unorm, MIT), decoded by tools/luts.vsh.
 pub fn smaa_area_lut_file() []u8 {
-	return $embed_file('../../assets/luts/smaa_area.lut').to_bytes()
+	return $embed_file('../../assets/luts/smaa_area.lut', .zlib).to_bytes()
 }
 
 // smaa_search_lut_file returns SMAA's search texture (Bevy's
 // `SMAASearchLUT.ktx2`, 64x16 R8Unorm, MIT), decoded by tools/luts.vsh.
 pub fn smaa_search_lut_file() []u8 {
-	return $embed_file('../../assets/luts/smaa_search.lut').to_bytes()
+	return $embed_file('../../assets/luts/smaa_search.lut', .zlib).to_bytes()
 }
 
 // SmaaPlugin installs SMAA (Bevy's `SmaaPlugin`). RenderPlugin must

@@ -17,7 +17,7 @@ pub const area_light_luts_sampler_slot = 2
 // `ltc/ltc.ktx2` (GGX inverse-matrix and magnitude/Fresnel layers, Heitz et
 // al. 2016), decoded by tools/luts.vsh.
 pub fn area_light_luts_file() []u8 {
-	return $embed_file('../../assets/luts/ltc.lut').to_bytes()
+	return $embed_file('../../assets/luts/ltc.lut', .zlib).to_bytes()
 }
 
 // AreaLightLuts is the CPU copy of the LTC tables (Bevy's `AreaLightLuts`

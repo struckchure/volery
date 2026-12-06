@@ -9,7 +9,8 @@ import volery.internal.sokol_gfx as sg
 // `Tonemapping`, `DebandDither` and `ColorGrading` components of
 // `bevy_render::view`, T13c). The three LUTs Bevy embeds as zstd KTX2 are
 // decoded once by tools/luts.vsh into raw 3D textures (assets/luts/*.lut)
-// and embedded here with `$embed_file`; KTX2 itself waits for Phase 13
+// and embedded here with `$embed_file`, zlib-compressed (3 MB of LUTs are
+// 0.9 MB so; a LUT is inflated on first use); KTX2 itself waits for Phase 13
 // (spec §3.7).
 //
 // The camera driver calls `ctx.tonemap(...)` to draw an HDR main texture
@@ -330,17 +331,17 @@ pub fn parse_lut(data []u8) !LutData {
 // tony_mc_mapface_lut_file returns the embedded Tony McMapface LUT file
 // (decoded from Bevy's KTX2 files by tools/luts.vsh, like the others).
 pub fn tony_mc_mapface_lut_file() []u8 {
-	return $embed_file('../../assets/luts/tony_mc_mapface.lut').to_bytes()
+	return $embed_file('../../assets/luts/tony_mc_mapface.lut', .zlib).to_bytes()
 }
 
 // agx_lut_file returns the embedded AgX LUT file.
 pub fn agx_lut_file() []u8 {
-	return $embed_file('../../assets/luts/agx.lut').to_bytes()
+	return $embed_file('../../assets/luts/agx.lut', .zlib).to_bytes()
 }
 
 // blender_filmic_lut_file returns the embedded Blender Filmic LUT file.
 pub fn blender_filmic_lut_file() []u8 {
-	return $embed_file('../../assets/luts/blender_filmic.lut').to_bytes()
+	return $embed_file('../../assets/luts/blender_filmic.lut', .zlib).to_bytes()
 }
 
 fn lut_texture(file []u8, label string) !Texture {
