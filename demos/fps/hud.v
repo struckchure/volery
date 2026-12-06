@@ -34,7 +34,18 @@ mut:
 	vignette   ecs.Entity
 	cross      []ecs.Entity
 	help       ecs.Entity
-	fps_avg    f32 = 60
+	// touch_layout: the HUD has moved out of the touch buttons' way.
+	touch_layout bool
+	fps_avg      f32 = 60
+}
+
+// hud_inset keeps the HUD clear of a phone's notch and rounded corners in
+// landscape (the safe area is not read from the OS yet).
+fn hud_inset() f32 {
+	$if ios || android {
+		return 44
+	}
+	return 0
 }
 
 fn absolute(top ?f32, left ?f32, right ?f32, bottom ?f32) ui.Node {
@@ -45,10 +56,10 @@ fn absolute(top ?f32, left ?f32, right ?f32, bottom ?f32) ui.Node {
 		n.top = ui.px(v)
 	}
 	if v := left {
-		n.left = ui.px(v)
+		n.left = ui.px(v + hud_inset())
 	}
 	if v := right {
-		n.right = ui.px(v)
+		n.right = ui.px(v + hud_inset())
 	}
 	if v := bottom {
 		n.bottom = ui.px(v)
@@ -110,13 +121,13 @@ fn (mut s SetupHud) run() ! {
 	h.help = label(mut w, font, controls_help, 15, soft, ui.Node{
 		position_type: .absolute
 		top:           ui.px(16)
-		right:         ui.px(20)
+		right:         ui.px(20 + hud_inset())
 	})!
 	// Health, bottom left.
 	h.health = label(mut w, font, '100', 34, white, absolute(none, 20, none, 40))!
 	bar := panel(mut w, ui.Node{
 		position_type: .absolute
-		left:          ui.px(20)
+		left:          ui.px(20 + hud_inset())
 		bottom:        ui.px(24)
 		width:         ui.px(240)
 		height:        ui.px(12)
@@ -219,9 +230,13 @@ fn (mut s UpdateHud) run() ! {
 		banner, sub = '', ''
 	}
 	set_text(mut w, h.banner, banner)
-	if g.touch.active {
-		// The keyboard help would sit under the touch buttons.
+	if g.touch.active && !h.touch_layout {
+		// The keyboard help would sit under the touch buttons, and the ammo
+		// count under FIRE: help goes, ammo moves to the top right.
+		h.touch_layout = true
 		set_text(mut w, h.help, '')
+		w.insert(h.ammo, absolute(10, none, 30, none)) or {}
+		w.insert(h.weapon, absolute(84, none, 32, none)) or {}
 	}
 	set_text(mut w, h.sub, sub)
 	// The crosshair opens with movement and recoil, and turns red on a hit.

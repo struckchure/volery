@@ -107,6 +107,11 @@ static void volery_copy_assets(const char* dest) {
 }
 
 int SDL_main(int argc, char* argv[]) {
+#ifdef VOLERY_LANDSCAPE
+    // `platform.vsh android --landscape`: SDL's activity picks the screen
+    // orientation from this hint when the window is created.
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     const char* files = SDL_GetAndroidInternalStoragePath();
     if (files) {
         volery_copy_assets(files);

@@ -255,6 +255,10 @@ fn Game.new(autopilot bool) Game {
 		viewtest:  os.getenv('FPS_VIEWTEST') == '1'
 		weapons:   default_weapons()
 		break_t:   if autopilot { f32(1) } else { f32(3) }
+		// Phones and tablets start with the touch controls on.
+		touch:     TouchState{
+			active: $if ios || android { !autopilot } $else { false }
+		}
 	}
 }
 
@@ -315,7 +319,7 @@ fn (mut s GameLoop) run() ! {
 		g.ambience_on = true
 		g.play(mut w, 'ambience', 0.35)
 		if !g.autopilot && !g.viewtest {
-			g.banner = $if ios || android { 'TAP TO PLAY' } $else { 'CLICK TO PLAY' }
+			g.banner = if g.touch.active { 'TAP TO PLAY' } else { 'CLICK TO PLAY' }
 			g.banner_t = 4
 		}
 	}

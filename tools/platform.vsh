@@ -12,11 +12,13 @@
 //   v run tools/platform.vsh ios examples/3d/3d_scene.v --device
 //   --debug                 # -O0 -g instead of -O2
 //   --bundle-id <id>        # instead of org.volery.examples.<name>
+//   --landscape             # landscape only (also for android)
 //
 //   v run tools/deps.vsh --android                        # once: the Android libraries
 //   v run tools/platform.vsh android examples/input/touch_input.v
 //   --debug                 # -O0 -g, not stripped
 //   --package <name>        # instead of org.volery.examples.<name>
+//   --landscape             # landscape only
 //
 // Android output: build/android/<name>/<name>.apk (see build_android below).
 //
@@ -471,6 +473,25 @@ fn target_lib(path string, t Target) !string {
 	return mapped
 }
 
+// landscape_only is `--landscape`: the app runs in landscape only (a
+// shooter, say), on iOS and Android.
+fn landscape_only() bool {
+	return '--landscape' in os.args
+}
+
+// ios_orientations lists the plist's orientations, phone or iPad.
+fn ios_orientations(ipad bool) string {
+	mut o := []string{}
+	if !landscape_only() {
+		o << 'UIInterfaceOrientationPortrait'
+		if ipad {
+			o << 'UIInterfaceOrientationPortraitUpsideDown'
+		}
+	}
+	o << ['UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight']
+	return o.map('\t\t<string>${it}</string>').join('\n')
+}
+
 fn info_plist(exe string, bundle_id string, t Target) string {
 	return '<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -521,16 +542,11 @@ fn info_plist(exe string, bundle_id string, t Target) string {
 	<true/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
+${ios_orientations(false)}
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
+${ios_orientations(true)}
 	</array>
 </dict>
 </plist>
@@ -687,6 +703,11 @@ fn build_android(program string, debug bool, package_arg string) ! {
 		a << opt
 		// The logcat tag of V's println (vlib/builtin/android_print.c).
 		a << ['-fPIC', '-w', '-DV_ANDROID_LOG_TAG=volery']
+		if landscape_only() {
+			// SDL's activity sets the orientation from this hint, over the
+			// manifest's (tools/android/main.c).
+			a << '-DVOLERY_LANDSCAPE=1'
+		}
 		a << f.compile
 		a << ['-c', src, '-o', obj]
 		run(a)!
@@ -870,7 +891,7 @@ fn android_manifest(pkg string, label string) string {
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
-            android:preferMinimalPostProcessing="true"
+            android:preferMinimalPostProcessing="true"${if landscape_only() { '\n            android:screenOrientation="sensorLandscape"' } else { '' }}
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

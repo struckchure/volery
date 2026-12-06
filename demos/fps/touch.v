@@ -42,8 +42,8 @@ struct TouchButtonSpot {
 const touch_buttons = [
 	TouchButtonSpot{90, 110, 120, 'FIRE'},
 	TouchButtonSpot{220, 90, 84, 'AIM'},
-	TouchButtonSpot{70, 250, 72, 'R'},
-	TouchButtonSpot{160, 220, 72, '1|2'},
+	TouchButtonSpot{70, 226, 72, 'R'},
+	TouchButtonSpot{160, 200, 72, '1|2'},
 	TouchButtonSpot{330, 70, 72, 'JUMP'},
 ]!
 
