@@ -23,7 +23,7 @@ Projects:
       --volery <url|path>  engine source (default: ${default_engine_url})
       --ref <commit>       override the engine revision bundled with a release
       --clone              plain clone instead of a git submodule
-      --no-setup           skip toolchain install, deps and shaders
+      --no-setup           defer vendor submodules, toolchain, deps and shaders
   sync                 copy the engine\'s V pin and patches into .v-version
   toolchain [install]  the project\'s V: pin, patches, built and clean; install
                        builds it (vvm install)

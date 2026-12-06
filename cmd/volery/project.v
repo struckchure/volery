@@ -171,9 +171,6 @@ fn cmd_new(o Opts) !int {
 	} else {
 		cmd_sync(ctx, Opts{})!
 	}
-	ctx.init_engine_sources() or {
-		return error('${err}; starter files are in ${root}. Retry with `git -C volery submodule update --init --recursive` from the game directory.')
-	}
 	if !o.has('--no-setup') {
 		if !o.dry_run && !have('vvm') {
 			return error('the starter is ready in ${root}; install vvm (https://github.com/struckchure/vvm), then run `volery toolchain install` and `volery deps` there')
@@ -182,12 +179,14 @@ fn cmd_new(o Opts) !int {
 		if code != 0 {
 			return code
 		}
-		code_deps := cmd_deps(ctx, Opts{})!
+		code_deps := cmd_deps(ctx, Opts{}) or {
+			return error('${err}; starter files are in ${root}. Run `volery deps` from the game directory to resume setup. If a checkout was interrupted, inspect `git -C volery submodule status --recursive` first.')
+		}
 		if code_deps != 0 {
 			return code_deps
 		}
 	}
-	println('Next: cd ${shell_quote(root)}, then v run src (see README.md).')
+	println('Next: cd ${shell_quote(root)}, then volery run (see README.md).')
 	return 0
 }
 

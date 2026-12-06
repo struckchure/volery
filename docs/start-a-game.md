@@ -16,17 +16,24 @@ the third-person camera. Move the cube with WASD or the arrow keys, hold Shift
 to run, and drag the mouse or press Q/E to orbit the camera. No game assets
 are needed.
 
-Use `volery new <dir> --no-setup` to generate the project and skip building V
-and native libraries. You can also use `volery new .` in an empty directory.
-If submodule setup fails, your starter sources are already in `src/`.
-Retry with `git -C volery submodule update --init --recursive`, then run
-`volery toolchain install` and `volery deps` from the project root.
+Use `volery new <dir> --no-setup` to generate the project and fetch the
+engine without downloading its vendor submodules or preparing the
+toolchain, libraries or shaders. You can also use `volery new .` in an
+empty directory. Run `volery build` later to finish setup.
+
+If setup times out, keep the project: `src/` and completed checkouts are
+still there. Run `volery deps` from the project root to resume missing
+checkouts. If the CLI reports a mismatch, inspect
+`git -C volery submodule status --recursive` and the affected checkout
+before retrying. An interrupted clone can leave a submodule at a different
+commit with no files checked out. The CLI does not force checkouts over
+possible local work.
 
 `new` pins the engine as a Git submodule at `volery/`. A released CLI
 defaults to the exact engine commit shown by `volery --version`; a CLI
 built from source without a release stamp uses the remote default branch.
 Use `--ref <commit>` to select a revision, `--volery <url-or-checkout>` to change the source,
-or `--no-setup` to defer installing V and building dependencies. `--clone`
+or `--no-setup` to defer setup. `--clone`
 uses a plain clone instead of a submodule; you then manage its revision
 yourself. Commit `.v-version` and, for a submodule, `.gitmodules` and the
 `volery` gitlink alongside the game source. Don't commit `build/`.

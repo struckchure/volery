@@ -190,7 +190,6 @@ fn (c &Ctx) init_engine_sources() ! {
 			return error('could not initialize engine submodules: ${missing.join(', ')}')
 		}
 		previous = missing.clone()
-		mut by_repo := map[string][]string{}
 		for path in missing {
 			full := os.join_path(c.engine, path)
 			mut owner := os.dir(full)
@@ -201,10 +200,11 @@ fn (c &Ctx) init_engine_sources() ! {
 				}
 				owner = parent
 			}
-			by_repo[owner] << full[owner.len + 1..]
-		}
-		for repo, paths in by_repo {
-			c.check(['git', '-C', repo, 'submodule', 'update', '--init', '--', ...paths],
+			// Bound each checkout, not the sum of all downloads. A shallow
+			// update fetches the recorded commit without cloning the history.
+			println('Preparing engine submodule ${path}')
+			c.check(['git', '-C', owner, 'submodule', 'update', '--init', '--checkout', '--depth',
+				'1', '--', full[owner.len + 1..]],
 				RunOpts{ timeout: 600 })!
 		}
 	}
