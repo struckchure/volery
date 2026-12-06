@@ -1,6 +1,7 @@
 module audio
 
 import sync.stdatomic
+import volery.internal.stb_vorbis
 
 // Main → audio commands: a lock-free single-producer, single-consumer ring
 // of plain values (D21). The main thread is the only producer; whichever
@@ -23,18 +24,20 @@ mut:
 	slot       int
 	generation u64
 	samples    &f32 = unsafe { nil }
-	frames     int
-	channels   int
-	rate       int
-	gain       f32 // left ear (or both, unless spatial), or the volume
-	gain_r     f32
-	speed      f32
-	start      int // first frame of the played range
-	end        int // one past its last frame
-	value      f64 // seek target; the volume for play
-	looping    bool
-	spatial    bool // downmix to mono before the ear gains
-	flag       bool
+	// stream is a streamed clip's decoder (`samples` is nil then).
+	stream   &stb_vorbis.Stream = unsafe { nil }
+	frames   int
+	channels int
+	rate     int
+	gain     f32 // left ear (or both, unless spatial), or the volume
+	gain_r   f32
+	speed    f32
+	start    int // first frame of the played range
+	end      int // one past its last frame
+	value    f64 // seek target; the volume for play
+	looping  bool
+	spatial  bool // downmix to mono before the ear gains
+	flag     bool
 }
 
 // Ring is the command ring. `head` is written only by the producer, `tail`

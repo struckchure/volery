@@ -2,6 +2,7 @@ module audio
 
 import math
 import sync.stdatomic
+import volery.internal.stb_vorbis
 
 // The main thread's side of the mixer: voice-slot ownership, the PCM roots
 // of every voice that may still be read, the pending-stop ledger and
@@ -80,7 +81,11 @@ mut:
 	generation u64
 	// samples is the root that keeps the voice's clip alive until the
 	// audio side has retired it (D7); nil when the slot is free.
-	samples        &f32 = unsafe { nil }
+	samples &f32 = unsafe { nil }
+	// stream and encoded are a streamed clip's decoder (C memory, closed
+	// at retirement) and the encoded bytes it reads (rooted here).
+	stream         &stb_vorbis.Stream = unsafe { nil }
+	encoded        []u8
 	owner          u64
 	rate           int
 	stop_requested bool
@@ -202,7 +207,8 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 		}
 		else {}
 	}
-	if isnil(src.samples) || src.frames < 1 || src.channels < 1 || src.channels > 2
+	if (isnil(src.samples) && !src.is_streamed()) || src.frames < 1 || src.channels < 1
+		|| src.channels > 2
 		|| src.sample_rate < 1 {
 		return PlayError{
 			reason: .invalid
@@ -235,6 +241,17 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 			reason: .voices_full
 		}
 	}
+	// A streamed clip gets its own decoder, opened here (it allocates) and
+	// read by the audio side; a window of 4096 frames is decoded at a time.
+	mut stream := &stb_vorbis.Stream(unsafe { nil })
+	if src.is_streamed() {
+		stream = stb_vorbis.Stream.open(src.encoded.data, src.encoded.len, 4096) or {
+			return PlayError{
+				reason: .invalid
+				detail: 'streamed clip: ${err.msg()}'
+			}
+		}
+	}
 	generation := m.next_generation
 	// The slot is retired: the audio side no longer writes its position.
 	stdatomic.store_u64(unsafe { &m.core.positions[slot] }, 0)
@@ -243,6 +260,7 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 		slot:       slot
 		generation: generation
 		samples:    src.samples
+		stream:     stream
 		frames:     src.frames
 		channels:   src.channels
 		rate:       src.sample_rate
@@ -257,6 +275,9 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 		flag:       o.paused
 	})
 	if !ok {
+		if !isnil(stream) {
+			stream.close()
+		}
 		return PlayError{
 			reason: .queue_full
 		}
@@ -266,6 +287,8 @@ pub fn (mut m Mixer) play_with(src &AudioSource, owner u64, o PlayOptions) !Voic
 		in_use:     true
 		generation: generation
 		samples:    src.samples
+		stream:     stream
+		encoded:    src.encoded
 		owner:      owner
 		rate:       src.sample_rate
 	}
@@ -454,6 +477,11 @@ pub fn (mut m Mixer) poll() []Retired {
 				stopped:  s.stop_requested
 				position: if s.rate > 0 { m.slot_position(i) } else { 0 }
 			}
+			// Retired: the audio side reads the stream no more.
+			if !isnil(s.stream) {
+				mut st := s.stream
+				st.close()
+			}
 			m.slots[i] = Slot{}
 		}
 	}
@@ -493,6 +521,10 @@ pub fn (mut m Mixer) shutdown() {
 	m.close_device()
 	m.state = .shut_down
 	for i in 0 .. m.slots.len {
+		if !isnil(m.slots[i].stream) {
+			mut st := m.slots[i].stream
+			st.close()
+		}
 		m.slots[i] = Slot{}
 	}
 	m.pending_stops.clear()

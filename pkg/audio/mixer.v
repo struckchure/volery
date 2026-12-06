@@ -2,6 +2,7 @@ module audio
 
 import math
 import sync.stdatomic
+import volery.internal.stb_vorbis
 
 // The mixing kernel (D21): a fixed voice pool; per voice, linear-
 // interpolation resampling at a step of `source rate / output rate ×
@@ -35,19 +36,21 @@ struct Voice {
 mut:
 	generation u64
 	samples    &f32 = unsafe { nil }
-	channels   int
-	start      int // played range [start, end) in clip frames
-	end        int
-	pos        f64 // clip frame being read
-	base_step  f64 // source rate / output rate
-	step       f64 // base_step × speed
-	played     f64 // source frames advanced since the range start (position)
-	volume     f32 // current volume and ear gains; the output gain is their product
-	ear_l      f32
-	ear_r      f32
-	want_vol   f32 // values the next polls apply
-	want_l     f32
-	want_r     f32
+	// stream decodes a streamed clip as it plays (`samples` is nil then).
+	stream    &stb_vorbis.Stream = unsafe { nil }
+	channels  int
+	start     int // played range [start, end) in clip frames
+	end       int
+	pos       f64 // clip frame being read
+	base_step f64 // source rate / output rate
+	step      f64 // base_step × speed
+	played    f64 // source frames advanced since the range start (position)
+	volume    f32 // current volume and ear gains; the output gain is their product
+	ear_l     f32
+	ear_r     f32
+	want_vol  f32 // values the next polls apply
+	want_l    f32
+	want_r    f32
 	// clock counts source frames advanced since the voice started (seeks do
 	// not reset it, as rodio's `PeriodicAccess` counter); the polls fall due
 	// when it reaches next_vol and next_ear.
@@ -137,6 +140,7 @@ fn (mut c MixerCore) apply_commands() {
 		if cmd.kind == .play {
 			v.generation = cmd.generation
 			v.samples = cmd.samples
+			v.stream = cmd.stream
 			v.channels = cmd.channels
 			v.start = cmd.start
 			v.end = cmd.end
@@ -218,6 +222,7 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 			continue
 		}
 		s := v.samples
+		mut st := v.stream
 		start := v.start
 		end := v.end
 		fend := f64(end)
@@ -257,17 +262,39 @@ fn (mut c MixerCore) mix(out &f32, frames int) {
 				gl = v.volume * v.ear_l
 				gr = v.volume * v.ear_r
 			}
+			// The two frames to interpolate: from the decoded clip, or from
+			// the stream's window (which decodes in place, allocation-free).
+			mut a0, mut a1, mut b0, mut b1 := f32(0), f32(0), f32(0), f32(0)
 			unsafe {
+				if isnil(st) {
+					if v.channels == 1 {
+						a0, b0 = s[i], s[j]
+					} else {
+						a0, a1, b0, b1 = s[2 * i], s[2 * i + 1], s[2 * j], s[2 * j + 1]
+					}
+				} else {
+					pa := st.frame(i)
+					if !isnil(pa) {
+						a0 = pa[0]
+						if v.channels == 2 {
+							a1 = pa[1]
+						}
+					}
+					pb := st.frame(j)
+					if !isnil(pb) {
+						b0 = pb[0]
+						if v.channels == 2 {
+							b1 = pb[1]
+						}
+					}
+				}
 				if v.channels == 1 {
-					a := s[i]
-					x := a + (s[j] - a) * t
+					x := a0 + (b0 - a0) * t
 					out[2 * f] += x * gl
 					out[2 * f + 1] += x * gr
 				} else {
-					l0 := s[2 * i]
-					r0 := s[2 * i + 1]
-					l := l0 + (s[2 * j] - l0) * t
-					r := r0 + (s[2 * j + 1] - r0) * t
+					l := a0 + (b0 - a0) * t
+					r := a1 + (b1 - a1) * t
 					if v.spatial {
 						// Downmixed by summing, as rodio 0.22.2's `ChannelVolume`
 						// does (Bevy's behaviour; decided 2026-12-02, D21).

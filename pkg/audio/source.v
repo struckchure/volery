@@ -21,6 +21,20 @@ pub:
 	sample_rate int
 mut:
 	samples &f32 = unsafe { nil }
+	// encoded holds a streamed clip's Ogg Vorbis bytes instead of
+	// `samples`: clips longer than `stream_after_secs` are decoded while
+	// they play, as rodio does for every Bevy clip.
+	encoded []u8
+}
+
+// stream_after_secs is the length from which an Ogg Vorbis clip is streamed
+// rather than decoded on load: a minute of 44.1 kHz stereo is 21 MB decoded
+// and about 1 MB encoded, while short effects are cheaper to keep decoded.
+pub const stream_after_secs = 10.0
+
+// is_streamed reports whether the clip is decoded while it plays.
+pub fn (s &AudioSource) is_streamed() bool {
+	return s.encoded.len > 0
 }
 
 // AudioSource.from_pcm copies interleaved f32 samples into a new source,
@@ -56,12 +70,45 @@ pub fn (s &AudioSource) duration_secs() f64 {
 	return if s.sample_rate > 0 { f64(s.frames) / f64(s.sample_rate) } else { 0 }
 }
 
-// sample returns interleaved sample `i` (frame `i / channels`).
+// sample returns interleaved sample `i` (frame `i / channels`). For a
+// streamed clip it decodes up to that frame (slow; for tests and tools).
 pub fn (s &AudioSource) sample(i int) f32 {
 	if i < 0 || i >= s.frames * s.channels {
 		panic('audio: sample index ${i} out of range')
 	}
+	if s.is_streamed() {
+		mut st := stb_vorbis.Stream.open(s.encoded.data, s.encoded.len, 4096) or {
+			panic('audio: ${err.msg()}')
+		}
+		defer {
+			st.close()
+		}
+		f := st.frame(i / s.channels)
+		return if isnil(f) { f32(0) } else { unsafe { f[i % s.channels] } }
+	}
 	return unsafe { s.samples[i] }
+}
+
+// load_vorbis decodes a short Ogg Vorbis clip, or keeps a long one
+// (`stream_after_secs`) encoded, to be decoded as it plays.
+pub fn load_vorbis(bytes []u8) !AudioSource {
+	return load_vorbis_streaming_after(bytes, stream_after_secs)!
+}
+
+// load_vorbis_streaming_after is `load_vorbis` streaming clips longer than
+// `secs` seconds.
+pub fn load_vorbis_streaming_after(bytes []u8, secs f64) !AudioSource {
+	info := stb_vorbis.probe(bytes)!
+	check_format(info.channels, info.sample_rate)!
+	if info.frames > 0 && f64(info.frames) / f64(info.sample_rate) > secs {
+		return AudioSource{
+			frames:      int(info.frames)
+			channels:    info.channels
+			sample_rate: info.sample_rate
+			encoded:     bytes.clone()
+		}
+	}
+	return decode_vorbis(bytes)!
 }
 
 // decode_vorbis decodes a whole Ogg Vorbis file into a source.
@@ -107,7 +154,7 @@ pub fn (l &AudioLoader) load(bytes []u8, s &AudioLoaderSettings, mut ctx asset.L
 		.adts { return decode_aac(bytes)! }
 		.none {}
 	}
-	return decode_vorbis(bytes)!
+	return load_vorbis(bytes)!
 }
 
 // looks_like_wav reports whether `b` starts like a WAV stream: RIFF, RIFX

@@ -95,3 +95,44 @@ fn test_allocation_failure_is_an_error() {
 	}
 	assert false
 }
+
+// A stream gives the same samples as a full decode: in order (window
+// refills) and after jumps (a loop back to the start, a seek).
+fn test_stream_matches_full_decode() {
+	bytes := os.read_bytes(fixture) or { panic(err) }
+	d := decode(bytes, default_max_samples, noscan) or { panic(err) }
+	info := probe(bytes) or { panic(err) }
+	assert info.channels == d.channels && info.sample_rate == d.sample_rate
+	assert info.frames == i64(d.frames)
+	mut s := Stream.open(bytes.data, bytes.len, 64) or { panic(err) }
+	defer {
+		s.close()
+	}
+	ch := d.channels
+	check := fn [d, ch] (mut s Stream, i int) {
+		p := s.frame(i)
+		assert !isnil(p), 'frame ${i}'
+		for c in 0 .. ch {
+			want := unsafe { d.samples[i * ch + c] }
+			got := unsafe { p[c] }
+			assert math.abs(want - got) < 1e-6, 'frame ${i} channel ${c}: ${got} != ${want}'
+		}
+	}
+	for i in 0 .. d.frames {
+		check(mut s, i)
+	}
+	assert isnil(s.frame(d.frames))
+	// Jumps: back to the start, then into the middle, then back again.
+	check(mut s, 0)
+	check(mut s, 1)
+	middle := d.frames / 2
+	check(mut s, middle)
+	check(mut s, middle + 1)
+	check(mut s, 3)
+	// Slow playback reads a frame again after the next one, across window
+	// refills, without seeking back.
+	for i in 0 .. 300 {
+		check(mut s, i + 1)
+		check(mut s, i)
+	}
+}
