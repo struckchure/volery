@@ -22,6 +22,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311; local, not sent upstream (user's decision) |
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
+| M | `transform/monomorphize.v` | Generic operator and interface dispatch lookups allocate repeatedly in the monomorphizer | FD8; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -226,6 +227,33 @@ An earlier version (same day, not pushed) changed only the C backend's signature
 **Checked** (2026-12-06). `demos/fps` on an iPad (A16, iOS 26): starts, plays through wave 1 (the user).
 
 **Upstream.** Not sent (needs the user's go).
+
+## M. Avoid repeated name work in the monomorphizer
+
+**Problem.** On a large program such as `demos/fps`, generic operator lookup
+splits declaration names while scanning all declarations for each struct
+specialisation. Interface dispatch lookup interpolates invariant suffixes inside
+the used-function scan. That temporary allocation adds to the peak footprint
+while the monomorphizer's arena is live.
+
+**What the patch does.** Index operator declarations by receiver before walking
+the struct specialisations, preserving declaration order within each receiver.
+Build the two interface-dispatch suffixes once per lookup. Neither change alters
+which names match or which specialisations are emitted. No checker state is
+shared across declarations.
+
+**Measured.** On Apple M4 with `VJOBS=1`, `/usr/bin/time -l v -o build/fps.c
+demos/fps` reports a peak physical footprint of 4.84 GB, down from 5.74 GB
+(16%). Both compiler versions emit byte-identical C for the demo. This is
+compiler footprint, not the running game's memory or the compiler's RSS.
+
+**Checked.** `vvm which --strict`, `v fmt -verify` on `monomorphize.v`, six
+focused V test files (transformer functions, monomorphization, generic
+operators and interface dispatch), and bounded Metal runs of `3d_scene` and
+the FPS autopilot passed. The full transformer directory run with
+`VJOBS=1` hit its time limit; it was not used as a passing check.
+
+**Upstream.** Local only; nothing sent upstream.
 
 ## Verification
 

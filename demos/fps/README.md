@@ -12,7 +12,7 @@ From the repository root, with the patched compiler that `v` is under vvm (see t
 v run demos/fps
 ```
 
-Building takes about 90 s; the V step peaks at about 5.7 GB of memory (2026-12-06, most of it the engine: `examples/3d/3d_scene.v` alone is 4.9 GB). For macOS GL 4.1, build with `v -d volery_gl run demos/fps`. The default build compiles the C at `-O0`; `v -prod run demos/fps` (or the platform builds below, which use `-O2`) runs about twice as fast.
+On the test Mac, the V step took about 84 s and peaked at 4.84 GB of physical footprint with `VJOBS=1`, down from 5.74 GB before [compiler patch M](../../PATCHES.md#m-avoid-repeated-name-work-in-the-monomorphizer); linking the executable takes additional time. For macOS GL 4.1, build with `v -d volery_gl run demos/fps`. The default build compiles the C at `-O0`; `v -prod run demos/fps` (or the platform builds below, which use `-O2`) runs about twice as fast.
 
 Click to grab the mouse; while it is free (before the first click or after Esc) the game is paused. The controls are listed in the top right:
 

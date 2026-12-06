@@ -51,11 +51,11 @@ in [demos/fps/README.md](../demos/fps/README.md).
   Boehm `LARGE_CONFIG` on iOS (too many root sets at startup).
 - **FD7, download size**: LUTs embedded zlib-compressed (3.05 → 0.9 MB).
 
-## FD8, compiler memory: investigated, no Volery-side fix
+## FD8, compiler memory: local V patch
 
-The demo's V front end peaks at 5.7 GB footprint (2.3–2.7 GB RSS, the rest
-compressed); `examples/3d/3d_scene.v` alone peaks at 4.85 GB, so the demo adds
-about 0.9 GB. Sampled every 2 s, the footprint climbs through monomorphize
+Before patch M, the demo's V front end peaked at 5.7 GB of physical footprint;
+`examples/3d/3d_scene.v` alone peaked at 4.85 GB. Sampled every 2 s, the demo's
+footprint climbed through monomorphize
 (62 of 87 s) and spikes from 2.6 to 5.3 GB in its last ~18 s, then falls to
 2 GB when cgen starts. The sampled time there is in the compiler's worker-state
 forking (`fork_program_view`), specialisation binding clones and interface
@@ -63,8 +63,19 @@ index refreshes. `V3_MONOMORPH_JOBS=1` does not change it. Per-function
 counts of cloned nodes (temporary instrumentation, reverted) put ECS component
 registration first (`component_descriptor` 219k nodes over 674 component
 types, `component_hooks` 131k); cutting `component_hooks` to 53k left the peak
-at 5.745 GB, so that change was reverted. A fix belongs in V's monomorphizer: a
-compiler patch, which needs the user's go.
+at 5.745 GB, so that change was reverted.
+
+A follow-up `malloc_history` sample late in monomorphization identified
+repeated name splitting during generic operator lookup and repeated string
+interpolation during interface dispatch lookup. [Patch M](../PATCHES.md#m-avoid-repeated-name-work-in-the-monomorphizer)
+indexes the operator declarations by receiver and builds dispatch suffixes
+once per lookup. It leaves changes to checker state and arena lifetimes out
+of scope.
+
+On the same Mac with `VJOBS=1`, `v -o build/fps.c demos/fps` went from
+5.74 GB to 4.84 GB peak physical footprint (16% lower), as measured by
+`/usr/bin/time -l`. Generated C was byte-identical. This is an improvement,
+but not the original 3.5 GB goal.
 
 ## Found along the way
 
@@ -81,7 +92,6 @@ compiler patch, which needs the user's go.
 
 - FD1c: a PNG encoder with bounded memory (stb_image_write or a streaming
   deflate).
-- FD8: the monomorphizer's late memory spike (compiler patch, the user's go).
 - The OS safe area on phones (the HUD keeps a fixed 44 px inset); iOS
   gesture recognisers; physical-device performance on low-end Android.
-- Upstream: patches K and L are local (need the user's go).
+- Upstream: patches K, L and M are local (need the user's go).
