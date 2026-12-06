@@ -76,11 +76,14 @@ then names `value.o` directly. Replacing just that object with a build
 returning `9` makes the next binary print `9`, the behavior any
 cache-enabled implementation must preserve.
 
-Next compiler experiment: make this small fixture cacheable while
-validating changed headers, objects and flags. Don't remove or bypass
-the native-input guard in real builds. If the reduced case can be
-cached correctly, the next test is reusing the starter's engine
-specializations while re-specializing a new user component.
+The [native-cache follow-up](06-12-26-v-native-cache-probe.md) tests
+that small fixture with V's internal bridge. It found fast cache hits
+and a stale build when a header is reachable only from a C source;
+the private dependency fix passed the regression probe. Explicit
+Sokol headers moved the full starter past the missing declarations,
+but cached `camera` C then failed on aligned values. The reduced test
+and diagnostics are in the follow-up. No compiler cache mode was
+changed in Volery.
 
 ## BI3: a lean 3D build cuts memory, but only saves five seconds
 
