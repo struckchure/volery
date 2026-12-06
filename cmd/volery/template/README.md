@@ -1,8 +1,12 @@
 # Your first Volery game
 
-`src/main.v` sets up the app and scene. `src/player.v` handles movement and
-the third-person camera. Use WASD or the arrow keys to move the cube, Shift
-to run, and Q/E or mouse drag to orbit the camera. No game assets are needed.
+- `src/main.v` configures the app and registers its systems.
+- `src/scene.v` spawns the ground, posts, player, sun, and camera.
+- `src/player.v` reads input and moves the cube.
+- `src/follow_camera.v` handles the third-person camera.
+
+Use WASD or the arrow keys to move the cube, Shift to run, and Q/E or mouse
+drag to orbit the camera. No game assets are needed.
 
 ## Run with the Volery CLI
 

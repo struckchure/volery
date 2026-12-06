@@ -9,19 +9,11 @@ import volery.pkg.transform
 
 const walk_speed = f32(4)
 const run_speed = f32(8)
-const camera_distance = f32(8)
-const camera_height = f32(4)
 
 // Player marks the cube.
 struct Player {}
 
-// Follow is the third-person camera: how far round the cube it is.
-struct Follow {
-mut:
-	yaw f32
-}
-
-// Move moves the cube with the keys and keeps the camera behind it.
+// Move updates the orbit first, then moves the cube relative to the view.
 struct Move {
 mut:
 	world ecs.WorldAccess
@@ -40,19 +32,17 @@ fn (mut s Move) run() ! {
 		return
 	}
 	mut follow := cams[0].component
-	if buttons.pressed(.left) {
-		follow.yaw -= motion.delta.x * 0.005
-	}
-	follow.yaw += axis(keys.pressed(.key_q), keys.pressed(.key_e)) * 2 * dt
+	drag := if buttons.pressed(.left) { motion.delta.x } else { f32(0) }
+	turn := axis(keys.pressed(.key_q), keys.pressed(.key_e))
+	forward := follow.orbit(drag, turn, dt)
 
 	// Movement relative to where the camera looks, flattened to the ground.
-	fwd := math.Vec3{-f32(stdmath.sin(follow.yaw)), 0, -f32(stdmath.cos(follow.yaw))}
-	right := math.Vec3{-fwd.z, 0, fwd.x}
+	right := math.Vec3{-forward.z, 0, forward.x}
 	forward_in := axis(keys.pressed(.key_w) || keys.pressed(.arrow_up), keys.pressed(.key_s)
 		|| keys.pressed(.arrow_down))
 	right_in := axis(keys.pressed(.key_d) || keys.pressed(.arrow_right), keys.pressed(.key_a)
 		|| keys.pressed(.arrow_left))
-	mut wish := fwd.mul_scalar(forward_in) + right.mul_scalar(right_in)
+	mut wish := forward.mul_scalar(forward_in) + right.mul_scalar(right_in)
 	if wish.length() > 1 {
 		wish = wish.normalize()
 	}
@@ -73,11 +63,10 @@ fn (mut s Move) run() ! {
 		target = tf.translation
 	}
 	if mut t := w.get_mut[transform.Transform](cams[0].entity) {
-		back := fwd.mul_scalar(-camera_distance)
-		eye := target + math.Vec3{back.x, camera_height, back.z}
-		t.get_mut().translation = eye
-		t.get_mut().rotation = transform.from_translation(eye).looking_at(target + math.Vec3{0, 1, 0},
-			math.vec3_y).rotation
+		pose := follow_pose(target, forward)
+		mut tf := t.get_mut()
+		tf.translation = pose.translation
+		tf.rotation = pose.rotation
 	}
 }
 

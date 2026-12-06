@@ -137,6 +137,35 @@ Use `volery build` to skip launch, `volery run --no-build` to reuse a build, and
 
 Inside the engine checkout, use a path or an unambiguous example/demo name. [examples/README.md](examples/README.md) describes their options and whether they exit on their own. In a game project, `volery run` defaults to `src/`. See [Start a game](docs/start-a-game.md) for mobile device selection, environment options and the manual bootstrap.
 
+## Production builds
+
+Run these from your game project's root. The CLI prepares missing dependencies
+and shader tables, then prints the output path under `build/<target>/`.
+
+```sh
+volery build --release                           # optimized desktop executable for this OS
+volery build --release --target web              # optimized WebAssembly and its web files
+volery build --release --target android          # optimized APK
+volery build --release --target ios --device     # iPhone/iPad .app; configure signing first
+```
+
+On desktop, `--release` selects V's `-prod` mode. Build each desktop target
+on its own OS. Web and mobile already default to `-O2`, so `--release` is
+optional for those targets. Use `volery run --release` to try the optimized
+desktop build locally.
+
+- **Web:** Upload `index.html` and its matching `.js`, `.wasm`, and `.data`
+  files to the same directory on a static host. Serve `.wasm` as
+  `application/wasm`. Veb is for local previews; deployment needs neither
+  Veb nor Python.
+- **Desktop:** An optimized executable isn't a complete distribution
+  package. Include the assets, shader sources, and SDL3 runtime your game
+  needs, and test the package outside your development checkout.
+- **Mobile:** Android produces an APK that's debug-signed by default;
+  iOS produces a `.app` and needs signing for a physical device. These
+  commands don't produce store-ready packages. See
+  [mobile setup and signing](docs/start-a-game.md#other-targets).
+
 ## Screenshot tests
 
 `tools/screenshots.vsh` builds each example that has a config in [examples/ci](examples/ci). It runs each one with a real window and compares the screenshot with `examples/ci/reference/<name>.png`:
@@ -169,7 +198,7 @@ Commits don't wait for `tools/check.vsh`. Run the focused tests and examples of 
 | `vendor/` | The C libraries: git submodules, plus downloaded and built binaries in the git-ignored `vendor/bin/` ([vendor/README.md](vendor/README.md)) |
 | `shaders/`, `assets/shaders/` | Engine GLSL and example program shaders, with their variant manifests |
 | `examples/` | Examples ([examples/README.md](examples/README.md)), CI configs and reference screenshots |
-| `cmd/volery/` | The `volery` CLI and two-file starter game |
+| `cmd/volery/` | The `volery` CLI and starter game |
 | `tools/` | Check, shader build, screenshot, dependency and toolchain scripts |
 | `docs/` | Design notes, phase specs and module map |
 | `tasks/` | Per-phase plans and task lists |

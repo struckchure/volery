@@ -56,9 +56,11 @@ fn test_write_starter_sources() ! {
 	src := os.join_path(root, 'src')
 	mut sources := os.ls(src)!
 	sources.sort()
-	assert sources == ['main.v', 'player.v']
+	assert sources == ['follow_camera.v', 'main.v', 'player.v', 'scene.v']
 	assert os.read_file(os.join_path(src, 'main.v'))!.contains('fn main()')
+	assert os.read_file(os.join_path(src, 'scene.v'))!.contains('struct SpawnScene')
 	assert os.read_file(os.join_path(src, 'player.v'))!.contains('struct Move')
+	assert os.read_file(os.join_path(src, 'follow_camera.v'))!.contains('struct Follow')
 }
 
 fn test_find_engine_in_vmodules() ! {

@@ -3,7 +3,9 @@ module main
 import os
 
 const template_main = $embed_file('template/main.v')
+const template_scene = $embed_file('template/scene.v')
 const template_player = $embed_file('template/player.v')
+const template_follow_camera = $embed_file('template/follow_camera.v')
 const project_readme = $embed_file('template/README.md')
 const setup_timeout = 1800
 
@@ -11,7 +13,9 @@ fn write_starter_sources(root string) ! {
 	src := os.join_path(root, 'src')
 	os.mkdir(src)!
 	os.write_file(os.join_path(src, 'main.v'), template_main.to_string())!
+	os.write_file(os.join_path(src, 'scene.v'), template_scene.to_string())!
 	os.write_file(os.join_path(src, 'player.v'), template_player.to_string())!
+	os.write_file(os.join_path(src, 'follow_camera.v'), template_follow_camera.to_string())!
 }
 
 fn engine_ref(source string, requested string, release_commit string) string {
@@ -131,13 +135,13 @@ fn cmd_new(o Opts) !int {
 	println('Creating ${root}')
 	ctx.check(['git', 'init', '-q'], RunOpts{ timeout: 15 })!
 	if o.dry_run {
-		println('Would write src/main.v, src/player.v, .gitignore and README.md')
+		println('Would write starter sources in src/, .gitignore and README.md')
 	} else {
 		write_starter_sources(root)!
 		os.write_file(os.join_path(root, 'README.md'), project_readme.to_string())!
 		os.write_file(os.join_path(root, '.gitignore'), '/build/\n/src.exe\n/screenshot-*.png\n' +
 			if o.has('--clone') { '/volery/\n' } else { '' })!
-		println('Wrote src/main.v and src/player.v')
+		println('Wrote starter sources in src/')
 	}
 	if o.has('--clone') {
 		ctx.check(['git', 'clone', '--', source, 'volery'], RunOpts{ timeout: 300 })!

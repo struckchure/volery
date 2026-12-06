@@ -8,9 +8,11 @@ cd mygame
 volery run
 ```
 
-[`src/main.v`](../cmd/volery/template/main.v) sets up the app and scene;
-[`src/player.v`](../cmd/volery/template/player.v) handles movement and the
-third-person camera. Move the cube with WASD or the arrow keys, hold Shift
+[`src/main.v`](../cmd/volery/template/main.v) configures the app,
+[`src/scene.v`](../cmd/volery/template/scene.v) creates the scene,
+[`src/player.v`](../cmd/volery/template/player.v) handles input and movement,
+and [`src/follow_camera.v`](../cmd/volery/template/follow_camera.v) handles
+the third-person camera. Move the cube with WASD or the arrow keys, hold Shift
 to run, and drag the mouse or press Q/E to orbit the camera. No game assets
 are needed.
 
