@@ -20,6 +20,41 @@ The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-
 
 ## Setup
 
+The steps are the same on every desktop platform once the system tools are in place; section 0 lists them per platform. Linux and Windows are implemented but not yet verified (see Status), so reports of what works and what fails there are welcome.
+
+### 0. System tools
+
+**macOS** (Apple silicon or Intel):
+
+```sh
+xcode-select --install     # Clang, Git and the Metal SDK
+brew install cmake         # builds the C and C++ libraries (ninja is optional: brew install ninja)
+```
+
+Add `export V_MACOS_V3_NO_FALLBACK=1` to your shell profile. Without it, V's driver silently retries a failed build with an older bundled compiler.
+
+**Linux** (Ubuntu or Debian; other distributions need the same packages under their own names):
+
+```sh
+sudo apt-get update
+sudo apt-get install -y git build-essential cmake ninja-build pkg-config \
+  libgl-dev libegl-dev libgl1-mesa-dri libglx-mesa0 mesa-utils \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+  libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols libasound2-dev libpulse-dev
+```
+
+The submodules hold the libraries' source, so Linux needs a compiler and CMake to build them, plus the `-dev` packages for the system interfaces SDL3 links against: X11 and Wayland windows, GL and EGL, and ALSA and PulseAudio sound (macOS and Windows ship those in their SDKs, so `deps.vsh` downloads a prebuilt SDL3 there). `ninja-build` is optional; `deps.vsh` uses it when present. Rendering is GL; on Wayland, `SDL_VIDEO_DRIVER=wayland` selects it.
+
+**Windows** (10 or 11, x64):
+
+1. Install [Git for Windows](https://git-scm.com/download/win) (it brings Git Bash), [CMake](https://cmake.org/download/) and [MSYS2](https://www.msys2.org/).
+2. In the MSYS2 UCRT64 shell: `pacman -S mingw-w64-ucrt-x86_64-gcc` (add `mingw-w64-ucrt-x86_64-ninja` for faster library builds).
+3. Put MSYS2's `ucrt64\bin` (for example `C:\msys64\ucrt64\bin`) on `PATH`, so `gcc --version` works in Git Bash.
+4. Build with GCC, as CI does: `export VFLAGS='-cc gcc'` in Git Bash (or pass `-cc gcc` to each `v` command).
+
+Run the steps below in Git Bash. Rendering is D3D11 (GL with `-d volery_gl`).
+
 ### 1. Check out as `volery`
 
 There is no `v.mod` at the root, so V finds the `volery.*` modules through the directory name. The checkout must be called `volery` ([docs/modules.md](docs/modules.md)):
@@ -41,22 +76,16 @@ eval "$(vvm shellenv)"   # in your shell profile: `v` is then the project V insi
 vvm install              # build the pinned, patched V (~/.vvm/projects/volery-<hash>)
 ```
 
-In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm needs Git and a C compiler. What `.v-version` may declare is in vvm's [`.v-version` reference](https://github.com/struckchure/vvm/blob/main/docs/v-version.md). Every V command in this README then uses the patched compiler, and `vvm which` prints its path.
-
-On macOS, set this in your shell profile:
-
-```sh
-export V_MACOS_V3_NO_FALLBACK=1
-```
-
-Without it, V's driver silently retries a failed build with an older bundled compiler.
+In PowerShell, use `vvm shellenv | Out-String | Invoke-Expression` instead. vvm needs Git and a C compiler. What `.v-version` may declare is in vvm's [`.v-version` reference](https://github.com/struckchure/vvm/blob/main/docs/v-version.md). Every V command in this README then uses the patched compiler, and `vvm which` prints its path. The first `vvm install` builds V from source and takes a few minutes.
 
 ### 3. Fetch dependencies and build shaders
 
 ```sh
-v run tools/deps.vsh       # SDL3, C glue and the shader compiler libraries into vendor/bin/ (hash-checked downloads; SDL3 built from source on Linux; glslang/SPIRV built with CMake)
+v run tools/deps.vsh --wuffs --stb-vorbis --dr-wav --spirv --text --zstd --texcomp --basis --exr
 v run tools/shaders.vsh    # shader tables: shaders/gen/variants.v, assets/shaders/gen/variants.v
 ```
+
+`tools/deps.vsh` puts SDL3, the C glue and the native libraries into `vendor/bin/` (hash-checked downloads; SDL3 built from source on Linux; the C and C++ libraries built with CMake). Without flags it fetches SDL3 and the C glue only; the flags add the libraries the examples use: images (`--wuffs`), Ogg and WAV audio (`--stb-vorbis`, `--dr-wav`), the shader compiler (`--spirv`), text (`--text`) and compressed textures (`--zstd`, `--texcomp`, `--basis`, `--exr`). It takes a while the first time; later runs skip what is already built.
 
 Shaders are compiled at run time, the first time a program uses a variant, and kept in `shaders/gen/cache/` (and `assets/shaders/gen/cache/`) for later runs; changed `.glsl` files are picked up automatically. `v run tools/shaders.vsh --warm` compiles every variant listed in `variants.manifest` ahead of time.
 
