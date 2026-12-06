@@ -289,3 +289,6 @@ fails in the cached `user` C unit with an extra dereference and an
 undeclared `alloca` in the aligned-local lowering. Fixing this should
 preserve alignment and distinguish storage pointers from V-level value
 types, rather than dropping alignment or rewriting generated C text.
+
+See the [aligned-local follow-up](06-12-26-v-cache-aligned-locals-report.md)
+for the private fix and the next full starter result.

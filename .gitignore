@@ -52,6 +52,7 @@ assets/shaders/gen/
 !/tools/*.v
 !/tools/*.md
 !/tools/probe_v_native_cache.sh
+!/tools/probe_v_aligned_cache.sh
 !/tools/*/
 /tools/.*.v3cc.*/
 
