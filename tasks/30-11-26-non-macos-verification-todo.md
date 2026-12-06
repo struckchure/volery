@@ -8,6 +8,12 @@ command and result when someone runs it.
 
 ## Linux (GitHub CI `CI` workflow, or any x86-64 Ubuntu 24.04 machine)
 
+- [ ] **CLI7 (Linux):** install `cmd/volery`, then run `volery deps --target linux`,
+  `volery doctor --target linux`, `volery run hello_world --timeout 10`, and
+  `volery run clear_color --timeout 30` on GL (X11, then Wayland with
+  `SDL_VIDEO_DRIVER=wayland`). Confirm the game template also runs from a
+  project created with `volery new`. Only command construction was checked on macOS.
+
 Last CI evidence: run 46445722860 (branch `ci-fixes`, before the last fixes)
 built V at `f4a0789`, compiled every shader variant and built and ran all 12
 screenshot examples on GL; it failed only on screenshot size. Run 46467491765
@@ -152,6 +158,13 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 - [ ] **Phase 14 T14b (Linux GL 4.3):** GPU timestamps (`internal/sokol_gfx/timer_gl.c`): add `render.RenderDiagnosticsPlugin{}` and `diagnostic.LogDiagnosticsPlugin{}` after `RenderPlugin` in a copy of `examples/3d/3d_scene.v`, run it past 100 frames and check that `render/frame/elapsed_gpu` and per-stage `render/<stage>/elapsed_gpu` (main_pass, bloom, ...) are logged with non-zero values below the frame time. On macOS GL the driver reports no timestamp bits, so this path is untested there. Also once with `-d volery_trace_tracy` and Tracy attached: a `gpu` timeline with the same zones.
 
 ## Windows (someone with a Windows machine, or the CI Windows job)
+
+- [ ] **CLI7 (Windows):** install `cmd/volery` with `-cc gcc`, then run
+  `volery deps --target windows`, `volery doctor --target windows`,
+  `volery run hello_world --timeout 10`, and
+  `volery run clear_color --timeout 30` on D3D11 and with `--gl`.
+  Check that `SDL3.dll` is staged beside the `.exe` and that the starter
+  game runs from a `volery new` project. Only command construction was checked on macOS.
 
 - [ ] **SSR on GL 4.3 (Phase 11 T11m):** `3d/ssr` self-check (the floor
   reflects the cube) and its pending recipe; `pkg/pbr/ssr_test.v` compiles
@@ -316,6 +329,11 @@ screenshot examples on GL; it failed only on screenshot size. Run 46467491765
 
 ## Still owed on macOS (needs a person, not another OS)
 
+- [ ] **CLI5/CLI6 (interactive mobile):** with a simulator and emulator already
+  booted, run `volery run touch_input --target ios --timeout 45` and
+  `volery run touch_input --target android --timeout 45`. Check touch and the
+  app's lifecycle. Also try the CLI's physical-device install/launch path
+  with `--device --udid <id>` on iOS and `--serial <id>` on Android.
 - [x] Phase 12 T12k (Android emulator, 2026-12-05): `touch_input`, `clear_color`, `3d_scene` and `touch_draw` run on the user's Android 16 emulator; `3d_scene` draws the lit cube with its shadow; injected taps and swipes reach `Touches` with matching press and release in logical pixels, and `touch_draw` rings follow the finger. The user confirmed `touch_draw` works.
 - [ ] Phase 12 T12k (user, Android device): the same four APKs on a physical phone: GLES driver limits, rotation, background and resume.
 - [x] Phase 12 T12j (iOS simulator, 2026-12-05): `touch_input`, `clear_color`, `3d_scene` and `touch_draw` run on the user's iPhone 17 Pro Max simulator (iOS 26); `3d_scene` draws the lit cube; the user tested `touch_draw` and confirmed touch input works.

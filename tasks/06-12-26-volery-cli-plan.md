@@ -64,17 +64,19 @@ logic of its own. `--dry-run` prints the commands.
 
 Targets: `macos`, `linux`, `windows`, `web`, `ios`, `android` (default: the
 host). Flags: `--release`, `--debug`, `--gl`, `--env K=V`, `--timeout <s>`,
-`-- <args>`, and platform.vsh's own (`--device`, `--landscape`,
+`--no-build`, `-- <args>`, and platform.vsh's own (`--device`, `--landscape`,
 `--bundle-id`, `--package`, `--precompiled-shaders`, `--shader-keys`,
 `--closure-pool`).
 
 Run: desktop runs the binary; web serves, opens the browser with `--env` as
 the URL query, stops the server on exit (`--headless`: headless Chrome,
 screenshot, exit); iOS installs and launches on a booted (or booted-for-you)
-simulator with `SIMCTL_CHILD_*` env, or `--device` with devicectl; Android
-installs and launches on an emulator or device with env as intent extras
-(glue: VoleryActivity's `getArguments`, `setenv` in tools/android/main.c) and
-follows logcat.
+simulator with `SIMCTL_CHILD_*` env, or `--device --udid <id>` with devicectl;
+Android installs and launches on a booted arm64 emulator or connected device
+and follows logcat. Android launch env goes through `adb run-as` to a
+one-shot file in the APK's private files directory, not public activity
+intent extras. The build tool writes a JSON manifest with the artifact path
+and target ID; the CLI doesn't infer bundle names or package defaults.
 
 Not now: `.ipa`/`.aab` packaging, store signing, watch/hot reload, x86_64
 Android, cross-building Linux/Windows from macOS (dry-run tests only; runs in
