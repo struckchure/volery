@@ -98,14 +98,16 @@ projects to the engine commit shipped with that release. See
 ```sh
 v run cmd/volery install              # ~/.local/bin, or pass --prefix <bin-dir>
 volery doctor                         # shows what's missing, with fixes
-volery deps                           # desktop libraries and shader tables
+volery deps                           # optionally prepare desktop libraries now
 volery deps --with texcomp,basis,exr    # optional extras used by some examples
 volery deps --target web               # or ios / android, only as needed
 ```
 
 Add the installation directory to PATH, or use `v run cmd/volery <command>` without installing. On Windows, run the CLI bootstrap with `v -cc gcc run cmd/volery install`.
 
-`volery deps` runs `tools/deps.vsh` (native libraries in `vendor/bin/`) and `tools/shaders.vsh` (V shader tables). The first run takes a while; subsequent runs skip libraries that are already built. To do the same desktop setup without the CLI, run `v run tools/deps.vsh` and `v run tools/shaders.vsh`. For the optional extras, also run `v run tools/deps.vsh --texcomp --basis --exr`.
+`volery build` and `volery run` prepare the pinned compiler, missing engine submodules, native libraries and shader tables automatically. The first build can take a while. Use `--no-setup` to skip the CLI's setup checks, or `volery deps` to prepare dependencies ahead of time. System tools such as vvm and SDKs still need to be installed separately; `volery doctor` helps find what is missing.
+
+`volery deps` runs `tools/deps.vsh` (native libraries in `vendor/bin/`) and `tools/shaders.vsh` (V shader tables). For setup without the CLI, run those scripts with `v run`. For the optional extras, also run `v run tools/deps.vsh --texcomp --basis --exr`.
 
 Shaders are compiled at run time, the first time a program uses a variant, and kept in `shaders/gen/cache/` (and `assets/shaders/gen/cache/`) for later runs; changed `.glsl` files are picked up automatically. `v run tools/shaders.vsh --warm` compiles every variant listed in `variants.manifest` ahead of time.
 

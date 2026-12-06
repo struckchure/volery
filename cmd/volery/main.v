@@ -46,6 +46,7 @@ Building:
   --env K=V            set a program environment variable (repeatable)
   --timeout <s>        stop the running program after s seconds
   --no-build           reuse the existing build with run
+  --no-setup           skip automatic dependency and shader preparation on build/run
   -- <args>            pass arguments to the desktop program
 Web: --port <n>, --headless, --no-open, --precompiled-shaders,
      --shader-keys <file> [--shader-keys-only], --closure-pool <n>

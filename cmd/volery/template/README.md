@@ -4,11 +4,24 @@
 the third-person camera. Use WASD or the arrow keys to move the cube, Shift
 to run, and Q/E or mouse drag to orbit the camera. No game assets are needed.
 
-## Set up without the CLI
+## Run with the Volery CLI
 
 Install the platform system tools and [vvm](https://github.com/struckchure/vvm)
-as described in `volery/README.md`. Run the commands below **from the game
-project root**, not from inside `volery/`, so vvm selects the game's compiler.
+as described in `volery/README.md`. Run either option below **from the game
+project root**, not from inside `volery/`.
+
+```sh
+volery run
+```
+
+This builds and launches the game. The CLI prepares the pinned compiler,
+native dependencies, and shader tables when needed. Use `volery build` to
+build without launching, or `volery doctor` to check your system tools.
+
+## Run directly with V
+
+Enable vvm's shell integration so `v` uses the game's pinned compiler.
+Run the setup commands once, then use `v run src` whenever you want to play.
 
 ```sh
 git submodule update --init --recursive # for a submodule checkout

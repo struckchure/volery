@@ -49,15 +49,137 @@ fn cmd_deps(c &Ctx, o Opts) !int {
 	c.require_project_pin()!
 	target := c.target(o)
 	c.require_target(target)!
-	if target in ['web', 'android'] {
-		c.check(['git', '-C', c.engine, 'submodule', 'update', '--init', '--checkout', '--depth',
-			'1', 'vendor/SDL'], RunOpts{ timeout: 300 })!
+	flags := dep_flags(target, o.value('--with'))!
+	c.init_engine_sources()!
+	if target !in desktop_targets && c.shader_tables_missing() && c.dependencies_missing(c.host, false)! {
+		c.prepare_native(c.host, [])!
 	}
-	for flags in dep_flags(target, o.value('--with'))! {
-		c.check([...c.vcmd('run', c.tool('deps.vsh')), ...flags], RunOpts{ timeout: setup_timeout })!
+	for group in flags {
+		c.prepare_native(target, group)!
 	}
-	// These tables are V source, independent of the link target.
 	return c.run(c.vcmd('run', c.tool('shaders.vsh')), RunOpts{ timeout: 300 })
+}
+
+fn (c &Ctx) prepare_native(target string, flags []string) ! {
+	if target in ['web', 'android'] {
+		c.init_sdl_source()!
+	}
+	c.check([...c.vcmd('run', c.tool('deps.vsh')), ...flags], RunOpts{ timeout: setup_timeout })!
+}
+
+const shader_tables = ['shaders/gen/variants.v', 'assets/shaders/gen/variants.v']
+
+fn dependency_slice(target string, device bool) string {
+	return match target {
+		'ios' {
+			if device { 'ios' } else { 'ios-simulator' }
+		}
+		'android' { 'android-arm64' }
+		else { target }
+	}
+}
+
+// External sources use the shared engine's pinned compiler and prerequisites.
+fn (c &Ctx) setup_context() Ctx {
+	if c.kind == .external {
+		return Ctx{.engine, c.engine, c.engine, c.host, c.dry_run}
+	}
+	return *c
+}
+
+fn (c &Ctx) prepare_for_build(o Opts, target string) ! {
+	ctx := c.setup_context()
+	pin := os.join_path(ctx.root, '.v-version')
+	if ctx.kind == .project && !os.exists(pin) && !os.is_link(pin) {
+		cmd_sync(ctx, Opts{})!
+	}
+	ctx.require_project_pin()!
+	if ctx.dry_run {
+		println('Would prepare missing toolchain, dependencies and shader tables for ${target}')
+		return
+	}
+	if !have('vvm') {
+		return error('install vvm (https://github.com/struckchure/vvm) to use Volery’s pinned compiler')
+	}
+	ctx.check(['vvm', 'install', '--strict'], RunOpts{ timeout: setup_timeout })!
+	missing_tables := ctx.shader_tables_missing()
+	mut targets := [target]
+	if target !in desktop_targets && (missing_tables || o.has('--precompiled-shaders')) {
+		targets.prepend(ctx.host)
+	}
+	mut missing := []string{}
+	for t in targets {
+		if ctx.dependencies_missing(t, o.has('--device'))! {
+			missing << t
+		}
+	}
+	if missing.len > 0 || ctx.engine_sources_missing()! {
+		ctx.init_engine_sources()!
+	}
+	for t in missing {
+		println('Preparing ${t} dependencies')
+		for flags in dep_flags(t, '')! {
+			ctx.prepare_native(t, flags)!
+		}
+	}
+	if target == 'android' && target !in missing
+		&& !os.is_dir(os.join_path(ctx.engine, 'vendor', 'SDL', 'android-project')) {
+		ctx.init_sdl_source()!
+	}
+	if missing_tables {
+		println('Generating shader tables')
+		ctx.check(ctx.vcmd('run', ctx.tool('shaders.vsh')), RunOpts{ timeout: 300 })!
+	}
+}
+
+fn (c &Ctx) dependencies_missing(target string, device bool) !bool {
+	if c.dry_run {
+		return true
+	}
+	slice := dependency_slice(target, device)
+	code, log := c.capture(c.vcmd('run', c.tool('deps.vsh'), '--check', slice))
+	if code == 0 {
+		return false
+	}
+	if code == 1 && log.contains('deps: missing:') {
+		return true
+	}
+	return error('could not check ${target} dependencies\n${log.trim_space()}')
+}
+
+fn (c &Ctx) shader_tables_missing() bool {
+	return shader_tables.any(!os.is_file(os.join_path(c.engine, it)))
+}
+
+fn (c &Ctx) engine_sources_missing() !bool {
+	if !os.is_file(os.join_path(c.engine, '.gitmodules')) {
+		return false
+	}
+	code, output := c.capture(['git', '-C', c.engine, 'submodule', 'status'])
+	if code != 0 {
+		return error('could not check Volery’s git submodules:\n${output.trim_space()}')
+	}
+	for line in output.split_into_lines() {
+		if line.starts_with('-') {
+			path := line.fields()[1] or { continue }
+			// Desktop setup intentionally leaves SDL uninitialized when a
+			// prebuilt SDL is available. Cross setup initializes it separately.
+			if path != 'vendor/SDL' {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+fn (c &Ctx) init_engine_sources() ! {
+	c.check(['git', '-C', c.engine, 'submodule', 'update', '--init', '--recursive'],
+		RunOpts{ timeout: 600 })!
+}
+
+fn (c &Ctx) init_sdl_source() ! {
+	c.check(['git', '-C', c.engine, 'submodule', 'update', '--init', '--checkout', '--depth', '1',
+		'vendor/SDL'], RunOpts{ timeout: 300 })!
 }
 
 struct Doctor {
@@ -119,13 +241,7 @@ fn cmd_doctor(c &Ctx, o Opts) !int {
 			c.require_target(target) or { d.report(false, 'Android build host', err.msg()) }
 			continue
 		}
-		slice := match target {
-			'ios' {
-				if o.has('--device') { 'ios' } else { 'ios-simulator' }
-			}
-			'android' { 'android-arm64' }
-			else { target }
-		}
+		slice := dependency_slice(target, o.has('--device'))
 		if target in desktop_targets || target == 'ios' {
 			d.report(target == c.host || (target == 'ios' && c.host == 'macos'), 'build host',
 				if target == 'ios' { 'Use macOS with Xcode.' } else { 'Use a ${target} host.' })
@@ -195,7 +311,7 @@ fn cmd_doctor(c &Ctx, o Opts) !int {
 			d.report(code == 0, 'SDL3 and native libraries', 'Run `volery deps --target ${target}`.')
 		}
 	}
-	for relative in ['shaders/gen/variants.v', 'assets/shaders/gen/variants.v'] {
+	for relative in shader_tables {
 		d.report(os.is_file(os.join_path(c.engine, relative)), relative, 'Run `volery deps`.')
 	}
 	return if d.ok { 0 } else { 1 }

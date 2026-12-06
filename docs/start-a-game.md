@@ -67,8 +67,14 @@ No `v.mod`, global Volery install or symlinks are needed. For Windows, use
 
 ## Other targets
 
-Run `volery doctor --target <target>` and `volery deps --target <target>`
-once for each target. A build writes to `build/<target>/<program>-<source-id>/`;
+`volery build` and `volery run` prepare the pinned V, missing native
+dependencies, engine submodules and shader tables for the requested target.
+They create a missing project `.v-version` from the vendored engine, but
+won't replace an existing, mismatched pin; use `volery sync` after updating
+the engine. Use `volery doctor --target <target>` for missing system tools or `volery deps
+--target <target>` to prepare dependencies ahead of time. `--no-setup`
+skips automatic dependency and shader preparation; `run --no-build` only
+launches an existing artifact. A build writes to `build/<target>/<program>-<source-id>/`;
 the ID distinguishes programs with the same name. Rebuild once before using
 `--no-build` if your artifacts predate this layout.
 `volery clean [<program>] --target <target>` removes the output for that
@@ -132,8 +138,6 @@ git clone --branch v0.1.0 --recurse-submodules https://github.com/struckchure/vo
 Then run these from your program's directory:
 
 ```sh
-volery toolchain install
-volery deps
 volery build main.v
 ```
 

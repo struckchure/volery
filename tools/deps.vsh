@@ -1150,12 +1150,12 @@ fn check_binaries(target string) ! {
 	t := Target{ name: if desktop { '' } else { target } }
 	mut expected := [os.join_path(vendor_bin, 'sdl3', sdl3_version, target, sdl.join(os.path_separator))]
 	for g in [wuffs_glue, stb_vorbis_glue, dr_wav_glue] {
-		dir := t.dir(os.join_path(vendor_bin, g.lib, g.commit[..8]))
-		expected << os.join_path(dir, 'volery_${g.name}.o')
+		lib_dir := t.dir(os.join_path(vendor_bin, g.lib, g.commit[..8]))
+		expected << os.join_path(lib_dir, 'volery_${g.name}.o')
 	}
 	for l in [...text_libs, zstd_lib] {
-		dir := t.dir(os.join_path(vendor_bin, l.name, l.commit[..8]))
-		expected << os.join_path(dir, 'lib${l.archive}.a')
+		lib_dir := t.dir(os.join_path(vendor_bin, l.name, l.commit[..8]))
+		expected << os.join_path(lib_dir, 'lib${l.archive}.a')
 	}
 	spirv := t.dir(os.join_path(vendor_bin, 'spirv', spirv_id()))
 	for lib in ['glslang', 'MachineIndependent', 'GenericCodeGen', 'OSDependent', 'SPIRV',
@@ -1171,6 +1171,20 @@ fn check_binaries(target string) ! {
 		return error('missing:\n' + missing.map(it.replace(root + os.path_separator, '')).join('\n'))
 	}
 	println('OK SDL3 and native libraries (${target})')
+}
+
+// A checkout can have only some submodules initialized (for example, after
+// pulling a revision that adds a library). Prepare the default build's new
+// sources, without touching already checked-out submodules.
+fn init_default_sources() ! {
+	mut libs := [wuffs_glue.lib, stb_vorbis_glue.lib, dr_wav_glue.lib, zstd_lib.name]
+	libs << text_libs.map(it.name)
+	libs << spirv_libs.map(it.name)
+	missing := libs.filter(!os.exists(os.join_path(root, 'vendor', it, '.git')))
+	if missing.len > 0 {
+		run(['git', '-C', root, 'submodule', 'update', '--init', '--recursive', '--',
+			...missing.map('vendor/${it}')])!
+	}
 }
 
 fn main() {
@@ -1317,6 +1331,10 @@ fn main() {
 	if '--path' in os.args {
 		println(host_path)
 		return
+	}
+	init_default_sources() or {
+		eprintln('deps: could not initialize native library sources: ${err}')
+		exit(1)
 	}
 	$if !macos && !windows {
 		// Only vendor/SDL has `update = none` (.gitmodules): clones skip it

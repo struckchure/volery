@@ -91,3 +91,27 @@ fn test_vendored_main_file_selects_both_starter_sources() ! {
 	program := resolve_program(c, os.join_path(resolved, 'src', 'main.v'))!
 	assert program.path == os.join_path(resolved, 'src')
 }
+
+fn test_build_setup_preview_does_not_write_project_pin() ! {
+	root := os.join_path(os.temp_dir(), 'volery-setup-${rand.uuid_v4()}')
+	engine := os.join_path(root, 'volery')
+	os.mkdir_all(engine)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.write_file(os.join_path(engine, '.v-version'), '49692e6\n')!
+	ctx := Ctx{.project, root, engine, host_target(), true}
+	ctx.prepare_for_build(Opts{}, ctx.host)!
+	assert !os.exists(os.join_path(root, '.v-version'))
+	assert ctx.shader_tables_missing()
+}
+
+fn test_setup_uses_shared_engine_pin_and_target_slice() {
+	ctx := Ctx{.external, '/game', '/engine/volery', 'macos', false}
+	setup := ctx.setup_context()
+	assert setup.root == ctx.engine
+	assert setup.tool('deps.vsh') == os.join_path('tools', 'deps.vsh')
+	assert dependency_slice('ios', false) == 'ios-simulator'
+	assert dependency_slice('ios', true) == 'ios'
+	assert dependency_slice('android', false) == 'android-arm64'
+}

@@ -45,13 +45,21 @@ fn desktop_command(c &Ctx, o Opts, p Program, target string, exe string) []strin
 fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	target := c.target(o)
 	c.require_target(target)!
-	c.require_project_pin()!
 	validate_build_flags(o, target, launch)!
 	p := resolve_program(c, program_arg(o)!)!
-	if target !in desktop_targets {
-		if c.kind == .external {
-			return error('loose source files currently build for desktop only; use a project created with `volery new` for ${target}')
+	if target !in desktop_targets && c.kind == .external {
+		return error('loose source files currently build for desktop only; use a project created with `volery new` for ${target}')
+	}
+	if !o.has('--no-build') {
+		if o.has('--no-setup') {
+			c.require_project_pin()!
+		} else {
+			c.prepare_for_build(o, target) or {
+				return error('${err}\nRun `volery doctor --target ${target}` to check your setup.')
+			}
 		}
+	}
+	if target !in desktop_targets {
 		return build_platform(c, o, p, target, launch)
 	}
 	dir := output_dir(c, target, p)
