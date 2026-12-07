@@ -154,3 +154,18 @@ fn test_build_profiles_and_device_clean_share_output_paths() ! {
 	assert !os.exists(device)
 	assert !os.exists(sim)
 }
+
+fn test_clean_outside_a_project_leaves_foreign_build_output() ! {
+	root := os.join_path(os.temp_dir(), 'volery-foreign-clean-test-${rand.uuid_v4()}')
+	foreign := os.join_path(root, 'build', 'macos', 'Runner.app')
+	os.mkdir_all(foreign)!
+	defer { os.rmdir_all(root) or {} }
+	c := Ctx{.external, os.real_path(root), root, host_target(), false}
+	if _ := cmd_clean(c, Opts{ target: 'macos' }) {
+		assert false, 'cleaned a directory without V sources'
+	}
+	assert os.is_dir(foreign)
+	os.write_file(os.join_path(root, 'main.v'), '')!
+	assert cmd_clean(c, Opts{ target: 'macos' })! == 0
+	assert !os.exists(foreign)
+}

@@ -4,6 +4,7 @@ import crypto.sha256
 import json2
 import os
 import rand
+import time
 
 struct BuildReceipt {
 	inputs string
@@ -87,7 +88,13 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 	sdk := c.probe(['/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-path'])!
 	xcode := c.probe(['/usr/bin/xcodebuild', '-version'])!
 	args := reuse_compile_args(o)
-	report := c.probe([v, ...args, '-print-watched-files', c.rel(p.path)])!
+	// Resolve `volery.*` to this engine, as every other compile does.
+	probe_code, probe_output := capture_in([v, ...args, '-print-watched-files', c.rel(p.path)],
+		25 * time.second, c.root, c.compiler_env({}))
+	if probe_code != 0 || probe_output.trim_space() == '' {
+		return error('could not verify ${v} inputs')
+	}
+	report := probe_output.trim_space()
 	mut files := [v, '/usr/bin/clang', clang, ld, os.join_path(sdk, 'SDKSettings.json'),
 		os.join_path(c.root, '.v-version'), os.join_path(c.engine, '.v-version')]
 	// Some C runtime helpers are emitted by the driver rather than imported
@@ -212,7 +219,10 @@ fn (c &Ctx) build_with_receipt(o Opts, p Program, exe string, inputs ReuseInputs
 		os.rm(staged) or {}
 		os.rm(staged_stamp) or {}
 	}
-	code := c.run([inputs.v, ...reuse_compile_args(o), '-o', c.rel(staged), c.rel(p.path)], RunOpts{ timeout: setup_timeout })!
+	code := c.run([inputs.v, ...reuse_compile_args(o), '-o', c.rel(staged), c.rel(p.path)], RunOpts{
+		timeout: setup_timeout
+		env:     c.compiler_env({})
+	})!
 	if code != 0 {
 		return code
 	}

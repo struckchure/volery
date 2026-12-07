@@ -82,7 +82,8 @@ jobs:
             cc=(-cc gcc)
           fi
           mkdir -p build/release dist
-          "$compiler" "${cc[@]}" -W test cmd/volery/project_test.v cmd/volery/targets_test.v
+          "$compiler" "${cc[@]}" -W test cmd/volery/project_test.v cmd/volery/targets_test.v \
+            cmd/volery/build_reuse_test.v
           "$compiler" "${cc[@]}" -prod \
             -d "volery_release_tag=$RELEASE_TAG" -d "volery_release_commit=$commit" \
             -d "volery_engine_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \

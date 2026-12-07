@@ -307,6 +307,11 @@ fn cmd_clean(c &Ctx, o Opts) !int {
 			}
 		}
 	} else if os.is_dir(dir) {
+		// Outside a project the working directory is only assumed to hold a
+		// game. Another tool's build directory must not be emptied.
+		if c.kind == .external && !os.ls(c.root)!.any(os.file_ext(it) == '.v') {
+			return error('no V sources in ${c.root}; pass the program to clean')
+		}
 		for entry in os.ls(dir)! {
 			paths << os.join_path(dir, entry)
 		}
