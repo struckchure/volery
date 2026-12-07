@@ -51,7 +51,11 @@ fn snr_db(got []f32, want []f32, ch int, offset int) f64 {
 	for i in 0 .. want.len {
 		j := i + offset * ch
 		// The references are 16-bit: clip as they were.
-		g := if j >= 0 && j < got.len { math.clamp(f64(got[j]), -1.0, 32767.0 / 32768.0) } else { 0.0 }
+		g := if j >= 0 && j < got.len {
+			math.clamp(f64(got[j]), -1.0, 32767.0 / 32768.0)
+		} else {
+			0.0
+		}
 		w := f64(want[i])
 		sig += w * w
 		noise += (g - w) * (g - w)

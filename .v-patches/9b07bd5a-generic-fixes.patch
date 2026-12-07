@@ -1,5 +1,5 @@
 diff --git a/vlib/builtin/builtin.v b/vlib/builtin/builtin.v
-index 6674ea0d..d32477db 100644
+index 6674ea0d21..d32477db0e 100644
 --- a/vlib/builtin/builtin.v
 +++ b/vlib/builtin/builtin.v
 @@ -10,6 +10,19 @@ pub fn isnil(v voidptr) bool {
@@ -23,7 +23,7 @@ index 6674ea0d..d32477db 100644
  	tindex int
  	tname  string
 diff --git a/vlib/builtin/cfns_wrapper.c.v b/vlib/builtin/cfns_wrapper.c.v
-index b5844f6b..0210267a 100644
+index fcf92b2711..cd73149086 100644
 --- a/vlib/builtin/cfns_wrapper.c.v
 +++ b/vlib/builtin/cfns_wrapper.c.v
 @@ -269,7 +269,7 @@ fn string_content_equal(a &u8, b &u8, size int) bool {
@@ -72,7 +72,7 @@ index b5844f6b..0210267a 100644
  	}
  	unsafe {
 diff --git a/vlib/builtin/closure/closure.c.v b/vlib/builtin/closure/closure.c.v
-index 2cf39c94..8b4834c1 100644
+index 6c0a6fed23..8e44f42d02 100644
 --- a/vlib/builtin/closure/closure.c.v
 +++ b/vlib/builtin/closure/closure.c.v
 @@ -86,6 +86,8 @@ mut:
@@ -84,17 +84,17 @@ index 2cf39c94..8b4834c1 100644
  }
  
  __global g_closure = Closure{}
-@@ -342,6 +344,9 @@ fn closure_return_ptr(exec_ptr voidptr) voidptr {
- 
- @[inline]
- fn closure_slot_meta(exec_ptr voidptr) &voidptr {
+@@ -345,6 +347,9 @@ fn closure_slot_meta(exec_ptr voidptr) &voidptr {
+ 	$if freestanding && linux && !native && arm64 {
+ 		return unsafe { &voidptr(&u8(exec_ptr) - g_closure.v_page_size) }
+ 	}
 +	$if wasm32 || ios {
 +		return unsafe { &voidptr(g_closure.wasm_slots[exec_ptr] or { nil }) }
 +	}
  	return unsafe { &voidptr(&u8(exec_ptr) - assumed_page_size) }
  }
  
-@@ -360,6 +365,9 @@ fn closure_is_managed(exec_ptr voidptr) bool {
+@@ -396,6 +401,9 @@ fn closure_is_managed(exec_ptr voidptr) bool {
  	if isnil(exec_ptr) {
  		return false
  	}
@@ -104,7 +104,7 @@ index 2cf39c94..8b4834c1 100644
  	exec_addr := unsafe { uint(exec_ptr) }
  	mut page := g_closure.pages
  	for page != unsafe { nil } {
-@@ -514,6 +522,11 @@ fn closure_lifetime_track_no_lock(exec_ptr voidptr) {
+@@ -562,6 +570,11 @@ fn closure_lifetime_track_no_lock(exec_ptr voidptr) {
  fn closure_slot_data(exec_ptr voidptr) voidptr {
  	unsafe {
  		mut p := closure_slot_meta(exec_ptr)
@@ -116,7 +116,7 @@ index 2cf39c94..8b4834c1 100644
  		if is_ppc64() {
  			return p[2]
  		}
-@@ -543,6 +556,10 @@ fn closure_release_no_lock(exec_ptr voidptr, generation u64) bool {
+@@ -591,6 +604,10 @@ fn closure_release_no_lock(exec_ptr voidptr, generation u64) bool {
  		}
  		unsafe { free(data) }
  	}
@@ -127,7 +127,7 @@ index 2cf39c94..8b4834c1 100644
  	unsafe {
  		mut p := closure_slot_meta(exec_ptr)
  		// Rewind a released top slot so sequential capacity is reusable immediately.
-@@ -827,6 +844,13 @@ fn closure_init_body() {
+@@ -900,6 +917,13 @@ fn closure_init_body() {
  	// Initialize thread-safety lock
  	closure_mtx_lock_init_platform()
  
@@ -141,7 +141,7 @@ index 2cf39c94..8b4834c1 100644
  	// Initial memory allocation
  	closure_alloc()
  
-@@ -872,6 +896,10 @@ fn closure_create_with_data(func voidptr, data voidptr, owns_data bool) voidptr
+@@ -950,6 +974,10 @@ fn closure_create_with_data(func voidptr, data voidptr, owns_data bool) voidptr
  // closure_create_with_data_and_drop creates an owned closure context with type-aware cleanup(INTERNAL COMPILER USE ONLY).
  @[direct_array_access]
  fn closure_create_with_data_and_drop(func voidptr, data voidptr, owns_data bool, drop_data voidptr) voidptr {
@@ -152,40 +152,9 @@ index 2cf39c94..8b4834c1 100644
  	closure_ensure_initialized()
  	closure_mtx_lock_platform()
  
-diff --git a/vlib/builtin/closure/closure_nix.c.v b/vlib/builtin/closure/closure_nix.c.v
-index 7a4138d3..4f38ffcf 100644
---- a/vlib/builtin/closure/closure_nix.c.v
-+++ b/vlib/builtin/closure/closure_nix.c.v
-@@ -27,7 +27,14 @@ fn closure_mtx_ptr_platform() voidptr {
- @[inline]
- fn closure_alloc_platform() &u8 {
- 	mut p := &u8(unsafe { nil })
--	$if freestanding {
-+	$if freestanding && !vinix && (macos || (linux && (amd64 || arm64))) {
-+		// Freestanding programs on a hosted kernel: heap memory is not
-+		// executable, so map pages with the bare runtime's own syscalls.
-+		p = bare_closure_pages(g_closure.v_page_size * 2)
-+		if isnil(p) {
-+			return unsafe { nil }
-+		}
-+	} $else $if freestanding {
- 		// Freestanding environments (no OS) use simple malloc
- 		p = unsafe { malloc(g_closure.v_page_size * 2) }
- 		if isnil(p) {
-@@ -48,7 +55,9 @@ fn closure_alloc_platform() &u8 {
- 
- @[inline]
- fn closure_memory_protect_platform(ptr voidptr, size int, attr MemoryProtectAtrr) {
--	$if freestanding {
-+	$if freestanding && !vinix && (macos || (linux && (amd64 || arm64))) {
-+		bare_closure_protect(ptr, size, attr == .read_exec)
-+	} $else $if freestanding {
- 		// No memory protection in freestanding mode
- 	} $else {
- 		match attr {
 diff --git a/vlib/builtin/closure/closure_pool.c.v b/vlib/builtin/closure/closure_pool.c.v
 new file mode 100644
-index 00000000..0e552e68
+index 0000000000..0e552e68d8
 --- /dev/null
 +++ b/vlib/builtin/closure/closure_pool.c.v
 @@ -0,0 +1,94 @@
@@ -283,40 +252,11 @@ index 00000000..0e552e68
 +	slot.next_free = p.free_head
 +	p.free_head = slot.index
 +}
-diff --git a/vlib/builtin/linux_bare/closure_pages.v b/vlib/builtin/linux_bare/closure_pages.v
-new file mode 100644
-index 00000000..9dcd08e3
---- /dev/null
-+++ b/vlib/builtin/linux_bare/closure_pages.v
-@@ -0,0 +1,23 @@
-+module builtin
-+
-+// Closure pages for -freestanding on Linux amd64 and arm64: heap memory is
-+// not executable under NX, so malloc'd closure thunks would fault.
-+$if amd64 || arm64 {
-+	const bare_nr_mprotect = $if arm64 { u64(226) } $else { u64(10) }
-+
-+	// bare_closure_pages maps `size` bytes of anonymous read-write memory for
-+	// closure thunks (builtin/closure/closure_nix.c.v); nil on failure.
-+	pub fn bare_closure_pages(size int) &u8 {
-+		p, e := sys_mmap(unsafe { nil }, u64(size), unsafe { MemProt(0x3) }, unsafe { MapFlags(0x22) },
-+			-1, 0)
-+		if e != .enoerror {
-+			return unsafe { nil }
-+		}
-+		return p
-+	}
-+
-+	// bare_closure_protect makes closure pages read-exec, or read-write again.
-+	pub fn bare_closure_protect(ptr voidptr, size int, exec bool) {
-+		sys_call3(bare_nr_mprotect, u64(ptr), u64(size), if exec { u64(0x5) } else { u64(0x3) })
-+	}
-+}
 diff --git a/vlib/builtin/linux_bare/libc_impl.v b/vlib/builtin/linux_bare/libc_impl.v
-index 6a303bb1..047c9dbb 100644
+index c9781443e1..fa6488cc7a 100644
 --- a/vlib/builtin/linux_bare/libc_impl.v
 +++ b/vlib/builtin/linux_bare/libc_impl.v
-@@ -171,10 +171,10 @@ fn __exit(code int) {
+@@ -219,7 +219,7 @@ fn __exit(code int) {
  	sys_exit(code)
  }
  
@@ -324,16 +264,12 @@ index 6a303bb1..047c9dbb 100644
 +// __qsort sorts with bare_qsort (qsort_d_freestanding.v).
  @[export: 'qsort']
  fn __qsort(base voidptr, nmemb uint, size uint, sort_cb C.qsort_callback_func) {
--	panic('qsort() is not yet implemented in `-freestanding`')
-+	bare_qsort(base, nmemb, size, bare_qsort_cb(&sort_cb))
- }
- 
- fn init_global_allocator() {
+ 	$if linux && (amd64 || arm64) {
 diff --git a/vlib/builtin/macos_bare/libc.v b/vlib/builtin/macos_bare/libc.v
-index 9d696fdc..33e5700f 100644
+index 797b611b37..38c6aaf5f9 100644
 --- a/vlib/builtin/macos_bare/libc.v
 +++ b/vlib/builtin/macos_bare/libc.v
-@@ -171,7 +171,7 @@ fn __exit(code int) {
+@@ -195,7 +195,7 @@ fn __exit(code int) {
  
  @[export: 'qsort']
  fn __qsort(base voidptr, nmemb uint, size uint, sort_cb C.qsort_callback_func) {
@@ -342,29 +278,9 @@ index 9d696fdc..33e5700f 100644
  }
  
  fn sys_read(fd i64, buf &u8, count u64) (i64, VlibcErrno) {
-@@ -255,3 +255,19 @@ fn init_global_allocator() {
- 	global_allocator = dlmalloc.new(get_bsd_allocator())
- 	global_allocator_ready = true
- }
-+
-+// bare_closure_pages maps `size` bytes of anonymous read-write memory for
-+// closure thunks (builtin/closure/closure_nix.c.v); nil on failure. Heap
-+// memory is not executable on macOS, so malloc'd thunks would fault.
-+pub fn bare_closure_pages(size int) &u8 {
-+	p, e := sys_mmap(unsafe { nil }, u64(size), 0x3, 0x1002, -1, 0) // RW, MAP_ANON | MAP_PRIVATE
-+	if e != .enoerror {
-+		return unsafe { nil }
-+	}
-+	return unsafe { &u8(p) }
-+}
-+
-+// bare_closure_protect makes closure pages read-exec, or read-write again.
-+pub fn bare_closure_protect(ptr voidptr, size int, exec bool) {
-+	_, _ := sys_call3(mac_nr_mprotect, u64(ptr), u64(size), if exec { u64(0x5) } else { u64(0x3) })
-+}
 diff --git a/vlib/builtin/qsort_d_freestanding.v b/vlib/builtin/qsort_d_freestanding.v
 new file mode 100644
-index 00000000..9cf64948
+index 0000000000..9cf6494806
 --- /dev/null
 +++ b/vlib/builtin/qsort_d_freestanding.v
 @@ -0,0 +1,63 @@
@@ -432,7 +348,7 @@ index 00000000..9cf64948
 +	return unsafe { BareQsortCmp(*(&voidptr(sort_cb))) }
 +}
 diff --git a/vlib/builtin/segfault_handler_nix.c.v b/vlib/builtin/segfault_handler_nix.c.v
-index 36fe1dab..81d9f036 100644
+index 36fe1dab7a..81d9f03606 100644
 --- a/vlib/builtin/segfault_handler_nix.c.v
 +++ b/vlib/builtin/segfault_handler_nix.c.v
 @@ -2,8 +2,8 @@ module builtin
@@ -456,7 +372,7 @@ index 36fe1dab..81d9f036 100644
  			C.v_install_segfault_handler(voidptr(v_segmentation_fault_handler), g_main_argv)
  		}
 diff --git a/vlib/builtin/string.v b/vlib/builtin/string.v
-index 64e361a8..9b3b94a6 100644
+index 714e1114a0..c2cf551814 100644
 --- a/vlib/builtin/string.v
 +++ b/vlib/builtin/string.v
 @@ -1544,7 +1544,7 @@ pub fn (s string) index_(p string) int {
@@ -487,54 +403,57 @@ index 64e361a8..9b3b94a6 100644
  	}
  	return string_content_equal(unsafe { s.str + s.len - p.len }, p.str, p.len)
 diff --git a/vlib/v/driver/cached_declarations.v b/vlib/v/driver/cached_declarations.v
-index ea83faf8..70bfff5d 100644
+index 0e5601c9dc..31e1d64227 100644
 --- a/vlib/v/driver/cached_declarations.v
 +++ b/vlib/v/driver/cached_declarations.v
-@@ -35,22 +35,23 @@ import v.types
- const cached_runtime_function_names = ['__as_cast', '__new_array', '__new_array_aligned',
+@@ -35,24 +35,24 @@ import v.types
+ const cached_runtime_function_names = ['__as_cast', '__malloc', '__new_array', '__new_array_aligned',
  	'__new_array_noscan', 'arguments', 'array_sort_move', 'atoi', 'autostr_addr_pop',
- 	'autostr_addr_type_in_stack', 'autostr_addr_type_push', 'builtin_init', 'closure_create_with_data',
--	'closure_data', 'closure_ensure_initialized', 'closure_init', 'closure_try_destroy',
--	'common_parse_int', 'common_parse_uint', 'common_parse_uint2', 'copy', 'cstring_to_vstring',
--	'data_to_hex_string', 'drop_owned', 'drop_owned_v3_interface', 'eprint', 'eprintln', 'error',
--	'error_with_code', 'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int', 'fabs', 'fast_string_eq',
--	'format_int', 'format_uint', 'free', 'gc_runtime_init', 'is_digit', 'is_space', 'isnil', 'malloc',
--	'malloc_noscan', 'malloc_uncollectable', 'map_clone_int_1', 'map_clone_int_16', 'map_clone_int_2',
--	'map_clone_int_4', 'map_clone_int_8', 'map_clone_string', 'map_eq_int_1', 'map_eq_int_16',
--	'map_eq_int_2', 'map_eq_int_4', 'map_eq_int_8', 'map_eq_string', 'map_free_nop', 'map_free_string',
--	'map_hash_int_1', 'map_hash_int_16', 'map_hash_int_2', 'map_hash_int_4', 'map_hash_int_8',
--	'map_hash_string', 'map_map_eq', 'memdup', 'memdup_align', 'memdup_noscan', 'min',
+ 	'autostr_addr_type_in_stack', 'autostr_addr_type_push', 'bare_backtrace', 'bare_eprint',
+-	'bare_panic', 'bare_print', 'builtin_init', 'closure_create_with_data', 'closure_data',
+-	'closure_ensure_initialized', 'closure_init', 'closure_try_destroy', 'common_parse_int',
+-	'common_parse_uint', 'common_parse_uint2', 'copy', 'cstring_to_vstring', 'data_to_hex_string',
+-	'drop_owned', 'drop_owned_v3_interface', 'eprint', 'eprintln', 'error', 'error_with_code',
+-	'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int', 'fabs', 'fast_string_eq', 'format_int',
+-	'format_uint', 'free', 'gc_runtime_init', 'is_digit', 'is_space', 'isnil', 'malloc', 'malloc_noscan',
+-	'malloc_uncollectable', 'map_clone_int_1', 'map_clone_int_16', 'map_clone_int_2', 'map_clone_int_4',
+-	'map_clone_int_8', 'map_clone_string', 'map_eq_int_1', 'map_eq_int_16', 'map_eq_int_2',
+-	'map_eq_int_4', 'map_eq_int_8', 'map_eq_string', 'map_free_nop', 'map_free_string', 'map_hash_int_1',
+-	'map_hash_int_16', 'map_hash_int_2', 'map_hash_int_4', 'map_hash_int_8', 'map_hash_string',
+-	'map_map_eq', 'memcpy', 'memdup', 'memdup_align', 'memdup_noscan', 'memmove', 'memset', 'min',
 -	'new_array_from_c_array', 'new_array_from_c_array_aligned', 'new_array_from_c_array_no_alloc',
 -	'new_array_from_c_array_noscan', 'new_builder', 'new_map', 'new_map_aligned', 'panic', 'panic_debug',
 -	'panic_frame_done', 'panic_frame_pop', 'panic_frame_push', 'panic_frame_relink',
 -	'panic_frames_reset', 'panic_recover_frame', 'parse_int', 'parse_uint', 'parser', 'print',
--	'println', 'ptr_str', 'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_fixed_index',
--	'v_fixed_index_i64', 'v_fixed_index_u64', 'v_gettid', 'vcalloc', 'vgc_scan_range']
-+	'closure_create_in_pool', 'closure_create_with_data_and_drop', 'closure_data',
-+	'closure_ensure_initialized', 'closure_init', 'closure_try_destroy', 'common_parse_int',
-+	'common_parse_uint', 'common_parse_uint2', 'copy', 'cstring_to_vstring', 'data_to_hex_string',
-+	'drop_owned', 'drop_owned_v3_interface', 'eprint', 'eprintln', 'error', 'error_with_code',
-+	'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int', 'fabs', 'fast_string_eq', 'format_int',
-+	'format_uint', 'free', 'gc_runtime_init', 'is_digit', 'is_space', 'isnil', 'malloc', 'malloc_noscan',
-+	'malloc_uncollectable', 'map_clone_int_1', 'map_clone_int_16', 'map_clone_int_2', 'map_clone_int_4',
-+	'map_clone_int_8', 'map_clone_string', 'map_eq_int_1', 'map_eq_int_16', 'map_eq_int_2',
-+	'map_eq_int_4', 'map_eq_int_8', 'map_eq_string', 'map_free_nop', 'map_free_string', 'map_hash_int_1',
-+	'map_hash_int_16', 'map_hash_int_2', 'map_hash_int_4', 'map_hash_int_8', 'map_hash_string',
-+	'map_map_eq', 'memdup', 'memdup_align', 'memdup_noscan', 'min', 'new_array_from_c_array',
+-	'println', 'ptr_str', 'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_arena_push',
+-	'v_arena_scope_enter', 'v_fixed_index', 'v_fixed_index_i64', 'v_fixed_index_u64', 'v_gettid',
+-	'vcalloc', 'vgc_scan_range']
++	'bare_panic', 'bare_print', 'builtin_init', 'closure_create_in_pool', 'closure_create_with_data',
++	'closure_create_with_data_and_drop', 'closure_data', 'closure_ensure_initialized', 'closure_init',
++	'closure_try_destroy', 'common_parse_int', 'common_parse_uint', 'common_parse_uint2', 'copy',
++	'cstring_to_vstring', 'data_to_hex_string', 'drop_owned', 'drop_owned_v3_interface', 'eprint',
++	'eprintln', 'error', 'error_with_code', 'exit', 'f64_to_decimal', 'f64_to_decimal_exact_int',
++	'fabs', 'fast_string_eq', 'format_int', 'format_uint', 'free', 'gc_runtime_init', 'is_digit',
++	'is_space', 'isnil', 'malloc', 'malloc_noscan', 'malloc_uncollectable', 'map_clone_int_1',
++	'map_clone_int_16', 'map_clone_int_2', 'map_clone_int_4', 'map_clone_int_8', 'map_clone_string',
++	'map_eq_int_1', 'map_eq_int_16', 'map_eq_int_2', 'map_eq_int_4', 'map_eq_int_8', 'map_eq_string',
++	'map_free_nop', 'map_free_string', 'map_hash_int_1', 'map_hash_int_16', 'map_hash_int_2',
++	'map_hash_int_4', 'map_hash_int_8', 'map_hash_string', 'map_map_eq', 'memcpy', 'memdup',
++	'memdup_align', 'memdup_noscan', 'memmove', 'memset', 'min', 'new_array_from_c_array',
 +	'new_array_from_c_array_aligned', 'new_array_from_c_array_no_alloc', 'new_array_from_c_array_noscan',
 +	'new_builder', 'new_map', 'new_map_aligned', 'panic', 'panic_debug', 'panic_frame_done',
 +	'panic_frame_pop', 'panic_frame_push', 'panic_frame_relink', 'panic_frames_reset',
 +	'panic_recover_frame', 'parse_int', 'parse_uint', 'parser', 'print', 'println', 'ptr_str',
-+	'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_fixed_index', 'v_fixed_index_i64',
-+	'v_fixed_index_u64', 'v_gettid', 'vcalloc', 'vgc_scan_range']
++	'quote', 'recover', 'repeat', 'string_plus_many', 'tos2', 'v_arena_push', 'v_arena_scope_enter',
++	'v_fixed_index', 'v_fixed_index_i64', 'v_fixed_index_u64', 'v_gettid', 'vcalloc', 'vgc_scan_range']
  
  // cached_module_function_names are the plain functions of the other modules of
  // vlib that a stage of the compiler spells in a string literal, with the name of
 diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
-index 89207828..41ca43b4 100644
+index f46a6ba585..e195028147 100644
 --- a/vlib/v/driver/driver.v
 +++ b/vlib/v/driver/driver.v
-@@ -5016,6 +5016,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
+@@ -5604,6 +5604,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
  	return 'out'
  }
  
@@ -571,20 +490,20 @@ index 89207828..41ca43b4 100644
  // should_scope_prealloc_stages reports whether compiler stages can use disposable arenas.
  // Every stage that publishes data into the compilation state promotes that data before its
  // scratch arena is released, so this is safe for both self-host and user-program builds.
-@@ -11283,8 +11313,12 @@ pub fn run(args []string) {
- 		gc_mode = 'none'
- 	}
- 	// Freestanding programs have no libc collector. Native builds also omit it.
+@@ -12721,8 +12751,12 @@ pub fn run(args []string) {
+ 	// Compiler bootstraps use the arena. A hosted C self-build can explicitly
+ 	// opt out of the arena and select Boehm for large imported graphs.
+ 	compiler_without_gc := building_v && !v3_compiler_requests_boehm(backend, gc_mode, no_prealloc)
 +	// Boehm is kept for emscripten, iOS and Android only in C output, whose build
 +	// compiles thirdparty/libgc/gc.c; V's own link step for them does not.
 +	writes_c_output := output_file == '-' || output_file.ends_with('.c')
- 	disable_gc := 'freestanding' in user_defines
- 		|| v3_gc_is_disabled(building_v, cross_output, target_os, target_arch, backend, gc_mode)
+ 	disable_gc := v3_configure_runtime_gc(compiler_without_gc, cross_output, target_os, target_arch,
+ 		backend, gc_mode, mut user_defines, mut compile_values)
 +		|| (!writes_c_output && v3_gc_target_toolchain_builds_boehm(target_os, backend, gc_mode))
- 	apply_v3_gc_mode(gc_mode, disable_gc, mut user_defines, mut compile_values) or {
- 		eprintln(err.msg())
- 		exit(1)
-@@ -13264,6 +13298,7 @@ pub fn run(args []string) {
+ 	if 'no_system_libc' in user_defines {
+ 		// Cached hosted artifacts may include system startup or collector objects.
+ 		no_cache = true
+@@ -14914,6 +14948,7 @@ pub fn run(args []string) {
  		&& !is_trace_calls && coverage_dir.len == 0 && dump_c_flags.len == 0 && !show_cc
  		&& !show_c_output && icon_path.len == 0 && vls_line_info == '' && !served.from_server
  		&& target.os != 'windows' && effective_c_compiler != 'msvc'
@@ -592,7 +511,7 @@ index 89207828..41ca43b4 100644
  		&& os.getenv('V3_CACHE_DISABLE_PROGRAM_EXECUTABLE') != '1'
  	mut program_compile_values := []string{cap: compile_values.len}
  	for name, value in compile_values {
-@@ -15619,8 +15654,12 @@ pub fn run(args []string) {
+@@ -17310,8 +17345,12 @@ pub fn run(args []string) {
  		mut cc_dir_moved := false
  		mut cc_src := output_file
  		mut cc_out := ''
@@ -607,7 +526,7 @@ index 89207828..41ca43b4 100644
  		if !c_only {
  			cc_dir = os.join_path_single(v3_output_dir(bin_file), '.${os.base(bin_file)}.v3cc.${tempname.unique_token()}')
  			// tcc.exe is not long-path aware, so a build dir near MAX_PATH cannot hold its files.
-@@ -17327,6 +17366,13 @@ Please install the corresponding development package/libraries and make sure the
+@@ -19132,6 +19171,13 @@ Please install the corresponding development package/libraries and make sure the
  			cleanup_c_build_dir(cc_dir)
  			exit(1)
  		}
@@ -622,10 +541,10 @@ index 89207828..41ca43b4 100644
  			// MSVC's startup dbghelp.dll hangs with a long TMP in a longPathAware
  			// process, before V can shorten it, so leave its manifest unchanged.
 diff --git a/vlib/v/driver/gc.v b/vlib/v/driver/gc.v
-index 4678bb15..8ac60322 100644
+index 6f65ba1bda..13df658ce4 100644
 --- a/vlib/v/driver/gc.v
 +++ b/vlib/v/driver/gc.v
-@@ -53,7 +53,8 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
+@@ -89,7 +89,8 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
  			return true
  		}
  	}
@@ -635,7 +554,7 @@ index 4678bb15..8ac60322 100644
  		return false
  	}
  	host := pref.host_target()
-@@ -61,6 +62,16 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
+@@ -97,6 +98,16 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
  		|| pref.normalized_arch(target_arch.trim_space().to_lower()) != host.arch
  }
  
@@ -654,7 +573,7 @@ index 4678bb15..8ac60322 100644
  // amd64 C programs with clang against the linuxroot sysroot, and the same
 diff --git a/vlib/v/embed_file/tests/embed_file_device_targets_test.v b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 new file mode 100644
-index 00000000..f1108ea3
+index 0000000000..f1108ea30d
 --- /dev/null
 +++ b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 @@ -0,0 +1,48 @@
@@ -707,10 +626,10 @@ index 00000000..f1108ea3
 +	assert !c.contains('embedded-payload-marker')
 +}
 diff --git a/vlib/v/gen/c/cleanc.v b/vlib/v/gen/c/cleanc.v
-index 51afe93a..daeec858 100644
+index 78ba29b932..5d19d5a2ff 100644
 --- a/vlib/v/gen/c/cleanc.v
 +++ b/vlib/v/gen/c/cleanc.v
-@@ -1291,6 +1291,7 @@ mut:
+@@ -1292,6 +1292,7 @@ mut:
  	generic_method_candidates       map[u32]map[string][]GenericMethodCandidate
  	spawn_wrapper_names             map[string]string
  	spawn_wrapper_defs              []string
@@ -718,7 +637,7 @@ index 51afe93a..daeec858 100644
  	spawn_wrapper_defs_seen         map[string]bool
  	callback_wrapper_names          map[string]string
  	callback_wrapper_defs           []string
-@@ -19480,6 +19481,7 @@ fn (mut g FlatGen) gen_nonliteral_expr(id flat.NodeId, node &flat.Node) {
+@@ -19581,6 +19582,7 @@ fn (mut g FlatGen) gen_nonliteral_expr(id flat.NodeId, node &flat.Node) {
  			if ct.starts_with('fn_ptr:') {
  				ct = g.resolve_fn_ptr_type(ct)
  			}
@@ -726,23 +645,30 @@ index 51afe93a..daeec858 100644
  			cast_arg := g.a.nodes[int(cast_arg_id)]
  			if g.gen_int128_cast(target_type, g.a.child(node, 0)) {
  				return
-@@ -25770,6 +25772,13 @@ fn (g &FlatGen) global_is_thread_local(name string) bool {
- 	}
+@@ -25960,6 +25962,7 @@ fn (g &FlatGen) global_is_thread_local(name string) bool {
  	return name.contains('__anon_fn_') || g.is_builtin_autostr_addr_state(name)
  		|| g.is_builtin_panic_state(name) || g.is_builtin_arena_top(name)
+ 		|| g.is_builtin_errno_state(name) || g.is_trace_hook_state(name)
 +		|| g.is_closure_wasm_data(name)
-+}
-+
+ }
+ 
+ fn (g &FlatGen) is_trace_hook_state(name string) bool {
+@@ -25972,6 +25975,12 @@ fn (g &FlatGen) is_builtin_errno_state(name string) bool {
+ 		&& (g.global_modules[name] or { '' }) == 'builtin'
+ }
+ 
 +// The data of the wasm32 closure being called is per thread, like the registers
 +// that carry it on other targets (see vlib/builtin/closure/closure_pool.c.v).
 +fn (g &FlatGen) is_closure_wasm_data(name string) bool {
 +	return name == 'closure.g_closure_wasm_data'
- }
- 
++}
++
  // Each thread has its own stack of scoped arenas (see
+ // vlib/builtin/arena_notd_no_builtin_arena.c.v), so a spawned thread starts with the
+ // default allocator.
 diff --git a/vlib/v/gen/c/closure_wasm.v b/vlib/v/gen/c/closure_wasm.v
 new file mode 100644
-index 00000000..41828203
+index 0000000000..418282032b
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm.v
 @@ -0,0 +1,182 @@
@@ -930,7 +856,7 @@ index 00000000..41828203
 +}
 diff --git a/vlib/v/gen/c/closure_wasm_test.v b/vlib/v/gen/c/closure_wasm_test.v
 new file mode 100644
-index 00000000..487bbd2e
+index 0000000000..487bbd2e7f
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm_test.v
 @@ -0,0 +1,169 @@
@@ -1104,10 +1030,10 @@ index 00000000..487bbd2e
 +	assert !host_code.contains('closure__closure_create_in_pool(&_v_cpool_')
 +}
 diff --git a/vlib/v/gen/c/fn.v b/vlib/v/gen/c/fn.v
-index 49d8b163..0bece19c 100644
+index 4848cb264c..1c36ca8415 100644
 --- a/vlib/v/gen/c/fn.v
 +++ b/vlib/v/gen/c/fn.v
-@@ -4496,8 +4496,10 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+@@ -4615,8 +4615,10 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
  		receiver_arg = '${g.cname(clone_receiver_fn)}(&ctx->receiver)'
  	}
  	mut call_args := [receiver_arg]
@@ -1118,7 +1044,7 @@ index 49d8b163..0bece19c 100644
  		wparams << '${pt} a${i}'
  		call_args << 'a${i}'
  	}
-@@ -4521,12 +4523,19 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+@@ -4640,12 +4642,19 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
  	} else {
  		'void*'
  	}
@@ -1142,7 +1068,7 @@ index 49d8b163..0bece19c 100644
  	if clone_receiver_fn.len > 0 {
  		clone_fn_cname := g.cname(clone_receiver_fn)
  		if g.expr_is_addressable(base_id) {
-@@ -4575,6 +4584,8 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
+@@ -4694,6 +4703,8 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
  	g.write('}, sizeof(${ctx_name})), true')
  	if ctx_receiver_needs_drop {
  		g.write(', (void*)${drop_name}')
@@ -1151,7 +1077,7 @@ index 49d8b163..0bece19c 100644
  	}
  	g.write(')')
  	return true
-@@ -7699,6 +7710,9 @@ fn (mut g FlatGen) gen_owned_capture_closure_create(id flat.NodeId, node flat.No
+@@ -7932,6 +7943,9 @@ fn (mut g FlatGen) gen_owned_capture_closure_create(id flat.NodeId, node flat.No
  	drop_name := '_flctxdrop_${int(id)}'
  	drop_body := g.ownership_drop_value_to_string(context_type, '*ctx')
  	g.add_spawn_wrapper_def('static void ${drop_name}(void* data) { ${context_ct}* ctx = (${context_ct}*)data;\n${drop_body}}')
@@ -1161,7 +1087,7 @@ index 49d8b163..0bece19c 100644
  	g.write('closure__closure_create_with_data_and_drop(')
  	for i in 1 .. node.children_count {
  		if i > 1 {
-@@ -8438,6 +8452,9 @@ fn (mut g FlatGen) gen_call(id flat.NodeId, node &flat.Node) {
+@@ -8671,6 +8685,9 @@ fn (mut g FlatGen) gen_call(id flat.NodeId, node &flat.Node) {
  	if g.gen_owned_capture_closure_create(id, node, fn_name, target_name, resolved_target_name) {
  		return
  	}
@@ -1171,19 +1097,35 @@ index 49d8b163..0bece19c 100644
  	// Generic templates are transformed before their concrete type arguments are
  	// known. A builtin print call can therefore reach cgen with an unconverted `T`
  	// argument that monomorphization has since made concrete. Stringify that final
+diff --git a/vlib/v/gen/c/struct.v b/vlib/v/gen/c/struct.v
+index 94bb2ceb84..bee84160e1 100644
+--- a/vlib/v/gen/c/struct.v
++++ b/vlib/v/gen/c/struct.v
+@@ -2902,7 +2902,8 @@ fn (mut g FlatGen) gen_default_value_for_clean_type(clean_typ types.Type) {
+ 				if f.name in set_fields {
+ 					continue
+ 				}
+-				has_field = g.gen_unset_struct_field_default(sname_id, f.name, f.typ, g.cname(f.name), has_field)
++				has_field = g.gen_unset_struct_field_default(sname_id, f.name, f.typ, g.init_field_c_name(sname_id,
++					f.name), has_field)
+ 			}
+ 		}
+ 		if !has_field {
+@@ -3210,7 +3211,8 @@ fn (mut g FlatGen) gen_params_struct_arg(typ types.Type, node flat.Node, field_s
+ 				if f.name in set_fields {
+ 					continue
+ 				}
+-				has_field = g.gen_unset_struct_field_default(sname_id, f.name, f.typ, g.cname(f.name), has_field)
++				has_field = g.gen_unset_struct_field_default(sname_id, f.name, f.typ, g.init_field_c_name(sname_id,
++					f.name), has_field)
+ 			}
+ 		}
+ 		g.write('}')
 diff --git a/vlib/v/markused/markused.v b/vlib/v/markused/markused.v
-index b9ea7770..b7d889b3 100644
+index 6b7029ccc9..17dddd8346 100644
 --- a/vlib/v/markused/markused.v
 +++ b/vlib/v/markused/markused.v
-@@ -796,6 +796,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
- 		a:                     a
- 		tc:                    tc
- 		receiver_method_cache: &MarkusedMethodCache{}
-+		call_return_cache:     &CallReturnTypeCache{}
- 		local_walk_scratch:    &MarkusedLocalWalkScratch{}
- 		decl_name_cache:       &DeclNameCache{}
- 
-@@ -1179,6 +1180,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
+@@ -1180,6 +1180,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
  	if !trivial_literal_output && needs_closure_runtime {
  		enqueue('closure.closure_init', mut used, mut queue)
  		enqueue('closure.closure_create_with_data', mut used, mut queue)
@@ -1191,7 +1133,7 @@ index b9ea7770..b7d889b3 100644
  		enqueue('closure.closure_try_destroy', mut used, mut queue)
  	}
  	if !trivial_literal_output {
-@@ -1490,6 +1492,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
+@@ -1491,6 +1492,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
  			if mvs := tc.method_values_by_fn[node_key] {
  				enqueue('closure.closure_init', mut used, mut queue)
  				enqueue('closure.closure_create_with_data', mut used, mut queue)
@@ -1199,15 +1141,7 @@ index b9ea7770..b7d889b3 100644
  				enqueue('closure.closure_try_destroy', mut used, mut queue)
  				for mkey in mvs {
  					enqueue(mkey, mut used, mut queue)
-@@ -3080,6 +3083,7 @@ struct CallCollector {
- 	a                     &flat.FlatAst             = unsafe { nil }
- 	tc                    &types.TypeChecker        = unsafe { nil }
- 	receiver_method_cache &MarkusedMethodCache      = unsafe { nil }
-+	call_return_cache     &CallReturnTypeCache      = unsafe { nil }
- 	local_walk_scratch    &MarkusedLocalWalkScratch = unsafe { nil }
- 	decl_name_cache       &DeclNameCache            = unsafe { nil }
- 
-@@ -3781,7 +3785,7 @@ fn (mut scan RuntimeHelpersScan) enqueue_nodes(a &flat.FlatAst, tc &types.TypeCh
+@@ -3783,7 +3785,7 @@ fn (mut scan RuntimeHelpersScan) enqueue_nodes(a &flat.FlatAst, tc &types.TypeCh
  			if needs_closure {
  				scan.closure_runtime_enqueued = true
  				for helper in ['closure.closure_init', 'closure.closure_create_with_data',
@@ -1216,60 +1150,14 @@ index b9ea7770..b7d889b3 100644
  					enqueue(helper, mut used, mut queue)
  				}
  			}
-@@ -6381,6 +6385,7 @@ fn (c &CallCollector) fork_with_tc(wtc &types.TypeChecker) CallCollector {
- 		a:                     c.a
- 		tc:                    wtc
- 		receiver_method_cache: &MarkusedMethodCache{}
-+		call_return_cache:     &CallReturnTypeCache{}
- 		local_walk_scratch:    &MarkusedLocalWalkScratch{}
- 		decl_name_cache:       &DeclNameCache{}
- 
-@@ -9573,7 +9578,37 @@ fn (c &CallCollector) top_level_index_elem_type_name(id flat.NodeId, cur_module
- 	return none
- }
- 
-+// CallReturnTypeCache memoizes top_level_call_return_type_name.
-+@[heap]
-+struct CallReturnTypeCache {
-+mut:
-+	types map[string]u32
-+}
-+
-+// top_level_call_return_type_name is the return type of a call, cached per call
-+// and local scope: resolving a call resolves its receiver, which in a method
-+// chain (`a.f(x).f(y).f(z)`) is the previous call, reached here along more than
-+// one path, at a cost that would double with each link.
- fn (c &CallCollector) top_level_call_return_type_name(call_id flat.NodeId, cur_module string, imports map[string]string, local_values map[string]bool, local_types flat.TypeTextBindings, unwrap_optional_result bool) u32 {
-+	if isnil(c.call_return_cache) {
-+		return c.top_level_call_return_type_name_uncached(call_id, cur_module, imports, local_values,
-+			local_types, unwrap_optional_result)
-+	}
-+	mut key := '${int(call_id)}|${unwrap_optional_result}|${cur_module}|${local_values.len}|${voidptr(local_types.base)}'
-+	for name, id in local_types.ids {
-+		key += '|${name}=${id}'
-+	}
-+	if cached := c.call_return_cache.types[key] {
-+		return cached
-+	}
-+	typ := c.top_level_call_return_type_name_uncached(call_id, cur_module, imports, local_values,
-+		local_types, unwrap_optional_result)
-+	mut cache := unsafe { &CallReturnTypeCache(c.call_return_cache) }
-+	cache.types[key] = typ
-+	return typ
-+}
-+
-+fn (c &CallCollector) top_level_call_return_type_name_uncached(call_id flat.NodeId, cur_module string, imports map[string]string, local_values map[string]bool, local_types flat.TypeTextBindings, unwrap_optional_result bool) u32 {
- 	call := c.a.node(call_id)
- 	if call.kind != .call || call.children_count == 0 {
- 		return u32(0)
 diff --git a/vlib/v/parser/parser.v b/vlib/v/parser/parser.v
-index 7323a31e..42f622ce 100644
+index e8e543482e..f808817b3a 100644
 --- a/vlib/v/parser/parser.v
 +++ b/vlib/v/parser/parser.v
-@@ -8818,11 +8818,12 @@ fn (mut p Parser) parse_embed_file_expr(embed_start int) flat.NodeId {
- // the executable that has to rebuild V would otherwise generate C from the new headers.
- fn (mut p Parser) embed_file_uncompressed_data(apath string) ?flat.NodeId {
+@@ -8821,11 +8821,12 @@ fn (mut p Parser) parse_embed_file_expr(embed_start int) flat.NodeId {
+ fn (mut p Parser) embed_file_uncompressed_data(apath string, source_start int) ?flat.NodeId {
  	mut embed := p.prefs.is_prod || p.prefs.output_cross_c || p.prefs.building_v
+ 		|| 'freestanding' in p.prefs.user_defines
 -	if p.prefs.target.os == 'android' {
 -		// An Android app cannot read the compile-time file system: `path` and
 -		// `apath` name locations on the machine that compiled the program, and
@@ -1284,8 +1172,59 @@ index 7323a31e..42f622ce 100644
  		embed = true
  	}
  	if !embed {
+diff --git a/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v b/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v
+new file mode 100644
+index 0000000000..577c5df0ac
+--- /dev/null
++++ b/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v
+@@ -0,0 +1,31 @@
++#include "@DIR/kw.h"
++
++enum KwKind {
++	invalid
++	float
++}
++
++@[typedef]
++struct C.kw_thing {
++mut:
++	@type KwKind
++	name  &char = unsafe { nil }
++}
++
++@[typedef]
++struct C.kw_holder {
++mut:
++	things [4]C.kw_thing
++}
++
++// The default of a fixed array of C structs writes every member by name. A
++// member spelled with a V keyword (`@type`) must keep its C name there.
++fn test_default_of_c_struct_array_keeps_keyword_member_name() {
++	mut h := C.kw_holder{}
++	assert h.things[3].@type == .invalid
++	h.things[1] = C.kw_thing{
++		@type: .float
++	}
++	assert h.things[1].@type == .float
++	assert h.things[0].@type == .invalid
++}
+diff --git a/vlib/v/tests/c_struct_keyword_member/kw.h b/vlib/v/tests/c_struct_keyword_member/kw.h
+new file mode 100644
+index 0000000000..67ea5a1ad3
+--- /dev/null
++++ b/vlib/v/tests/c_struct_keyword_member/kw.h
+@@ -0,0 +1,8 @@
++typedef struct kw_thing {
++	int type;
++	const char* name;
++} kw_thing;
++
++typedef struct kw_holder {
++	kw_thing things[4];
++} kw_holder;
 diff --git a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
-index 27f73a11..4408919a 100644
+index 27f73a1109..4408919a9b 100644
 --- a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
 +++ b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
 @@ -1,6 +1,9 @@
@@ -1387,10 +1326,10 @@ index 27f73a11..4408919a 100644
 +	assert hooks.list[0](.b) == .b
 +}
 diff --git a/vlib/v/tests/freestanding_regressions_test.v b/vlib/v/tests/freestanding_regressions_test.v
-index 956e3e12..834595f1 100644
+index e952dfc830..fb2f78bb5b 100644
 --- a/vlib/v/tests/freestanding_regressions_test.v
 +++ b/vlib/v/tests/freestanding_regressions_test.v
-@@ -416,3 +416,48 @@ fn test_macos_arm64_freestanding_builds_and_runs() {
+@@ -284,3 +284,48 @@ fn test_macos_arm64_freestanding_builds_and_runs() {
  		assert run.output == 'abc\nprobe\n2\n1\n15\nline\n', run.output
  	}
  }
@@ -1441,7 +1380,7 @@ index 956e3e12..834595f1 100644
 +}
 diff --git a/vlib/v/tests/wasm32_emscripten_direct_build_test.v b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
 new file mode 100644
-index 00000000..20ac8b29
+index 0000000000..20ac8b290d
 --- /dev/null
 +++ b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
 @@ -0,0 +1,89 @@
@@ -1536,7 +1475,7 @@ index 00000000..20ac8b29
 +}
 diff --git a/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v b/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v
 new file mode 100644
-index 00000000..048bae4c
+index 0000000000..048bae4c8b
 --- /dev/null
 +++ b/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v
 @@ -0,0 +1,96 @@
@@ -1637,7 +1576,7 @@ index 00000000..048bae4c
 +	assert res.output.trim_space() == expected_output
 +}
 diff --git a/vlib/v/transform/comptime.v b/vlib/v/transform/comptime.v
-index 632e4e30..52e0e87b 100644
+index 66b423e1eb..9526fb3b11 100644
 --- a/vlib/v/transform/comptime.v
 +++ b/vlib/v/transform/comptime.v
 @@ -777,39 +777,123 @@ fn (mut t Transformer) comptime_attribute_metas(source string, loop_id flat.Node
@@ -1952,10 +1891,10 @@ index 632e4e30..52e0e87b 100644
  		decls.sort(a.id < b.id)
  	}
 diff --git a/vlib/v/transform/fn.v b/vlib/v/transform/fn.v
-index 8c9b9ee2..2452dafd 100644
+index 46d0d881c4..fe5aa655a2 100644
 --- a/vlib/v/transform/fn.v
 +++ b/vlib/v/transform/fn.v
-@@ -1713,7 +1713,13 @@ fn (t &Transformer) node_has_enclosing_generic_param(id flat.NodeId, name string
+@@ -1710,7 +1710,13 @@ fn (t &Transformer) node_has_enclosing_generic_param(id flat.NodeId, name string
  // it while it is cloned, so it must not be resolved through the writing file's
  // imports here.
  fn (t &Transformer) type_arg_id_has_enclosing_generic_param(id flat.NodeId, typ u32) bool {
@@ -1970,7 +1909,7 @@ index 8c9b9ee2..2452dafd 100644
  }
  
  fn generic_id_contains_param(typ u32, params []string) bool {
-@@ -9539,6 +9545,14 @@ fn (t &Transformer) decode_single_generic_specialized_type_args(name_id u32) ?[]
+@@ -9602,6 +9608,14 @@ fn (t &Transformer) decode_single_generic_specialized_type_args(name_id u32) ?[]
  		if decoded := cache.entries[name_id] { return [decoded] }
  		if name_id in cache.misses { return none }
  	}
@@ -1986,10 +1925,10 @@ index 8c9b9ee2..2452dafd 100644
  		base := flat.source_type_name(base_source_id)
  		if params.len != 1 { continue }
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 30f189e6..e4431278 100644
+index 2b49a1ef25..b70127d93e 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
-@@ -1511,23 +1511,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
+@@ -1516,23 +1516,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
  
  fn (t &Transformer) lowered_generic_struct_operator_uses_for_specs(specs map[u32]u32, decls map[string]GenericFnDecl) map[string][]string {
  	mut uses := map[string][]string{}
@@ -2030,7 +1969,7 @@ index 30f189e6..e4431278 100644
  			operator_name := '${spec}.${method}'
  			add_lowered_generic_struct_operator_use(mut uses, operator_name, operator_name)
  			add_lowered_generic_struct_operator_use(mut uses, c_name(operator_name), operator_name)
-@@ -1958,10 +1967,14 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
+@@ -1963,10 +1972,14 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
  	}
  	semantic_prefix := '${iface_name}['
  	c_prefix := '${c_name(iface_name)}_'
@@ -2047,7 +1986,7 @@ index 30f189e6..e4431278 100644
  				return true
  			}
  		}
-@@ -3807,6 +3820,22 @@ fn (mut t Transformer) collect_generic_struct_spec_from_type(typ_id u32, module_
+@@ -3812,6 +3825,22 @@ fn (mut t Transformer) collect_generic_struct_spec_from_type(typ_id u32, module_
  		&& !flat.source_type_syntax(typ_id).underscored() {
  		return
  	}
@@ -2070,7 +2009,7 @@ index 30f189e6..e4431278 100644
  	clean_id := transform_trimmed_type_id(typ_id)
  	if clean_id == 0 { return }
  	shape := flat.source_type_shape(clean_id)
-@@ -4020,6 +4049,15 @@ fn (t &Transformer) generic_struct_spec_base_name(base_id u32, module_name strin
+@@ -4025,6 +4054,15 @@ fn (t &Transformer) generic_struct_spec_base_name(base_id u32, module_name strin
  		}
  	}
  	if flat.source_type_shape(base_id).has(.dotted) {
@@ -2086,7 +2025,7 @@ index 30f189e6..e4431278 100644
  		return none
  	}
  	if module_name != '' && module_name != 'main' && module_name != 'builtin' {
-@@ -4059,6 +4097,13 @@ fn (t &Transformer) generic_sum_spec_base_name(base_id u32, module_name string,
+@@ -4064,6 +4102,13 @@ fn (t &Transformer) generic_sum_spec_base_name(base_id u32, module_name string,
  		}
  	}
  	if flat.source_type_shape(base_id).has(.dotted) {
@@ -2100,7 +2039,7 @@ index 30f189e6..e4431278 100644
  		return none
  	}
  	if module_name != '' && module_name != 'main' && module_name != 'builtin' {
-@@ -8325,6 +8370,12 @@ fn (mut t Transformer) generic_call_specialization(id flat.NodeId, node flat.Nod
+@@ -8347,6 +8392,12 @@ fn (mut t Transformer) generic_call_specialization(id flat.NodeId, node flat.Nod
  		t.tc.cur_module = old_tc_module
  		t.tc.cur_file = old_tc_file
  	}
@@ -2113,7 +2052,7 @@ index 30f189e6..e4431278 100644
  	decl_key := t.generic_call_decl_key(id, node, module_name, decls) or { return none }
  	decl := decls[decl_key] or { return none }
  	if t.call_has_source_generic_args(node) || t.call_is_normalized_explicit_generic_call(node) {
-@@ -9419,7 +9470,46 @@ fn (mut t Transformer) infer_generic_call_args(decl GenericFnDecl, _id flat.Node
+@@ -9441,7 +9492,46 @@ fn (mut t Transformer) infer_generic_call_args(decl GenericFnDecl, _id flat.Node
  }
  
  fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl, id flat.NodeId, node flat.Node, call_module string, explicit_ids []u32) ?[]u32 {
@@ -2161,7 +2100,7 @@ index 30f189e6..e4431278 100644
  	param_names := t.generic_fn_param_names(decl.node, decl.module)
  	mut method_explicit := explicit.clone()
  	mut method_param_count := 0
-@@ -9473,7 +9563,7 @@ fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl,
+@@ -9495,7 +9585,7 @@ fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl,
  	if explicit_idx != method_explicit.len {
  		return none
  	}
@@ -2170,60 +2109,11 @@ index 30f189e6..e4431278 100644
  }
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
-@@ -12153,6 +12243,7 @@ fn (mut t Transformer) generic_clone_child_is_return_value(node flat.Node, child
- 
- @[direct_array_access]
- fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, is_root bool, return_context_id u32) flat.NodeId {
-+	clone_fresh_start := t.a.nodes.len
- 	if node.kind == .string_literal && node.children_count == 1
- 		&& node.value_text() in ['__v3_comptime_zero', '__v3_comptime_new'] {
- 		if target_source_id := t.generic_comptime_type_expr(t.a.child(&node, 0), args_ids) {
-@@ -12623,6 +12714,7 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
- 			cloned_node.set_call_type_args(cloned_call_args)
- 		}
- 		clone_id := t.a.add_node(cloned_node)
-+		t.note_cloned_or_parents(node.kind, clone_id, children, clone_fresh_start)
- 		if node.kind == .ident && t.mut_param_values[node.value_text()] {
- 			t.mut_value_ident_nodes[int(clone_id)] = true
- 		}
-@@ -12724,6 +12816,7 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
- 		cloned_node.set_call_type_args(cloned_call_args)
- 	}
- 	clone_id := t.a.add_node(cloned_node)
-+	t.note_cloned_or_parents(node.kind, clone_id, children, clone_fresh_start)
- 	if node.kind == .call && (retargeted_typ_source_id != 0 || static_assoc_typ_source_id != 0) {
- 		// The clone-time retarget resolved this nested call with the live concrete
- 		// scope. It no longer needs a later whole-program inference pass.
-@@ -12789,6 +12882,24 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
- 	return clone_id
- }
- 
-+// note_cloned_or_parents records the parent edges around a cloned `or`
-+// expression. The checker asks for the parent and grandparent of a map lookup
-+// under `or`; without the edge each query scans the whole node arena.
-+fn (mut t Transformer) note_cloned_or_parents(kind flat.NodeKind, clone_id flat.NodeId, children []flat.NodeId, fresh_start int) {
-+	if isnil(t.tc) {
-+		return
-+	}
-+	if kind == .or_expr {
-+		t.note_fresh_child_parents(clone_id, children, fresh_start)
-+		return
-+	}
-+	for child in children {
-+		if int(child) >= fresh_start && t.a.nodes[int(child)].kind == .or_expr {
-+			t.tc.note_generated_parent(child, clone_id)
-+		}
-+	}
-+}
-+
- fn (mut t Transformer) validate_concrete_map_key(map_type_id u32) {
- 	if isnil(t.tc) { return }
- 	key_type_source_id, _ := t.map_type_parts(map_type_id)
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index cfafeb69..8363d97a 100644
+index 1d703a7530..1afb8deb5d 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
-@@ -424,6 +424,19 @@ mut:
+@@ -423,6 +423,19 @@ mut:
  	comptime_method_index_nodes            int
  	comptime_method_index_module           string
  	comptime_method_index_file             string
@@ -2243,7 +2133,7 @@ index cfafeb69..8363d97a 100644
  	// Mutable schema metadata belongs to this worker and is absent until a
  	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
  	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
-@@ -13667,6 +13680,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -13695,6 +13708,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value
@@ -2254,10 +2144,10 @@ index cfafeb69..8363d97a 100644
  	old_fn_literal_count := t.fn_literal_count
  	t.fn_literal_owner = if t.cur_module in ['', 'main'] { '' } else { fn_node.value }
 diff --git a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-index eb79cb06..83fce12d 100644
+index b5efc62b93..cc2c856579 100644
 --- a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
 +++ b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-@@ -2334,6 +2334,9 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -2290,6 +2290,9 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  			// write them detaches its own copy first.
  			t.call_param_types_decl_shared = true
  		}
@@ -2267,7 +2157,7 @@ index eb79cb06..83fce12d 100644
  		scope := transform_worker_scope_begin(true)
  		mut wast := shared_region_view(t.a, base_nodes, t.a.nodes.cap, base_children, t.a.children.cap)
  		wast.specialized_fn_nodes = map[int]bool{}
-@@ -2345,11 +2348,16 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -2301,12 +2304,17 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  		mut w := if t.retain_worker_results {
  			t.fork_worker(wast, wtc)
  		} else {
@@ -2278,6 +2168,7 @@ index eb79cb06..83fce12d 100644
 +			// the lookups follow one parent only.
 +			t.fork_worker_with_state(wast, wtc, false, !isnil(t.generic_specialization_args_parent))
  		}
+ 		w.specialization_profile = t.specialization_profile.fork()
  		// Log the worker's writes to the shared nodes below the batch, so that
  		// publication after the batch can skip every node the batch left alone.
  		w.scoped_base_nodes = base_nodes
@@ -2286,42 +2177,42 @@ index eb79cb06..83fce12d 100644
  			// Every specialization registers its declaration, so the worker detaches
  			// the lent declaration parameter maps on its first write. Make that
 diff --git a/vlib/v/types/checker.v b/vlib/v/types/checker.v
-index fef2a144..f5e9bafb 100644
+index 2ef05414d1..827068d06c 100644
 --- a/vlib/v/types/checker.v
 +++ b/vlib/v/types/checker.v
-@@ -1305,6 +1305,7 @@ pub mut:
+@@ -1297,6 +1297,7 @@ pub mut:
  	sum_generic_params                    map[u32][]u32 // generic sum type base name -> type-param spelling IDs (e.g. Tree -> [T])
  	enum_names                            map[u32]bool
  	enum_fields                           map[u32][]string
 +	enum_backings                         map[u32]EnumBacking
  	flag_enums                            map[u32]bool
- 	interface_names                       map[u32]bool
- 	interface_generic_params              map[u32][]u32
-@@ -1837,6 +1838,7 @@ pub fn TypeChecker.new(a &flat.FlatAst) TypeChecker {
+ 	non_exhaustive_enums                  map[u32]bool
+ 	non_exhaustive_sums                   map[u32]bool
+@@ -1842,6 +1843,7 @@ pub fn TypeChecker.new(a &flat.FlatAst) TypeChecker {
  		sum_generic_params:                      map[u32][]u32{}
  		enum_names:                              map[u32]bool{}
  		enum_fields:                             map[u32][]string{}
 +		enum_backings:                           map[u32]EnumBacking{}
  		flag_enums:                              map[u32]bool{}
- 		interface_names:                         map[u32]bool{}
- 		interface_generic_params:                map[u32][]u32{}
-@@ -2011,6 +2013,7 @@ fn (tc &TypeChecker) fork_program_view(ast &flat.FlatAst, direct_dependencies_by
+ 		non_exhaustive_enums:                    map[u32]bool{}
+ 		non_exhaustive_sums:                     map[u32]bool{}
+@@ -2019,6 +2021,7 @@ fn (tc &TypeChecker) fork_program_view(ast &flat.FlatAst, direct_dependencies_by
  		sum_generic_params:                    tc.sum_generic_params
  		enum_names:                            tc.enum_names
  		enum_fields:                           tc.enum_fields
 +		enum_backings:                         tc.enum_backings
  		flag_enums:                            tc.flag_enums
- 		interface_names:                       tc.interface_names
- 		interface_generic_params:              tc.interface_generic_params
-@@ -2439,6 +2442,7 @@ pub fn (mut tc TypeChecker) clone_transform_metadata_owned() {
+ 		non_exhaustive_enums:                  tc.non_exhaustive_enums
+ 		non_exhaustive_sums:                   tc.non_exhaustive_sums
+@@ -2449,6 +2452,7 @@ pub fn (mut tc TypeChecker) clone_transform_metadata_owned() {
  	tc.sum_generic_params = clone_owned_id_list_map(tc.sum_generic_params)
  	tc.enum_names = tc.enum_names.clone()
  	tc.enum_fields = clone_owned_source_type_string_list_map(tc.enum_fields)
 +	tc.enum_backings = tc.enum_backings.clone()
  	tc.flag_enums = tc.flag_enums.clone()
- 	tc.interface_names = tc.interface_names.clone()
- 	tc.interface_generic_params = clone_owned_id_list_map(tc.interface_generic_params)
-@@ -5193,6 +5197,9 @@ fn (mut tc TypeChecker) collect_pass1(a &flat.FlatAst, entries []i32, parallel_d
+ 	tc.non_exhaustive_enums = tc.non_exhaustive_enums.clone()
+ 	tc.non_exhaustive_sums = tc.non_exhaustive_sums.clone()
+@@ -5110,6 +5114,9 @@ fn (mut tc TypeChecker) collect_pass1(a &flat.FlatAst, entries []i32, parallel_d
  					}
  				}
  				tc.enum_fields[qn_id] = fields
@@ -2331,60 +2222,11 @@ index fef2a144..f5e9bafb 100644
  				if node.typ_text() == 'flag' {
  					tc.flag_enums[qn_id] = true
  				}
-diff --git a/vlib/v/types/checker_tail.v b/vlib/v/types/checker_tail.v
-index f00e545b..b24e2a8f 100644
---- a/vlib/v/types/checker_tail.v
-+++ b/vlib/v/types/checker_tail.v
-@@ -9889,7 +9889,18 @@ fn (mut tc TypeChecker) resolve_call_info_uncached(id flat.NodeId, node flat.Nod
- 			}
- 		}
- 		if base_node.kind == .call {
--			tc.check_node(base_id)
-+			// A receiver call with a known concrete type has been checked:
-+			// checking it again re-checks every earlier link of a method
-+			// chain (`a.f(x).f(y).f(z)`), at a cost that doubles with each
-+			// link. Its diagnostics still run where its call is visited.
-+			checked := if cached := tc.cached_expr_type(base_id) {
-+				!type_contains_unknown(cached) && !generic_semantic_type_has_placeholder(cached)
-+			} else {
-+				false
-+			}
-+			if !checked {
-+				tc.check_node(base_id)
-+			}
- 		}
- 		callee_id := tc.a.child(&node, 0)
- 		if tc.integer_literal_source(base_id) != none {
-@@ -20227,12 +20238,18 @@ fn (mut tc TypeChecker) resolve_generic_call_arg_type(id flat.NodeId) Type {
- 		// enclosing generic call asks for its argument type before the nested call
- 		// itself is checked. Specialize the nested signature from its own arguments
- 		// first so the enclosing call sees the concrete return application.
--		if info0 := tc.resolve_call_info(id, node) {
--			if tc.call_generic_params(info0.name).len > 0 {
--				info := tc.specialized_plain_generic_call_info(node, info0)
--				if info.return_type !is Void && info.return_type !is Unknown {
--					typ = info.return_type
--					tc.remember_expr_type(id, typ)
-+		// Only an open or unknown type needs that: re-specializing a concrete
-+		// one resolves the receiver again, which for a method chain
-+		// (`a.f(x).f(y).f(z)`) re-resolves every earlier call, at a cost that
-+		// doubles with each link.
-+		if type_contains_unknown(typ) || generic_semantic_type_has_placeholder(typ) {
-+			if info0 := tc.resolve_call_info(id, node) {
-+				if tc.call_generic_params(info0.name).len > 0 {
-+					info := tc.specialized_plain_generic_call_info(node, info0)
-+					if info.return_type !is Void && info.return_type !is Unknown {
-+						typ = info.return_type
-+						tc.remember_expr_type(id, typ)
-+					}
- 				}
- 			}
- 		}
 diff --git a/vlib/v/types/checker_tail_stmt.v b/vlib/v/types/checker_tail_stmt.v
-index 1ddc1879..8b1cceb7 100644
+index 3c951d977b..e4d8a66aa8 100644
 --- a/vlib/v/types/checker_tail_stmt.v
 +++ b/vlib/v/types/checker_tail_stmt.v
-@@ -22916,7 +22916,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
+@@ -23158,7 +23158,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
  		return naming.c_name(t.name())
  	}
  	if t is Enum {
@@ -2393,8 +2235,8 @@ index 1ddc1879..8b1cceb7 100644
  	}
  	if t is SumType {
  		return naming.c_name(t.name())
-@@ -22966,6 +22966,40 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
- 	return 'int'
+@@ -23217,6 +23217,40 @@ fn (tc &TypeChecker) c_tagged_aggregate_type_name(name_id u32, raw string) strin
+ 	return 'struct ${raw}'
  }
  
 +// EnumBacking is the `as` type of an enum (`enum E as u8`) and the name of its

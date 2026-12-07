@@ -1,13 +1,9 @@
-49692e6f06996d96628682c156ac9aa5748f382b
+9b07bd5ac09127ce586b16c2a7fdf702108d99b3
 
 # The V Volery builds with, for vvm (github.com/struckchure/vvm). Format:
 # https://github.com/struckchure/vvm/blob/main/docs/v-version.md
 # The compiler patch is in .v-patches/, which vvm applies by name.
 
-# vlang/vc C snapshots vvm bootstraps this V from.
-# The latest vc stopped compiling on x86-64 glibc after the pin (`struct pollfd`
-# redefinition), so Linux uses the last snapshot before it. Windows uses one
-# generated from V 520c064: later ones need thirdparty/stdatomic/win/atomic.h,
-# which the pin lacks. macOS takes vvm's default.
-vc linux aaf7a08c4a3186b43bb827c01d7acb370d6539fd
-vc windows 99533a7cecef5d59f7bf01ee5034f24b759ce294
+# No `vc` lines: vvm takes the newest vlang/vc C snapshot before the pin on
+# every OS. The previous pin needed older snapshots on Linux and Windows; this
+# one has not been built on either yet.
