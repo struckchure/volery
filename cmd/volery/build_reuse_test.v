@@ -86,3 +86,17 @@ fn test_custom_build_inputs_fall_back() {
 	assert uses_custom_build_inputs('println(@BUILD_TIMESTAMP)')
 	assert !uses_custom_build_inputs("module main\n\$embed_file('data.bin')")
 }
+
+fn test_reuse_environment_ignores_the_shell_session() {
+	base := {
+		'PATH':  '/usr/bin'
+		'MY_ID': 'one'
+	}
+	mut other := base.clone()
+	other['PWD'] = '/somewhere/else'
+	other['TERM_SESSION_ID'] = 'tab-2'
+	other['SHLVL'] = '3'
+	assert reuse_environment(other) == reuse_environment(base)
+	other['MY_ID'] = 'two'
+	assert reuse_environment(other) != reuse_environment(base)
+}

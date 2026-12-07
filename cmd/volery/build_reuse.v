@@ -168,17 +168,31 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 		}
 	}
 	files << watched
-	mut env := os.environ()
-	env.delete('_')
-	mut keys := env.keys()
-	keys.sort()
 	mut identity := ['volery-desktop-reuse-v1', c.root, c.engine, p.path, sdk, xcode, ...args]
 	// Keep only the digest in the receipt, not the environment or paths.
-	for key in keys {
-		identity << key
-		identity << env[key]
-	}
+	identity << reuse_environment(os.environ())
 	return ReuseInputs{v, reuse_snapshot(identity, files)!}
+}
+
+// Variables that describe the shell session, not the build. Every command
+// runs from the project root, so the caller's directory does not matter.
+const session_env_names = ['_', 'PWD', 'OLDPWD', 'SHLVL', 'COLUMNS', 'LINES', 'WINDOWID',
+	'SECURITYSESSIONID', 'SSH_AUTH_SOCK', 'SSH_CLIENT', 'SSH_CONNECTION', 'SSH_TTY', 'TMUX', 'TMUX_PANE',
+	'STY', 'TERM_SESSION_ID', 'ITERM_SESSION_ID', 'SHELL_SESSION_ID', 'WT_SESSION',
+	'VSCODE_IPC_HOOK_CLI', 'VSCODE_GIT_IPC_HANDLE']
+
+// reuse_environment lists the environment that is part of a build's identity:
+// everything except the session variables, because a program can read any
+// variable at compile time with `$env`.
+fn reuse_environment(env map[string]string) []string {
+	mut keys := env.keys().filter(it !in session_env_names)
+	keys.sort()
+	mut out := []string{cap: keys.len * 2}
+	for key in keys {
+		out << key
+		out << env[key]
+	}
+	return out
 }
 
 fn uses_custom_build_inputs(source string) bool {
