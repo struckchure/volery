@@ -151,3 +151,12 @@ Outside emission the same sample has 9.7 s in the phase: 2.2 s cloning
 `materialize_generic_struct_specs`, 1.2 s in
 `refresh_interface_impl_indexes_for_generic_specs` and 1.1 s in
 `transform_late_used_fn_bodies`. None of it is addressed yet.
+
+With the compiler's default job count (no `VJOBS=1`, which is how
+`volery build` runs it) the starter builds in 41.1 s before patch N and
+35.7 s after; checking and C generation run in parallel there, the
+specialization phase does not (32.1 s → 26.6 s). `V3_PARALLEL_MONOMORPHIZE=1`
+did not change the phase on this program (26.7 s).
+
+The engine was not changed: with the parent edges recorded, `m[k] or { … }`
+in generic code no longer needs moving into non-generic helpers.
