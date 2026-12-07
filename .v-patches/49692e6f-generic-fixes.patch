@@ -1636,6 +1636,102 @@ index 00000000..048bae4c
 +	res := run([node, js_file])
 +	assert res.output.trim_space() == expected_output
 +}
+diff --git a/vlib/v/transform/comptime.v b/vlib/v/transform/comptime.v
+index 632e4e30..355b803a 100644
+--- a/vlib/v/transform/comptime.v
++++ b/vlib/v/transform/comptime.v
+@@ -777,37 +777,34 @@ fn (mut t Transformer) comptime_attribute_metas(source string, loop_id flat.Node
+ 
+ // comptime_attribute_decl finds the reflected declaration of an attributes
+ // loop, returning its node index and module.
+-fn (t &Transformer) comptime_attribute_decl(source string, loop_id flat.NodeId) ?(int, string) {
++fn (mut t Transformer) comptime_attribute_decl(source string, loop_id flat.NodeId) ?(int, string) {
+ 	raw_name := t.comptime_reflection_source(source, loop_id)
+ 	name := t.comptime_resolve_selective_import_reflection_source(raw_name)
+ 	lookup_name := if name.starts_with('main.') { name['main.'.len..] } else { name }
+-	mut module_name := ''
+-	for idx in 0 .. t.a.nodes.len {
+-		// This read-only scan keeps the borrowed AST node valid.
+-		node := unsafe { &t.a.nodes[idx] }
+-		if node.kind == .file {
+-			module_name = ''
+-			continue
+-		}
+-		if node.kind == .module_decl {
+-			module_name = node.value
+-			continue
+-		}
+-		if node.kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
+-			continue
+-		}
+-		qualified := if module_name.len > 0 && module_name !in ['main', 'builtin'] {
+-			'${module_name}.${node.value}'
+-		} else {
+-			node.value
++	// The first declaration in arena order that matches by reflection name,
++	// or by its bare name in the current module.
++	t.ensure_comptime_method_index()
++	mut best := -1
++	if idx := t.comptime_decl_first_by_name[name] {
++		best = idx
++	}
++	if idx := t.comptime_decl_first_by_name[lookup_name] {
++		if best < 0 || idx < best {
++			best = idx
+ 		}
+-		reflection_name := qualified.replace('@static@', '.')
+-		if reflection_name == name || reflection_name == lookup_name
+-			|| (module_name == t.cur_module && node.value == lookup_name) {
+-			return idx, module_name
++	}
++	if idx := t.comptime_decl_first_by_local['${t.cur_module}\x01${lookup_name}'] {
++		if best < 0 || idx < best {
++			best = idx
+ 		}
+ 	}
+-	return none
++	if best < 0 || best >= t.a.nodes.len {
++		return none
++	}
++	if t.a.nodes[best].kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
++		return none
++	}
++	return best, t.comptime_decl_modules[best]
+ }
+ 
+ // comptime_attribute_schemas returns the structs marked with `@[attribute]`
+@@ -1388,11 +1385,31 @@ fn (mut t Transformer) ensure_comptime_method_index() {
+ 		t.comptime_method_index_module = ''
+ 		t.comptime_method_index_file = ''
+ 		t.comptime_attribute_schema_state = unsafe { nil }
++		t.comptime_decl_first_by_name.clear()
++		t.comptime_decl_first_by_local.clear()
++		t.comptime_decl_modules.clear()
+ 	}
+ 	mut changed := false
+ 	for node_id in t.comptime_method_index_nodes .. t.a.nodes.len {
+ 		// Index construction only reads the AST and cannot invalidate this borrow.
+ 		node := unsafe { &t.a.nodes[node_id] }
++		if node.kind in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
++			module_name := t.comptime_method_index_module
++			qualified := if module_name.len > 0 && module_name !in ['main', 'builtin'] {
++				'${module_name}.${node.value}'
++			} else {
++				node.value
++			}
++			reflection_name := qualified.replace('@static@', '.')
++			if reflection_name !in t.comptime_decl_first_by_name {
++				t.comptime_decl_first_by_name[reflection_name] = node_id
++			}
++			local_key := '${module_name}\x01${node.value}'
++			if local_key !in t.comptime_decl_first_by_local {
++				t.comptime_decl_first_by_local[local_key] = node_id
++			}
++			t.comptime_decl_modules[node_id] = module_name
++		}
+ 		if node.kind == .file {
+ 			t.comptime_method_index_module = ''
+ 			t.comptime_method_index_file = node.value
 diff --git a/vlib/v/transform/fn.v b/vlib/v/transform/fn.v
 index 8c9b9ee2..98770533 100644
 --- a/vlib/v/transform/fn.v
@@ -1656,7 +1752,7 @@ index 8c9b9ee2..98770533 100644
  
  fn generic_id_contains_param(typ u32, params []string) bool {
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 30f189e6..255c9b2a 100644
+index 30f189e6..e4431278 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -1511,23 +1511,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
@@ -1840,6 +1936,71 @@ index 30f189e6..255c9b2a 100644
  }
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
+@@ -12153,6 +12243,7 @@ fn (mut t Transformer) generic_clone_child_is_return_value(node flat.Node, child
+ 
+ @[direct_array_access]
+ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, is_root bool, return_context_id u32) flat.NodeId {
++	clone_fresh_start := t.a.nodes.len
+ 	if node.kind == .string_literal && node.children_count == 1
+ 		&& node.value_text() in ['__v3_comptime_zero', '__v3_comptime_new'] {
+ 		if target_source_id := t.generic_comptime_type_expr(t.a.child(&node, 0), args_ids) {
+@@ -12623,6 +12714,7 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
+ 			cloned_node.set_call_type_args(cloned_call_args)
+ 		}
+ 		clone_id := t.a.add_node(cloned_node)
++		t.note_cloned_or_parents(node.kind, clone_id, children, clone_fresh_start)
+ 		if node.kind == .ident && t.mut_param_values[node.value_text()] {
+ 			t.mut_value_ident_nodes[int(clone_id)] = true
+ 		}
+@@ -12724,6 +12816,7 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
+ 		cloned_node.set_call_type_args(cloned_call_args)
+ 	}
+ 	clone_id := t.a.add_node(cloned_node)
++	t.note_cloned_or_parents(node.kind, clone_id, children, clone_fresh_start)
+ 	if node.kind == .call && (retargeted_typ_source_id != 0 || static_assoc_typ_source_id != 0) {
+ 		// The clone-time retarget resolved this nested call with the live concrete
+ 		// scope. It no longer needs a later whole-program inference pass.
+@@ -12789,6 +12882,24 @@ fn (mut t Transformer) clone_generic_node_from(node flat.Node, args_ids []u32, i
+ 	return clone_id
+ }
+ 
++// note_cloned_or_parents records the parent edges around a cloned `or`
++// expression. The checker asks for the parent and grandparent of a map lookup
++// under `or`; without the edge each query scans the whole node arena.
++fn (mut t Transformer) note_cloned_or_parents(kind flat.NodeKind, clone_id flat.NodeId, children []flat.NodeId, fresh_start int) {
++	if isnil(t.tc) {
++		return
++	}
++	if kind == .or_expr {
++		t.note_fresh_child_parents(clone_id, children, fresh_start)
++		return
++	}
++	for child in children {
++		if int(child) >= fresh_start && t.a.nodes[int(child)].kind == .or_expr {
++			t.tc.note_generated_parent(child, clone_id)
++		}
++	}
++}
++
+ fn (mut t Transformer) validate_concrete_map_key(map_type_id u32) {
+ 	if isnil(t.tc) { return }
+ 	key_type_source_id, _ := t.map_type_parts(map_type_id)
+diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
+index cfafeb69..b37e42a6 100644
+--- a/vlib/v/transform/transform.v
++++ b/vlib/v/transform/transform.v
+@@ -424,6 +424,11 @@ mut:
+ 	comptime_method_index_nodes            int
+ 	comptime_method_index_module           string
+ 	comptime_method_index_file             string
++	// First declaration per reflection name, kept with the method index, so
++	// an attributes loop does not scan the arena to find its declaration.
++	comptime_decl_first_by_name  map[string]int
++	comptime_decl_first_by_local map[string]int
++	comptime_decl_modules        map[int]string
+ 	// Mutable schema metadata belongs to this worker and is absent until a
+ 	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
+ 	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
 diff --git a/vlib/v/types/checker.v b/vlib/v/types/checker.v
 index fef2a144..f5e9bafb 100644
 --- a/vlib/v/types/checker.v

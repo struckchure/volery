@@ -23,6 +23,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 | M | `transform/monomorphize.v` | Generic operator and interface dispatch lookups allocate repeatedly in the monomorphizer | FD8; local only |
+| N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -252,6 +253,37 @@ focused V test files (transformer functions, monomorphization, generic
 operators and interface dispatch), and bounded Metal runs of `3d_scene` and
 the FPS autopilot passed. The full transformer directory run with
 `VJOBS=1` hit its time limit; it was not used as a passing check.
+
+**Upstream.** Local only; nothing sent upstream.
+
+## N. No arena scans for attribute loops and cloned `or` lookups
+
+**Problem.** Two lookups in the monomorphizer scan every AST node, once per
+generic specialisation that uses them. `$for a in T.attributes` finds the
+declaration of `T` with a linear scan that builds a string per declaration.
+A map lookup under `or` (`m[k] or { … }`) asks the checker for the parent and
+grandparent of the cloned lookup; clones have no parent edge, so each query
+scans the arena. On the Volery starter (8,739 specialisations, about one
+million nodes) a sample put 23% of specialisation emission in the first and
+21% in the second.
+
+**What the patch does.** The index that `ensure_comptime_method_index`
+already keeps now also records the first declaration per reflection name and
+per module-local name, and `comptime_attribute_decl` reads it: the same
+declaration the scan returned, the first match in arena order. When the
+generic clone creates an `or` expression it records the parent edges of the
+expression and of its children with the checker's existing
+`note_generated_parent`. A stale edge still falls back to the scan.
+
+**Measured.** Apple M4, `VJOBS=1`, the CLI starter at `efe3e76`: the
+specialisation phase takes 26.3–27.9 s, down from 32.7 s, and the build
+41.5–43.4 s, down from 48.4 s. The compiler before and after emits the same C
+for the starter except for V's own build hash.
+
+**Checked.** `v fmt -verify` on the three files, the starter's 8-frame Metal
+run, and V's `comptime_test.v`, `monomorphize_test.v`,
+`comptime_type_dependency_test.v` and `monomorph_scan_gate_test.v` (4 passed),
+and `v -W test pkg/ecs` (32 passed).
 
 **Upstream.** Local only; nothing sent upstream.
 
