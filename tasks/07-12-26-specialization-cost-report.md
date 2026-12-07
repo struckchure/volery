@@ -160,3 +160,39 @@ did not change the phase on this program (26.7 s).
 
 The engine was not changed: with the parent edges recorded, `m[k] or { … }`
 in generic code no longer needs moving into non-generic helpers.
+
+## The compiler binary itself was unoptimised
+
+vvm builds the pinned V with V's `make`, and rebuilds it with
+`v -o v.vvm-next cmd/v` after a patch. Both leave a compiler compiled by
+TCC, without optimisation (`strings v | grep __TINYC__`, 26.8 MB). Every
+timing above this section was taken on such a binary.
+
+Rebuilt with `v -prod -o v.vvm-next cmd/v` (clang, 2 min 44 s, 15.8 MB), the
+same sources build the starter as follows (Apple M4, default job count,
+8-frame Metal check passes):
+
+| Stage | TCC-built compiler | `-prod` compiler |
+|---|---:|---:|
+| check | 2.04 s | 0.47–0.77 s |
+| specialization | 26.65 s | 6.3–8.3 s |
+| C generation | 2.07 s | 0.40–0.49 s |
+| C compile and link | 2.75 s | 2.7–3.0 s |
+| Total | 35.3 s | 10.7–13.6 s |
+
+The slower end of each range was measured while two other compiler jobs
+were running. The two compilers emit the same C for the starter (one line
+differs: the embedded path of the compiler executable). `v -W test pkg/ecs`
+passes 32/32 in 107 s with the optimised compiler (337 s before, on one job).
+
+`V3_PARALLEL_MONOMORPHIZE=1` is refused by a TCC-built compiler on macOS
+(`should_parallel_monomorphize`), which is why it had no effect earlier. On
+the optimised compiler it panics on the starter
+(`array.get: index out of range (i,a.len):-1, 1127706`), so it stays off.
+
+This checkout's V was replaced by hand with the optimised build
+(`v.tcc-backup` beside it is the old binary). To make it durable, vvm has to
+build optimised itself; a change for that is on the local branch
+`optimised-self-build` of `~/projects/vvm`, not committed and not installed.
+Until vvm does it, any `vvm rebuild` or `vvm patch save` puts the slow
+binary back, and other checkouts (a game's own `volery/`) still have it.
