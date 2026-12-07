@@ -24,6 +24,7 @@ Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 | M | `transform/monomorphize.v` | Generic operator and interface dispatch lookups allocate repeatedly in the monomorphizer | FD8; local only |
 | N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; local only |
+| O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -284,6 +285,48 @@ for the starter except for V's own build hash.
 run, and V's `comptime_test.v`, `monomorphize_test.v`,
 `comptime_type_dependency_test.v` and `monomorph_scan_gate_test.v` (4 passed),
 and `v -W test pkg/ecs` (32 passed).
+
+**Upstream.** Local only; nothing sent upstream.
+
+## O. Less repeated work per specialisation batch
+
+**Problem.** The monomorphizer emits specialisations in batches, each in a
+forked worker. Every worker rebuilt the reflection index from node 0 (82.7M
+node visits on a 1.47M-node arena for the Volery starter) and received a
+re-inserted copy of every recorded specialisation argument. Separately, each
+`$for a in T.attributes` scanned the arena for the function it sits in, and
+decoding a type name looped over every generic base even when the name has no
+underscore prefix to match.
+
+**What the patch does.**
+- A batch worker reads its idle parent's reflection index for the nodes the
+  parent has indexed and indexes only the nodes it appends
+  (`inherit_comptime_method_index`).
+- A batch worker starts with empty specialisation arguments and reads the
+  parent's through the existing `generic_specialization_args_parent`; a
+  transformer that already reads through a parent keeps the copy.
+- `transform_fn_body` records the declaration it is transforming
+  (`cur_fn_decl_idx`); `comptime_reflection_local_rhs` looks there first and
+  falls back to the scan.
+- `decode_single_generic_specialized_type_args` records a miss at once for a
+  name without an underscore prefix.
+
+**Measured.** Apple M4, default job count, compiler built with `-prod`: the
+starter's specialisation phase takes 4.15–4.40 s (three runs), down from
+6.3–7.3 s with patch N alone, and the whole build 8.06–8.21 s. The compiler
+before and after emits the same C for the starter except for V's build hash.
+
+**Checked.** `v fmt -verify` on the four files; eight transform test files
+(`comptime`, `monomorphize`, `comptime_type_dependency`,
+`monomorph_scan_gate`, `escape_binding_storage`,
+`scoped_merge_notd_v3_no_parallel`, `specialization_args_ids`,
+`generic_call_settled`: 8 passed); `v -W test pkg/ecs pkg/app pkg/reflect`
+(42 passed); the starter's 8-frame Metal run.
+
+**Not verified.** The shared index assumes a declaration node below the batch
+base does not change kind or name after the parent indexed it, and that a
+batch worker does not itself fork during emission. Neither showed up in the
+checks above; they were not proven.
 
 **Upstream.** Local only; nothing sent upstream.
 

@@ -196,3 +196,22 @@ build optimised itself; a change for that is on the local branch
 `optimised-self-build` of `~/projects/vvm`, not committed and not installed.
 Until vvm does it, any `vvm rebuild` or `vvm patch save` puts the slow
 binary back, and other checkouts (a game's own `volery/`) still have it.
+
+## Patch O and the result
+
+Two agents profiled the optimised compiler in private copies; their changes
+are patch O (PATCHES.md section O). Hot spots rank differently once the
+compiler is optimised: the per-batch copy of specialization arguments was
+2.2 s on the TCC binary and 0.56 s on the optimised one.
+
+| Starter build, Apple M4, default jobs | Specialization | Total |
+|---|---:|---:|
+| TCC-built compiler, before patch N | 32.1 s | 41.1 s |
+| TCC-built compiler, patch N | 26.6 s | 35.3 s |
+| `-prod` compiler, patch N | 6.3–7.3 s | 10.7–11.6 s |
+| `-prod` compiler, patches N and O | 4.15–4.40 s | 8.06–8.21 s |
+
+Left for later, all on the optimised compiler: the interface-implementation
+refresh (~0.47 s, re-tests every specialization against 47 interfaces seven
+times), `specialize_generic_struct_methods` (~0.29 s), and the parallel
+specialization mode, which panics on the starter.
