@@ -34,9 +34,10 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 | M | `transform/monomorphize.v` | Generic operator and interface dispatch lookups allocate repeatedly in the monomorphizer | FD8; local only |
-| N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; local only; reduced on 2026-12-07 to the attribute index (upstream keeps a parent table) |
-| O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; local only |
+| N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; reduced on 2026-12-07 to the attribute index (upstream keeps a parent table); upstream PR vlang/v#33465 (open) |
+| O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; upstream PR vlang/v#33465 (open) |
 | P | `gen/c/struct.v` | The default value of a C struct names a member spelled with a V keyword (`@type`) as `_v_type`, which is not a member of the C struct | 2026-12-07, pin `9b07bd5`; local only |
+| Q | `flat/flat.v`, `flat/parents_verify.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every batch of specialisations rebuilds the tree's parent index for the whole program | 2026-12-07, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -298,7 +299,7 @@ run, and V's `comptime_test.v`, `monomorphize_test.v`,
 `comptime_type_dependency_test.v` and `monomorph_scan_gate_test.v` (4 passed),
 and `v -W test pkg/ecs` (32 passed).
 
-**Upstream.** Local only; nothing sent upstream.
+**Upstream.** vlang/v#33465 (opened 2026-12-08 against master `e47771b`), N and O together. The PR also falls back to the arena scan when an indexed declaration was rewritten after indexing, and adds two tests to `comptime_test.v`; the local patch has both since 2026-12-08. Measured for the PR on pin `9b07bd5`: the starter's specialisation phase takes 3.83–3.95 s with N and O and 6.37–6.50 s without them. Drop N and O when a pin includes the PR.
 
 ## O. Less repeated work per specialisation batch
 
@@ -340,7 +341,7 @@ base does not change kind or name after the parent indexed it, and that a
 batch worker does not itself fork during emission. Neither showed up in the
 checks above; they were not proven.
 
-**Upstream.** Local only; nothing sent upstream.
+**Upstream.** vlang/v#33465, together with N (see N).
 
 ## P. C struct members spelled with a V keyword, in default values
 
@@ -349,6 +350,22 @@ checks above; they were not proven.
 **What the patch does.** The two calls that name the member use `init_field_c_name`, which keeps the C spelling for members of C structs.
 
 **Test.** `vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v`: a C struct with a fixed array of C structs that have a `type` member and a member with a default. It fails to compile without the patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## Q. Keep the parent index across specialisation batches
+
+**Problem.** The pin has a parent index on the syntax tree (`FlatAst.parents`, one entry per node), which replaced the parent edges that N used to record. The serial generics stage works in batches: each batch forks a worker over the tree (`shared_region_view` → `fork_parents_to`), and each merge resets the index (`merge_worker` → `reset_parents`). So every batch rebuilt the index for the whole tree and copied it. On the starter that is 111 rebuilds of a tree that grows to 1.5 million nodes: 145 million node visits, 0.65 s of indexing and 0.07 s of copying, for 643 parent lookups in all. It made the pin 8.8% more expensive than `49692e6` (71.5 G → 77.7 G instructions, generics stage 4.2 s → 4.9 s, peak memory 3.86 GB → 4.19 GB).
+
+**What the patch does.**
+
+- `lend_parents_to`: a batch worker runs while the main tree is idle, so it reads the main index in place instead of a copy. An index that saw an in-place rewrite is rebuilt first, so the worker starts from what a rebuild gives, as before.
+- `keep_parents_after_fork`: the batch's nodes are appended at their final indices, and nothing below them moved. `merge_worker` then keeps the index (`merge_keeps_parents`, set only by the serial batch loop), and the next lookup indexes only the new nodes. That is exactly the index a rebuild gives, because an appended node can only become the parent of a node that had none.
+- The index is still reset, as before, when the worker rewrote an edge of a node below its own (`parents_fork_base_rewritten`, set by `set_child_slot` and `set_node`), when nodes moved, and in every other merge path.
+
+**Result.** Starter: 72.0 G instructions and 3.87 GB, against 77.3 G and 4.20 GB before, and the generics stage is back to about 4.2 s; the pin now costs the same as `49692e6`. The index is kept in 115 of 117 batches. The generated C is unchanged.
+
+**Check.** `vlib/v/flat/parents_verify.v` computes the index from the nodes alone (`fresh_parents`) and compares every `parent()` answer with it (`verify_parents`). A compiler built with `-d v3_verify_parents` runs that after every batch; it reports no difference in all 117 batches of the starter and of `examples/3d/3d_scene.v`. `vlib/v/flat/parents_verify_test.v` covers the two functions and the reset cases. Four of its tests record cases where upstream's own in-place maintenance differs from a rebuild (a node listed by two parents, a self-edge); they do not depend on this patch.
 
 **Upstream.** Not sent; needs the user's go-ahead.
 

@@ -1,5 +1,5 @@
 diff --git a/vlib/builtin/builtin.v b/vlib/builtin/builtin.v
-index 6674ea0d21..d32477db0e 100644
+index 6674ea0d..d32477db 100644
 --- a/vlib/builtin/builtin.v
 +++ b/vlib/builtin/builtin.v
 @@ -10,6 +10,19 @@ pub fn isnil(v voidptr) bool {
@@ -23,7 +23,7 @@ index 6674ea0d21..d32477db0e 100644
  	tindex int
  	tname  string
 diff --git a/vlib/builtin/cfns_wrapper.c.v b/vlib/builtin/cfns_wrapper.c.v
-index fcf92b2711..cd73149086 100644
+index fcf92b27..cd731490 100644
 --- a/vlib/builtin/cfns_wrapper.c.v
 +++ b/vlib/builtin/cfns_wrapper.c.v
 @@ -269,7 +269,7 @@ fn string_content_equal(a &u8, b &u8, size int) bool {
@@ -72,7 +72,7 @@ index fcf92b2711..cd73149086 100644
  	}
  	unsafe {
 diff --git a/vlib/builtin/closure/closure.c.v b/vlib/builtin/closure/closure.c.v
-index 6c0a6fed23..8e44f42d02 100644
+index 6c0a6fed..8e44f42d 100644
 --- a/vlib/builtin/closure/closure.c.v
 +++ b/vlib/builtin/closure/closure.c.v
 @@ -86,6 +86,8 @@ mut:
@@ -154,7 +154,7 @@ index 6c0a6fed23..8e44f42d02 100644
  
 diff --git a/vlib/builtin/closure/closure_pool.c.v b/vlib/builtin/closure/closure_pool.c.v
 new file mode 100644
-index 0000000000..0e552e68d8
+index 00000000..0e552e68
 --- /dev/null
 +++ b/vlib/builtin/closure/closure_pool.c.v
 @@ -0,0 +1,94 @@
@@ -253,7 +253,7 @@ index 0000000000..0e552e68d8
 +	p.free_head = slot.index
 +}
 diff --git a/vlib/builtin/linux_bare/libc_impl.v b/vlib/builtin/linux_bare/libc_impl.v
-index c9781443e1..fa6488cc7a 100644
+index c9781443..fa6488cc 100644
 --- a/vlib/builtin/linux_bare/libc_impl.v
 +++ b/vlib/builtin/linux_bare/libc_impl.v
 @@ -219,7 +219,7 @@ fn __exit(code int) {
@@ -266,7 +266,7 @@ index c9781443e1..fa6488cc7a 100644
  fn __qsort(base voidptr, nmemb uint, size uint, sort_cb C.qsort_callback_func) {
  	$if linux && (amd64 || arm64) {
 diff --git a/vlib/builtin/macos_bare/libc.v b/vlib/builtin/macos_bare/libc.v
-index 797b611b37..38c6aaf5f9 100644
+index 797b611b..38c6aaf5 100644
 --- a/vlib/builtin/macos_bare/libc.v
 +++ b/vlib/builtin/macos_bare/libc.v
 @@ -195,7 +195,7 @@ fn __exit(code int) {
@@ -280,7 +280,7 @@ index 797b611b37..38c6aaf5f9 100644
  fn sys_read(fd i64, buf &u8, count u64) (i64, VlibcErrno) {
 diff --git a/vlib/builtin/qsort_d_freestanding.v b/vlib/builtin/qsort_d_freestanding.v
 new file mode 100644
-index 0000000000..9cf6494806
+index 00000000..9cf64948
 --- /dev/null
 +++ b/vlib/builtin/qsort_d_freestanding.v
 @@ -0,0 +1,63 @@
@@ -348,7 +348,7 @@ index 0000000000..9cf6494806
 +	return unsafe { BareQsortCmp(*(&voidptr(sort_cb))) }
 +}
 diff --git a/vlib/builtin/segfault_handler_nix.c.v b/vlib/builtin/segfault_handler_nix.c.v
-index 36fe1dab7a..81d9f03606 100644
+index 36fe1dab..81d9f036 100644
 --- a/vlib/builtin/segfault_handler_nix.c.v
 +++ b/vlib/builtin/segfault_handler_nix.c.v
 @@ -2,8 +2,8 @@ module builtin
@@ -372,7 +372,7 @@ index 36fe1dab7a..81d9f03606 100644
  			C.v_install_segfault_handler(voidptr(v_segmentation_fault_handler), g_main_argv)
  		}
 diff --git a/vlib/builtin/string.v b/vlib/builtin/string.v
-index 714e1114a0..c2cf551814 100644
+index 714e1114..c2cf5518 100644
 --- a/vlib/builtin/string.v
 +++ b/vlib/builtin/string.v
 @@ -1544,7 +1544,7 @@ pub fn (s string) index_(p string) int {
@@ -403,7 +403,7 @@ index 714e1114a0..c2cf551814 100644
  	}
  	return string_content_equal(unsafe { s.str + s.len - p.len }, p.str, p.len)
 diff --git a/vlib/v/driver/cached_declarations.v b/vlib/v/driver/cached_declarations.v
-index 0e5601c9dc..31e1d64227 100644
+index 0e5601c9..31e1d642 100644
 --- a/vlib/v/driver/cached_declarations.v
 +++ b/vlib/v/driver/cached_declarations.v
 @@ -35,24 +35,24 @@ import v.types
@@ -450,7 +450,7 @@ index 0e5601c9dc..31e1d64227 100644
  // cached_module_function_names are the plain functions of the other modules of
  // vlib that a stage of the compiler spells in a string literal, with the name of
 diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
-index f46a6ba585..e195028147 100644
+index f46a6ba5..e1950281 100644
 --- a/vlib/v/driver/driver.v
 +++ b/vlib/v/driver/driver.v
 @@ -5604,6 +5604,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
@@ -541,7 +541,7 @@ index f46a6ba585..e195028147 100644
  			// MSVC's startup dbghelp.dll hangs with a long TMP in a longPathAware
  			// process, before V can shorten it, so leave its manifest unchanged.
 diff --git a/vlib/v/driver/gc.v b/vlib/v/driver/gc.v
-index 6f65ba1bda..13df658ce4 100644
+index 6f65ba1b..13df658c 100644
 --- a/vlib/v/driver/gc.v
 +++ b/vlib/v/driver/gc.v
 @@ -89,7 +89,8 @@ fn v3_gc_is_disabled(building_v bool, cross_output bool, target_os string, targe
@@ -573,7 +573,7 @@ index 6f65ba1bda..13df658ce4 100644
  // amd64 C programs with clang against the linuxroot sysroot, and the same
 diff --git a/vlib/v/embed_file/tests/embed_file_device_targets_test.v b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 new file mode 100644
-index 0000000000..f1108ea30d
+index 00000000..f1108ea3
 --- /dev/null
 +++ b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 @@ -0,0 +1,48 @@
@@ -625,8 +625,679 @@ index 0000000000..f1108ea30d
 +	assert c.len > 0
 +	assert !c.contains('embedded-payload-marker')
 +}
+diff --git a/vlib/v/flat/flat.v b/vlib/v/flat/flat.v
+index 07dbd646..37f6c572 100644
+--- a/vlib/v/flat/flat.v
++++ b/vlib/v/flat/flat.v
+@@ -948,8 +948,10 @@ pub mut:
+ 	parents_fork           []NodeId
+ 	parents_fork_rewritten bool
+ 	parents_fork_own       int
+-	parent_pages           &voidptr = unsafe { nil }
+-	parent_page_capacity   int
++	// Set once a fork rewrote an edge of a node below parents_fork_own.
++	parents_fork_base_rewritten bool
++	parent_pages                &voidptr = unsafe { nil }
++	parent_page_capacity        int
+ 	// parsed_node_count is the number of nodes the parser produced, or 0 when
+ 	// it was not recorded. Later stages append synthesized nodes past it, in an
+ 	// order that can depend on how their work was split across threads.
+@@ -1882,6 +1884,48 @@ pub fn (mut a FlatAst) fork_parents_to(mut worker FlatAst, own_start int) {
+ 	worker.parents_fork_own = own_start
+ }
+ 
++// lend_parents_to is fork_parents_to for a worker that runs while this tree
++// is idle: the worker reads this tree's index in place instead of a copy.
++// Merge the worker with keep_parents_after_fork, or reset the index, before
++// this tree changes again.
++pub fn (mut a FlatAst) lend_parents_to(mut worker FlatAst, own_start int) {
++	if a.parents_fork_own > 0 {
++		// A fork has no dense index to lend.
++		a.fork_parents_to(mut worker, own_start)
++		return
++	}
++	if a.parents_rewritten {
++		// An index that saw an edge rewritten in place can differ from a rebuilt
++		// one, which is what a fork starts from.
++		a.reset_parents()
++	}
++	a.index_parents()
++	worker.reset_parents()
++	worker.parents_fork = a.parents
++	// This C-allocated buffer has no V array allocation header.
++	unsafe { worker.parents_fork.len = int_min(own_start, a.parents.len) }
++	worker.parents_fork_rewritten = false
++	worker.parents_fork_base_rewritten = false
++	worker.parents_fork_own = own_start
++}
++
++// keep_parents_after_fork keeps the index across the merge of `worker`, a fork
++// made by lend_parents_to that appended its nodes in place from `own_start`
++// on, and reports whether it did. The edges of the nodes below `own_start`
++// are unchanged, so their entries still hold, and the next lookup indexes the
++// appended nodes: the result is the index that a rebuild gives. A worker that
++// rewrote an edge of a node below `own_start` resets the index instead, as
++// every merge did before, and the next fork rebuilds it for the whole tree.
++pub fn (mut a FlatAst) keep_parents_after_fork(worker &FlatAst, own_start int) bool {
++	if a.parents_indexed != own_start || a.parents.len != own_start || a.parents_fork_own != 0
++		|| worker.parents_fork_own != own_start || own_start > a.nodes.len || a.parents_rewritten
++		|| worker.parents_fork_base_rewritten {
++		a.reset_parents()
++		return false
++	}
++	return true
++}
++
+ @[direct_array_access; inline]
+ fn (a &FlatAst) indexed_parent(idx int) NodeId {
+ 	if a.parents_fork_own == 0 {
+@@ -2132,6 +2176,9 @@ pub fn (mut a FlatAst) set_child_slot(parent NodeId, slot int, child NodeId) {
+ 		return
+ 	}
+ 	a.parents_rewritten = true
++	if int(parent) < a.parents_fork_own {
++		a.parents_fork_base_rewritten = true
++	}
+ 	a.parents_version++
+ 	a.note_parent(child, parent)
+ 	if int(old) >= 0 && int(old) < a.nodes.len {
+@@ -2156,6 +2203,9 @@ pub fn (mut a FlatAst) set_node(id NodeId, node Node) {
+ 		return
+ 	}
+ 	a.parents_rewritten = true
++	if idx < a.parents_fork_own {
++		a.parents_fork_base_rewritten = true
++	}
+ 	a.parents_version++
+ 	start := int(node.children_start)
+ 	end := start + int(node.children_count)
+diff --git a/vlib/v/flat/parents_verify.v b/vlib/v/flat/parents_verify.v
+new file mode 100644
+index 00000000..079e9836
+--- /dev/null
++++ b/vlib/v/flat/parents_verify.v
+@@ -0,0 +1,125 @@
++module flat
++
++// An oracle for the parent index of FlatAst: it rebuilds the index from the
++// nodes and their children alone and compares the answers of `parent` with it.
++
++// ParentsMismatch is one node whose `parent` differs from a fresh rebuild.
++pub struct ParentsMismatch {
++pub:
++	id    NodeId
++	table NodeId // the answer of `parent`
++	fresh NodeId // the answer of a rebuild from scratch
++	// hard is false when both answers are nodes other than `id` that list it,
++	// so that only the choice between them differs.
++	hard bool
++}
++
++// ParentsDiff is the result of comparing `parent` with a fresh rebuild.
++pub struct ParentsDiff {
++pub:
++	nodes      int
++	hard       int
++	order_only int
++	// first holds the first mismatches, in index order, up to the limit asked for.
++	first []ParentsMismatch
++}
++
++// total returns the number of nodes whose parent differs, of both classes.
++pub fn (d ParentsDiff) total() int {
++	return d.hard + d.order_only
++}
++
++// fresh_parents returns the parent of every node as `reset_parents` followed by
++// a complete `index_parents` gives it: the first node, in index order, that
++// lists the node among its children. It reads `nodes` and `children` only, and
++// applies the rules of index_parent_range: a node whose children block is empty
++// or out of range lists nothing, and children that are out of range or the node
++// itself are skipped.
++@[direct_array_access]
++pub fn (a &FlatAst) fresh_parents() []NodeId {
++	n := a.nodes.len
++	mut fresh := []NodeId{len: n, init: empty_node}
++	for parent_idx in 0 .. n {
++		node := unsafe { &a.nodes[parent_idx] }
++		start := int(node.children_start)
++		end := start + int(node.children_count)
++		if node.children_count <= 0 || start < 0 || end > a.children.len {
++			continue
++		}
++		for slot in start .. end {
++			cidx := int(a.children[slot])
++			if u64(cidx) >= u64(n) || cidx == parent_idx {
++				continue
++			}
++			if fresh[cidx] == empty_node {
++				fresh[cidx] = NodeId(parent_idx)
++			}
++		}
++	}
++	return fresh
++}
++
++// diff_parents compares `parent` of every node with fresh_parents. A mismatch
++// is order-only when both answers are other nodes that list the node now, which
++// in-place rewrites can cause (see set_child_slot); every other one is hard:
++// the table names a node that does not list it, names the node itself, or has
++// no parent for a node that another one lists. `max_details` limits `first`.
++pub fn (a &FlatAst) diff_parents(max_details int) ParentsDiff {
++	fresh := a.fresh_parents()
++	mut hard := 0
++	mut order_only := 0
++	mut first := []ParentsMismatch{}
++	for i in 0 .. fresh.len {
++		id := NodeId(i)
++		table := a.parent(id)
++		if table == fresh[i] {
++			continue
++		}
++		is_hard := table == empty_node || fresh[i] == empty_node || table == id
++			|| !a.lists_child(table, id)
++		if is_hard {
++			hard++
++		} else {
++			order_only++
++		}
++		if first.len < max_details {
++			first << ParentsMismatch{
++				id:    id
++				table: table
++				fresh: fresh[i]
++				hard:  is_hard
++			}
++		}
++	}
++	return ParentsDiff{
++		nodes:      fresh.len
++		hard:       hard
++		order_only: order_only
++		first:      first
++	}
++}
++
++// verify_parents reports on stderr how `parent` differs from a fresh rebuild,
++// with the details of the first 10 mismatches, and returns the number of
++// mismatches: the hard ones plus the order-only ones (see diff_parents).
++pub fn (a &FlatAst) verify_parents(label string) int {
++	diff := a.diff_parents(10)
++	eprintln('PARENTS_VERIFY ${label} nodes=${diff.nodes} mismatches=${diff.total()} hard=${diff.hard} order_only=${diff.order_only}')
++	for m in diff.first {
++		class := if m.hard { 'hard' } else { 'order_only' }
++		eprintln('PARENTS_VERIFY ${label}   ${class} node=${int(m.id)} kind=${a.nodes[int(m.id)].kind} table=${a.parent_verify_text(m.table, m.id)} fresh=${a.parent_verify_text(m.fresh, m.id)}')
++	}
++	return diff.total()
++}
++
++// parent_verify_text describes one answer for the parent of `child`.
++fn (a &FlatAst) parent_verify_text(parent NodeId, child NodeId) string {
++	if parent == empty_node {
++		return 'none'
++	}
++	pidx := int(parent)
++	if u64(pidx) >= u64(a.nodes.len) {
++		return '${pidx}(out of range)'
++	}
++	return '${pidx}(kind=${a.nodes[pidx].kind} lists_child=${a.lists_child(parent, child)})'
++}
+diff --git a/vlib/v/flat/parents_verify_test.v b/vlib/v/flat/parents_verify_test.v
+new file mode 100644
+index 00000000..e41a3673
+--- /dev/null
++++ b/vlib/v/flat/parents_verify_test.v
+@@ -0,0 +1,448 @@
++module flat
++
++fn verify_test_parent_of(mut a FlatAst, children []NodeId) NodeId {
++	start := a.begin_children()
++	for child in children {
++		a.add_child(child)
++	}
++	return a.add_node(Node{
++		kind:           .paren
++		children_start: start
++		children_count: child_count(children.len)
++	})
++}
++
++fn verify_test_worker(base &FlatAst) FlatAst {
++	mut worker := FlatAst.new()
++	worker.nodes << base.nodes
++	worker.children << base.children
++	unsafe {
++		mut owner := base
++		owner.fork_parents_to(mut worker, base.nodes.len)
++	}
++	return worker
++}
++
++// A tree: root(pair(x, y), single(z)).
++fn verify_test_tree() (FlatAst, []NodeId) {
++	mut a := FlatAst.new()
++	x := a.add_val(.ident, 'x')
++	y := a.add_val(.ident, 'y')
++	z := a.add_val(.ident, 'z')
++	pair := verify_test_parent_of(mut a, [x, y])
++	single := verify_test_parent_of(mut a, [z])
++	root := verify_test_parent_of(mut a, [pair, single])
++	return a, [x, y, z, pair, single, root]
++}
++
++fn test_fresh_parents_follow_the_rules_of_the_index() {
++	mut a := FlatAst.new()
++	shared := a.add_val(.ident, 'shared')
++	// A node that lists itself, a node out of range, and `shared` twice.
++	start := a.begin_children()
++	a.add_child(NodeId(1))
++	a.add_child(NodeId(99))
++	a.add_child(empty_node)
++	a.add_child(shared)
++	a.add_child(shared)
++	first := a.add_node(Node{
++		kind:           .paren
++		children_start: start
++		children_count: 5
++	})
++	second := verify_test_parent_of(mut a, [shared, first])
++	// Children blocks that are out of range list nothing.
++	past_end := a.add_node(Node{
++		kind:           .paren
++		children_start: a.children.len - 1
++		children_count: 2
++	})
++	negative := a.add_node(Node{
++		kind:           .paren
++		children_start: -1
++		children_count: 2
++	})
++	assert a.fresh_parents() == [first, second, empty_node, empty_node, empty_node]
++	// The rebuild neither reads nor builds the index of the tree.
++	assert a.parents_indexed == 0
++	assert a.parents.len == 0
++	assert a.verify_parents('rules') == 0
++	assert a.parent(past_end) == empty_node
++	assert a.parent(negative) == empty_node
++	a.free_parents()
++}
++
++fn test_empty_tree_verifies() {
++	mut a := FlatAst.new()
++	assert a.fresh_parents() == []NodeId{}
++	assert a.verify_parents('empty') == 0
++}
++
++fn test_freshly_indexed_tree_verifies() {
++	mut a, ids := verify_test_tree()
++	pair, single, root := ids[3], ids[4], ids[5]
++	assert a.fresh_parents() == [pair, pair, single, root, root, empty_node]
++	a.index_parents()
++	assert a.verify_parents('indexed') == 0
++	a.reset_parents()
++	assert a.verify_parents('lazily indexed') == 0
++	a.free_parents()
++}
++
++fn test_tree_verifies_after_appending_nodes() {
++	mut a, ids := verify_test_tree()
++	root := ids[5]
++	assert a.verify_parents('before append') == 0
++	extra := a.add_val(.ident, 'extra')
++	// The new parent also lists a node that has a parent: the first one stays.
++	wrapper := verify_test_parent_of(mut a, [extra, root, ids[0]])
++	// Appended, not looked up yet.
++	assert a.parents_indexed < a.nodes.len
++	assert a.verify_parents('after append') == 0
++	assert a.parent(extra) == wrapper
++	assert a.parent(root) == wrapper
++	assert a.parent(ids[0]) == ids[3]
++	// Many nodes, so that the index grows more than once.
++	mut last := wrapper
++	for _ in 0 .. 3000 {
++		last = verify_test_parent_of(mut a, [last])
++	}
++	assert a.verify_parents('after long append') == 0
++	a.free_parents()
++}
++
++fn test_tree_verifies_after_child_slot_rewrites() {
++	mut a, ids := verify_test_tree()
++	x, z, pair, single := ids[0], ids[2], ids[3], ids[4]
++	assert a.verify_parents('before slot rewrite') == 0
++	// Replace `x` by a new node.
++	replacement := a.add_val(.ident, 'replacement')
++	a.set_child_slot(pair, a.nodes[int(pair)].children_start, replacement)
++	assert a.parents_rewritten
++	assert a.verify_parents('slot replaced') == 0
++	assert a.parent(x) == empty_node
++	assert a.parent(replacement) == pair
++	// Wrap `z` in a new node, as when `z` becomes `f(z)`.
++	wrapped := verify_test_parent_of(mut a, [z])
++	a.set_child_slot(single, a.nodes[int(single)].children_start, wrapped)
++	assert a.verify_parents('slot wrapped') == 0
++	assert a.parent(z) == wrapped
++	assert a.parent(wrapped) == single
++	// Nodes appended after a rewrite.
++	verify_test_parent_of(mut a, [x])
++	assert a.verify_parents('append after slot rewrite') == 0
++	a.free_parents()
++}
++
++fn test_tree_verifies_after_node_rewrites() {
++	mut a, ids := verify_test_tree()
++	x, y, pair := ids[0], ids[1], ids[3]
++	assert a.verify_parents('before node rewrite') == 0
++	replacement := a.add_val(.ident, 'replacement')
++	slot := a.begin_children()
++	a.add_child(replacement)
++	a.add_child(y)
++	a.set_node(pair, Node{
++		kind:           .paren
++		children_start: slot
++		children_count: 2
++	})
++	assert a.parents_rewritten
++	assert a.verify_parents('node replaced') == 0
++	assert a.parent(x) == empty_node
++	assert a.parent(y) == pair
++	assert a.parent(replacement) == pair
++	// The dropped child gets a parent among the nodes appended later.
++	adopter := verify_test_parent_of(mut a, [x])
++	assert a.verify_parents('append after node rewrite') == 0
++	assert a.parent(x) == adopter
++	a.free_parents()
++}
++
++fn test_forked_worker_reads_the_same_parents() {
++	mut base, ids := verify_test_tree()
++	x, pair := ids[0], ids[3]
++	mut worker := verify_test_worker(&base)
++	// Before the first lookup of the worker.
++	assert worker.fresh_parents() == base.fresh_parents()
++	assert worker.verify_parents('worker') == 0
++	for i in 0 .. base.nodes.len {
++		assert worker.parent(NodeId(i)) == base.parent(NodeId(i))
++	}
++	// The worker appends and rewrites on its own pages.
++	replacement := worker.add_val(.ident, 'replacement')
++	worker.set_child_slot(pair, worker.nodes[int(pair)].children_start, replacement)
++	own := verify_test_parent_of(mut worker, [x])
++	assert worker.verify_parents('worker rewritten') == 0
++	assert worker.parent(x) == own
++	assert worker.parent(replacement) == pair
++	// A fork of the fork starts from the worker's answers.
++	mut nested := verify_test_worker(&worker)
++	assert nested.verify_parents('nested worker') == 0
++	for i in 0 .. worker.nodes.len {
++		assert nested.parent(NodeId(i)) == worker.parent(NodeId(i))
++	}
++	// The base did not change.
++	assert base.verify_parents('base after fork') == 0
++	assert base.parent(x) == pair
++	nested.free_parents()
++	worker.free_parents()
++	base.free_parents()
++}
++
++fn test_forked_worker_verifies_across_pages() {
++	mut base, ids := verify_test_tree()
++	x, pair := ids[0], ids[3]
++	mut last := ids[5]
++	for _ in 0 .. parent_page_size * 2 + 7 {
++		last = verify_test_parent_of(mut base, [last])
++	}
++	mut worker := verify_test_worker(&base)
++	assert worker.verify_parents('paged worker') == 0
++	replacement := worker.add_val(.ident, 'replacement')
++	worker.set_child_slot(pair, worker.nodes[int(pair)].children_start, replacement)
++	for _ in 0 .. parent_page_size {
++		last = verify_test_parent_of(mut worker, [last])
++	}
++	verify_test_parent_of(mut worker, [x])
++	assert worker.verify_parents('paged worker rewritten') == 0
++	assert base.verify_parents('paged base') == 0
++	worker.free_parents()
++	base.free_parents()
++}
++
++fn test_corrupted_table_is_detected() {
++	mut a, ids := verify_test_tree()
++	x, y, z, pair, single, root := ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]
++	a.index_parents()
++	assert a.verify_parents('before corruption') == 0
++	// A parent that does not list the node.
++	a.parents[int(x)] = single
++	// No parent although one lists the node.
++	a.parents[int(y)] = empty_node
++	// A parent for a node that nothing lists.
++	a.parents[int(root)] = pair
++	// The node itself.
++	a.parents[int(z)] = z
++	diff := a.diff_parents(2)
++	assert diff.nodes == 6
++	assert diff.hard == 4
++	assert diff.order_only == 0
++	assert diff.total() == 4
++	assert diff.first.len == 2
++	assert diff.first[0] == ParentsMismatch{
++		id:    x
++		table: single
++		fresh: pair
++		hard:  true
++	}
++	assert diff.first[1] == ParentsMismatch{
++		id:    y
++		table: empty_node
++		fresh: pair
++		hard:  true
++	}
++	assert a.verify_parents('corrupted') == 4
++	// With parents_rewritten set, `parent` hides the entries that do not list
++	// the node: they read as no parent, which is still wrong for `x`.
++	a.parents_rewritten = true
++	assert a.parent(x) == empty_node
++	assert a.parent(root) == empty_node
++	assert a.verify_parents('corrupted, rewritten') == 3
++	a.free_parents()
++}
++
++fn test_corrupted_order_is_detected_as_order_only() {
++	mut a := FlatAst.new()
++	shared := a.add_val(.ident, 'shared')
++	first := verify_test_parent_of(mut a, [shared])
++	second := verify_test_parent_of(mut a, [shared])
++	a.index_parents()
++	assert a.parent(shared) == first
++	a.parents[int(shared)] = second
++	diff := a.diff_parents(10)
++	assert diff.hard == 0
++	assert diff.order_only == 1
++	assert diff.first == [
++		ParentsMismatch{
++			id:    shared
++			table: second
++			fresh: first
++			hard:  false
++		},
++	]
++	assert a.verify_parents('order corrupted') == 1
++	a.free_parents()
++}
++
++fn test_corrupted_fork_page_is_detected() {
++	mut base, ids := verify_test_tree()
++	x, single := ids[0], ids[4]
++	mut worker := verify_test_worker(&base)
++	assert worker.verify_parents('fork before corruption') == 0
++	worker.store_parent(int(x), single)
++	assert worker.verify_parents('fork corrupted') == 1
++	assert base.verify_parents('base of corrupted fork') == 0
++	worker.free_parents()
++	base.free_parents()
++}
++
++// The tests below record where the maintenance of the table by set_child_slot
++// and set_node differs from a rebuild, with a node that two parents list.
++
++fn test_rewrite_to_an_earlier_parent_keeps_the_later_one() {
++	mut a := FlatAst.new()
++	shared := a.add_val(.ident, 'shared')
++	other := a.add_val(.ident, 'other')
++	early := verify_test_parent_of(mut a, [other])
++	late := verify_test_parent_of(mut a, [shared])
++	assert a.parent(shared) == late
++	// `early` now lists `shared` too, and is the first to: the table keeps `late`.
++	a.set_child_slot(early, a.nodes[int(early)].children_start, shared)
++	assert a.parent(shared) == late
++	assert a.fresh_parents()[int(shared)] == early
++	diff := a.diff_parents(10)
++	assert diff.hard == 0
++	assert diff.order_only == 1
++	assert a.verify_parents('earlier parent added') == 1
++	a.free_parents()
++}
++
++fn test_dropping_the_first_of_two_parents_leaves_no_parent() {
++	mut a := FlatAst.new()
++	shared := a.add_val(.ident, 'shared')
++	other := a.add_val(.ident, 'other')
++	first := verify_test_parent_of(mut a, [shared])
++	second := verify_test_parent_of(mut a, [shared])
++	assert a.parent(shared) == first
++	// `second` still lists `shared`, but the table does not look for it.
++	a.set_child_slot(first, a.nodes[int(first)].children_start, other)
++	assert a.parent(shared) == empty_node
++	assert a.fresh_parents()[int(shared)] == second
++	diff := a.diff_parents(10)
++	assert diff.hard == 1
++	assert diff.order_only == 0
++	// A parent appended later is recorded, not the earlier one that lists it.
++	third := verify_test_parent_of(mut a, [shared])
++	assert a.parent(shared) == third
++	after := a.diff_parents(10)
++	assert after.hard == 0
++	assert after.order_only == 1
++	assert a.verify_parents('first parent dropped') == 1
++	a.free_parents()
++}
++
++fn test_replacing_the_first_of_two_parents_leaves_no_parent() {
++	mut a := FlatAst.new()
++	shared := a.add_val(.ident, 'shared')
++	other := a.add_val(.ident, 'other')
++	first := verify_test_parent_of(mut a, [shared])
++	second := verify_test_parent_of(mut a, [shared])
++	assert a.parent(shared) == first
++	slot := a.begin_children()
++	a.add_child(other)
++	a.set_node(first, Node{
++		kind:           .paren
++		children_start: slot
++		children_count: 1
++	})
++	// The stale entry stays in the table and `parent` hides it.
++	assert a.parents[int(shared)] == first
++	assert a.parent(shared) == empty_node
++	assert a.fresh_parents()[int(shared)] == second
++	diff := a.diff_parents(10)
++	assert diff.hard == 1
++	assert diff.order_only == 0
++	a.free_parents()
++}
++
++fn test_child_slot_rewrite_records_a_self_edge() {
++	mut a := FlatAst.new()
++	leaf := a.add_val(.ident, 'leaf')
++	outer := verify_test_parent_of(mut a, [leaf])
++	assert a.parent(outer) == empty_node
++	// index_parent_range and set_node skip a node that lists itself.
++	a.set_child_slot(outer, a.nodes[int(outer)].children_start, outer)
++	assert a.parent(outer) == outer
++	assert a.fresh_parents()[int(outer)] == empty_node
++	diff := a.diff_parents(10)
++	assert diff.hard == 1
++	assert diff.order_only == 0
++	a.free_parents()
++}
++
++// verify_test_lent_worker is verify_test_worker for a worker that runs while
++// the base is idle and reads its index in place.
++fn verify_test_lent_worker(base &FlatAst) FlatAst {
++	mut worker := FlatAst{
++		nodes:    base.nodes.clone()
++		children: base.children.clone()
++	}
++	unsafe {
++		mut owner := base
++		owner.lend_parents_to(mut worker, base.nodes.len)
++	}
++	return worker
++}
++
++// verify_test_absorb gives the base the nodes that the worker appended, at the
++// indices the worker gave them.
++fn verify_test_absorb(mut base FlatAst, worker &FlatAst) {
++	base.nodes = worker.nodes.clone()
++	base.children = worker.children.clone()
++}
++
++fn test_index_is_kept_after_a_lent_worker_appends() {
++	mut base, ids := verify_test_tree()
++	x := ids[0]
++	for round in 0 .. 3 {
++		own_start := base.nodes.len
++		mut worker := verify_test_lent_worker(&base)
++		assert worker.verify_parents('lent worker ${round}') == 0
++		mut last := verify_test_parent_of(mut worker, [x])
++		for _ in 0 .. parent_page_size + 3 {
++			last = verify_test_parent_of(mut worker, [last])
++		}
++		// A rewrite of a node that the worker appended does not touch the base.
++		replacement := worker.add_val(.ident, 'replacement')
++		worker.set_child_slot(last, worker.nodes[int(last)].children_start, replacement)
++		assert worker.verify_parents('lent worker ${round} appended') == 0
++		verify_test_absorb(mut base, &worker)
++		assert base.keep_parents_after_fork(&worker, own_start)
++		worker.free_parents()
++		assert base.parents_indexed == own_start
++		assert base.verify_parents('base after lent worker ${round}') == 0
++	}
++	base.free_parents()
++}
++
++fn test_index_is_reset_after_a_lent_worker_rewrites_the_base() {
++	mut base, ids := verify_test_tree()
++	pair := ids[3]
++	own_start := base.nodes.len
++	mut worker := verify_test_lent_worker(&base)
++	replacement := worker.add_val(.ident, 'replacement')
++	worker.set_child_slot(pair, worker.nodes[int(pair)].children_start, replacement)
++	verify_test_absorb(mut base, &worker)
++	assert !base.keep_parents_after_fork(&worker, own_start)
++	worker.free_parents()
++	assert base.parents_indexed == 0
++	assert base.verify_parents('base after base rewrite') == 0
++	assert base.parent(replacement) == pair
++	base.free_parents()
++}
++
++fn test_lending_rebuilds_an_index_that_saw_a_rewrite() {
++	mut base, ids := verify_test_tree()
++	x, pair := ids[0], ids[3]
++	assert base.parent(x) == pair
++	replacement := base.add_val(.ident, 'replacement')
++	base.set_child_slot(pair, base.nodes[int(pair)].children_start, replacement)
++	assert base.parents_rewritten
++	mut worker := verify_test_lent_worker(&base)
++	assert !base.parents_rewritten
++	assert worker.verify_parents('lent after rewrite') == 0
++	assert base.verify_parents('base after rewrite') == 0
++	worker.free_parents()
++	base.free_parents()
++}
 diff --git a/vlib/v/gen/c/cleanc.v b/vlib/v/gen/c/cleanc.v
-index 78ba29b932..5d19d5a2ff 100644
+index 78ba29b9..5d19d5a2 100644
 --- a/vlib/v/gen/c/cleanc.v
 +++ b/vlib/v/gen/c/cleanc.v
 @@ -1292,6 +1292,7 @@ mut:
@@ -668,7 +1339,7 @@ index 78ba29b932..5d19d5a2ff 100644
  // default allocator.
 diff --git a/vlib/v/gen/c/closure_wasm.v b/vlib/v/gen/c/closure_wasm.v
 new file mode 100644
-index 0000000000..418282032b
+index 00000000..41828203
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm.v
 @@ -0,0 +1,182 @@
@@ -856,7 +1527,7 @@ index 0000000000..418282032b
 +}
 diff --git a/vlib/v/gen/c/closure_wasm_test.v b/vlib/v/gen/c/closure_wasm_test.v
 new file mode 100644
-index 0000000000..487bbd2e7f
+index 00000000..487bbd2e
 --- /dev/null
 +++ b/vlib/v/gen/c/closure_wasm_test.v
 @@ -0,0 +1,169 @@
@@ -1030,7 +1701,7 @@ index 0000000000..487bbd2e7f
 +	assert !host_code.contains('closure__closure_create_in_pool(&_v_cpool_')
 +}
 diff --git a/vlib/v/gen/c/fn.v b/vlib/v/gen/c/fn.v
-index 4848cb264c..1c36ca8415 100644
+index 4848cb26..1c36ca84 100644
 --- a/vlib/v/gen/c/fn.v
 +++ b/vlib/v/gen/c/fn.v
 @@ -4615,8 +4615,10 @@ fn (mut g FlatGen) gen_method_value_closure(selector_id flat.NodeId, base_id fla
@@ -1098,7 +1769,7 @@ index 4848cb264c..1c36ca8415 100644
  	// known. A builtin print call can therefore reach cgen with an unconverted `T`
  	// argument that monomorphization has since made concrete. Stringify that final
 diff --git a/vlib/v/gen/c/struct.v b/vlib/v/gen/c/struct.v
-index 94bb2ceb84..bee84160e1 100644
+index 94bb2ceb..bee84160 100644
 --- a/vlib/v/gen/c/struct.v
 +++ b/vlib/v/gen/c/struct.v
 @@ -2902,7 +2902,8 @@ fn (mut g FlatGen) gen_default_value_for_clean_type(clean_typ types.Type) {
@@ -1122,7 +1793,7 @@ index 94bb2ceb84..bee84160e1 100644
  		}
  		g.write('}')
 diff --git a/vlib/v/markused/markused.v b/vlib/v/markused/markused.v
-index 6b7029ccc9..17dddd8346 100644
+index 6b7029cc..17dddd83 100644
 --- a/vlib/v/markused/markused.v
 +++ b/vlib/v/markused/markused.v
 @@ -1180,6 +1180,7 @@ fn mark_used_with_test_files(a &flat.FlatAst, tc &types.TypeChecker, test_files
@@ -1151,7 +1822,7 @@ index 6b7029ccc9..17dddd8346 100644
  				}
  			}
 diff --git a/vlib/v/parser/parser.v b/vlib/v/parser/parser.v
-index e8e543482e..f808817b3a 100644
+index e8e54348..f808817b 100644
 --- a/vlib/v/parser/parser.v
 +++ b/vlib/v/parser/parser.v
 @@ -8821,11 +8821,12 @@ fn (mut p Parser) parse_embed_file_expr(embed_start int) flat.NodeId {
@@ -1174,7 +1845,7 @@ index e8e543482e..f808817b3a 100644
  	if !embed {
 diff --git a/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v b/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v
 new file mode 100644
-index 0000000000..577c5df0ac
+index 00000000..577c5df0
 --- /dev/null
 +++ b/vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v
 @@ -0,0 +1,31 @@
@@ -1211,7 +1882,7 @@ index 0000000000..577c5df0ac
 +}
 diff --git a/vlib/v/tests/c_struct_keyword_member/kw.h b/vlib/v/tests/c_struct_keyword_member/kw.h
 new file mode 100644
-index 0000000000..67ea5a1ad3
+index 00000000..67ea5a1a
 --- /dev/null
 +++ b/vlib/v/tests/c_struct_keyword_member/kw.h
 @@ -0,0 +1,8 @@
@@ -1224,7 +1895,7 @@ index 0000000000..67ea5a1ad3
 +	kw_thing things[4];
 +} kw_holder;
 diff --git a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
-index 27f73a1109..4408919a9b 100644
+index 27f73a11..4408919a 100644
 --- a/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
 +++ b/vlib/v/tests/enums/enum_backing_type_fn_signature_test.v
 @@ -1,6 +1,9 @@
@@ -1326,7 +1997,7 @@ index 27f73a1109..4408919a9b 100644
 +	assert hooks.list[0](.b) == .b
 +}
 diff --git a/vlib/v/tests/freestanding_regressions_test.v b/vlib/v/tests/freestanding_regressions_test.v
-index e952dfc830..fb2f78bb5b 100644
+index e952dfc8..fb2f78bb 100644
 --- a/vlib/v/tests/freestanding_regressions_test.v
 +++ b/vlib/v/tests/freestanding_regressions_test.v
 @@ -284,3 +284,48 @@ fn test_macos_arm64_freestanding_builds_and_runs() {
@@ -1380,7 +2051,7 @@ index e952dfc830..fb2f78bb5b 100644
 +}
 diff --git a/vlib/v/tests/wasm32_emscripten_direct_build_test.v b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
 new file mode 100644
-index 0000000000..20ac8b290d
+index 00000000..20ac8b29
 --- /dev/null
 +++ b/vlib/v/tests/wasm32_emscripten_direct_build_test.v
 @@ -0,0 +1,89 @@
@@ -1475,7 +2146,7 @@ index 0000000000..20ac8b290d
 +}
 diff --git a/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v b/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v
 new file mode 100644
-index 0000000000..048bae4c8b
+index 00000000..048bae4c
 --- /dev/null
 +++ b/vlib/v/tests/wasm32_emscripten_low_address_memory_test.v
 @@ -0,0 +1,96 @@
@@ -1576,10 +2247,10 @@ index 0000000000..048bae4c8b
 +	assert res.output.trim_space() == expected_output
 +}
 diff --git a/vlib/v/transform/comptime.v b/vlib/v/transform/comptime.v
-index 66b423e1eb..9526fb3b11 100644
+index 66b423e1..6429e79d 100644
 --- a/vlib/v/transform/comptime.v
 +++ b/vlib/v/transform/comptime.v
-@@ -777,39 +777,123 @@ fn (mut t Transformer) comptime_attribute_metas(source string, loop_id flat.Node
+@@ -777,10 +777,49 @@ fn (mut t Transformer) comptime_attribute_metas(source string, loop_id flat.Node
  
  // comptime_attribute_decl finds the reflected declaration of an attributes
  // loop, returning its node index and module.
@@ -1588,17 +2259,6 @@ index 66b423e1eb..9526fb3b11 100644
  	raw_name := t.comptime_reflection_source(source, loop_id)
  	name := t.comptime_resolve_selective_import_reflection_source(raw_name)
  	lookup_name := if name.starts_with('main.') { name['main.'.len..] } else { name }
--	mut module_name := ''
--	for idx in 0 .. t.a.nodes.len {
--		// This read-only scan keeps the borrowed AST node valid.
--		node := unsafe { &t.a.nodes[idx] }
--		if node.kind == .file {
--			module_name = ''
--			continue
--		}
--		if node.kind == .module_decl {
--			module_name = node.value
--			continue
 +	// The first declaration in arena order that matches by reflection name,
 +	// or by its bare name in the current module.
 +	t.ensure_comptime_method_index()
@@ -1606,10 +2266,56 @@ index 66b423e1eb..9526fb3b11 100644
 +	if best < 0 || best >= t.a.nodes.len {
 +		return none
 +	}
-+	if t.a.nodes[best].kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
-+		return none
++	module_name := t.comptime_decl_module(best)
++	if t.comptime_attribute_decl_matches(best, module_name, name, lookup_name) {
++		return best, module_name
 +	}
-+	return best, t.comptime_decl_module(best)
++	// The indexed node was rewritten after it was indexed, for example an
++	// erased generic declaration: find the first declaration that matches now.
++	return t.comptime_attribute_decl_scan(name, lookup_name)
++}
++
++// comptime_attribute_decl_matches reports whether the node is a declaration
++// that an attributes loop over `name` reflects.
++fn (t &Transformer) comptime_attribute_decl_matches(idx int, module_name string, name string, lookup_name string) bool {
++	// This read-only check keeps the borrowed AST node valid.
++	node := unsafe { &t.a.nodes[idx] }
++	if node.kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
++		return false
++	}
++	if module_name == t.cur_module && node.value == lookup_name {
++		return true
++	}
++	qualified := if module_name.len > 0 && module_name !in ['main', 'builtin'] {
++		'${module_name}.${node.value}'
++	} else {
++		node.value
++	}
++	reflection_name := qualified.replace('@static@', '.')
++	return reflection_name == name || reflection_name == lookup_name
++}
++
++// comptime_attribute_decl_scan finds the declaration without the index, by
++// reading every node.
++fn (t &Transformer) comptime_attribute_decl_scan(name string, lookup_name string) ?(int, string) {
+ 	mut module_name := ''
+ 	for idx in 0 .. t.a.nodes.len {
+ 		// This read-only scan keeps the borrowed AST node valid.
+@@ -793,23 +832,113 @@ fn (t &Transformer) comptime_attribute_decl(source string, loop_id flat.NodeId)
+ 			module_name = node.value
+ 			continue
+ 		}
+-		if node.kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
+-			continue
++		if t.comptime_attribute_decl_matches(idx, module_name, name, lookup_name) {
++			return idx, module_name
+ 		}
+-		qualified := if module_name.len > 0 && module_name !in ['main', 'builtin'] {
+-			'${module_name}.${node.value}'
+-		} else {
+-			node.value
++	}
++	return none
 +}
 +
 +// comptime_first_decl_named returns the first indexed declaration with one of
@@ -1622,8 +2328,10 @@ index 66b423e1eb..9526fb3b11 100644
 +		if inherited >= 0 {
 +			return inherited
  		}
--		if node.kind !in [.fn_decl, .struct_decl, .enum_decl, .interface_decl, .type_decl] {
--			continue
+-		reflection_name := qualified.replace('@static@', '.')
+-		if reflection_name == name || reflection_name == lookup_name
+-			|| (module_name == t.cur_module && node.value == lookup_name) {
+-			return idx, module_name
 +	}
 +	mut best := -1
 +	if idx := t.comptime_decl_first_by_name[name] {
@@ -1632,20 +2340,12 @@ index 66b423e1eb..9526fb3b11 100644
 +	if idx := t.comptime_decl_first_by_name[lookup_name] {
 +		if best < 0 || idx < best {
 +			best = idx
- 		}
--		qualified := if module_name.len > 0 && module_name !in ['main', 'builtin'] {
--			'${module_name}.${node.value}'
--		} else {
--			node.value
++		}
 +	}
 +	if idx := t.comptime_decl_first_by_local[local_key] {
 +		if best < 0 || idx < best {
 +			best = idx
- 		}
--		reflection_name := qualified.replace('@static@', '.')
--		if reflection_name == name || reflection_name == lookup_name
--			|| (module_name == t.cur_module && node.value == lookup_name) {
--			return idx, module_name
++		}
 +	}
 +	return best
 +}
@@ -1725,7 +2425,7 @@ index 66b423e1eb..9526fb3b11 100644
  // comptime_attribute_schemas returns the structs marked with `@[attribute]`
  // (vlang/rfcs#35, typed materialization). The registry is built from the
  // attribute directives that ensure_comptime_method_index indexes, once per
-@@ -1298,33 +1382,34 @@ fn (t &Transformer) comptime_reflection_local_rhs(loop_id flat.NodeId, name stri
+@@ -1298,33 +1427,34 @@ fn (t &Transformer) comptime_reflection_local_rhs(loop_id flat.NodeId, name stri
  	if int(loop_id) < 0 || int(loop_id) >= t.a.nodes.len {
  		return none
  	}
@@ -1779,7 +2479,7 @@ index 66b423e1eb..9526fb3b11 100644
  		}
  		if rhs_id != flat.empty_node {
  			return rhs_id
-@@ -1334,6 +1419,34 @@ fn (t &Transformer) comptime_reflection_local_rhs(loop_id flat.NodeId, name stri
+@@ -1334,6 +1464,34 @@ fn (t &Transformer) comptime_reflection_local_rhs(loop_id flat.NodeId, name stri
  	return none
  }
  
@@ -1814,7 +2514,7 @@ index 66b423e1eb..9526fb3b11 100644
  fn (t &Transformer) comptime_reflection_node_path(id flat.NodeId, target flat.NodeId, mut path []flat.NodeId) bool {
  	if int(id) < 0 || int(id) >= t.a.nodes.len {
  		return false
-@@ -1384,15 +1497,41 @@ fn (mut t Transformer) ensure_comptime_method_index() {
+@@ -1384,15 +1542,41 @@ fn (mut t Transformer) ensure_comptime_method_index() {
  		t.comptime_method_decls.clear()
  		t.comptime_raw_attribute_nodes.clear()
  		t.comptime_method_metas_cache.clear()
@@ -1860,7 +2560,7 @@ index 66b423e1eb..9526fb3b11 100644
  		if node.kind == .file {
  			t.comptime_method_index_module = ''
  			t.comptime_method_index_file = node.value
-@@ -1400,7 +1539,7 @@ fn (mut t Transformer) ensure_comptime_method_index() {
+@@ -1400,7 +1584,7 @@ fn (mut t Transformer) ensure_comptime_method_index() {
  			t.comptime_method_index_module = node.value
  		} else if node.kind == .directive && node.value.starts_with('@attributes:') {
  			target := node.value['@attributes:'.len..].int()
@@ -1869,7 +2569,7 @@ index 66b423e1eb..9526fb3b11 100644
  				t.comptime_raw_attribute_nodes[target] = node_id
  				changed = true
  				if target >= 0 && target < t.a.nodes.len && t.a.nodes[target].kind == .struct_decl {
-@@ -1440,7 +1579,7 @@ fn (mut t Transformer) ensure_comptime_method_index() {
+@@ -1440,7 +1624,7 @@ fn (mut t Transformer) ensure_comptime_method_index() {
  
  fn (mut t Transformer) comptime_node_raw_attribute_data(node_id int) RawAttributeData {
  	t.ensure_comptime_method_index()
@@ -1878,7 +2578,7 @@ index 66b423e1eb..9526fb3b11 100644
  	node := t.a.node(flat.NodeId(attribute_id))
  	return RawAttributeData{
  		attrs: node.generic_params().clone()
-@@ -2490,9 +2629,9 @@ fn (mut t Transformer) comptime_method_metas(base_type_id u32) []MethodMeta {
+@@ -2490,9 +2674,9 @@ fn (mut t Transformer) comptime_method_metas(base_type_id u32) []MethodMeta {
  	mut decls := []ComptimeMethodDecl{}
  	requested_receiver := comptime_method_receiver_name(requested_source_id, requested_module)
  	normalized_receiver := comptime_method_receiver_name(normalized_id, requested_module)
@@ -1890,8 +2590,109 @@ index 66b423e1eb..9526fb3b11 100644
  		// Alias and base methods retain their original declaration order.
  		decls.sort(a.id < b.id)
  	}
+diff --git a/vlib/v/transform/comptime_test.v b/vlib/v/transform/comptime_test.v
+index 3d384d6e..9793a789 100644
+--- a/vlib/v/transform/comptime_test.v
++++ b/vlib/v/transform/comptime_test.v
+@@ -1106,6 +1106,96 @@ fn test_comptime_method_metadata_observes_erased_generic_methods() {
+ 	assert after[1].attrs == ['concrete']
+ }
+ 
++fn test_comptime_attribute_decl_reads_the_first_declaration_from_the_index() {
++	mut a := flat.FlatAst.new()
++	a.add_val(.module_decl, 'first')
++	first_app := a.add_val(.struct_decl, 'App')
++	a.add_val(.module_decl, 'second')
++	second_app := a.add_val(.struct_decl, 'App')
++	a.add_val(.struct_decl, 'App')
++	a.add_val(.module_decl, 'main')
++	main_only := a.add_val(.struct_decl, 'Only')
++	a.add_val(.int_literal, 'App')
++	mut tc := types.TypeChecker.new(&a)
++	mut t := new_transformer(mut a, &tc, map[string]bool{})
++	no_loop := flat.NodeId(-1)
++	// A bare name is the declaration of the current module, in arena order.
++	t.cur_module = 'second'
++	mut idx, mut module_name := t.comptime_attribute_decl('App', no_loop) or { panic('no App') }
++	assert idx == int(second_app)
++	assert module_name == 'second'
++	idx, module_name = t.comptime_attribute_decl('first.App', no_loop) or { panic('no first.App') }
++	assert idx == int(first_app)
++	assert module_name == 'first'
++	t.cur_module = 'other'
++	assert t.comptime_attribute_decl('App', no_loop) == none
++	for name in ['Only', 'main.Only'] {
++		idx, module_name = t.comptime_attribute_decl(name, no_loop) or { panic('no ${name}') }
++		assert idx == int(main_only)
++		assert module_name == 'main'
++	}
++	// Declarations appended after the first lookup are indexed by the next one.
++	assert t.comptime_attribute_decl('Late', no_loop) == none
++	a.add_val(.module_decl, 'other')
++	late := a.add_val(.fn_decl, 'Late')
++	other_app := a.add_val(.struct_decl, 'App')
++	idx, module_name = t.comptime_attribute_decl('Late', no_loop) or { panic('no Late') }
++	assert idx == int(late)
++	assert module_name == 'other'
++	idx, _ = t.comptime_attribute_decl('App', no_loop) or { panic('no other.App') }
++	assert idx == int(other_app)
++	t.cur_module = 'second'
++	idx, _ = t.comptime_attribute_decl('App', no_loop) or { panic('no App') }
++	assert idx == int(second_app)
++	// A declaration erased after it was indexed gives way to the next match.
++	a.nodes[int(second_app)].kind = .empty
++	idx, module_name = t.comptime_attribute_decl('App', no_loop) or { panic('no second App') }
++	assert idx == int(second_app) + 1
++	assert module_name == 'second'
++}
++
++fn test_batch_worker_reads_the_comptime_index_of_its_parent() {
++	mut a := flat.FlatAst.new()
++	a.add_val(.module_decl, 'main')
++	app := a.add_val(.struct_decl, 'App')
++	add_comptime_test_method(mut a, 'App', 'first', 'int', '')
++	a.add_node(flat.Node{
++		kind:    .directive
++		value:   '@attributes:${int(app)}'
++		payload: flat.node_payload(['tagged'])
++	})
++	mut tc := types.TypeChecker.new(&a)
++	mut t := new_transformer(mut a, &tc, map[string]bool{})
++	t.cur_module = 'main'
++	t.ensure_comptime_method_index()
++	parent_nodes := a.nodes.len
++	assert t.comptime_method_index_nodes == parent_nodes
++	mut w := new_transformer_view(a, &tc, map[string]bool{})
++	w.cur_module = 'main'
++	w.inherit_comptime_method_index(&t)
++	// The worker appends a specialization and a method while its parent is idle.
++	worker_decl := a.add_val(.struct_decl, 'Box_int')
++	add_comptime_test_method(mut a, 'App', 'second', 'string', '')
++	no_loop := flat.NodeId(-1)
++	mut idx, mut module_name := w.comptime_attribute_decl('App', no_loop) or { panic('no App') }
++	assert idx == int(app)
++	assert module_name == 'main'
++	idx, module_name = w.comptime_attribute_decl('Box_int', no_loop) or { panic('no Box_int') }
++	assert idx == int(worker_decl)
++	assert module_name == 'main'
++	assert w.comptime_node_raw_attribute_data(int(app)).attrs == ['tagged']
++	assert w.comptime_method_metas(flat.source_type_id('App')).map(it.name) == ['first', 'second']
++	// The worker indexed only the nodes that it appended.
++	assert w.comptime_method_index_nodes == a.nodes.len
++	assert 'App' !in w.comptime_decl_first_by_name
++	assert 'Box_int' in w.comptime_decl_first_by_name
++	// The parent is unchanged, and indexes the appended nodes on its next use.
++	assert t.comptime_method_index_nodes == parent_nodes
++	assert t.comptime_method_metas(flat.source_type_id('App')).map(it.name) == ['first', 'second']
++	idx, _ = t.comptime_attribute_decl('Box_int', no_loop) or { panic('no Box_int') }
++	assert idx == int(worker_decl)
++}
++
+ fn test_comptime_method_scan_does_not_allocate_per_ast_node() {
+ 	$if gcboehm ? {
+ 		mut a := flat.FlatAst.new()
 diff --git a/vlib/v/transform/fn.v b/vlib/v/transform/fn.v
-index 46d0d881c4..fe5aa655a2 100644
+index 46d0d881..fe5aa655 100644
 --- a/vlib/v/transform/fn.v
 +++ b/vlib/v/transform/fn.v
 @@ -1710,7 +1710,13 @@ fn (t &Transformer) node_has_enclosing_generic_param(id flat.NodeId, name string
@@ -1925,7 +2726,7 @@ index 46d0d881c4..fe5aa655a2 100644
  		base := flat.source_type_name(base_source_id)
  		if params.len != 1 { continue }
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 2b49a1ef25..b70127d93e 100644
+index 2b49a1ef..b70127d9 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -1516,23 +1516,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
@@ -2110,10 +2911,20 @@ index 2b49a1ef25..b70127d93e 100644
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index 1d703a7530..1afb8deb5d 100644
+index 1d703a75..a78f0328 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
-@@ -423,6 +423,19 @@ mut:
+@@ -262,6 +262,9 @@ mut:
+ 	// their final master slots by that same parallel pass, so merge_worker skips
+ 	// the bulk copies entirely and shifts ids with the offsets recorded below.
+ 	merge_regions_absorbed bool
++	// merge_keeps_parents is set for the merge of a worker that appended in
++	// place while this transformer was idle: the parent index survives it.
++	merge_keeps_parents bool
+ 	// merge_before_join marks a merge_worker call made while other helpers still
+ 	// run: the master arrays have not reached their final length yet.
+ 	merge_before_join          bool
+@@ -423,6 +426,19 @@ mut:
  	comptime_method_index_nodes            int
  	comptime_method_index_module           string
  	comptime_method_index_file             string
@@ -2133,7 +2944,39 @@ index 1d703a7530..1afb8deb5d 100644
  	// Mutable schema metadata belongs to this worker and is absent until a
  	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
  	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
-@@ -13695,6 +13708,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -6876,11 +6892,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
+ // distance the block moved. `items` lists the function indices this worker owned, so
+ // their rewritten top-level nodes can be copied into place.
+ fn (mut t Transformer) merge_worker(w &Transformer, items []FnWorkItem, base_nodes int, base_children int, clear_node_caches bool) {
+-	// The merge renumbers the worker's nodes and rewrites edges of the base.
+-	t.a.reset_parents()
+-	unsafe {
+-		mut worker_tree := w.a
+-		worker_tree.free_parents()
++	keep_parents := t.merge_keeps_parents && !t.merge_regions_absorbed
++		&& !t.merge_regions_relocated && t.a.nodes.len == base_nodes
++		&& t.a.children.len == base_children
++	if !keep_parents {
++		// The merge renumbers the worker's nodes and rewrites edges of the base.
++		t.a.reset_parents()
++		unsafe {
++			mut worker_tree := w.a
++			worker_tree.free_parents()
++		}
++	}
++	defer {
++		if keep_parents {
++			// Nothing moved: the worker's nodes are at their final indices.
++			t.a.keep_parents_after_fork(w.a, base_nodes)
++			unsafe {
++				mut worker_tree := w.a
++				worker_tree.free_parents()
++			}
++		}
+ 	}
+ 	// Absorbed regions were written straight into the master arrays, which are
+ 	// already grown to their final length, so the shifts come from the absorb
+@@ -13695,6 +13726,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value
@@ -2144,10 +2987,10 @@ index 1d703a7530..1afb8deb5d 100644
  	old_fn_literal_count := t.fn_literal_count
  	t.fn_literal_owner = if t.cur_module in ['', 'main'] { '' } else { fn_node.value }
 diff --git a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-index b5efc62b93..cc2c856579 100644
+index b5efc62b..ace0414f 100644
 --- a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
 +++ b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-@@ -2290,6 +2290,9 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -2290,8 +2290,11 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  			// write them detaches its own copy first.
  			t.call_param_types_decl_shared = true
  		}
@@ -2155,8 +2998,11 @@ index b5efc62b93..cc2c856579 100644
 +		// it, instead of indexing the whole arena again in every batch.
 +		t.ensure_comptime_method_index()
  		scope := transform_worker_scope_begin(true)
- 		mut wast := shared_region_view(t.a, base_nodes, t.a.nodes.cap, base_children, t.a.children.cap)
+-		mut wast := shared_region_view(t.a, base_nodes, t.a.nodes.cap, base_children, t.a.children.cap)
++		mut wast := shared_region_view_parents(t.a, base_nodes, t.a.nodes.cap, base_children, t.a.children.cap, true)
  		wast.specialized_fn_nodes = map[int]bool{}
+ 		mut wtc := t.tc.fork_for_parallel_transform(wast)
+ 		wtc.ensure_private_transform_signatures()
 @@ -2301,12 +2304,17 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  		mut w := if t.retain_worker_results {
  			t.fork_worker(wast, wtc)
@@ -2176,8 +3022,48 @@ index b5efc62b93..cc2c856579 100644
  		if param_types_owned && w.call_param_types_decl_shared {
  			// Every specialization registers its declaration, so the worker detaches
  			// the lent declaration parameter maps on its first write. Make that
+@@ -2387,7 +2395,12 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+ 		// also lift function literals. Publish those additional signatures before
+ 		// releasing its scope; the merge skips existing entries and owns its copies.
+ 		t.merge_worker_used_fns(w)
++		t.merge_keeps_parents = true
+ 		t.merge_worker(w, []FnWorkItem{}, base_nodes, base_children, false)
++		t.merge_keeps_parents = false
++		$if v3_verify_parents ? {
++			t.a.verify_parents('scoped batch')
++		}
+ 		// Interface conversions discovered in this batch drive method specialization
+ 		// in later rounds. Source spelling pair IDs outlive the worker's arena.
+ 		for key, boxed in w.interface_boxed_types {
+@@ -3642,6 +3655,13 @@ fn shared_transform_job_count(n_runtime_jobs int, n_items int, building_v bool)
+ // .nogrow turns a region overflow into a loud panic instead of a realloc that
+ // would free the master's live block.
+ fn shared_region_view(a &flat.FlatAst, nstart int, nend int, cstart int, cend int) &flat.FlatAst {
++	return shared_region_view_parents(a, nstart, nend, cstart, cend, false)
++}
++
++// shared_region_view_parents is shared_region_view; with `lend_parents` the
++// view reads the parent index of `a` in place, for a worker that runs while
++// `a` is idle.
++fn shared_region_view_parents(a &flat.FlatAst, nstart int, nend int, cstart int, cend int, lend_parents bool) &flat.FlatAst {
+ 	mut nodes := []flat.Node{}
+ 	mut children := []flat.NodeId{}
+ 	unsafe {
+@@ -3678,7 +3698,11 @@ fn shared_region_view(a &flat.FlatAst, nstart int, nend int, cstart int, cend in
+ 	}
+ 	unsafe {
+ 		mut master := a
+-		master.fork_parents_to(mut view, nstart)
++		if lend_parents {
++			master.lend_parents_to(mut view, nstart)
++		} else {
++			master.fork_parents_to(mut view, nstart)
++		}
+ 	}
+ 	return view
+ }
 diff --git a/vlib/v/types/checker.v b/vlib/v/types/checker.v
-index 2ef05414d1..827068d06c 100644
+index 2ef05414..827068d0 100644
 --- a/vlib/v/types/checker.v
 +++ b/vlib/v/types/checker.v
 @@ -1297,6 +1297,7 @@ pub mut:
@@ -2223,7 +3109,7 @@ index 2ef05414d1..827068d06c 100644
  					tc.flag_enums[qn_id] = true
  				}
 diff --git a/vlib/v/types/checker_tail_stmt.v b/vlib/v/types/checker_tail_stmt.v
-index 3c951d977b..e4d8a66aa8 100644
+index 3c951d97..e4d8a66a 100644
 --- a/vlib/v/types/checker_tail_stmt.v
 +++ b/vlib/v/types/checker_tail_stmt.v
 @@ -23158,7 +23158,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
