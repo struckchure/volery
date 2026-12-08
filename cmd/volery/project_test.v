@@ -109,7 +109,9 @@ fn test_build_setup_preview_does_not_write_project_pin() ! {
 }
 
 fn test_setup_uses_shared_engine_pin_and_target_slice() {
-	ctx := Ctx{.external, '/game', '/engine/volery', 'macos', false}
+	// Native separators, as real contexts have: `rel` compares path prefixes.
+	base := os.temp_dir()
+	ctx := Ctx{.external, os.join_path(base, 'game'), os.join_path(base, 'engine', 'volery'), 'macos', false}
 	setup := ctx.setup_context()
 	assert setup.root == ctx.engine
 	assert setup.tool('deps.vsh') == os.join_path('tools', 'deps.vsh')

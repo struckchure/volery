@@ -1,30 +1,43 @@
 # Compiler patches
 
-Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [.v-patches/49692e6f-generic-fixes.patch](.v-patches/49692e6f-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
+Volery builds with V at the commit in [.v-version](.v-version) plus one patch, [.v-patches/9b07bd5a-generic-fixes.patch](.v-patches/9b07bd5a-generic-fixes.patch). This file says why each part of the patch exists, so it can be reviewed, dropped when upstream fixes the same thing, or sent upstream.
 
 **How it is applied.** [vvm](https://github.com/struckchure/vvm) checks out the pinned V commit, commits every `.v-patches/*.patch` on top with `git apply`, and builds that compiler for this checkout (`vvm install`; README, step 2). `vvm` records the patch's sha256, so a changed patch rebuilds the compiler on the next call. `tools/check.vsh` runs on `vvm which --strict`, which refuses a compiler whose sources have unsaved edits. Nothing in your own V checkout changes.
 
-**Changing it.** Edit the patched sources in `$(vvm src)` and try them with `vvm rebuild`. Then `vvm patch save --into .v-patches/49692e6f-generic-fixes.patch` rewrites the patch as the full diff from the pinned commit and rebuilds. Say why in this file.
+**Changing it.** Edit the patched sources in `$(vvm src)` and try them with `vvm rebuild`. Then `vvm patch save --into .v-patches/9b07bd5a-generic-fixes.patch` rewrites the patch as the full diff from the pinned commit and rebuilds. Say why in this file.
 
-**Upstreaming.** The pin moved to V master `49692e6` on 2026-12-03 to match the local V; its six commits after `8f7ab54` change only V's `.github/` CI files, so the patch and the patched-source hashes are unchanged. Rebased onto V master `8f7ab54` on 2026-12-03 (`tasks/03-12-26-v-version-bump-plan.md`). Each fix was checked by building that commit with the fix left out: A, C and D are still needed there, B is not (see B). C and D were sent upstream as vlang/v#33209, merged into V's `dev` branch on 2026-12-02 but not yet into `master`; drop them when a pin includes it. A has no upstream fix. All are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A is described from its code comments and the Volery code that hits it.
+**Pin `9b07bd5` (2026-12-07).** The pin moved to V master `9b07bd5` (V 0.5.3), 1,680 commits after `49692e6`, once V's `dev` branch was merged into `master`. What changed in the patch:
+
+- **C and D dropped.** vlang/v#33209 is in the pin (`d90246faa5`); upstream later rewrote D's cache. V's `generic_method_chain_test.v` passes and the starter checks in the same time without our hunks.
+- **I reduced to `qsort` on macOS.** Upstream now maps closure pages and sorts for freestanding Linux, and uses signed trampoline templates for freestanding macOS. Its macOS `qsort` still panics, so `bare_qsort` stays for `macos_bare`. `linux_bare/closure_pages.v` and the `bare_closure_*` helpers are gone.
+- **N reduced to the attribute index.** The node arena now keeps a parent table (`FlatAst.parent`), so a cloned `or` expression no longer needs its parent edge recorded.
+- **E and H rebased** onto upstream's `v3_configure_runtime_gc`.
+- **P added** (see P): the new pin writes more default initialisers for C structs and hit a member-name bug.
+- **`vc` lines removed** from `.v-version`: vvm's default C snapshot builds this pin on macOS. Linux and Windows have not been built with it yet.
+
+Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs pkg/app pkg/reflect cmd/volery` passes 45/45, the starter builds in 8.4–8.5 s and runs, and `examples/3d/3d_scene.v` builds and runs. Web, iOS, Android, Linux and Windows builds have not been run on this pin.
+
+**Upstreaming (history).** The pin moved to V master `49692e6` on 2026-12-03 to match the local V; its six commits after `8f7ab54` change only V's `.github/` CI files, so the patch and the patched-source hashes are unchanged. Rebased onto V master `8f7ab54` on 2026-12-03 (`tasks/03-12-26-v-version-bump-plan.md`). Each fix was checked by building that commit with the fix left out: A, C and D are still needed there, B is not (see B). C and D were sent upstream as vlang/v#33209, merged into V's `dev` branch on 2026-12-02 but not yet into `master`; drop them when a pin includes it. A has no upstream fix. All are generic-code bugs in the V3 compiler (`vlib/v/transform`, `vlib/v/types`, `vlib/v/markused`). C and D have a standalone reproducer; A is described from its code comments and the Volery code that hits it.
 
 | Fix | File | Problem | Status |
 |---|---|---|---|
 | A | `transform/monomorphize.v`, `transform/fn.v` | Generic types resolved in the wrong file's scope | Since 2026-11-14 |
 | B | `transform/monomorphize.v` | A qualified generic type keeps its import alias, so one type gets two names | 2026-11-15 to 2026-12-03; dropped, not needed on `8f7ab54` |
-| C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
-| D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | 2026-11-15; upstream in vlang/v#33209 (`dev`) |
+| C | `types/checker_tail.v` | Type checking a generic method chain costs 2ⁿ for n links | Dropped 2026-12-07: upstream (vlang/v#33209) is in pin `9b07bd5` |
+| D | `markused/markused.v` | Dead-code analysis of the same chain costs 2ⁿ too | Dropped 2026-12-07: upstream (vlang/v#33209) is in pin `9b07bd5` |
 | E | `driver/gc.v` | Cross builds for the web, iOS and Android drop the garbage collector | 2026-12-05, approved by the user (Phase 12 T12h) |
 | F | `builtin/builtin.v`, `builtin/cfns_wrapper.c.v`, `builtin/string.v` | On wasm32, memory wrappers and string helpers treat real low addresses as nil (vlang/v#33307) | 2026-12-05 (Phase 12 T12h); upstream in vlang/v#33308 (open) |
 | G | `builtin/closure/closure_wasm32.c.v`, `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v`, `gen/c/fn.v`, `gen/c/cleanc.v`, `markused/markused.v`, `driver/cached_declarations.v` | Capturing closures trap on wasm32 (vlang/v#33306) | 2026-12-05 (Phase 12 T12h); upstream PR vlang/v#33310 |
 | H | `driver/driver.v`, `builtin/segfault_handler_nix.c.v` | Direct emscripten builds unusable (loader looks for `out.wasm`, host segfault handler object linked); E applied beyond C output | 2026-12-05, local only by the user's decision (not upstreamed) |
-| I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go) |
+| I | `builtin/qsort_d_freestanding.v`, `builtin/macos_bare/libc.v`, `builtin/linux_bare/libc_impl.v`, `builtin/linux_bare/closure_pages.v`, `builtin/closure/closure_nix.c.v` | `-freestanding` C builds on a hosted kernel: `qsort` panics (every `sort()`), closures crash (thunks in non-executable malloc memory) | 2026-12-05 (Phase 14 T14c); local, not sent upstream (needs the user's go); reduced on 2026-12-07 to `qsort` for `macos_bare` (upstream covers the rest) |
 | J | `types/checker.v`, `types/checker_tail_stmt.v` | Values of a `u8` (or other non-`int`) backed enum are C `int` outside locals and fields: `&param` is an `int*`, a `&E` pointer reads and writes 4 bytes, u64 enum function pointers truncate | 2026-12-05 (J1); issue vlang/v#33311; local, not sent upstream (user's decision) |
 | K | `parser/parser.v` | `$embed_file` bytes left out of iOS and web builds, which then panic at startup | 2026-12-06 (FPS demo platforms, FD4); local, not sent upstream (needs the user's go) |
 | L | `builtin/closure/closure_pool.c.v` (was `closure_wasm32.c.v`), `builtin/closure/closure.c.v`, `gen/c/closure_wasm.v` | Closures crash on iOS devices (CODESIGNING, Invalid Page): G's trampoline pools for `-os ios` too | 2026-12-06 (FPS demo platforms); local, not sent upstream (needs the user's go) |
 | M | `transform/monomorphize.v` | Generic operator and interface dispatch lookups allocate repeatedly in the monomorphizer | FD8; local only |
-| N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; local only |
-| O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; local only |
+| N | `transform/comptime.v`, `transform/monomorphize.v`, `transform/transform.v` | Each attributes loop and each map lookup under `or` in a generic body scans the whole node arena | BI6, 2026-12-07; reduced on 2026-12-07 to the attribute index (upstream keeps a parent table); upstream PR vlang/v#33465 (open) |
+| O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; upstream PR vlang/v#33465 (open) |
+| P | `gen/c/struct.v` | The default value of a C struct names a member spelled with a V keyword (`@type`) as `_v_type`, which is not a member of the C struct | 2026-12-07, pin `9b07bd5`; local only |
+| Q | `flat/flat.v`, `flat/parents_verify.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every batch of specialisations rebuilds the tree's parent index for the whole program | 2026-12-07, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -286,7 +299,7 @@ run, and V's `comptime_test.v`, `monomorphize_test.v`,
 `comptime_type_dependency_test.v` and `monomorph_scan_gate_test.v` (4 passed),
 and `v -W test pkg/ecs` (32 passed).
 
-**Upstream.** Local only; nothing sent upstream.
+**Upstream.** vlang/v#33465 (opened 2026-12-08 against master `e47771b`), N and O together. The PR also falls back to the arena scan when an indexed declaration was rewritten after indexing, and adds two tests to `comptime_test.v`; the local patch has both since 2026-12-08. Measured for the PR on pin `9b07bd5`: the starter's specialisation phase takes 3.83–3.95 s with N and O and 6.37–6.50 s without them. Drop N and O when a pin includes the PR.
 
 ## O. Less repeated work per specialisation batch
 
@@ -328,7 +341,33 @@ base does not change kind or name after the parent indexed it, and that a
 batch worker does not itself fork during emission. Neither showed up in the
 checks above; they were not proven.
 
-**Upstream.** Local only; nothing sent upstream.
+**Upstream.** vlang/v#33465, together with N (see N).
+
+## P. C struct members spelled with a V keyword, in default values
+
+**Problem.** A C struct member named after a V keyword is declared as `@type`. When the compiler writes the default value of such a struct member by member (`gen_default_value_for_clean_type`), it mangled the name as a V field: `._v_type = …`. The C struct has no such member, so the C compiler rejects the program. The bug is also in `49692e6`; the new pin writes these defaults in more places (each element of a fixed array of C structs inside a struct literal), and Volery's shader description (`pkg/render/shader_desc.v`, `C.sg_shader_uniform_block`) hit it: 16 errors on `sg_glsl_shader_uniform`.
+
+**What the patch does.** The two calls that name the member use `init_field_c_name`, which keeps the C spelling for members of C structs.
+
+**Test.** `vlib/v/tests/c_struct_keyword_member/c_struct_keyword_member_default_test.v`: a C struct with a fixed array of C structs that have a `type` member and a member with a default. It fails to compile without the patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## Q. Keep the parent index across specialisation batches
+
+**Problem.** The pin has a parent index on the syntax tree (`FlatAst.parents`, one entry per node), which replaced the parent edges that N used to record. The serial generics stage works in batches: each batch forks a worker over the tree (`shared_region_view` → `fork_parents_to`), and each merge resets the index (`merge_worker` → `reset_parents`). So every batch rebuilt the index for the whole tree and copied it. On the starter that is 111 rebuilds of a tree that grows to 1.5 million nodes: 145 million node visits, 0.65 s of indexing and 0.07 s of copying, for 643 parent lookups in all. It made the pin 8.8% more expensive than `49692e6` (71.5 G → 77.7 G instructions, generics stage 4.2 s → 4.9 s, peak memory 3.86 GB → 4.19 GB).
+
+**What the patch does.**
+
+- `lend_parents_to`: a batch worker runs while the main tree is idle, so it reads the main index in place instead of a copy. An index that saw an in-place rewrite is rebuilt first, so the worker starts from what a rebuild gives, as before.
+- `keep_parents_after_fork`: the batch's nodes are appended at their final indices, and nothing below them moved. `merge_worker` then keeps the index (`merge_keeps_parents`, set only by the serial batch loop), and the next lookup indexes only the new nodes. That is exactly the index a rebuild gives, because an appended node can only become the parent of a node that had none.
+- The index is still reset, as before, when the worker rewrote an edge of a node below its own (`parents_fork_base_rewritten`, set by `set_child_slot` and `set_node`), when nodes moved, and in every other merge path.
+
+**Result.** Starter: 72.0 G instructions and 3.87 GB, against 77.3 G and 4.20 GB before, and the generics stage is back to about 4.2 s; the pin now costs the same as `49692e6`. The index is kept in 115 of 117 batches. The generated C is unchanged.
+
+**Check.** `vlib/v/flat/parents_verify.v` computes the index from the nodes alone (`fresh_parents`) and compares every `parent()` answer with it (`verify_parents`). A compiler built with `-d v3_verify_parents` runs that after every batch; it reports no difference in all 117 batches of the starter and of `examples/3d/3d_scene.v`. `vlib/v/flat/parents_verify_test.v` covers the two functions and the reset cases. Four of its tests record cases where upstream's own in-place maintenance differs from a rebuild (a node listed by two parents, a self-edge); they do not depend on this patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
 
 ## Verification
 
