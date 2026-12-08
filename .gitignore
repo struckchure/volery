@@ -63,3 +63,6 @@ assets/shaders/gen/
 # Downloaded by examples/asset/compressed_image_saver.v, and processed assets
 assets/textures/GroundSand005/
 imported_assets/
+
+# Mixamo files for demos/motion_matching: the licence forbids redistribution
+/demos/motion_matching/assets/mixamo/
