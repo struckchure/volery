@@ -44,9 +44,12 @@ sampler before render-asset/device cleanup.
    receiver's result to scene radiance before the root multiplies by exposure.
    The scalar `environment_lighting(n,v,base,metallic,perceptual_roughness,reflectance)`
    compatibility path remains available and delegates to the same energy rule.
-5. Apply `environment_apply_fog(exposed_rgb,distance,view.exposure)` after
+5. Apply `environment_apply_fog(exposed_rgb,distance,scattering)` after
    exposed surface/emission, including runtime-unlit, before tone/alpha finish.
-   Distance is camera-to-surface world distance. This function preserves alpha.
+   Distance is camera-to-surface world distance; `scattering` is the
+   directional lights' glow (`fog_directional_scattering` in `pbr_functions`).
+   As in Bevy the fog colour is mixed in as it is, not scaled by the exposure.
+   This function preserves alpha.
 6. Keep full Standard/skybox scene-linear; no in-shader tone LUT. The full
    sixteen-image resource budget includes the environment; the canonical camera
    driver tones the resolved HDR target once.
@@ -66,9 +69,11 @@ its multiple scattering), not specular. There is no exposure or tone operation
 inside either receiver. The scalar wrapper supplies scalar dielectric F0,
 zero anisotropy/coat, AO 1 and `lightmapped=false`; it duplicates no formulas.
 
-Receiver resources are **view2/sampler2**, metadata exactly 64 bytes (bytes 64–127 of the forward shader's per-view fragment block 6, which `pbr` binds; block 5 is left to material extensions):
+Receiver resources are **view2/sampler2**, metadata exactly 112 bytes (bytes 64–175 of the forward shader's per-view fragment block 6, which `pbr` binds; block 5 is left to material extensions):
 inverse map quaternion; intensity/max mip/enabled/reserved; linear fog RGBA;
-fog mode/start/end/density (0 disabled,1 linear,2 exp,3 exp2).
+fog mode/start/end/density (0 disabled,1 linear,2 exp,3 exp2,4 atmospheric);
+the fog's directional light RGB and strength; atmospheric extinction and the
+directional light exponent; atmospheric inscattering (Bevy's `GpuFog`).
 Skybox has its own **vertex UB0**, 96 bytes: inverse clip, quaternion, options.
 It uses the same texture2/sampler2 and reverse-Z greater-equal without depth
 writes. Two unprojected points support perspective/infinite/orthographic views.

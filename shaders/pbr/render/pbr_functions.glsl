@@ -312,13 +312,39 @@ vec4 apply_pbr_lighting(PbrInput in_) {
     return color;
 }
 
+// fog_directional_scattering is the glow the directional lights add to the
+// fog where the view direction lines up with them (the loop in Bevy's
+// `apply_fog`): `pow(max(dot(view direction, direction to light), 0),
+// exponent) * light colour * exposure`, cut where the light is shadowed (the
+// view direction stands in for the surface normal in the shadow lookup).
+// Zero when the fog's directional light colour has no strength.
+vec3 fog_directional_scattering(vec3 view_to_world, float distance, vec3 position) {
+    vec3 scattering = vec3(0.0);
+    if (physical_lighting.environment_fog_directional_light_color.a<=0.0 || distance<=0.0) return scattering;
+    vec3 direction = view_to_world/distance;
+    float view_depth = -(view.view_from_world*vec4(position,1.0)).z;
+    int count = clamp(int(physical_lighting.ambient_count.w),0,256);
+    for (int i=0;i<count;i++) {
+        vec4 p = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4,0),0);
+        if (p.w>0.5) continue; // directional lights only
+        vec4 d = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4+1,0),0);
+        vec4 r = texelFetch(sampler2D(physical_light_texture,view_nearest_sampler),ivec2(i*4+2,0),0);
+        vec3 contribution = pow(max(dot(direction,d.xyz),0.0),physical_lighting.environment_fog_extinction.w)*r.rgb*view.exposure;
+        scattering += contribution*shadow_visibility(i,0,p.xyz,d.xyz,position,-direction,view_depth);
+    }
+    return scattering;
+}
+
 // main_pass_post_lighting_processing applies distance fog, clamps to the
 // half-float range and premultiplies alpha for the additive and multiply
 // blend modes (additive also writes alpha 0).
 vec4 main_pass_post_lighting_processing(PbrInput pbr_input, vec4 input_color) {
     vec4 color = input_color;
-    if ((pbr_input.material.flags&STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT)!=0u)
-        color.rgb = environment_apply_fog(color.rgb,length(view.world_position-pbr_input.world_position.xyz),view.exposure);
+    if ((pbr_input.material.flags&STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT)!=0u && physical_lighting.environment_fog_info.x>0.5) {
+        vec3 view_to_world = pbr_input.world_position.xyz-view.world_position;
+        float fog_distance = length(view_to_world);
+        color.rgb = environment_apply_fog(color.rgb,fog_distance,fog_directional_scattering(view_to_world,fog_distance,pbr_input.world_position.xyz));
+    }
     color.rgb = clamp(color.rgb,vec3(0.0),vec3(65504.0));
     uint mode = pbr_input.material.flags&STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
     if (mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD || mode==STANDARD_MATERIAL_FLAGS_ALPHA_MODE_MULTIPLY)
