@@ -105,34 +105,53 @@ pub fn (mut w World) register_component_hooks[K]() &ComponentHooks {
 	return &w.components.infos[id].hooks
 }
 
-// Required is one required component: its id and how to insert its value.
-// Plain generic functions and the value's data, not closures: `required()`
-// runs on every insert of the requiring component, and on wasm32 each live
-// closure holds one slot of a fixed pool.
+// Required is one required component: its type, how to register it and the
+// value to insert. Registration and insertion are not generic: the type's
+// index and `component_descriptor` function register it, and the value is
+// inserted by component id, so a required type costs no function of its own.
+// No closures either: `required()` runs on every insert of the requiring
+// component, and on wasm32 each live closure holds one slot of a fixed pool.
 pub struct Required {
 pub:
-	name      string
-	id_fn     fn (mut w World) ComponentId                @[required]
-	insert_fn fn (mut w World, e Entity, value voidptr) ! @[required]
-	value     voidptr
+	name       string
+	type_idx   int
+	descriptor fn () ComponentDescriptor @[required]
+	value      voidptr
+	// bundle_insert_fn is set when the required type is marked
+	// `@[volery.ecs.Bundle]`: its value is then inserted as a bundle.
+	bundle_insert_fn fn (mut w World, e Entity, value voidptr) ! = unsafe { nil }
+	// check_fn is set in debug and test builds: the forgotten-bundle warning.
+	check_fn fn (mut w World, value voidptr) = unsafe { nil }
 }
 
 // id registers the required component and returns its id.
 pub fn (r Required) id(mut w World) ComponentId {
-	return r.id_fn(mut w)
+	return w.components.register_with(r.type_idx, r.descriptor)
 }
 
 // insert inserts the required component's value into `e`.
 pub fn (r Required) insert(mut w World, e Entity) ! {
-	r.insert_fn(mut w, e, r.value)!
+	r.insert_as(mut w, e, r.id(mut w))!
 }
 
-fn required_id[T](mut w World) ComponentId {
-	return w.register_component[T]()
+// insert_as is `insert` for a caller that already has the component's `id`.
+fn (r Required) insert_as(mut w World, e Entity, id ComponentId) ! {
+	if r.bundle_insert_fn != unsafe { nil } {
+		r.bundle_insert_fn(mut w, e, r.value)!
+		return
+	}
+	if r.check_fn != unsafe { nil } {
+		r.check_fn(mut w, r.value)
+	}
+	w.insert_parts(e, w.component_bundle_info(id), r.value)!
 }
 
-fn required_insert[T](mut w World, e Entity, value voidptr) ! {
+fn required_bundle_insert[T](mut w World, e Entity, value voidptr) ! {
 	w.insert(e, unsafe { *&T(value) })!
+}
+
+fn required_check[T](mut w World, value voidptr) {
+	w.warn_unmarked_bundle(unsafe { &T(value) })
 }
 
 // require names a required component with the value to insert (Bevy's
@@ -142,12 +161,43 @@ fn required_insert[T](mut w World, e Entity, value voidptr) ! {
 //		return [ecs.require(Transform{}), ecs.require(Health{100})]
 //	}
 pub fn require[T](v T) Required {
-	return Required{
-		name:      T.name
-		id_fn:     required_id[T]
-		insert_fn: required_insert[T]
-		value:     &T{
-			...v
+	value := &T{
+		...v
+	}
+	$for a in T.attributes {
+		// Matched by type and by name; see is_bundle.
+		$if a is Bundle {
+			return Required{
+				name:             T.name
+				type_idx:         typeof[T]().idx
+				descriptor:       component_descriptor[T]
+				value:            value
+				bundle_insert_fn: required_bundle_insert[T]
+			}
+		} $else $if a.name == 'Bundle' {
+			return Required{
+				name:             T.name
+				type_idx:         typeof[T]().idx
+				descriptor:       component_descriptor[T]
+				value:            value
+				bundle_insert_fn: required_bundle_insert[T]
+			}
+		}
+	}
+	$if debug || test {
+		return Required{
+			name:       T.name
+			type_idx:   typeof[T]().idx
+			descriptor: component_descriptor[T]
+			value:      value
+			check_fn:   required_check[T]
+		}
+	} $else {
+		return Required{
+			name:       T.name
+			type_idx:   typeof[T]().idx
+			descriptor: component_descriptor[T]
+			value:      value
 		}
 	}
 }
@@ -181,7 +231,7 @@ fn (mut w World) insert_required(e Entity, ids []ComponentId) {
 		for r in w.required_components(id) {
 			rid := r.id(mut w)
 			if w.get_by_id(e, rid) == none {
-				r.insert(mut w, e) or {}
+				r.insert_as(mut w, e, rid) or {}
 			}
 		}
 	}

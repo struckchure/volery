@@ -108,7 +108,7 @@ pub fn (w &World) change_tick() u32 {
 
 // register_component returns the id of `T`, registering it on first use.
 pub fn (mut w World) register_component[K]() ComponentId {
-	return w.components.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // component_id returns the id of `T` if it is registered.

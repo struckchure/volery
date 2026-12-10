@@ -54,7 +54,7 @@ fn plugin_key[P](p P) string {
 	$if P is $function {
 		return 'fn@${voidptr(p)}'
 	} $else {
-		return type_key[P]()
+		return type_idx_key(typeof[P]().idx)
 	}
 }
 
@@ -63,7 +63,13 @@ fn plugin_key[P](p P) string {
 // the module that instantiates the generic (`app.FrameCountPlugin` or
 // `volery.app.FrameCountPlugin`).
 fn type_key[P]() string {
-	return 'type@${typeof[P]().idx}'
+	return type_idx_key(typeof[P]().idx)
+}
+
+// type_idx_key is `type_key` for a type index. Generic code calls it with
+// `typeof[P]().idx`, so that a plugin type does not cost a `type_key[P]`.
+fn type_idx_key(type_idx int) string {
+	return 'type@${type_idx}'
 }
 
 // plugin_entry erases plugin `p` into an entry.
@@ -80,7 +86,7 @@ fn plugin_entry[P](p P) PluginEntry {
 			...p
 		}
 		mut e := PluginEntry{
-			key:      type_key[P]()
+			key:      type_idx_key(typeof[P]().idx)
 			name:     P.name
 			type_idx: typeof[P]().idx
 			data:     voidptr(state)

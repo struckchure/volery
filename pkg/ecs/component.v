@@ -105,7 +105,6 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 	$if K is $struct {
 		mut fields := 0
 		$for f in K.fields {
-			_ = f
 			fields++
 		}
 		if fields == 0 {
@@ -178,10 +177,19 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 
 // register_component returns the id of `T`, registering it on first use.
 pub fn (mut c Components) register_component[K]() ComponentId {
-	if id := c.by_type[typeof[K]().idx] {
+	return c.register_with(typeof[K]().idx, component_descriptor[K])
+}
+
+// register_with returns the id of the type with index `type_idx`, registering
+// it from `descriptor` on first use. It is the non-generic body of
+// registration: a generic caller passes `typeof[K]().idx` and
+// `component_descriptor[K]`, so a component type costs one specialisation
+// (its descriptor) and no shim per caller.
+pub fn (mut c Components) register_with(type_idx int, descriptor fn () ComponentDescriptor) ComponentId {
+	if id := c.by_type[type_idx] {
 		return id
 	}
-	return c.register_descriptor(component_descriptor[K]())
+	return c.register_descriptor(descriptor())
 }
 
 // component_id returns the id of `T` if it is registered.
