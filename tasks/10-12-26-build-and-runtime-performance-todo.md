@@ -6,7 +6,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 - [x] PF1: Metal no-vsync fix, also on run-time present-mode changes
 - [x] PF2: bench mode for every example (fps, work time, memory, exit)
-- [ ] PF3: `tools/bench.vsh` with an optional Bevy side
+- [x] PF3: `tools/bench.vsh` with an optional Bevy side
 - [ ] PF4: optimised comparison, three runs, report
 
 ## B: build, compiler side
