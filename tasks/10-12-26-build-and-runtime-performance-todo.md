@@ -20,8 +20,8 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## C: build, engine side
 
-- [x] PF11: rank the remaining specialisation families ([plan](10-12-26-specialisation-cuts-round-3-plan.md))
-- [ ] PF12: two rounds of cuts
+- [x] PF11: rank the remaining specialisation families ([plan](archive/10-12-26-specialisation-cuts-round-3-plan.md))
+- [ ] PF12: two rounds of cuts (round 3 done: 7,844 → 7,387 C functions; about 6,000 is not reachable cheaply, see the plan's "Why not 6,000")
 
 ## D: run time
 
