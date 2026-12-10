@@ -51,6 +51,15 @@ Specialisations per family: `walk_reference_value` 469, `component_descriptor` 3
 - **RD7.** Final checks and results.
 - **RD8.** (added) `init_resource[H]` builds the value in its `ResourceBundle[H]` and calls
   `insert_resource_parts` itself, so a resource that is only initialised has no `insert_resource[H]`.
+- **RD9.** (added) `ResourceBundle[H]` goes away. RD8's `ResourceBundle[H]{...}` literal inside
+  `init_resource[H]` got a wrong C type name when `H` was written without its module and the engine was
+  imported as `volery.pkg.ecs` (`examples/app/headless.v` failed to compile; the starter game and the tests did
+  not show it). The non-generic `insert_resource_by_id(id, value)` now spawns a new resource entity from a
+  copy of the value followed by its `IsResource`, with a bundle info cached by the resource's component id
+  (`Bundles.by_resource`). That costs one small allocation when a resource's entity is first created; replacing
+  a resource is unchanged.
+- **RD10.** (added) `component_descriptor[K]` counted fields with `_ = f` in the `$for`, which made the compiler
+  emit a `FieldData` literal (two array allocations) per field. The loop only counts now.
 
 Behaviour must not change. Insert and spawn paths get no new allocation or map lookup.
 

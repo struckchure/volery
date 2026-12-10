@@ -40,6 +40,9 @@ mut:
 	infos        []&BundleInfo
 	by_type      map[int]int
 	by_component map[ComponentId]int
+	// by_resource caches the bundle a resource entity is spawned with, by
+	// the resource's component id (resource.v).
+	by_resource map[ComponentId]int
 }
 
 // get returns the info of bundle `id`.

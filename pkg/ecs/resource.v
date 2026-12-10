@@ -19,61 +19,63 @@ pub fn (r IsResource) resource_component_id() ComponentId {
 	return r.component_id
 }
 
-// ResourceBundle is what a new resource entity is spawned with. V does not
-// see struct attributes on instances of a generic struct (pinned in
-// spikes/v_capabilities), so its bundle info is built by hand in
-// `resource_bundle_info` instead of through `@[volery.ecs.Bundle]`.
-struct ResourceBundle[H] {
-mut:
-	value H
-	is    IsResource
-}
-
-// ResourceBundleLayout describes one `ResourceBundle[H]` to the non-generic
-// resource code: its type, and where its two fields are.
-struct ResourceBundleLayout {
-	type_idx     int
-	name         string
-	value_offset int
-	is_offset    int
-}
-
-// resource_bundle_info returns the cached bundle info of the resource bundle
-// `layout`, whose resource component is `id`.
-fn (mut w World) resource_bundle_info(layout ResourceBundleLayout, id ComponentId) &BundleInfo {
-	if bundle := w.bundles.by_type[layout.type_idx] {
+// resource_bundle_info returns the cached bundle info a new entity of the
+// resource `id` is spawned with: the resource's value, then its `IsResource`
+// at the next offset that is a multiple of four. The bundle has no V type
+// (Bevy registers resources by component id too), so it is cached by the
+// resource's component id.
+fn (mut w World) resource_bundle_info(id ComponentId) &BundleInfo {
+	if bundle := w.bundles.by_resource[id] {
 		return w.bundles.infos[bundle]
 	}
-	parts := [
-		BundlePart{
-			id:     id
-			offset: layout.value_offset
-			size:   w.components.info(id).size
-		},
-		BundlePart{
-			id:     w.is_resource
-			offset: layout.is_offset
-			size:   w.components.info(w.is_resource).size
-		},
-	]
-	return w.register_bundle(layout.name, layout.type_idx, parts) or { panic(err) }
+	descriptor := w.components.info(id)
+	name := 'ecs.ResourceBundle[${descriptor.name}]'
+	if id == w.is_resource {
+		panic('Bundle ${name} has duplicate components: ${descriptor.name}')
+	}
+	bundle := w.bundles.infos.len
+	w.bundles.infos << &BundleInfo{
+		id:     bundle
+		name:   name
+		parts:  [
+			BundlePart{
+				id:   id
+				size: descriptor.size
+			},
+			BundlePart{
+				id:     w.is_resource
+				offset: (descriptor.size + 3) & ~3
+				size:   w.components.info(w.is_resource).size
+			},
+		]
+		sorted: if id < w.is_resource { [id, w.is_resource] } else { [w.is_resource, id] }
+	}
+	w.bundles.by_resource[id] = bundle
+	return w.bundles.infos[bundle]
 }
 
-// insert_resource_parts is the non-generic body of `insert_resource`.
-// `bundle` points to a `ResourceBundle` of the resource `id`, laid out as
-// `layout` says. A resource that has its entity is replaced there, as a
-// single component; a new one is spawned with the bundle.
-fn (mut w World) insert_resource_parts(id ComponentId, bundle voidptr, layout ResourceBundleLayout) {
+// insert_resource_by_id is the non-generic body of `insert_resource` and
+// `init_resource` (Bevy's `insert_resource_by_id`). `value` points to a live
+// value of the resource's type. A resource that has its entity is replaced
+// there, as a single component. A new one is spawned from a copy of the value
+// with its `IsResource` after it, laid out as `resource_bundle_info` says.
+fn (mut w World) insert_resource_by_id(id ComponentId, value voidptr) {
 	if e := w.resource_entities[id] {
 		info := w.component_bundle_info(id)
-		w.insert_parts(e, info, unsafe { &u8(bundle) + layout.value_offset }) or {
+		w.insert_parts(e, info, value) or {
 			panic('ecs: resource entity of ${w.components.info(id).name} is gone: ${err}')
 		}
 		return
 	}
-	info := w.resource_bundle_info(layout, id)
+	info := w.resource_bundle_info(id)
+	marker := IsResource{id}
+	mut bundle := []u8{len: info.parts[1].offset + info.parts[1].size}
+	unsafe {
+		vmemcpy(bundle.data, value, info.parts[0].size)
+		vmemcpy(&u8(bundle.data) + info.parts[1].offset, &marker, info.parts[1].size)
+	}
 	e := w.allocator.alloc()
-	w.spawn_at_parts(e, info, bundle)
+	w.spawn_at_parts(e, info, bundle.data)
 }
 
 // is_resource_id returns the component id of `IsResource` (registered
@@ -83,7 +85,7 @@ pub fn (w &World) is_resource_id() ComponentId {
 }
 
 // insert_resource inserts or replaces resource `R`. It is a shim: it
-// registers `R` and hands the value to `insert_resource_parts`.
+// registers `R` and hands the value to `insert_resource_by_id`.
 pub fn (mut w World) insert_resource[H](value H) {
 	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
 	$if debug || test {
@@ -93,17 +95,7 @@ pub fn (mut w World) insert_resource[H](value H) {
 			w.warn_unmarked_bundle(&value)
 		}
 	}
-	b := ResourceBundle[H]{
-		value: value
-		is:    IsResource{id}
-	}
-	base := u64(voidptr(&b))
-	w.insert_resource_parts(id, &b, ResourceBundleLayout{
-		type_idx:     typeof[ResourceBundle[H]]().idx
-		name:         typeof[ResourceBundle[H]]().name
-		value_offset: int(u64(voidptr(&b.value)) - base)
-		is_offset:    int(u64(voidptr(&b.is)) - base)
-	})
+	w.insert_resource_by_id(id, &value)
 }
 
 // init_resource inserts `R{}` (V's field defaults are Bevy's `Default`) if
@@ -115,24 +107,15 @@ pub fn (mut w World) init_resource[H]() ComponentId {
 	if w.contains_resource_id(id) {
 		return id
 	}
-	// The value is built in its bundle and handed to the non-generic body
-	// directly, not through `insert_resource[H]`: one specialisation per
-	// resource type, not two.
-	mut b := ResourceBundle[H]{
-		is: IsResource{id}
-	}
+	mut value := H{}
 	$for m in H.methods {
 		$if m.name == 'from_world' {
-			b.value.from_world(mut w)
+			value.from_world(mut w)
 		}
 	}
-	base := u64(voidptr(&b))
-	w.insert_resource_parts(id, &b, ResourceBundleLayout{
-		type_idx:     typeof[ResourceBundle[H]]().idx
-		name:         typeof[ResourceBundle[H]]().name
-		value_offset: int(u64(voidptr(&b.value)) - base)
-		is_offset:    int(u64(voidptr(&b.is)) - base)
-	})
+	// Not through `insert_resource[H]`: one specialisation per resource
+	// type, not two.
+	w.insert_resource_by_id(id, &value)
 	return id
 }
 
