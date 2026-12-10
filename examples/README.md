@@ -82,6 +82,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`mesh2d.v`](2d/mesh2d.v) | 2D meshes drawn with two variants of one `Material2d`; every checker cell's colour is checked from its UVs. | window |
 | [`sprite_sheet.v`](2d/sprite_sheet.v) | Bevy's 2d/sprite_sheet: an animated sprite stepping through atlas frames 1–6 every 0.1 s; checks the frame order and the captured frames. | window |
 | [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
+| [`tilemap_chunk_orientation.v`](2d/tilemap_chunk_orientation.v) | Bevy's 2d/tilemap_chunk_orientation: an 8×8 tilemap chunk showing the eight tile orientations (rotations and mirrors) on two tiles, with tints, alpha and an empty row (a generated arrow tileset); checks every tile's pixels against its orientation. | window |
 
 ### `3d/`
 
