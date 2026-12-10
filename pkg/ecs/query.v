@@ -62,12 +62,12 @@ mut:
 
 // component_ref infers `T` from a `&K` field value and registers it.
 fn component_ref[K](mut w World, _ &K) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // optional_ref infers `T` from a `?&K` field value and registers it.
 fn optional_ref[K](mut w World, _ ?&K) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // component_ptr types a pointer like the `&K` field it is stored in.

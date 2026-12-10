@@ -107,6 +107,9 @@ pub fn (w &World) change_tick() u32 {
 }
 
 // register_component returns the id of `T`, registering it on first use.
+// Generic code in this module calls `register_with` itself, as this
+// function does, so that it is specialised only for the types that code
+// outside names.
 pub fn (mut w World) register_component[K]() ComponentId {
 	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }

@@ -136,7 +136,7 @@ fn (c RelationAdd[R, T]) apply(mut w World) ! {
 	if !w.contains(target) {
 		return
 	}
-	id := w.register_component[T]()
+	id := w.components.register_with(typeof[T]().idx, component_descriptor[T])
 	if p := w.get_by_id(target, id) {
 		mut t := unsafe { &T(p) }
 		mut list := target_sources(t)
@@ -162,7 +162,7 @@ struct RelationDrop[R, T] {
 
 fn (c RelationDrop[R, T]) apply(mut w World) ! {
 	source, target := c.source, c.target
-	id := w.register_component[T]()
+	id := w.components.register_with(typeof[T]().idx, component_descriptor[T])
 	p := w.get_by_id(target, id) or { return }
 	mut t := unsafe { &T(p) }
 	list := target_sources(t).filter(it != source)

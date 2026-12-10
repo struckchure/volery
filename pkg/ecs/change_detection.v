@@ -152,7 +152,7 @@ pub fn (_ Ref[K]) query_term() {}
 pub fn (_ Ref[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .ref
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -272,7 +272,7 @@ pub fn (_ Mut[K]) query_term() {}
 pub fn (_ Mut[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind:  .mut_
-		id:    w.register_component[K]()
+		id:    w.components.register_with(typeof[K]().idx, component_descriptor[K])
 		write: true
 	}
 }

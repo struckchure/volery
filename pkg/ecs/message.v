@@ -276,7 +276,7 @@ pub fn (_ MessageReader[M]) system_param() {}
 
 // init_param records read access to `Messages[M]`.
 pub fn (mut r MessageReader[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, false), 'MessageReader<${M.name}>',
 		field.name, true)!
 }
@@ -354,7 +354,7 @@ pub fn (_ MessageWriter[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut wr MessageWriter[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, true), 'MessageWriter<${M.name}>',
 		field.name, true)!
 }
@@ -404,7 +404,7 @@ pub fn (_ MessageMutator[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut mm MessageMutator[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, true), 'MessageMutator<${M.name}>',
 		field.name, true)!
 }
