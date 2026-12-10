@@ -20,7 +20,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## C: build, engine side
 
-- [ ] PF11: rank the remaining specialisation families
+- [x] PF11: rank the remaining specialisation families ([plan](10-12-26-specialisation-cuts-round-3-plan.md))
 - [ ] PF12: two rounds of cuts
 
 ## D: run time
