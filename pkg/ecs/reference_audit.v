@@ -37,18 +37,17 @@ fn audit_reference_value[T](value T, world &World, mut keys []string) {
 	}
 }
 
-fn component_reference_audit_visitor[K]() ?ComponentReferenceAuditVisitor {
+// audit_component_fields is the audit visitor of the struct `K` (see
+// visit_component_fields).
+fn audit_component_fields[K](value voidptr, world &World) []string {
+	mut keys := []string{}
 	$if K is $struct {
-		return fn [K](value voidptr, world &World) []string {
-			component := unsafe { &K(value) }
-			mut keys := []string{}
-			$for field in K.fields {
-				audit_reference_value(component.$(field.name), world, mut keys)
-			}
-			return keys
+		component := unsafe { &K(value) }
+		$for field in K.fields {
+			audit_reference_value(component.$(field.name), world, mut keys)
 		}
 	}
-	return none
+	return keys
 }
 
 // audit_component_references walks actual values independently of the write journal and cached claims.

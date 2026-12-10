@@ -103,18 +103,18 @@ fn visit_component_reference[T](value T, mut world DeferredWorld, mut claims []C
 	}
 }
 
-fn component_reference_visitor[K]() ?ComponentReferenceVisitor {
+// visit_component_fields is the reference visitor of the struct `K`. A plain
+// generic function, not a closure made by another generic function: one
+// specialisation per component type, not two.
+fn visit_component_fields[K](value voidptr, mut world DeferredWorld) []ComponentClaim {
+	mut claims := []ComponentClaim{}
 	$if K is $struct {
-		return fn [K](value voidptr, mut world DeferredWorld) []ComponentClaim {
-			component := unsafe { &K(value) }
-			mut claims := []ComponentClaim{}
-			$for field in K.fields {
-				visit_component_reference(component.$(field.name), mut world, mut claims)
-			}
-			return claims
+		component := unsafe { &K(value) }
+		$for field in K.fields {
+			visit_component_reference(component.$(field.name), mut world, mut claims)
 		}
 	}
-	return none
+	return claims
 }
 
 fn (mut world World) release_component_claims(entity Entity, ids []ComponentId) {

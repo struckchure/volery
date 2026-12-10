@@ -61,12 +61,13 @@ pub mut:
 // non-generic registry.
 pub struct ComponentDescriptor {
 pub:
-	name                     string
-	size                     int
-	type_idx                 int
-	scanned                  bool
-	storage                  StorageType
-	immutable                bool
+	name      string
+	size      int
+	type_idx  int
+	scanned   bool
+	storage   StorageType
+	immutable bool
+pub mut:
 	hooks                    ComponentHooks
 	references               ?ComponentReferenceVisitor
 	reference_audit          ?ComponentReferenceAuditVisitor
@@ -113,20 +114,69 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 			size = 0
 		}
 	}
-	return ComponentDescriptor{
-		name:                     K.name
-		size:                     size
-		type_idx:                 typeof[K]().idx
-		scanned:                  isreftype(K)
-		storage:                  storage
-		immutable:                immutable
-		hooks:                    component_hooks[K]()
-		references:               component_reference_visitor[K]()
-		reference_audit:          component_reference_audit_visitor[K]()
-		reference_source:         component_reference_source[K]()
-		reference_source_removed: component_reference_source_removal[K]()
-		required_fn:              required_of[K]()
+	mut d := ComponentDescriptor{
+		name:      K.name
+		size:      size
+		type_idx:  typeof[K]().idx
+		scanned:   isreftype(K)
+		storage:   storage
+		immutable: immutable
 	}
+	// Each helper below is generic. It is asked for inside the compile-time
+	// branch that finds what it looks for, so that it is not specialised for
+	// every other component.
+	mut hooked := false
+	$for m in K.methods {
+		$if m.name == 'on_add' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'on_insert' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'on_discard' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'on_remove' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'on_despawn' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'relationship_target' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'relationship' {
+			if !hooked {
+				d.hooks = component_hooks[K]()
+				hooked = true
+			}
+		} $else $if m.name == 'required' {
+			d.required_fn = required_of[K]()
+		}
+	}
+	$if K is ComponentReferenceSource {
+		d.reference_source = component_reference_source[K]()
+	}
+	$if K is ComponentReferenceSourceRemoval {
+		d.reference_source_removed = component_reference_source_removal[K]()
+	}
+	$if K is $struct {
+		d.references = visit_component_fields[K]
+		d.reference_audit = audit_component_fields[K]
+	}
+	return d
 }
 
 // register_component returns the id of `T`, registering it on first use.
