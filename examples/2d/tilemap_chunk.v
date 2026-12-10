@@ -100,15 +100,7 @@ fn main() {
 		})
 		.add_plugins(input.InputPlugin{})
 	a.add_plugins(asset.AssetPlugin{})
-		.add_plugins(
-		// Nearest filtering, as Bevy's `ImagePlugin::default_nearest()`.
-		image.ImagePlugin{
-			default_sampler: image.ImageSamplerDescriptor{
-				mag_filter:    .nearest
-				min_filter:    .nearest
-				mipmap_filter: .nearest
-			}
-		})
+		.add_plugins(image.ImagePlugin{})
 		.add_plugins(mesh.MeshPlugin{})
 		.add_plugins(camera.CameraPlugin{})
 		.add_plugins(render.RenderPlugin{})
@@ -172,7 +164,15 @@ mut:
 
 fn (mut s Setup) run() ! {
 	mut rng := s.rng.get_mut().rng
-	tileset := s.server.get().load[image.Image]('textures/array_texture.png')
+	// Nearest filtering for the tileset. Bevy sets it for every image with
+	// `ImagePlugin::default_nearest()`; Volery's `ImagePlugin.default_sampler`
+	// is not read by the renderer yet, so the load asks for it.
+	tileset := s.server.get().load_with_settings[image.Image, image.ImageLoaderSettings]('textures/array_texture.png',
+		fn (mut settings image.ImageLoaderSettings) {
+			settings.sampler = image.ImageSampler{
+				is_default: false
+			}
+		})
 	mut chunk := sprite_render.TilemapChunk.new(tileset, chunk_size, chunk_size, math.Vec2{tile_display_size, tile_display_size})!
 	// One cell in five starts empty.
 	for y in 0 .. chunk_size {
