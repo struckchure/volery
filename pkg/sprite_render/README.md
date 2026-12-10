@@ -27,7 +27,11 @@ The follow-up integration extends the earlier color-only slice:
 - Nine-slicing and tiling stay in the fragment shader. Asymmetric flips reflect
   both sets of slice knots. `map_sprite_uv` is a CPU reference for the same rule.
 - Sparse `TilemapChunk.new/set/remove/tile/bounds/geometry_revision` preserves
-  the frozen source's Y-up grid, pixel rectangles, tint and flips.
+  the frozen source's Y-up grid, pixel rectangles, tint and flips. A `Tile`
+  also has Bevy's `TileOrientation` (the eight rotations and mirrors, with
+  `from_bools`, `inverse`, `and_then`, `apply_to_ivec2`): `geometry` maps the
+  cell's UVs as Bevy's chunk shader does, and `sprite_instances` turns the
+  tile's sprite about the cell's centre.
 - `InstanceSprites` accepts validated retained `QuadInstance` atlas quads.
   Snapshots are detached and mutations are atomic. Arbitrary finite affine
   transforms are applied before culling/extraction without TRS decomposition.
