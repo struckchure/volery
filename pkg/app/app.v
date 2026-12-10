@@ -257,26 +257,44 @@ fn (mut a App) each_plugin(f fn (e &PluginEntry, mut a App)) {
 // plugins become repeated calls, which chain. It panics when a unique
 // plugin is added twice, or after `finish` or `cleanup`.
 pub fn (mut a App) add_plugins[P](plugin P) &App {
-	a.try_add_plugins(plugin) or { panic(err) }
+	// The body of `try_add_plugins`, not a call to it: one specialisation
+	// per plugin type, not two.
+	a.check_plugins_can_be_added() or { panic(err) }
+	$if P is PluginGroupBuilder {
+		plugin.finish(mut a)
+	} $else $if P is PluginGroup {
+		plugin.build().finish(mut a)
+	} $else {
+		a.add_new_entry(plugin_entry(plugin)) or { panic(err) }
+	}
 	return a
 }
 
 // try_add_plugins is `add_plugins` returning the error instead of
 // panicking.
 pub fn (mut a App) try_add_plugins[P](plugin P) ! {
-	state := a.plugins_state()
-	if state == .cleaned || state == .finished {
-		return error('Plugins cannot be added after App::cleanup() or App::finish() has been called.')
-	}
+	a.check_plugins_can_be_added()!
 	$if P is PluginGroupBuilder {
 		plugin.finish(mut a)
 	} $else $if P is PluginGroup {
 		plugin.build().finish(mut a)
 	} $else {
-		e := plugin_entry(plugin)
-		a.add_entry(e) or {
-			return error('Error adding plugin ${e.name}: : plugin was already added in application')
-		}
+		a.add_new_entry(plugin_entry(plugin))!
+	}
+}
+
+// check_plugins_can_be_added fails once the app has finished its plugins.
+fn (mut a App) check_plugins_can_be_added() ! {
+	state := a.plugins_state()
+	if state == .cleaned || state == .finished {
+		return error('Plugins cannot be added after App::cleanup() or App::finish() has been called.')
+	}
+}
+
+// add_new_entry is `add_entry` with the error of `add_plugins`.
+fn (mut a App) add_new_entry(e PluginEntry) ! {
+	a.add_entry(e) or {
+		return error('Error adding plugin ${e.name}: : plugin was already added in application')
 	}
 }
 
@@ -303,7 +321,7 @@ fn (mut a App) add_entry(e PluginEntry) ! {
 // is_plugin_added reports whether a plugin of type `P` was added; during
 // its own `build`, a plugin is not yet added.
 pub fn (a &App) is_plugin_added[P]() bool {
-	return type_key[P]() in a.s.plugin_names
+	return type_idx_key(typeof[P]().idx) in a.s.plugin_names
 }
 
 // get_added_plugins returns the added plugins of type `P`, oldest first.
