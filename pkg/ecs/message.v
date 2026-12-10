@@ -161,8 +161,10 @@ pub fn (mut w World) add_message[M]() {
 	r.updates << RegisteredMessage{
 		id:     id
 		update: fn [M](mut w World, id ComponentId) {
-			if mut m := w.get_resource_mut[Messages[M]]() {
-				mut msgs := m.bypass()
+			// As `bypass()` on the resource's `Mut`: no change tick.
+			if m := w.resource_mut_parts(id) {
+				m.reference_write.mark()
+				mut msgs := unsafe { &Messages[M](m.value) }
 				msgs.update()
 			}
 		}
@@ -172,11 +174,11 @@ pub fn (mut w World) add_message[M]() {
 // write_message writes a message to `Messages[M]` and returns its id, or
 // none (with Bevy's error log) when `M` was never added.
 pub fn (mut w World) write_message[M](message M) ?int {
-	mut m := w.get_resource_mut[Messages[M]]() or {
+	p := w.resource_write_ptr(typeof[Messages[M]]().idx) or {
 		logger.error('Unable to send message `${M.name}`\n\tMessages must be added to the app with `add_message()`\n\thttps://docs.rs/bevy/*/bevy/app/struct.App.html#method.add_message ')
 		return none
 	}
-	mut msgs := m.get_mut()
+	mut msgs := unsafe { &Messages[M](p) }
 	return msgs.write(message)
 }
 
