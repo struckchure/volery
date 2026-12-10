@@ -14,6 +14,25 @@ struct BuildReceipt {
 struct ReuseInputs {
 	v   string
 	key string
+	// The compiler's file list is out of date, so `key` is not known yet:
+	// build_with_receipt works it out while the compiler runs.
+	pending bool
+	base    ReuseBase
+}
+
+// ReuseBase is the part of a build's inputs that does not depend on the
+// compiler's file list.
+struct ReuseBase {
+	v     string
+	sdk   string
+	xcode string
+	args  []string
+	files []string
+}
+
+struct PendingKey {
+	key    string
+	reason string
 }
 
 fn file_digest(path string) !string {
@@ -40,6 +59,15 @@ fn file_digest(path string) !string {
 }
 
 fn reuse_snapshot(command []string, files []string) !string {
+	mut cache := DigestCache{}
+	return reuse_snapshot_cached(command, files, mut cache)
+}
+
+fn reuse_snapshot_cached(command []string, files []string, mut cache DigestCache) !string {
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing('hash ${files.len} build inputs', timing)
+	}
 	mut paths := files.clone()
 	paths.sort()
 	mut entries := command.clone()
@@ -48,30 +76,127 @@ fn reuse_snapshot(command []string, files []string) !string {
 			continue
 		}
 		entries << path
-		entries << file_digest(path)!
+		entries << cache.digest(path)!
 	}
 	return sha256.hexhash(json2.encode(entries))
 }
 
 fn receipt_matches(path string, inputs string, binary string) bool {
+	mut cache := DigestCache{}
+	return receipt_matches_cached(path, inputs, binary, mut cache)
+}
+
+fn receipt_matches_cached(path string, inputs string, binary string, mut cache DigestCache) bool {
 	if !os.is_executable(binary) || os.is_link(binary) || os.is_link(path) {
 		return false
 	}
 	receipt := json2.decode[BuildReceipt](os.read_file(path) or { return false }) or {
 		return false
 	}
-	return receipt.inputs == inputs && receipt.binary == (file_digest(binary) or { return false })
+	return receipt.inputs == inputs && receipt.binary == (cache.digest(binary) or { return false })
 }
 
 // Probe with the same compiler, native toolchain and flags as the actual
 // build. V resolves the dependency graph without specializing generics.
 // Re-run the probe on each hit candidate, so new files, imports and embeds
 // aren't invisible to the previous build's receipt.
-fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
+fn (c &Ctx) reuse_inputs(o Opts, p Program, probe bool) !ReuseInputs {
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing('reuse_inputs total', timing)
+	}
+	base := c.reuse_base(o)!
+	mut cache := load_digest_cache(c.cache_path('digests.txt'))
+	defer {
+		cache.save()
+	}
+	listing := time.new_stopwatch()
+	known := c.watched_cached(base.v, base.args, p, mut cache)
+	trace_timing('check the last file list', listing)
+	watched := known or {
+		if !probe {
+			return ReuseInputs{
+				v:       base.v
+				pending: true
+				base:    base
+			}
+		}
+		c.watched_probe(base.v, base.args, p, mut cache)!
+	}
+	return ReuseInputs{
+		v:   base.v
+		key: c.reuse_key(base, p, watched, mut cache)!
+	}
+}
+
+// pending_key is the key of a build whose file list is out of date. It runs
+// while the compiler does, so every digest has to describe a file as it was
+// before the compiler started: `cache` holds those of the last file list, and
+// refuses a file that is not in it and has changed since.
+fn (c &Ctx) pending_key(base ReuseBase, p Program, pinned DigestCache) PendingKey {
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing('file list alongside the compiler', timing)
+	}
+	mut cache := pinned
+	defer {
+		cache.save()
+	}
+	watched := c.watched_probe(base.v, base.args, p, mut cache) or {
+		return PendingKey{
+			reason: err.msg()
+		}
+	}
+	key := c.reuse_key(base, p, watched, mut cache) or {
+		return PendingKey{
+			reason: err.msg()
+		}
+	}
+	return PendingKey{
+		key: key
+	}
+}
+
+// pin_inputs reads the digests of the inputs that are known before a build:
+// the toolchain files, the last file list and the sources beside it.
+fn (c &Ctx) pin_inputs(base ReuseBase, p Program) DigestCache {
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing('pin known build inputs', timing)
+	}
+	mut cache := load_digest_cache(c.cache_path('digests.txt'))
+	started := time.now().unix()
+	last := c.watched_last(base.v, base.args, p)
+	mut files := base.files.clone()
+	files << reuse_metadata(last) or { []string{} }
+	files << last
+	// A new source usually appears in a directory that already has sources.
+	own, _ := source_directories(last)
+	root := c.root + os.path_separator
+	for dir in own {
+		if dir == c.root || dir.starts_with(root) {
+			for name in os.ls(dir) or { []string{} } {
+				if os.file_ext(name) == '.v' {
+					files << os.join_path(dir, name)
+				}
+			}
+		}
+	}
+	for path in files {
+		cache.pin(path)
+	}
+	cache.pinned_at = started
+	return cache
+}
+
+fn (c &Ctx) reuse_base(o Opts) !ReuseBase {
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing('toolchain and fixed inputs', timing)
+	}
 	c.require_project_pin()!
 	if !o.has('--no-setup') && os.is_file(os.join_path(c.engine, '.gitmodules')) {
-		code, output := c.capture(['git', '-C', c.engine, 'submodule', 'status', '--recursive'])
-		if code != 0 || missing_submodules(output, true)!.len != 0 {
+		if !c.submodules_settled()! {
 			return error('engine submodules require setup')
 		}
 	}
@@ -83,20 +208,10 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 		}
 	}
 	v := c.probe(['vvm', 'which', '--strict'])!
-	clang := c.probe(['/usr/bin/xcrun', '--sdk', 'macosx', '--find', 'clang'])!
-	ld := c.probe(['/usr/bin/xcrun', '--sdk', 'macosx', '--find', 'ld'])!
-	sdk := c.probe(['/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-path'])!
-	xcode := c.probe(['/usr/bin/xcodebuild', '-version'])!
-	args := reuse_compile_args(o)
-	// Resolve `volery.*` to this engine, as every other compile does.
-	probe_code, probe_output := capture_in([v, ...args, '-print-watched-files', c.rel(p.path)],
-		25 * time.second, c.root, c.compiler_env({}))
-	if probe_code != 0 || probe_output.trim_space() == '' {
-		return error('could not verify ${v} inputs')
-	}
-	report := probe_output.trim_space()
-	mut files := [v, '/usr/bin/clang', clang, ld, os.join_path(sdk, 'SDKSettings.json'),
-		os.join_path(c.root, '.v-version'), os.join_path(c.engine, '.v-version')]
+	tools := c.toolchain()!
+	mut files := [v, '/usr/bin/clang', tools.clang, tools.ld,
+		os.join_path(tools.sdk, 'SDKSettings.json'), os.join_path(c.root, '.v-version'),
+		os.join_path(c.engine, '.v-version')]
 	// Some C runtime helpers are emitted by the driver rather than imported
 	// by the program. Include vlib's native files even if the probe omits them.
 	files << os.walk_ext(os.join_path(os.dir(v), 'vlib'), '.c')
@@ -126,23 +241,22 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 		return error('vendored SDL3 framework is missing')
 	}
 	files << frameworks
-	watched := report.split_into_lines()
-	if !watched.any(os.file_ext(it) == '.v') {
-		return error('dependency report contains no V sources')
+	return ReuseBase{
+		v:     v
+		sdk:   tools.sdk
+		xcode: tools.xcode
+		args:  reuse_compile_args(o)
+		files: files
 	}
+}
+
+// reuse_metadata lists the build metadata beside the sources in `watched`.
+// It can change the meaning of an otherwise identical list of source paths
+// (module roots, versions and project configuration).
+fn reuse_metadata(watched []string) ![]string {
 	mut dirs := map[string]bool{}
-	engine_root := os.real_path(c.engine) + os.path_separator
-	vlib_root := os.real_path(os.join_path(os.dir(v), 'vlib')) + os.path_separator
 	for path in watched {
-		if !os.is_abs_path(path) {
-			return error('unrecognized dependency report')
-		}
 		if os.file_ext(path) in ['.v', '.vv', '.vsh'] {
-			real := os.real_path(path)
-			if !real.starts_with(engine_root) && !real.starts_with(vlib_root)
-				&& uses_custom_build_inputs(os.read_file(path)!) {
-				return error('custom build inputs are not supported for reuse: ${path}')
-			}
 			mut dir := os.dir(path)
 			for dir != '' && dir !in dirs {
 				dirs[dir] = true
@@ -154,8 +268,7 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 			}
 		}
 	}
-	// Build metadata can change the meaning of an otherwise identical list
-	// of source paths (module roots, versions and project configuration).
+	mut files := []string{}
 	for dir in dirs.keys() {
 		for name in ['v.mod', '.vvmrc', '.v.mod.stop'] {
 			path := os.join_path(dir, name)
@@ -167,11 +280,35 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 			}
 		}
 	}
+	return files
+}
+
+fn (c &Ctx) reuse_key(base ReuseBase, p Program, watched []string, mut cache DigestCache) !string {
+	if !watched.any(os.file_ext(it) == '.v') {
+		return error('dependency report contains no V sources')
+	}
+	engine_root := os.real_path(c.engine) + os.path_separator
+	vlib_root := os.real_path(os.join_path(os.dir(base.v), 'vlib')) + os.path_separator
+	for path in watched {
+		if !os.is_abs_path(path) {
+			return error('unrecognized dependency report')
+		}
+		if os.file_ext(path) in ['.v', '.vv', '.vsh'] {
+			real := os.real_path(path)
+			if !real.starts_with(engine_root) && !real.starts_with(vlib_root)
+				&& uses_custom_build_inputs(os.read_file(path)!) {
+				return error('custom build inputs are not supported for reuse: ${path}')
+			}
+		}
+	}
+	mut files := base.files.clone()
+	files << reuse_metadata(watched)!
 	files << watched
-	mut identity := ['volery-desktop-reuse-v1', c.root, c.engine, p.path, sdk, xcode, ...args]
+	mut identity := ['volery-desktop-reuse-v1', c.root, c.engine, p.path, base.sdk, base.xcode,
+		...base.args]
 	// Keep only the digest in the receipt, not the environment or paths.
 	identity << reuse_environment(os.environ())
-	return ReuseInputs{v, reuse_snapshot(identity, files)!}
+	return reuse_snapshot_cached(identity, files, mut cache)
 }
 
 // Variables that describe the shell session, not the build. Every command
@@ -179,7 +316,7 @@ fn (c &Ctx) reuse_inputs(o Opts, p Program) !ReuseInputs {
 const session_env_names = ['_', 'PWD', 'OLDPWD', 'SHLVL', 'COLUMNS', 'LINES', 'WINDOWID',
 	'SECURITYSESSIONID', 'SSH_AUTH_SOCK', 'SSH_CLIENT', 'SSH_CONNECTION', 'SSH_TTY', 'TMUX', 'TMUX_PANE',
 	'STY', 'TERM_SESSION_ID', 'ITERM_SESSION_ID', 'SHELL_SESSION_ID', 'WT_SESSION',
-	'VSCODE_IPC_HOOK_CLI', 'VSCODE_GIT_IPC_HANDLE']
+	'VSCODE_IPC_HOOK_CLI', 'VSCODE_GIT_IPC_HANDLE', 'VOLERY_TIMINGS']
 
 // reuse_environment lists the environment that is part of a build's identity:
 // everything except the session variables, because a program can read any
@@ -233,17 +370,34 @@ fn (c &Ctx) build_with_receipt(o Opts, p Program, exe string, inputs ReuseInputs
 		os.rm(staged) or {}
 		os.rm(staged_stamp) or {}
 	}
+	// With an out-of-date file list, the compiler and the file list run
+	// side by side. The inputs that are already known are read first.
+	mut waiting := []thread PendingKey{}
+	if inputs.pending {
+		waiting << spawn c.pending_key(inputs.base, p, c.pin_inputs(inputs.base, p))
+	}
 	code := c.run([inputs.v, ...reuse_compile_args(o), '-o', c.rel(staged), c.rel(p.path)], RunOpts{
 		timeout: setup_timeout
 		env:     c.compiler_env({})
 	})!
+	mut key := inputs.key
+	for found in waiting.wait() {
+		key = found.key
+		if found.key == '' && code == 0 {
+			println('Reuse unavailable: ${found.reason}; the next build will not be reused')
+		}
+	}
 	if code != 0 {
 		return code
 	}
-	after := c.reuse_inputs(o, p) or { ReuseInputs{} }
-	if after.key == inputs.key {
-		if binary := file_digest(staged) {
-			os.write_file(staged_stamp, json2.encode(BuildReceipt{inputs.key, binary})) or {}
+	if key != '' {
+		after := c.reuse_inputs(o, p, true) or { ReuseInputs{} }
+		if after.key == key {
+			if binary := file_digest(staged) {
+				os.write_file(staged_stamp, json2.encode(BuildReceipt{key, binary})) or {}
+			}
+		} else {
+			println('Build inputs changed during the build; the next build will not be reused')
 		}
 	}
 	os.mv(staged, exe)!

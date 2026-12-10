@@ -135,8 +135,16 @@ fn (c &Ctx) dependencies_missing(target string, device bool) !bool {
 		return true
 	}
 	slice := dependency_slice(target, device)
+	// The check is a V script: run it only when what it reads has changed
+	// since it last passed.
+	state := c.dependency_state(slice)
+	stamp := c.cache_path('dependencies-${slice}.ok')
+	if (os.read_file(stamp) or { '' }) == state {
+		return false
+	}
 	code, log := c.capture(c.vcmd('run', c.tool('deps.vsh'), '--check', slice))
 	if code == 0 {
+		write_cache_file(stamp, state)
 		return false
 	}
 	if code == 1 && log.contains('deps: missing:') {
@@ -173,6 +181,9 @@ fn (c &Ctx) init_engine_sources() ! {
 		return
 	}
 	if !os.is_file(os.join_path(c.engine, '.gitmodules')) {
+		return
+	}
+	if c.submodules_settled()! {
 		return
 	}
 	// Newly initialized parents can reveal nested missing submodules.

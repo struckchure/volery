@@ -219,6 +219,10 @@ fn (c &Ctx) run(args []string, ro RunOpts) !int {
 	p.set_work_folder(dir)
 	env := if is_vvm_compile(args) { c.compiler_env(ro.env) } else { ro.env }
 	set_child_env(mut p, env)
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing(args.join(' '), timing)
+	}
 	return wait_process(mut p, ro.timeout, args[0], ro.cleanup, !ro.detach)
 }
 
@@ -328,8 +332,19 @@ fn capture_with_timeout(args []string, timeout time.Duration) (int, string) {
 	return capture_in(args, timeout, '', {})
 }
 
+// trace_timing prints how long a step took when VOLERY_TIMINGS is set.
+fn trace_timing(label string, sw time.StopWatch) {
+	if os.getenv('VOLERY_TIMINGS') != '' {
+		eprintln('[timing] ${sw.elapsed().milliseconds():6} ms  ${label}')
+	}
+}
+
 fn capture_in(args []string, timeout time.Duration, dir string, env map[string]string) (int, string) {
 	exe := find_exe(args[0]) or { return 127, '' }
+	timing := time.new_stopwatch()
+	defer {
+		trace_timing(args.join(' '), timing)
+	}
 	C.volery_watch_signals()
 	mut p := supervised_process(exe, args[1..], false)
 	if dir != '' {

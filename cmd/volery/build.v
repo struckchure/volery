@@ -75,9 +75,19 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	exe := os.join_path(dir, p.name + if target == 'windows' { '.exe' } else { '' })
 	env := o.env_map()
 	reuse := c.can_reuse_build(o, target)
-	if reuse && os.is_file('${exe}.receipt.json') {
-		if inputs := c.reuse_inputs(o, p) {
-			if receipt_matches('${exe}.receipt.json', inputs.key, exe) {
+	// The inputs found here are also the ones that the build starts from:
+	// build_with_receipt checks them again after the build.
+	mut inputs := ReuseInputs{}
+	if reuse {
+		if found := c.reuse_inputs(o, p, false) {
+			inputs = found
+		}
+		if inputs.key != '' {
+			mut cache := load_digest_cache(c.cache_path('digests.txt'))
+			matches := receipt_matches_cached('${exe}.receipt.json', inputs.key, exe, mut
+				cache)
+			cache.save()
+			if matches {
 				println('Up to date: ${c.rel(exe)}')
 				if launch {
 					return c.run([exe, ...o.prog_args], RunOpts{ env: env, timeout: o.timeout })
@@ -104,14 +114,13 @@ fn cmd_build(c &Ctx, o Opts, launch bool) !int {
 	if !c.dry_run {
 		os.mkdir_all(dir)!
 	}
-	mut inputs := ReuseInputs{}
-	if reuse {
-		inputs = c.reuse_inputs(o, p) or {
+	if reuse && inputs.key == '' && !inputs.pending {
+		inputs = c.reuse_inputs(o, p, false) or {
 			println('Reuse unavailable: ${err.msg()}; building normally')
 			ReuseInputs{}
 		}
 	}
-	code := if inputs.key != '' {
+	code := if inputs.key != '' || inputs.pending {
 		c.build_with_receipt(o, p, exe, inputs)!
 	} else {
 		c.run(desktop_command(c, o, p, target, exe), RunOpts{
