@@ -7,4 +7,4 @@ Plan: [10-12-26-system-specialisations-plan.md](10-12-26-system-specialisations-
 - [x] SS3: resource accessors over non-generic by-id functions
 - [x] SS4: message update and `write_message` by id
 - [x] SS5: the per-frame message update swaps the buffers itself
-- [ ] SS6: final measurements, headless example, results in the plan
+- [x] SS6: final measurements, headless example, results in the plan
