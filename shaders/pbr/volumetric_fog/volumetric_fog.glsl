@@ -8,7 +8,11 @@
 // four texels a light; texel 3's y has the volumetric flag, bit 2) rather
 // than Bevy's sorted directional array and clusters, so every volumetric
 // light is tested (lights out of range attenuate to zero, as clustering
-// would cull them). Shadows use one hardware 2x2 lookup per step, Bevy's
+// would cull them), and each point and spot light has a raymarch of its
+// own, as the directional lights do, so that a light's table texels are
+// read once a ray and not once a step (PF15: the pass's cost fell by half);
+// with no such light that march is not run at all. Shadows use one
+// hardware 2x2 lookup per step, Bevy's
 // SHADOW_FILTER_METHOD_HARDWARE_2X2, on the combined shadow array (view 1).
 // Bindings in the material range (Bevy's group 1): the hull transform in
 // vertex block 2, the settings in fragment block 3, the view depth in view
@@ -226,6 +230,8 @@ void main() {
 }
 
     int count = clamp(int(physical_lighting.ambient_count.w), 0, 256);
+    // Whether a light's raymarch has computed the background alpha.
+    bool marched = false;
 
     // Directional lights: one raymarch each, sampling the cascades.
     for (int light_index = 0; light_index < count; light_index++) {
@@ -241,6 +247,7 @@ void main() {
         float phase = henyey_greenstein(dot(normalize(L), Rd_world));
 
         background_alpha = 1.0;
+        marched = true;
         for (uint step_index = 0u; step_index < step_count; step_index++) {
             // As an optimization, break if we've gotten too dark.
             if (background_alpha < 0.001) break;
@@ -267,51 +274,74 @@ void main() {
         }
     }
 
-    // Point and spot lights.
-    background_alpha = 1.0;
-    for (uint step_index = 0u; step_index < step_count; step_index++) {
-        if (background_alpha < 0.001) break;
+    // Point and spot lights: one raymarch each as well. Bevy marches once
+    // for all of them, looking the lights up in the step's cluster; here a
+    // light's four table texels and its shadow allocation are read once,
+    // before its march, rather than at every step of every ray, which was
+    // most of the pass's cost. The fog's density and the background alpha
+    // come out the same in every march, so the sums are the same.
+    for (int light_index = 0; light_index < count; light_index++) {
+        vec4 p = fog_light_texel(light_index, 0);
+        // Rect lights (kind 3) never scatter into fog.
+        if (p.w < 0.5 || p.w > 2.5) continue;
+        vec4 s = fog_light_texel(light_index, 3);
+        if (mod(floor(s.y / 2.0), 2.0) < 0.5) continue;
+        vec4 d = fog_light_texel(light_index, 1);
+        vec4 r = fog_light_texel(light_index, 2);
+        bool spot = p.w > 1.5;
+        vec4 allocation = shadows.layers[light_index];
+        bool shadowed = allocation.y >= 0.5;
+        int base_layer = int(allocation.x);
 
-        vec3 P_world = Ro_world + Rd_world * float(step_index) * step_size_world;
-        vec3 P_view = start_pos_view + Rd_view * float(step_index) * step_size_world;
+        background_alpha = 1.0;
+        marched = true;
+        for (uint step_index = 0u; step_index < step_count; step_index++) {
+            if (background_alpha < 0.001) break;
 
-        float density = fog_density(Ro_uvw, Rd_step_uvw, float(step_index));
+            vec3 P_world = Ro_world + Rd_world * float(step_index) * step_size_world;
 
-        vec3 sample_color = vec3(0.0);
-        for (int light_index = 0; light_index < count; light_index++) {
-            vec4 p = fog_light_texel(light_index, 0);
-            // Rect lights (kind 3) never scatter into fog.
-            if (p.w < 0.5 || p.w > 2.5) continue;
-            vec4 s = fog_light_texel(light_index, 3);
-            if (mod(floor(s.y / 2.0), 2.0) < 0.5) continue;
-            vec4 d = fog_light_texel(light_index, 1);
-            vec4 r = fog_light_texel(light_index, 2);
+            float density = fog_density(Ro_uvw, Rd_step_uvw, float(step_index));
+
+            float sample_attenuation = exp(-step_size_world * density * (absorption + scattering));
+            background_alpha *= sample_attenuation;
 
             vec3 light_to_frag = p.xyz - P_world;
-            vec3 L = normalize(light_to_frag);
             float distance_square = dot(light_to_frag, light_to_frag);
             // Bevy's `getDistanceAttenuation`.
             float factor = distance_square * d.w;
             float smooth_factor = clamp(1.0 - factor * factor, 0.0, 1.0);
             float local_light_attenuation = smooth_factor * smooth_factor / max(distance_square, 0.0001);
-            if (p.w > 1.5) {
+            vec3 L = distance_square > 0.000001 ? light_to_frag * inversesqrt(distance_square) : vec3(0.0);
+            if (spot) {
                 // The spot cone (Filament's, with precomputed scale and
                 // offset).
                 float attenuation = clamp(dot(-L, d.xyz) * r.w + s.x, 0.0, 1.0);
                 local_light_attenuation *= attenuation * attenuation;
             }
             if (local_light_attenuation == 0.0) continue;
-            local_light_attenuation *= fog_shadow(light_index, int(p.w + 0.5), p.xyz, d.xyz, P_world, -P_view.z);
+            if (shadowed) {
+                // Bevy's `fetch_point_shadow_without_normal` and
+                // `fetch_spot_shadow_without_normal`: the point moved
+                // toward the light by the depth bias.
+                int layer = spot ? base_layer : base_layer + shadow_point_face(-light_to_frag);
+                local_light_attenuation *= fog_shadow_layer(layer, P_world + L * shadows.meta[layer].y, 1.0);
+            }
 
             float light_attenuation = exp(-density * bounding_radius * (absorption + scattering));
             vec3 light_factors_per_step = fog_color * light_tint * light_attenuation *
                 scattering * density * step_size_world * light_intensity * exposure;
-            sample_color += r.rgb * light_factors_per_step * local_light_attenuation;
+            accumulated_color += r.rgb * light_factors_per_step * (local_light_attenuation * background_alpha);
         }
+    }
 
-        float sample_attenuation = exp(-step_size_world * density * (absorption + scattering));
-        background_alpha *= sample_attenuation;
-        accumulated_color += sample_color * background_alpha;
+    // Without a volumetric light the fog still hides what is behind it.
+    if (!marched) {
+        background_alpha = 1.0;
+        for (uint step_index = 0u; step_index < step_count; step_index++) {
+            if (background_alpha < 0.001) break;
+            float density = fog_density(Ro_uvw, Rd_step_uvw, float(step_index));
+            background_alpha *= exp(-step_size_world * density * (absorption + scattering));
+        }
     }
 
     // The colour with alpha, to blend onto the render target.
