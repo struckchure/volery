@@ -4,8 +4,10 @@ Thin bindings to the vendored, unmodified sokol_gfx (`vendor/README.md`). Only `
 
 | File | What |
 |---|---|
-| `sokol_gfx.c.v` | Backend flags and the include of `volery_sokol.c` |
-| `volery_sokol.h`, `volery_sokol.c` | The single include of sokol_gfx.h, with the clash guard; the implementation translation unit |
+| `sokol_gfx.c.v` | Backend flags, the backend's object (`#flag @DIR/volery_sokol_<backend>.o`, built by V from the source beside it) and the two header includes |
+| `volery_sokol.h`, `volery_sokol.c` | The single include of sokol_gfx.h, with the clash guard; the include that compiles sokol's implementation |
+| `volery_sokol_<backend>.c` / `.m` | One translation unit per backend: `volery_sokol.c`, that backend's glue (which reads sokol's internals) and stubs for the others. Compiled once as its own object, not as part of the program's generated C |
+| `volery_sokol_glue.h` | Declarations of the glue functions, for the generated C. Add a line here when a glue file gains a function |
 | `types.c.v` | Partial `C.sg_*` struct declarations and V aliases (`BufferDesc` = `C.sg_buffer_desc`) |
 | `enums.c.v` | Enum mirrors (`PixelFormat`, `LoadAction`, …); `_default` is sokol's zero value |
 | `funcs.c.v` | C function declarations and thin wrappers named without `sg_` |
@@ -18,10 +20,10 @@ Only sokol's dummy backend exists so far: tests use it automatically, other buil
 
 ## Linking with vlib's sokol or gg
 
-Unsupported: both compile sokol_gfx into the same C file, and vlib's copy is older. Every order fails the build (`clash_test.v`):
+Unsupported: both would link a sokol_gfx implementation, and vlib's copy is older. `clash_test.v` pins what happens:
 
 | Order | Result |
 |---|---|
 | `import sokol.gfx` (or `gg`) before or after `volery.internal.sokol_gfx` | V error: `cannot redeclare C struct C.sg_…` |
 | A raw `#include "sokol_gfx.h"` before ours | Our guard: `#error "volery.internal.sokol_gfx: sokol_gfx.h is already included…"` |
-| A raw `#include "sokol_gfx.h"` after ours | C error: `typedef redefinition` inside sokol_gfx.h. The second copy skips its declarations (same include guard) but compiles the implementation again, because `SOKOL_IMPL` is still defined. Our guard cannot see an include that comes later |
+| A raw `#include "sokol_gfx.h"` after ours | Builds: the second copy is skipped by sokol's own include guard, and the generated C does not define `SOKOL_IMPL`, so nothing is compiled twice |

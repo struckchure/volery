@@ -15,71 +15,52 @@
 module sokol_gfx
 
 #flag -I @DIR/../../vendor/sokol
+#flag -I @DIR
 
-// Each build compiles one backend's glue and links stubs for the others,
-// so render code can handle every surface kind in one `match`.
+// Each build links one backend's translation unit: sokol's implementation,
+// that backend's glue and stubs for the other backends' glue, so render code
+// can handle every surface kind in one `match`. V builds the object from
+// the `volery_sokol_<backend>` source beside it and keeps it in its object
+// cache; the program's own C only sees the two headers at the end of this
+// file. That keeps the glue out of the generated C, which can then be
+// compiled as plain C and in several units (`-parallel-cc`).
 $if test || volery_sokol_dummy ? {
 	#flag -DSOKOL_DUMMY_BACKEND
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_metal_stub.c"
-	#include "@DIR/native_stub.c"
-	#include "@DIR/timer_stub.c"
-	#include "@DIR/glue_d3d11_stub.c"
+	#flag @DIR/volery_sokol_dummy.o
 } $else $if volery_gl ?|| linux {
 	#flag -DSOKOL_GLCORE
 	#flag darwin -DGL_SILENCE_DEPRECATION -framework OpenGL
 	#flag linux -lGL
 	#flag windows -lopengl32 -lgdi32
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_metal_stub.c"
-	#include "@DIR/native_stub.c"
-	#include "@DIR/glue_d3d11_stub.c"
-	#include "@DIR/readback_gl.c"
-	#include "@DIR/timer_gl.c"
+	#flag @DIR/volery_sokol_gl.o
 } $else $if android {
 	// sokol's GLES3 backend on the OpenGL ES 3.0 context SDL creates
 	// (volery.pkg.sdl); sokol includes <GLES3/gl3.h> itself.
 	#flag -DSOKOL_GLES3
 	#flag -lGLESv3 -lEGL
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_metal_stub.c"
-	#include "@DIR/native_stub.c"
-	#include "@DIR/timer_stub.c"
-	#include "@DIR/glue_d3d11_stub.c"
-	#include "@DIR/readback_gl.c"
+	#flag @DIR/volery_sokol_gles.o
 } $else $if wasm32_emscripten {
 	// The same GLES3 backend on WebGL2: SDL creates an ES 3.0 (WebGL2)
 	// context on the page's canvas; tools/platform.vsh links with
 	// emscripten's WebGL2 settings.
 	#flag -DSOKOL_GLES3
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_metal_stub.c"
-	#include "@DIR/native_stub.c"
-	#include "@DIR/timer_stub.c"
-	#include "@DIR/glue_d3d11_stub.c"
-	#include "@DIR/readback_gl.c"
+	#flag @DIR/volery_sokol_gles.o
 } $else $if macos || ios {
-	// Including a .m file makes V compile the C output as Objective-C,
-	// which sokol's Metal backend needs as well. iOS (device and
-	// simulator) takes the same glue: SDL hands over a CAMetalLayer there
-	// too, and sokol picks its metal_ios / metal_simulator backend itself.
+	// volery_sokol_metal.m is Objective-C with ARC, which sokol's Metal
+	// backend needs as well. iOS (device and simulator) takes the same
+	// glue: SDL hands over a CAMetalLayer there too, and sokol picks its
+	// metal_ios / metal_simulator backend itself.
 	#flag -DSOKOL_METAL
 	#flag -fobjc-arc
 	#flag -framework Metal -framework QuartzCore -framework Foundation
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_metal.m"
-	#include "@DIR/readback_metal.m"
-	#include "@DIR/native_metal.m"
-	#include "@DIR/glue_d3d11_stub.c"
+	#flag @DIR/volery_sokol_metal.o
 } $else $if windows {
 	#flag -DSOKOL_D3D11
 	#flag -ld3d11 -ldxgi
-	#include "@DIR/volery_sokol.c"
-	#include "@DIR/glue_d3d11.c"
-	#include "@DIR/readback_d3d11.c"
-	#include "@DIR/timer_d3d11.c"
-	#include "@DIR/glue_metal_stub.c"
-	#include "@DIR/native_stub.c"
+	#flag @DIR/volery_sokol_d3d11.o
 } $else {
 	$compile_error('volery.internal.sokol_gfx: no backend for this platform; build with -d volery_gl')
 }
+
+#include "volery_sokol.h"
+#include "volery_sokol_glue.h"

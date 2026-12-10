@@ -11,7 +11,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## B: build, compiler side
 
-- [ ] PF5: C shims as separate objects
+- [x] PF5: C shims as separate objects
 - [ ] PF6: generated C split into units, compiled in parallel
 - [ ] PF7: per-unit content cache
 - [ ] PF8: generics-stage memory
