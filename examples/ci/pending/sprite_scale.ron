@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (40, NamedScreenshot("sprite_scale")),
+        (44, AppExit),
+    ],
+)
