@@ -123,24 +123,59 @@ pub fn (w &World) resource_ptr_by_id(id ComponentId) ?voidptr {
 
 // get_resource returns resource `R`, if present.
 pub fn (w &World) get_resource[H]() ?&H {
-	id := w.components.component_id[H]()?
+	p := w.resource_ptr_by_type(typeof[H]().idx)?
+	return unsafe { &H(p) }
+}
+
+// resource_ptr_by_type returns the data of the resource whose V type has
+// index `type_idx`, if present. The typed accessors are casts around this
+// and the functions below, so a resource type costs one small function per
+// accessor it uses.
+fn (w &World) resource_ptr_by_type(type_idx int) ?voidptr {
+	id := w.components.by_type[type_idx] or { return none }
+	return w.resource_ptr_by_id(id)
+}
+
+// resource_mut_parts finds the resource with component id `id` for a `Mut`.
+fn (mut w World) resource_mut_parts(id ComponentId) ?MutParts {
 	e := w.resource_entities[id] or { return none }
-	return w.get[H](e)
+	return w.mut_parts(e, id)
+}
+
+// resource_write_ptr returns the resource whose V type has index
+// `type_idx` for writing and marks it changed (what `get_mut()` on its
+// `Mut` does), if present.
+fn (mut w World) resource_write_ptr(type_idx int) ?voidptr {
+	id := w.components.by_type[type_idx] or { return none }
+	m := w.resource_mut_parts(id)?
+	m.reference_write.mark()
+	unsafe {
+		*m.changed = w.change_tick
+	}
+	return m.value
 }
 
 // resource returns resource `R`; it panics when `R` is missing, with
 // Bevy's message.
 pub fn (w &World) resource[H]() &H {
-	return w.get_resource[H]() or { panic(missing_resource_message(H.name)) }
+	p := w.resource_ptr_by_type(typeof[H]().idx) or { panic(missing_resource_message(H.name)) }
+	return unsafe { &H(p) }
 }
 
 // get_resource_mut returns resource `H` as a `Mut`, which marks it
 // changed only when written through (`get_mut`, `set_changed`,
 // `set_if_neq`).
 pub fn (mut w World) get_resource_mut[H]() ?Mut[H] {
-	id := w.components.component_id[H]()?
-	e := w.resource_entities[id] or { return none }
-	return w.get_mut[H](e)
+	id := w.components.by_type[typeof[H]().idx] or { return none }
+	m := w.resource_mut_parts(id)?
+	return Mut[H]{
+		value:           unsafe { &H(m.value) }
+		added:           m.added
+		changed:         m.changed
+		last_run:        w.last_change_tick
+		this_run:        w.change_tick
+		reference_write: m.reference_write
+	}
 }
 
 // resource_mut is `get_resource_mut` that panics when `H` is missing.

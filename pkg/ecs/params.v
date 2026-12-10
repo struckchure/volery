@@ -138,42 +138,35 @@ pub fn (mut r Res[H]) init_param(mut w World, mut meta SystemMeta, field FieldIn
 // fetch_param finds the resource; a missing one fails validation with
 // Bevy's message, unless the field is `@[optional]`.
 pub fn (mut r Res[H]) fetch_param(mut w World, meta &SystemMeta, field FieldInfo) ! {
-	r.ptr, r.added, r.changed = fetch_resource[H](w, 'Res<${H.name}>', field)!
+	p, added, changed := fetch_resource(w, typeof[H]().idx, 'Res', H.name, field)!
+	r.ptr = unsafe { &H(p) }
+	r.added = added
+	r.changed = changed
 	r.last_run = meta.last_run
 	r.this_run = meta.this_run
 }
 
-fn fetch_resource[H](w &World, param string, field FieldInfo) !(&H, &u32, &u32) {
-	nil_result := unsafe { &H(nil) }
-	id := w.components.component_id[H]() or {
-		if field.optional {
-			return nil_result, unsafe { nil }, unsafe { nil }
-		}
-		return ParamValidationError{
-			param:   param
-			message: 'Resource does not exist'
-		}
-	}
-	e := w.resource_entities[id] or {
-		if field.optional {
-			return nil_result, unsafe { nil }, unsafe { nil }
-		}
-		return ParamValidationError{
-			param:   param
-			message: 'Resource does not exist'
+// fetch_resource finds the resource whose V type has index `type_idx` and
+// its ticks, for a `kind` (`Res` or `ResMut`) param of resource `name`. A
+// missing resource gives nil pointers for an `@[optional]` field.
+fn fetch_resource(w &World, type_idx int, kind string, name string, field FieldInfo) !(voidptr, &u32, &u32) {
+	if id := w.components.by_type[type_idx] {
+		if e := w.resource_entities[id] {
+			if p := w.get_by_id(e, id) {
+				added, changed := w.tick_ptrs(e, id) or {
+					return error('ecs: resource ticks missing')
+				}
+				return p, added, changed
+			}
 		}
 	}
-	p := w.get_by_id(e, id) or {
-		if field.optional {
-			return nil_result, unsafe { nil }, unsafe { nil }
-		}
-		return ParamValidationError{
-			param:   param
-			message: 'Resource does not exist'
-		}
+	if field.optional {
+		return unsafe { nil }, unsafe { nil }, unsafe { nil }
 	}
-	added, changed := w.tick_ptrs(e, id) or { return error('ecs: resource ticks missing') }
-	return unsafe { &H(p) }, added, changed
+	return ParamValidationError{
+		param:   '${kind}<${name}>'
+		message: 'Resource does not exist'
+	}
 }
 
 // get returns the resource. Use `opt()` for `@[optional]` fields.
@@ -225,7 +218,10 @@ pub fn (mut r ResMut[H]) init_param(mut w World, mut meta SystemMeta, field Fiel
 
 // fetch_param finds the resource; see `Res`.
 pub fn (mut r ResMut[H]) fetch_param(mut w World, meta &SystemMeta, field FieldInfo) ! {
-	r.ptr, r.added, r.changed = fetch_resource[H](w, 'ResMut<${H.name}>', field)!
+	p, added, changed := fetch_resource(w, typeof[H]().idx, 'ResMut', H.name, field)!
+	r.ptr = unsafe { &H(p) }
+	r.added = added
+	r.changed = changed
 	r.last_run = meta.last_run
 	r.this_run = meta.this_run
 }

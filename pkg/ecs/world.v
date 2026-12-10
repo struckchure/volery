@@ -491,20 +491,51 @@ pub fn (w &World) get[K](e Entity) ?&K {
 // tick.
 pub fn (mut w World) get_mut[K](e Entity) ?Mut[K] {
 	id := w.components.component_id[K]()?
+	m := w.mut_parts(e, id)?
+	return Mut[K]{
+		value:           unsafe { &K(m.value) }
+		added:           m.added
+		changed:         m.changed
+		last_run:        w.last_change_tick
+		this_run:        w.change_tick
+		reference_write: m.reference_write
+	}
+}
+
+// MutParts is what a `Mut` of `e`'s component `id` is built from, before
+// its type is known, so the lookup is one function for every type.
+struct MutParts {
+	value           voidptr
+	added           &u32 = unsafe { nil }
+	changed         &u32 = unsafe { nil }
+	reference_write ReferenceWriteAccess
+}
+
+// mut_parts finds `e`'s component `id` for a `Mut`; immutable components
+// return none.
+fn (mut w World) mut_parts(e Entity, id ComponentId) ?MutParts {
 	if w.components.infos[id].immutable {
 		return none
 	}
 	p := w.get_by_id(e, id)?
 	added, changed := w.tick_ptrs(e, id)?
-	mut value := Mut.new[K](unsafe { &K(p) }, added, changed, w.last_change_tick, w.change_tick)
 	if w.components.infos[id].references != none {
-		value.reference_write = ReferenceWriteAccess{
-			writes: w.reference_writes
-			entity: e
-			id:     id
+		return MutParts{
+			value:           p
+			added:           added
+			changed:         changed
+			reference_write: ReferenceWriteAccess{
+				writes: w.reference_writes
+				entity: e
+				id:     id
+			}
 		}
 	}
-	return value
+	return MutParts{
+		value:   p
+		added:   added
+		changed: changed
+	}
 }
 
 // tick_ptrs returns pointers to `e`'s ticks for component `id`.
