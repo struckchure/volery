@@ -105,7 +105,6 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 	$if K is $struct {
 		mut fields := 0
 		$for f in K.fields {
-			_ = f
 			fields++
 		}
 		if fields == 0 {
