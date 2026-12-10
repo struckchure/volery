@@ -56,12 +56,27 @@ Specialisations left per helper: `component_hooks` 6, `required_of` 17, `compone
 Checks: `v -W test pkg/ecs` (32 files), `pkg/asset pkg/text` (23), `pkg/camera pkg/sprite pkg/app` (16) pass;
 `examples/3d/3d_scene.v` and the starter game build.
 
+### CR4
+
+Measured 2026-12-10 after CR1–CR3, with compiler patches R and S in place (see `PATCHES.md`), two runs:
+
+| | Before | After |
+|---|---|---|
+| C functions | 11,222 | 10,521 |
+| Generics stage | 2.99–3.08 s | 2.75–2.79 s |
+| Instructions retired | 61.4–61.6 G | 59.3–60.2 G |
+| Whole build | 6.59–6.66 s | 6.27–6.53 s |
+
+`walk_reference_value[T]` and `walk_component_fields[K]` replace the two walkers and the two per-component
+visitors. `ComponentInfo.reference_audit` is gone: an audit runs the component's one walker in audit mode. A
+type that takes part in only one pass (`text.FontSource` has claims but no audit key) is a leaf in that
+pass and is walked through in the other, as before.
+
+Checks: `v -W test pkg/ecs pkg/asset pkg/text` (55 files) pass; the starter game builds.
+
 ## Not done
 
 - **No visitor for components without reference fields.** It needs `$if field.typ is ...` inside
   `component_descriptor`, and the compiler then fails in six `pkg/ecs` test files with "cannot evaluate `$if`
   condition `field.typ is ...` at compile time" (the issue recorded in `pkg/ecs/README.md`). It would also
   stop journalling writes to those components (179 of 340 in the game).
-- **The field walkers** `visit_component_reference[T]` and `audit_reference_value[T]`: 469 specialisations
-  each remain, one per type reachable from a component's fields. Skipping number, string and enum fields at
-  the call site removed 65 of them but cost more compile time than it saved.

@@ -51,7 +51,7 @@ pub interface ComponentReferenceSourceRemoval {
 	reference_source_removal()
 }
 
-type ComponentReferenceVisitor = fn (value voidptr, mut world DeferredWorld) []ComponentClaim
+type ComponentReferenceWalker = fn (value voidptr, mut walk ReferenceWalk)
 type ComponentReferenceSourceType = fn (value voidptr, mut world DeferredWorld) int
 
 fn component_reference_source_removal[K]() ?ComponentReferenceSourceType {
@@ -76,45 +76,89 @@ fn component_reference_source[K]() ?ComponentReferenceSourceType {
 	return none
 }
 
-fn visit_component_reference[T](value T, mut world DeferredWorld, mut claims []ComponentClaim) {
+// ReferenceWalk is one pass over a component's value. It collects the claims of
+// the references in it or, for an audit, their keys (see reference_audit.v).
+struct ReferenceWalk {
+mut:
+	world  &World
+	audit  bool
+	claims []ComponentClaim
+	keys   []string
+}
+
+// walk_reference_value visits `value` and what it holds. One walker serves the
+// claims and the audit, so a type reachable from a component costs one
+// specialisation, not one per pass. A type that takes part in only one of the
+// passes is a leaf in that pass and is walked through in the other, as two
+// separate walkers would do.
+fn walk_reference_value[T](value T, mut walk ReferenceWalk) {
 	$if T is $pointer {
 		// Borrowed pointers are not ownership fields. Do not chase cyclic graphs.
 		return
 	} $else $if T is $option {
 		if inner := value {
-			visit_component_reference(inner, mut world, mut claims)
+			walk_reference_value(inner, mut walk)
 		}
-	} $else $if T is ComponentReference {
-		if claim := value.component_claim(mut world) {
-			claims << claim
+	} $else {
+		$if T is ComponentReference {
+			if !walk.audit {
+				mut dw := DeferredWorld{ world: walk.world }
+				if claim := value.component_claim(mut dw) {
+					walk.claims << claim
+				}
+				return
+			}
 		}
-	} $else $if T is $array {
-		for item in value {
-			visit_component_reference(item, mut world, mut claims)
+		$if T is ComponentReferenceAudit {
+			if walk.audit {
+				key := value.component_reference_key(walk.world)
+				if key != '' {
+					walk.keys << key
+				}
+				return
+			}
 		}
-	} $else $if T is $map {
-		for _, item in value {
-			visit_component_reference(item, mut world, mut claims)
+		$if T is ComponentReference {
+			$if T is ComponentReferenceAudit {
+				// A leaf in both passes: nothing below it is walked.
+				return
+			}
 		}
-	} $else $if T is $struct {
-		$for field in T.fields {
-			visit_component_reference(value.$(field.name), mut world, mut claims)
+		$if T is $array {
+			for item in value {
+				walk_reference_value(item, mut walk)
+			}
+		} $else $if T is $map {
+			for _, item in value {
+				walk_reference_value(item, mut walk)
+			}
+		} $else $if T is $struct {
+			$for field in T.fields {
+				walk_reference_value(value.$(field.name), mut walk)
+			}
 		}
 	}
 }
 
-// visit_component_fields is the reference visitor of the struct `K`. A plain
+// walk_component_fields is the reference walker of the struct `K`. A plain
 // generic function, not a closure made by another generic function: one
-// specialisation per component type, not two.
-fn visit_component_fields[K](value voidptr, mut world DeferredWorld) []ComponentClaim {
-	mut claims := []ComponentClaim{}
+// specialisation per component type.
+fn walk_component_fields[K](value voidptr, mut walk ReferenceWalk) {
 	$if K is $struct {
 		component := unsafe { &K(value) }
 		$for field in K.fields {
-			visit_component_reference(component.$(field.name), mut world, mut claims)
+			walk_reference_value(component.$(field.name), mut walk)
 		}
 	}
-	return claims
+}
+
+// component_claims returns the claims of the references in the component at `value`.
+fn component_claims(walker ComponentReferenceWalker, value voidptr, mut world DeferredWorld) []ComponentClaim {
+	mut walk := ReferenceWalk{
+		world: world.world
+	}
+	walker(value, mut walk)
+	return walk.claims
 }
 
 fn (mut world World) release_component_claims(entity Entity, ids []ComponentId) {
@@ -180,7 +224,7 @@ fn (mut world World) refresh_component_claims(source_type int) {
 		for entity in entities {
 			world.release_component_claims(entity, [ComponentId(id)])
 			if value := world.get_by_id(entity, ComponentId(id)) {
-				claims := visit(value, mut dw)
+				claims := component_claims(visit, value, mut dw)
 				if claims.len > 0 {
 					world.components.infos[id].reference_claims[entity.to_bits()] = claims
 				}

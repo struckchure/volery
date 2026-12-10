@@ -262,7 +262,7 @@ fn (mut w World) lifecycle(kind LifecycleKind, e Entity, ids []ComponentId) {
 				w.release_component_claims(e, [id])
 				if visit := w.components.infos[id].references {
 					if value := w.get_by_id(e, id) {
-						claims := visit(value, mut dw)
+						claims := component_claims(visit, value, mut dw)
 						if claims.len > 0 {
 							w.components.infos[id].reference_claims[e.to_bits()] = claims
 						}

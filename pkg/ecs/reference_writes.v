@@ -94,7 +94,7 @@ pub fn (mut world World) flush_component_references() {
 			if source := world.components.infos[write.id].reference_source {
 				world.refresh_component_claims(source(value, mut dw))
 			}
-			claims := visit(value, mut dw)
+			claims := component_claims(visit, value, mut dw)
 			if claims.len > 0 {
 				world.components.infos[write.id].reference_claims[write.entity.to_bits()] = claims
 			}

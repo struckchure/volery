@@ -47,8 +47,7 @@ pub:
 	immutable bool
 pub mut:
 	hooks                    ComponentHooks
-	references               ?ComponentReferenceVisitor
-	reference_audit          ?ComponentReferenceAuditVisitor
+	references               ?ComponentReferenceWalker
 	reference_source         ?ComponentReferenceSourceType
 	reference_source_removed ?ComponentReferenceSourceType
 	reference_claims         map[u64][]ComponentClaim
@@ -69,8 +68,7 @@ pub:
 	immutable bool
 pub mut:
 	hooks                    ComponentHooks
-	references               ?ComponentReferenceVisitor
-	reference_audit          ?ComponentReferenceAuditVisitor
+	references               ?ComponentReferenceWalker
 	reference_source         ?ComponentReferenceSourceType
 	reference_source_removed ?ComponentReferenceSourceType
 	required_fn              ?fn () []Required
@@ -173,8 +171,7 @@ pub fn component_descriptor[K]() ComponentDescriptor {
 		d.reference_source_removed = component_reference_source_removal[K]()
 	}
 	$if K is $struct {
-		d.references = visit_component_fields[K]
-		d.reference_audit = audit_component_fields[K]
+		d.references = walk_component_fields[K]
 	}
 	return d
 }
@@ -209,7 +206,6 @@ pub fn (mut c Components) register_descriptor(d ComponentDescriptor) ComponentId
 		immutable:                d.immutable
 		hooks:                    d.hooks
 		references:               d.references
-		reference_audit:          d.reference_audit
 		reference_source:         d.reference_source
 		reference_source_removed: d.reference_source_removed
 		required_fn:              d.required_fn
