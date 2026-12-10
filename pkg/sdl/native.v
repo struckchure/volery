@@ -312,6 +312,9 @@ fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
 				if win.transparent && win.composite_alpha_mode != .opaque {
 					sdl3.set_layer_opaque(sdl3.metal_get_layer(nw.metal_view), false)
 				}
+				if win.present_mode in [.auto_no_vsync, .immediate] {
+					sdl3.set_layer_display_sync(sdl3.metal_get_layer(nw.metal_view), false)
+				}
 			}
 		}
 	}
@@ -411,6 +414,13 @@ fn (mut nw NativeWindow) sync(s &SdlState, mut win window.Window) {
 	}
 	if win.resize_constraints != old.resize_constraints {
 		apply_constraints(h, win)
+	}
+	if win.present_mode != old.present_mode && nw.metal_view != unsafe { nil } {
+		// GL follows the mode at each present; a Metal layer is told here.
+		sdl3.set_layer_display_sync(sdl3.metal_get_layer(nw.metal_view), win.present_mode !in [
+			.auto_no_vsync,
+			.immediate,
+		])
 	}
 	if win.ime_enabled != old.ime_enabled {
 		if win.ime_enabled {

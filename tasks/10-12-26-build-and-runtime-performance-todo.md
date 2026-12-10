@@ -1,0 +1,39 @@
+# Build and runtime performance: tasks
+
+Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtime-performance-plan.md)
+
+## A: measuring
+
+- [x] PF1: Metal no-vsync fix, also on run-time present-mode changes
+- [ ] PF2: bench mode for every example (fps, work time, memory, exit)
+- [ ] PF3: `tools/bench.vsh` with an optional Bevy side
+- [ ] PF4: optimised comparison, three runs, report
+
+## B: build, compiler side
+
+- [ ] PF5: C shims as separate objects
+- [ ] PF6: generated C split into units, compiled in parallel
+- [ ] PF7: per-unit content cache
+- [ ] PF8: generics-stage memory
+- [ ] PF9: module cache scoping (go/no-go)
+- [ ] PF10: module cache fixes (after a go)
+
+## C: build, engine side
+
+- [ ] PF11: rank the remaining specialisation families
+- [ ] PF12: two rounds of cuts
+
+## D: run time
+
+- [ ] PF13: base frame cost explained
+- [ ] PF14: macOS presentation wait
+- [ ] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
+- [ ] PF16: `solari` memory
+- [ ] PF17: multi-threading scoping (go/no-go)
+- [ ] PF18: multi-threading (after a go)
+
+## E: example coverage
+
+- [ ] PF19: triage the 48 missing examples
+- [ ] PF20: plain ports, in batches of five
+- [ ] PF21: examples that need engine features (planned after PF19)

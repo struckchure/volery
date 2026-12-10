@@ -114,6 +114,11 @@ void volery_sdl_set_layer_opaque(void* layer, bool opaque) {
     ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setOpaque:"), opaque ? YES : NO);
 }
 
+void volery_sdl_set_layer_display_sync(void* layer, bool sync) {
+    if (!layer) { return; }
+    ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setDisplaySyncEnabled:"), sync ? YES : NO);
+}
+
 #elif defined(_WIN32)
 #include <windows.h>
 
@@ -140,6 +145,7 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
 }
 
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_set_layer_display_sync(void* layer, bool sync) { (void)layer; (void)sync; }
 void volery_sdl_install_gesture_monitor(void) {}
 
 // Android defines __linux__ too, but has no X11: it takes the stubs below.
@@ -203,11 +209,13 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction) {
 }
 
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_set_layer_display_sync(void* layer, bool sync) { (void)layer; (void)sync; }
 void volery_sdl_install_gesture_monitor(void) {}
 
 #else
 bool volery_sdl_drag_move(SDL_Window* window) { (void)window; return false; }
 bool volery_sdl_drag_resize(SDL_Window* window, int direction) { (void)window; (void)direction; return false; }
 void volery_sdl_set_layer_opaque(void* layer, bool opaque) { (void)layer; (void)opaque; }
+void volery_sdl_set_layer_display_sync(void* layer, bool sync) { (void)layer; (void)sync; }
 void volery_sdl_install_gesture_monitor(void) {}
 #endif

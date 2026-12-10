@@ -9,6 +9,7 @@ module sdl3
 fn C.volery_sdl_drag_move(window &C.SDL_Window) bool
 fn C.volery_sdl_drag_resize(window &C.SDL_Window, direction i32) bool
 fn C.volery_sdl_set_layer_opaque(layer voidptr, opaque bool)
+fn C.volery_sdl_set_layer_display_sync(layer voidptr, sync bool)
 fn C.volery_sdl_install_gesture_monitor()
 fn C.volery_sdl_push_gesture(kind i32, x f32, y f32)
 fn C.volery_sdl_take_gesture(kind &i32, x &f32, y &f32) bool
@@ -56,4 +57,10 @@ pub fn drag_resize(window &Window, direction int) bool {
 // set_layer_opaque sets a CAMetalLayer's `opaque` (macOS); no-op elsewhere.
 pub fn set_layer_opaque(layer voidptr, opaque bool) {
 	C.volery_sdl_set_layer_opaque(layer, opaque)
+}
+
+// set_layer_display_sync sets a CAMetalLayer's `displaySyncEnabled`
+// (macOS): false presents without waiting for the display. No-op elsewhere.
+pub fn set_layer_display_sync(layer voidptr, sync bool) {
+	C.volery_sdl_set_layer_display_sync(layer, sync)
 }
