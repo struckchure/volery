@@ -34,6 +34,6 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## E: example coverage
 
-- [ ] PF19: triage the 48 missing examples
+- [x] PF19: triage the 48 missing examples
 - [ ] PF20: plain ports, in batches of five
 - [ ] PF21: examples that need engine features (planned after PF19)
