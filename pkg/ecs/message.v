@@ -40,7 +40,8 @@ pub fn (mut m Messages[M]) write_default() int {
 }
 
 // update swaps the buffers and clears the new write buffer: messages
-// written two updates ago are dropped.
+// written two updates ago are dropped. `World.add_message` registers the
+// same steps for the per-frame update; keep the two in step.
 pub fn (mut m Messages[M]) update() {
 	m.a = m.b
 	m.a_start = m.b_start
@@ -164,8 +165,13 @@ pub fn (mut w World) add_message[M]() {
 			// As `bypass()` on the resource's `Mut`: no change tick.
 			if m := w.resource_mut_parts(id) {
 				m.reference_write.mark()
+				// `Messages.update`, written out so that a message type
+				// does not need that method as well as this function.
 				mut msgs := unsafe { &Messages[M](m.value) }
-				msgs.update()
+				msgs.a = msgs.b
+				msgs.a_start = msgs.b_start
+				msgs.b = []M{}
+				msgs.b_start = msgs.message_count
 			}
 		}
 	}

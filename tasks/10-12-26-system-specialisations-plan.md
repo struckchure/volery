@@ -33,7 +33,9 @@ whole build 6.3–7.5 s (the machine was shared, so wall times vary).
   stop pulling in `World.get[H]` / `World.get_mut[H]`.
 - SS4: message update and `write_message` use the by-id resource pointer, so a
   message type no longer needs `get_resource_mut`, `get_mut` and `Mut` methods.
-- SS5: measure, headless example, record results.
+- SS5: the per-frame message update swaps the buffers itself, so a message
+  type does not need `Messages.update` as well as the registered function.
+- SS6: measure, headless example, record results.
 
 ## Results
 
