@@ -22,7 +22,7 @@ $if volery_trace_tracy ? {
 	#flag darwin -lc++
 	#flag linux -lstdc++ -lpthread -ldl
 	#flag windows -lstdc++ -lws2_32 -ldbghelp -ladvapi32 -luser32
-	#include "tracy/TracyC.h"
+	#include <tracy/TracyC.h>
 }
 
 struct C.___tracy_c_zone_context {

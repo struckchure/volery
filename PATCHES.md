@@ -41,6 +41,7 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | R | `transform/monomorphize.v` | Registering a specialisation's signature from the program module adds the caller's type names to a cached set that every later specialisation with the same type arguments shares | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | S | `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every small batch of specialisations pays the fixed cost of forking a worker over the whole tree | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | T | `transform/transform.v`, `types/checker_tail_stmt.v` | Each refresh of the interface implementer lists repeats the same failed method lookups for every interface | BI18, 2026-12-10, pin `9b07bd5`; local only |
+| U | `driver/driver.v` | `-parallel-cc` goes back to one C unit for any quoted `#include`, and cuts a build without `-prod` into four units per job | PF6, 2026-12-10; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -411,6 +412,34 @@ Nothing is kept across refreshes: an answer can change when signatures are regis
 **Result.** Starter game: 59.7 G → 58.0 G instructions (ranges do not overlap over seven alternating runs), peak memory footprint 3.38 GB → 3.20 GB. The generated C is byte-identical for the starter game, `examples/app/headless.v` and `examples/3d/3d_scene.v`.
 
 **Check.** `vlib/v/transform` and `vlib/v/types` pass 371 of 371 files with and without the patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## U. `-parallel-cc` for programs with quoted headers, one unit per job
+
+**Problem.** `-parallel-cc` cuts the generated C into units: the first owns the declarations and the native `#include`s, the others read a declaration header and compile a share of the functions. The driver refuses the split, and starts the whole build again as one unit, when the native directives hold any quoted include other than two of V's own headers: the file might be a source with state, and every unit would get a copy. Volery's bindings include their headers with quotes, so every `-parallel-cc` build ran twice (15 s against 8.5 s for the starter game on 2026-12-08). When the split did happen, a build without `-prod` was cut into 32 units (four per job, eight jobs). Each unit reads the 2.3 MB declaration header again, about 0.1 s, which is as much as compiling its own functions without optimisation: 8.6 s of CPU and 1.4 s for the C compile, against 2.2 s of CPU in one unit.
+
+**What the patch does.**
+
+- `v3_parallel_c_quoted_header_is_replicable`: a quoted include no longer forces one unit when it names a header (`.h`, `.hh`, `.hpp`) by an absolute path that the driver can read, and `modulecache.c_source_is_replicable` says the header's own text keeps no static storage and defines nothing with external linkage. That is the test upstream already applies to native inputs of cached modules. What the header includes is left to the C compiler, as for the generated C itself. A quoted source (`"x.c"`, `"x.m"`), a header the driver cannot open (a path relative to an `-I` directory), and a header with a static variable, a function-local static or an external definition keep the build in one unit, as before.
+- `v3_parallel_c_dev_unit_count`: a build without `-prod` gets one unit per job instead of four. `-prod` builds keep four, where optimising a unit costs far more than reading the header. `V3_PARALLEL_CC_UNITS=<n>` sets the count for one build.
+- `V3_PARALLEL_CC_TRACE=1` prints why a build went back to one unit (`parallel-cc: one unit: …`).
+
+**What Volery needs for it (PF5, PF6).** No source file may reach the generated C through `#include`: sokol's implementation and glue, the SDL platform code and `volery_sysinfo` are objects V builds from the source beside the `#flag @DIR/<name>.o` line. Headers of vendored libraries are included with angle brackets (`#include <zstd.h>`), because the driver cannot open a quoted path that is relative to an `-I` directory. A binding that breaks either rule does not fail: the build silently takes twice as long. Check with `V3_PARALLEL_CC_TRACE=1 v -parallel-cc …`.
+
+**Result.** `examples/3d/3d_scene.v`, M4 with 10 cores, another agent building at the same time (load average 6), alternating runs:
+
+| | C compile and link | clang, largest process |
+|---|---|---|
+| Before PF5 (shim sources in the generated C) | 2.1 s | about 400 MB |
+| After PF5, one unit | 1.8–2.2 s here; 1.7 s on the quieter machine | about 330 MB |
+| After PF5, `-parallel-cc` with U | 1.1–1.6 s, median 1.4 s | about 140 MB each, 9 processes |
+
+The same units compiled outside V on the same machine take 0.65–0.75 s, plus 0.05–0.15 s for the header and 0.1 s for the link, so about 1.0 s is expected on an idle machine; it has not been measured on one. CPU time rises from 2.2 s to 4.3 s, because eight units read the header. Unit counts of 6 to 12 gave the same time within noise; 16 and 32 were slower. A precompiled declaration header was tried outside V: writing it costs 0.22 s before any unit can start, as much as the units save.
+
+**Check.** `vlib/v/driver/native_header_cache_test.v`, `parallel_cc_test.v` and `environment_test.v` pass. Three expectations changed: a header with only `static inline` functions is now split (two cases in the first file, one in the second); new cases pin that a header with a static variable, a function-local static or an external definition, and a quoted `.c`, still give one unit. Upstream's tests that a stateful header prints `1` then `2` after `-parallel-cc` pass unchanged. `3d_scene`, `examples/app/headless.v` (also with `-prod`) and `examples/gltf/load_gltf.v` build with `-parallel-cc`; the first two run.
+
+**Not done.** `-parallel-cc` stays opt-in: nothing in the repo passes it yet. Units are cut by size, so a change in one function moves the borders of the units after it, and every unit includes the whole declaration header, which changes with any new function or type of the program. Both stand in the way of reusing unit objects between builds (PF7).
 
 **Upstream.** Not sent; needs the user's go-ahead.
 
