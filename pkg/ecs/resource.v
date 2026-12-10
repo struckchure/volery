@@ -24,6 +24,7 @@ pub fn (r IsResource) resource_component_id() ComponentId {
 // spikes/v_capabilities), so its bundle info is built by hand in
 // `resource_bundle_info` instead of through `@[volery.ecs.Bundle]`.
 struct ResourceBundle[H] {
+mut:
 	value H
 	is    IsResource
 }
@@ -114,13 +115,24 @@ pub fn (mut w World) init_resource[H]() ComponentId {
 	if w.contains_resource_id(id) {
 		return id
 	}
-	mut value := H{}
+	// The value is built in its bundle and handed to the non-generic body
+	// directly, not through `insert_resource[H]`: one specialisation per
+	// resource type, not two.
+	mut b := ResourceBundle[H]{
+		is: IsResource{id}
+	}
 	$for m in H.methods {
 		$if m.name == 'from_world' {
-			value.from_world(mut w)
+			b.value.from_world(mut w)
 		}
 	}
-	w.insert_resource(value)
+	base := u64(voidptr(&b))
+	w.insert_resource_parts(id, &b, ResourceBundleLayout{
+		type_idx:     typeof[ResourceBundle[H]]().idx
+		name:         typeof[ResourceBundle[H]]().name
+		value_offset: int(u64(voidptr(&b.value)) - base)
+		is_offset:    int(u64(voidptr(&b.is)) - base)
+	})
 	return id
 }
 

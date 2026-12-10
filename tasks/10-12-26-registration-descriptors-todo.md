@@ -8,4 +8,5 @@ Plan: [10-12-26-registration-descriptors-plan.md](10-12-26-registration-descript
 - [x] RD4 Required components without per-type id and insert functions
 - [ ] RD5 Reference walker skips fields that cannot hold a reference (measure)
 - [x] RD6 Plugins: plain `type_key`, unchained `add_plugins`
+- [x] RD8 `init_resource` without the `insert_resource` shim
 - [ ] RD7 Final checks and results in the plan

@@ -49,6 +49,8 @@ Specialisations per family: `walk_reference_value` 469, `component_descriptor` 3
 - **RD6.** Plugins: `type_key[P]` becomes a plain function of the type index; `add_plugins[P]` no longer
   chains through `try_add_plugins[P]`.
 - **RD7.** Final checks and results.
+- **RD8.** (added) `init_resource[H]` builds the value in its `ResourceBundle[H]` and calls
+  `insert_resource_parts` itself, so a resource that is only initialised has no `insert_resource[H]`.
 
 Behaviour must not change. Insert and spawn paths get no new allocation or map lookup.
 
