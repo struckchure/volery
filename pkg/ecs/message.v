@@ -17,7 +17,8 @@ mut:
 	message_count int // messages written so far: the next id
 }
 
-// write appends a message and returns its id.
+// write appends a message and returns its id. `World.write_message` and
+// `MessageWriter.write` do the same steps themselves; keep them in step.
 pub fn (mut m Messages[M]) write(message M) int {
 	id := m.message_count
 	m.b << message
@@ -199,8 +200,13 @@ pub fn (mut w World) write_message[M](message M) ?int {
 		logger.error('Unable to send message `${M.name}`\n\tMessages must be added to the app with `add_message()`\n\thttps://docs.rs/bevy/*/bevy/app/struct.App.html#method.add_message ')
 		return none
 	}
+	// `Messages.write`, written out: a message type that is only written
+	// this way does not need the method as well.
 	mut msgs := unsafe { &Messages[M](p) }
-	return msgs.write(message)
+	id := msgs.message_count
+	msgs.b << message
+	msgs.message_count++
+	return id
 }
 
 // update_messages swaps every registered message type whose messages
@@ -376,7 +382,12 @@ pub fn (mut wr MessageWriter[M]) fetch_param(mut w World, meta &SystemMeta, fiel
 // write sends a message and returns its id.
 pub fn (mut wr MessageWriter[M]) write(message M) int {
 	wr.mark.set_changed()
-	return wr.msgs.write(message)
+	// `Messages.write`, written out (see `World.write_message`).
+	mut msgs := wr.msgs
+	id := msgs.message_count
+	msgs.b << message
+	msgs.message_count++
+	return id
 }
 
 // write_batch sends several messages and returns their ids.

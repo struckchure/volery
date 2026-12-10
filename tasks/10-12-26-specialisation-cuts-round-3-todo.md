@@ -6,6 +6,6 @@ Plan: [10-12-26-specialisation-cuts-round-3-plan.md](10-12-26-specialisation-cut
 - [x] SC2: `system[S]` over a plain `box_system`
 - [x] SC3: `add_message[M]` without `init_resource[Messages[M]]`
 - [x] SC4: `register_with` called directly inside `pkg/ecs`
-- [ ] SC5: `write_message` and `MessageWriter.write` append the message themselves
+- [x] SC5: `write_message` and `MessageWriter.write` append the message themselves
 - [ ] SC6: plugin registration parts that do not depend on the plugin type
 - [ ] SC7: final measurements, examples, results in the plan
