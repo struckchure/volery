@@ -45,6 +45,10 @@ struct Probe {
 mut:
 	volume ?ecs.Entity
 	noise  ?asset.StrongHandle[image.Image]
+	// first_at is when the first capture was asked for, in seconds, and
+	// second_frame the frame of the second one (0 until then).
+	first_at     f32
+	second_frame u32
 }
 
 fn main() {
@@ -230,11 +234,14 @@ fn (mut s ScrollFog) run() ! {
 	}
 }
 
-// Cycle captures the fog a second apart, then without the volume.
+// Cycle captures the fog a second apart, then without the volume. The gap
+// is measured by the clock, as the scrolling is: a count of frames would
+// make it depend on the frame rate.
 struct Cycle {
 mut:
 	commands ecs.Commands
 	frames   ecs.Res[app.FrameCount]
+	clock    ecs.Res[vtime.Time[vtime.Empty]]
 	probe    ecs.ResMut[Probe]
 	exit     ecs.MessageWriter[app.AppExit]
 }
@@ -243,22 +250,34 @@ fn (mut s Cycle) run() ! {
 	if sdl.interactive() {
 		return
 	}
-	match s.frames.get().count {
-		30 {
-			s.commands.spawn(render.Screenshot{ path: capture_path(first) })
-		}
-		90 {
+	frame := s.frames.get().count
+	now := s.clock.get().elapsed_secs()
+	mut probe := s.probe.get_mut()
+	if frame == 30 {
+		s.commands.spawn(render.Screenshot{ path: capture_path(first) })
+		probe.first_at = now
+		return
+	}
+	if frame < 30 {
+		return
+	}
+	if probe.second_frame == 0 {
+		if now - probe.first_at >= 1 {
 			s.commands.spawn(render.Screenshot{ path: capture_path(second) })
+			probe.second_frame = frame
 		}
-		92 {
-			if e := s.probe.get().volume {
+		return
+	}
+	match frame - probe.second_frame {
+		2 {
+			if e := probe.volume {
 				s.commands.entity(e).despawn()
 			}
 		}
-		120 {
+		30 {
 			s.commands.spawn(render.Screenshot{ path: capture_path(without_fog) })
 		}
-		124 {
+		34 {
 			s.exit.write(app.AppExit.success())
 		}
 		else {}
