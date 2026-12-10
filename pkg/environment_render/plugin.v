@@ -217,7 +217,8 @@ pub fn view_environment_light(key render.ViewKey) ?(GpuEnvironmentMap, bool) {
 	return view.light, view.enabled
 }
 
-// environment_uniform returns a view's 64 environment bytes (EnvironmentParams).
+// environment_uniform returns a view's environment bytes (EnvironmentParams,
+// `environment_uniform_size` of them).
 pub fn environment_uniform(key render.ViewKey) ?[]u8 {
 	st := environment_state() or { return none }
 	view := st.views[u64(key)] or { return none }

@@ -73,7 +73,8 @@ fn test_per_view_metadata_abi_and_fallback() ! {
 	}
 	assert no_environment.map_info[2] == 0
 	assert no_environment.fog_info[0] == 0
-	assert no_environment.bytes().len == 64
+	assert no_environment.bytes().len == environment_uniform_size
+	assert no_environment.fog_directional_light_color == [4]f32{}
 	view := EnvironmentView{
 		intensity: 20
 		fog:       environment.DistanceFog{
@@ -86,7 +87,29 @@ fn test_per_view_metadata_abi_and_fallback() ! {
 	assert params.map_info == [f32(20), 3, 1, 0]!
 	assert params.fog_color == [f32(0.25), 0.5, 0.75, 0.4]!
 	assert params.fog_info == [f32(3), 0, 100, 0.2]!
+	// The directional light colour and exponent are packed for every falloff.
+	assert params.fog_directional_light_color == [f32(0), 0, 0, 0]!
+	assert params.fog_extinction == [f32(0), 0, 0, 8]!
 	assert no_environment.fog_info[0] == 0, 'one camera must not mutate another'
+	atmospheric := EnvironmentView{
+		fog: environment.DistanceFog{
+			falloff:                    .atmospheric
+			extinction:                 math.Vec3{0.1, 0.2, 0.3}
+			inscattering:               math.Vec3{0.4, 0.5, 0.6}
+			directional_light_color:    color.linear_rgba(1, 0.5, 0.25, 0.5)
+			directional_light_exponent: 30
+		}
+	}.params(1, false)!
+	assert atmospheric.fog_info[0] == 4
+	assert atmospheric.fog_directional_light_color == [f32(1), 0.5, 0.25, 0.5]!
+	assert atmospheric.fog_extinction == [f32(0.1), 0.2, 0.3, 30]!
+	assert atmospheric.fog_inscattering == [f32(0.4), 0.5, 0.6, 0]!
+	// The block's layout: seven vec4s, the fog's last three at bytes 64..112.
+	bytes := atmospheric.bytes()
+	assert bytes.len == 112
+	assert unsafe { *(&f32(&bytes[64 + 12])) } == 0.5
+	assert unsafe { *(&f32(&bytes[80 + 12])) } == 30
+	assert unsafe { *(&f32(&bytes[96])) } == f32(0.4)
 }
 
 fn test_skybox_uses_canonical_target_and_reverse_z() {

@@ -5,6 +5,7 @@ import math as stdmath
 import volery.pkg.asset
 import volery.pkg.color
 import volery.pkg.math
+import volery.pkg.math.ops
 
 // CubeLevel is linear f32 RGBA, six square faces in +X,-X,+Y,-Y,+Z,-Z order.
 // Diffuse is irradiance / PI; specular is offline GGX-prefiltered radiance.
@@ -89,41 +90,188 @@ pub:
 	rotation math.Quat = math.Quat{0, 0, 0, 1}
 }
 
+// FogFalloff is how distance fog thickens with distance (Bevy's
+// `FogFalloff`). Bevy's enum carries each mode's parameters; here they are
+// `DistanceFog` fields: `start` and `end` for `linear`, `density` for the
+// exponential modes, `extinction` and `inscattering` for `atmospheric`.
 pub enum FogFalloff {
+	// linear grows from nothing at `start` to full at `end`.
 	linear
+	// exponential is `1 - 1 / e^(distance * density)`.
 	exponential
+	// exponential_squared is `1 - 1 / e^((distance * density)^2)`.
 	exponential_squared
+	// atmospheric is an exponential falloff with separate densities, per
+	// colour channel, for the light lost on the way to the camera
+	// (`extinction`) and the light the air adds (`inscattering`). It gives
+	// the most control and can approximate Rayleigh scattering; a fog alpha
+	// under 1 is unlikely to look right with it.
+	atmospheric
 }
 
+// revised_koschmieder_contrast_threshold is the contrast below which an
+// object is taken as no longer visible: 5%, the value recommended for
+// daylight visibility (Bevy's `REVISED_KOSCHMIEDER_CONTRAST_THRESHOLD`).
+pub const revised_koschmieder_contrast_threshold = f32(0.05)
+
+// koschmieder is the extinction coefficient at which contrast falls to
+// `contrast_threshold` at distance `visibility` (Koschmieder's law, Bevy's
+// `FogFalloff::koschmieder`).
+pub fn koschmieder(visibility f32, contrast_threshold f32) f32 {
+	return -ops.ln(contrast_threshold) / visibility
+}
+
+// DistanceFog is distance fog on a camera (Bevy's `DistanceFog`).
 pub struct DistanceFog {
 pub:
-	color   color.Color = color.srgb(1, 1, 1)
-	falloff FogFalloff
-	start   f32
-	end     f32 = 100
-	density f32 = 0.01
+	// color is the fog's colour; its alpha is the fog's strength.
+	color color.Color = color.srgb(1, 1, 1)
+	// directional_light_color is the colour of the fog where the view
+	// direction lines up with a directional light, as if the light
+	// scattered in the fog. Its alpha is the strength; the default (alpha
+	// 0) turns the effect off.
+	// (A literal: pinned V misqualifies a cross-module call or constant in a
+	// field default when the using program does not call it too.)
+	directional_light_color color.Color = color.Color(color.LinearRgba{0.0, 0.0, 0.0, 0.0})
+	// directional_light_exponent says how tight the glow around the light's
+	// direction is: larger is tighter.
+	directional_light_exponent f32 = 8
+	falloff                    FogFalloff
+	start                      f32
+	end                        f32 = 100
+	density                    f32 = 0.01
+	// extinction and inscattering are the `atmospheric` falloff's densities
+	// per colour channel.
+	extinction   math.Vec3
+	inscattering math.Vec3
 }
 
-// validate rejects nonfinite fog colors, negative density/start and invalid linear ranges.
+// DistanceFog.from_visibility is an exponential fog that leaves objects
+// visible up to `visibility` world units (Bevy's
+// `FogFalloff::from_visibility`). The `from_...` functions return a fog with
+// only the falloff set: spread one into a literal to set the other fields,
+// `DistanceFog{ ...DistanceFog.from_visibility(50), color: c }`.
+pub fn DistanceFog.from_visibility(visibility f32) DistanceFog {
+	return DistanceFog.from_visibility_contrast(visibility, revised_koschmieder_contrast_threshold)
+}
+
+// DistanceFog.from_visibility_contrast is `from_visibility` with a chosen
+// contrast threshold.
+pub fn DistanceFog.from_visibility_contrast(visibility f32, contrast_threshold f32) DistanceFog {
+	return DistanceFog{
+		falloff: .exponential
+		density: koschmieder(visibility, contrast_threshold)
+	}
+}
+
+// DistanceFog.from_visibility_squared is an exponential-squared fog that
+// leaves objects visible up to `visibility` world units.
+pub fn DistanceFog.from_visibility_squared(visibility f32) DistanceFog {
+	return DistanceFog.from_visibility_contrast_squared(visibility, revised_koschmieder_contrast_threshold)
+}
+
+// DistanceFog.from_visibility_contrast_squared is `from_visibility_squared`
+// with a chosen contrast threshold.
+pub fn DistanceFog.from_visibility_contrast_squared(visibility f32, contrast_threshold f32) DistanceFog {
+	return DistanceFog{
+		falloff: .exponential_squared
+		density: ops.sqrt(koschmieder(visibility, contrast_threshold) / visibility)
+	}
+}
+
+// DistanceFog.from_visibility_color is an atmospheric fog for a visibility
+// distance with one colour for both extinction and inscattering.
+pub fn DistanceFog.from_visibility_color(visibility f32, extinction_inscattering_color color.Color) DistanceFog {
+	return DistanceFog.from_visibility_contrast_colors(visibility, revised_koschmieder_contrast_threshold,
+		extinction_inscattering_color, extinction_inscattering_color)
+}
+
+// DistanceFog.from_visibility_colors is an atmospheric fog for a visibility
+// distance, an extinction colour and an inscattering colour. The colours'
+// alphas scale how much each contributes.
+pub fn DistanceFog.from_visibility_colors(visibility f32, extinction_color color.Color, inscattering_color color.Color) DistanceFog {
+	return DistanceFog.from_visibility_contrast_colors(visibility, revised_koschmieder_contrast_threshold,
+		extinction_color, inscattering_color)
+}
+
+// DistanceFog.from_visibility_contrast_color is `from_visibility_color` with
+// a chosen contrast threshold.
+pub fn DistanceFog.from_visibility_contrast_color(visibility f32, contrast_threshold f32, extinction_inscattering_color color.Color) DistanceFog {
+	return DistanceFog.from_visibility_contrast_colors(visibility, contrast_threshold,
+		extinction_inscattering_color, extinction_inscattering_color)
+}
+
+// DistanceFog.from_visibility_contrast_colors is `from_visibility_colors`
+// with a chosen contrast threshold.
+pub fn DistanceFog.from_visibility_contrast_colors(visibility f32, contrast_threshold f32, extinction_color color.Color, inscattering_color color.Color) DistanceFog {
+	e := f32(stdmath.e)
+	ext := extinction_color.to_linear()
+	ins := inscattering_color.to_linear()
+	k := koschmieder(visibility, contrast_threshold)
+	// The extinction colour is subtracted from 1 so that it keeps its
+	// intuitive meaning: it is subtracted again later, so a blue extinction
+	// colour gives blue results, not yellow.
+	return DistanceFog{
+		falloff:      .atmospheric
+		extinction:   math.Vec3{ops.powf(1 - ext.red, e), ops.powf(1 - ext.green, e), ops.powf(1 - ext.blue,
+			e)}.mul_scalar(k * ops.powf(ext.alpha, e))
+		inscattering: math.Vec3{ops.powf(ins.red, e), ops.powf(ins.green, e), ops.powf(ins.blue,
+			e)}.mul_scalar(k * ops.powf(ins.alpha, e))
+	}
+}
+
+// validate rejects nonfinite fog colors, negative density/start, invalid
+// linear ranges and nonfinite or negative atmospheric densities.
 pub fn (fog DistanceFog) validate() ! {
 	if !math.Vec3{fog.start, fog.end, fog.density}.is_finite()
 		|| fog.start < 0 || fog.density < 0 || (fog.falloff == .linear && fog.end <= fog.start) {
 		return error('environment: invalid distance fog range/density')
 	}
+	if !fog.extinction.is_finite() || !fog.inscattering.is_finite() || fog.extinction.min_element() < 0
+		|| fog.inscattering.min_element() < 0 {
+		return error('environment: invalid distance fog extinction/inscattering')
+	}
 	c := fog.color.to_linear()
-	if !math.Vec4{c.red, c.green, c.blue, c.alpha}.is_finite() {
+	d := fog.directional_light_color.to_linear()
+	if !math.Vec4{c.red, c.green, c.blue, c.alpha}.is_finite()
+		|| !math.Vec4{d.red, d.green, d.blue, d.alpha}.is_finite()
+		|| !math.Vec2{fog.directional_light_exponent, 0}.is_finite() {
 		return error('environment: nonfinite fog color')
 	}
 }
 
 // visibility is the surviving surface fraction; matches the receiver GLSL.
+// For the atmospheric falloff it is the mean over the colour channels
+// (`transmittance` has each).
 pub fn (fog DistanceFog) visibility(distance f32) f32 {
 	d := if distance > 0 { distance } else { f32(0) }
 	return match fog.falloff {
-		.linear { f32(stdmath.max(0, stdmath.min(1, (fog.end - d) / (fog.end - fog.start)))) }
-		.exponential { f32(stdmath.exp(-fog.density * d)) }
-		.exponential_squared { f32(stdmath.exp(-fog.density * fog.density * d * d)) }
+		.linear {
+			f32(stdmath.max(0, stdmath.min(1, (fog.end - d) / (fog.end - fog.start))))
+		}
+		.exponential {
+			f32(stdmath.exp(-fog.density * d))
+		}
+		.exponential_squared {
+			f32(stdmath.exp(-fog.density * fog.density * d * d))
+		}
+		.atmospheric {
+			t := fog.transmittance(d)
+			(t.x + t.y + t.z) / 3
+		}
 	}
+}
+
+// transmittance is the fraction of a surface's light, per colour channel,
+// that survives `distance` of fog at full fog alpha; the other falloffs have
+// one value for all channels.
+pub fn (fog DistanceFog) transmittance(distance f32) math.Vec3 {
+	if fog.falloff != .atmospheric {
+		v := fog.visibility(distance)
+		return math.Vec3{v, v, v}
+	}
+	d := if distance > 0 { distance } else { f32(0) }
+	return math.Vec3{f32(stdmath.exp(-fog.extinction.x * d)), f32(stdmath.exp(-fog.extinction.y * d)), f32(stdmath.exp(-fog.extinction.z * d))}
 }
 
 pub struct DepthPrepass {}

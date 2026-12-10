@@ -675,13 +675,15 @@ fn (mut s CameraSystem) run() ! {
 				vp_changed = true
 			}
 		}
-		if !(proj_changed || info_changed || vp_changed) {
+		sub_changed := !same_sub_camera_view(cam.computed.old_sub_camera_view, cam.sub_camera_view)
+		if !(proj_changed || info_changed || vp_changed || sub_changed) {
 			continue
 		}
 		mcp := w.get_mut_by_id(e, cam_id) or { continue }
 		mut c := unsafe { &Camera(mcp) }
 		c.computed.target_info = info
 		c.computed.old_viewport_size = c.physical_viewport_size()
+		c.computed.old_sub_camera_view = c.sub_camera_view
 		if size := c.logical_viewport_size() {
 			if size.x > 0 && size.y > 0 {
 				mut p := unsafe { &Projection(pp) }
@@ -693,7 +695,11 @@ fn (mut s CameraSystem) run() ! {
 					}
 					p.update(size.x, size.y)
 				}
-				c.computed.clip_from_view = p.get_clip_from_view()
+				c.computed.clip_from_view = if sub := c.sub_camera_view {
+					p.get_clip_from_view_for_sub(sub)
+				} else {
+					p.get_clip_from_view()
+				}
 			}
 		}
 	}

@@ -73,37 +73,73 @@ fn apply_bloom(settings Bloom, stage render.PostProcessStage, source render.Text
 	}
 	d := source.descriptor
 	// Bloom operates on pre-exposed linear radiance, never display RGB. LDR
-	// cameras already tone map in their material shaders and bypass bloom.
+	// cameras already tone map in their material shaders and bypass bloom
+	// (Bevy's `!camera.hdr`).
 	if d.format != .rgba16_float {
 		return source
 	}
-	extents := bloom_mip_extents(d.width, d.height, settings.mip_count)
+	extents := bloom_mip_extents(d.width, d.height, settings.max_mip_dimension)
 	if extents.len == 0 {
 		return source
 	}
-	mut down := []render.Texture{cap: extents.len}
+	// Downsample: the scene into the largest image, then each into the next.
+	mut mips := []render.Texture{cap: extents.len}
 	mut previous := source
 	for i, extent in extents {
 		target := bloom_target(mut ctx, extent.width, extent.height, d.format)!
-		bloom_pass(target, previous, previous, 1, if i == 0 { settings.threshold } else { f32(0) },
-			0, mut ctx)!
-		down << target
+		bloom_pass(target, previous, previous, BloomPass{
+			kind:     if i == 0 { 1 } else { 2 }
+			settings: settings
+		}, mut ctx)!
+		mips << target
 		previous = target
 	}
-	// Distinct upsample attachments avoid read/write feedback at every level.
-	mut accumulated := down[down.len - 1]
-	for i := down.len - 2; i >= 0; i-- {
-		target := bloom_target(mut ctx, extents[i].width, extents[i].height, d.format)!
-		bloom_pass(target, down[i], accumulated, 2, 0, 0, mut ctx)!
+	// Upsample: each image, blurriest first, is blended into the sharper one
+	// above it. Bevy blends in place; a pass here cannot read its own
+	// attachment, so every level gets a new target.
+	max_mip := f32(mips.len - 1)
+	mut accumulated := mips[mips.len - 1]
+	for mip := mips.len - 1; mip >= 1; mip-- {
+		target := bloom_target(mut ctx, extents[mip - 1].width, extents[mip - 1].height,
+			d.format)!
+		bloom_pass(target, accumulated, mips[mip - 1], BloomPass{
+			kind:     3
+			blend:    settings.blend_factor(f32(mip), max_mip)
+			settings: settings
+		}, mut ctx)!
 		accumulated = target
 	}
+	// The last upsample blends the sharpest image into the scene.
 	output := bloom_target(mut ctx, d.width, d.height, d.format)!
-	bloom_pass(output, source, accumulated, 3, 0, settings.intensity / f32(down.len),
-		mut ctx)!
+	bloom_pass(output, accumulated, source, BloomPass{
+		kind:     3
+		blend:    settings.blend_factor(0, max_mip)
+		settings: settings
+	}, mut ctx)!
 	return output
 }
 
-fn bloom_pass(target render.Texture, source render.Texture, bloom render.Texture, mode int, threshold f32, intensity f32, mut ctx render.RenderContext) ! {
+// BloomPass is one pass of the pyramid: 1 first downsample, 2 downsample,
+// 3 upsample and blend with `blend` (the shader's `params.x`).
+struct BloomPass {
+	kind     int
+	blend    f32
+	settings Bloom
+}
+
+// bloom_uniforms packs the shader's `bloom_params` block for a pass reading
+// an input of `width` x `height` pixels.
+fn bloom_uniforms(pass BloomPass, width int, height int) []f32 {
+	s := pass.settings
+	t := s.prefilter.threshold_precomputations()
+	return [t[0], t[1], t[2], t[3], s.scale.x / f32(width), s.scale.y / f32(height), 0, 0,
+		f32(pass.kind), pass.blend, if s.composite_mode == .additive { f32(1) } else { f32(0) },
+		if s.prefilter.threshold > 0 { f32(1) } else { f32(0) }]
+}
+
+// bloom_pass draws one pass into `target`: `input` is filtered, `dest` is
+// what an upsample blends over (the downsamples ignore it).
+fn bloom_pass(target render.Texture, input render.Texture, dest render.Texture, settings BloomPass, mut ctx render.RenderContext) ! {
 	mut cache := render.pipeline_cache()
 	id := cache.queue_render_pipeline(render.RenderPipelineDescriptor{
 		label:         'bloom'
@@ -118,11 +154,10 @@ fn bloom_pass(target render.Texture, source render.Texture, bloom render.Texture
 	}
 	sampler := ctx.default_sampler()!
 	group := render.BindGroup.new([
-		render.BindGroupView{ slot: 0, view: source.view },
-		render.BindGroupView{ slot: 1, view: bloom.view },
+		render.BindGroupView{ slot: 0, view: input.view },
+		render.BindGroupView{ slot: 1, view: dest.view },
 	], [render.BindGroupSampler{ slot: 0, sampler: sampler.handle }])
-	values := [f32(1) / source.descriptor.width, f32(1) / source.descriptor.height, f32(mode),
-		threshold, intensity, f32(0), f32(0), f32(0)]
+	values := bloom_uniforms(settings, input.descriptor.width, input.descriptor.height)
 	mut pass := render.begin_color_pass(target)!
 	defer { pass.end() }
 	pass.set_cached_pipeline(cache, id)

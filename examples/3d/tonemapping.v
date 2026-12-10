@@ -181,7 +181,14 @@ fn (mut s Capture) run() ! {
 		w.insert(cam, camera.Exposure{ ev100: base_ev + 1 })!
 	}
 	if tick == 21 {
-		w.insert(cam, post_process.Bloom{ enabled: probe.bloom, threshold: 0.02, intensity: 0.8 })!
+		w.insert(cam, post_process.Bloom{
+			enabled:        probe.bloom
+			intensity:      0.8
+			prefilter:      post_process.BloomPrefilter{
+				threshold: 0.02
+			}
+			composite_mode: .additive
+		})!
 	}
 	if tick == 27 {
 		w.insert(cam, post_process.Bloom{})!

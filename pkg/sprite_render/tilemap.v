@@ -2,6 +2,7 @@
 // Draws are adapted to canonical material phases, not the old MeshDraw API.
 module sprite_render
 
+import math as stdmath
 import volery.pkg.app
 import volery.pkg.asset
 import volery.pkg.camera
@@ -13,12 +14,31 @@ import volery.pkg.mesh
 import volery.pkg.sprite
 import volery.pkg.transform
 
+// Tile is one cell of a `TilemapChunk`: a rectangle of the chunk's image,
+// a tint and how the tile is turned.
 pub struct Tile {
 pub:
 	source math.Rect
 	tint   color.Color = color.color_white
+	// orientation rotates and mirrors the tile within its cell (Bevy's
+	// `TileData::orientation`).
+	orientation TileOrientation
+	// flip_x and flip_y mirror the tile, after `orientation`, left to right
+	// and top to bottom.
 	flip_x bool
 	flip_y bool
+}
+
+// shown_orientation is the tile's orientation with its flips applied.
+pub fn (t Tile) shown_orientation() TileOrientation {
+	mut o := t.orientation
+	if t.flip_x {
+		o = o.and_then(.mirror_h)
+	}
+	if t.flip_y {
+		o = o.and_then(.mirror_h_rotate_180)
+	}
+	return o
 }
 
 // Tile coordinates are Y-up; source rectangles are top-left image pixels.
@@ -113,7 +133,7 @@ pub fn (c TilemapChunk) bounds() ?camera.Aabb {
 }
 
 // sprite_instances emits occupied cells in deterministic row-major order,
-// preserving source rectangles, tint, flips and local Y-up grid placement.
+// preserving source rectangles, tint, orientation and local Y-up grid placement.
 pub fn (c TilemapChunk) sprite_instances() ![]SpriteInstance {
 	if c.columns <= 0 || c.rows <= 0 {
 		return error('tilemap: construct a valid chunk with TilemapChunk.new')
@@ -123,18 +143,39 @@ pub fn (c TilemapChunk) sprite_instances() ![]SpriteInstance {
 	mut out := []SpriteInstance{cap: keys.len}
 	for key in keys {
 		t := c.tiles[key]
+		origin := math.Vec3{f32(key % c.columns) * c.tile_size.x, f32(key / c.columns) * c.tile_size.y, 0}
+		flip, turns := t.shown_orientation().quarter_turns()
+		if turns == 0 {
+			out << SpriteInstance{
+				sprite:    sprite.Sprite{
+					image:       c.image
+					rect:        t.source
+					color:       t.tint
+					flip_x:      flip
+					anchor:      sprite.anchor_bottom_left
+					custom_size: c.tile_size
+				}
+				transform: transform.Transform{
+					translation: origin
+				}
+			}
+			continue
+		}
+		// A turned tile is a sprite turned about the cell's centre. After an
+		// odd number of quarter turns its width lies along the cell's
+		// height, so its size is the cell's with the axes swapped.
+		size := if turns % 2 == 1 { math.Vec2{c.tile_size.y, c.tile_size.x} } else { c.tile_size }
 		out << SpriteInstance{
 			sprite:    sprite.Sprite{
 				image:       c.image
 				rect:        t.source
 				color:       t.tint
-				flip_x:      t.flip_x
-				flip_y:      t.flip_y
-				anchor:      sprite.anchor_bottom_left
-				custom_size: c.tile_size
+				flip_x:      flip
+				custom_size: size
 			}
 			transform: transform.Transform{
-				translation: math.Vec3{f32(key % c.columns) * c.tile_size.x, f32(key / c.columns) * c.tile_size.y, 0}
+				translation: origin + math.Vec3{c.tile_size.x / 2, c.tile_size.y / 2, 0}
+				rotation:    math.quat_from_rotation_z(f32(turns) * f32(stdmath.pi / 2))
 			}
 		}
 	}
@@ -158,11 +199,16 @@ pub fn (c TilemapChunk) geometry(image_size math.Vec2) !mesh.Mesh {
 		base := u32(positions.len)
 		positions << [[x, y, f32(0)]!, [x + c.tile_size.x, y, f32(0)]!,
 			[x + c.tile_size.x, y + c.tile_size.y, f32(0)]!, [x, y + c.tile_size.y, f32(0)]!]
-		u0 := (if t.flip_x { t.source.max.x } else { t.source.min.x }) / image_size.x
-		u1 := (if t.flip_x { t.source.min.x } else { t.source.max.x }) / image_size.x
-		v0 := (if t.flip_y { t.source.min.y } else { t.source.max.y }) / image_size.y
-		v1 := (if t.flip_y { t.source.max.y } else { t.source.min.y }) / image_size.y
-		uvs << [[u0, v0]!, [u1, v0]!, [u1, v1]!, [u0, v1]!]
+		// The cell's corners (bottom left, bottom right, top right, top
+		// left), as fractions from its top left, show these points of the
+		// source rectangle.
+		orientation := t.shown_orientation()
+		extent := t.source.max - t.source.min
+		for corner in [math.Vec2{0, 1}, math.Vec2{1, 1}, math.Vec2{1, 0}, math.Vec2{0, 0}] {
+			p := orientation.source_uv(corner)
+			uvs << [(t.source.min.x + p.x * extent.x) / image_size.x,
+				(t.source.min.y + p.y * extent.y) / image_size.y]!
+		}
 		tint := t.tint.to_linear()
 		for _ in 0 .. 4 {
 			colors << [tint.red, tint.green, tint.blue, tint.alpha]!

@@ -1,18 +1,29 @@
 # Canonical bloom
 
-Add `BloomPlugin` after `render.RenderPlugin`, then attach `Bloom{enabled: true}`
-to the camera. Defaults and fields match the previous CPU component: intensity
-`0.15`, threshold `1`, and six mips; disabled unless explicitly enabled.
+Add `BloomPlugin` after `render.RenderPlugin`, then attach `Bloom.natural()`
+(or `Bloom{enabled: true}`) to an HDR camera, 2D or 3D. The settings are Bevy
+0.20's: `intensity`, `low_frequency_boost`, `low_frequency_boost_curvature`,
+`high_pass_frequency`, `prefilter` (`BloomPrefilter{threshold,
+threshold_softness}`), `composite_mode` (`BloomCompositeMode.energy_conserving`
+or `.additive`), `max_mip_dimension` and `scale`, with Bevy's defaults and the
+presets `Bloom.natural()`, `.anamorphic()`, `.old_school()` and
+`.screen_blur()`. Unlike Bevy's component, a `Bloom` acts only when `enabled`
+is set (the presets set it); `Bloom{}` is off.
 
 Bloom runs once per compatible camera batch, using the batch representative
 camera's settings. It runs before canonical tonemapping on resolved `rgba16_float`
 radiance; LDR cameras bypass it. It never reapplies exposure or changes coverage.
-Tonemapping and exposure remain `render.Tonemapping` and `camera.Exposure`, not
-the previous renderer's alternate settings or frame owner.
 
-The reference algorithm uses a four-tap box downsample, luminance threshold on
-the first mip only, distinct bilinear upsample/accumulation targets, and intensity
-normalized by the actual mip count (including narrow and odd-sized targets).
+The algorithm is Bevy's (`shaders/post_process/bloom.glsl` is a port of
+`bloom.wesl`): a pyramid of images, the largest `max_mip_dimension` pixels
+high, each a 13-tap downsample of the one above (the first with Karis
+firefly reduction and the optional soft threshold), then each a 3x3 tent
+upsample blended into the sharper one with `Bloom.blend_factor`, ending on
+the scene. Differences from Bevy: the blend is computed in the shader from
+two inputs, not with the pass's blend constant, so each upsample writes a new
+target; the images are separate `rgba16_float` textures, not mips of one
+`rg11b10_float` texture; and the pyramid covers the whole target, not the
+camera's viewport.
 All targets stay checked out from the texture cache through composition/commit.
 Pipeline, sampler and texture lifetimes use canonical render cleanup/reopen.
 

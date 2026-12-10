@@ -114,17 +114,19 @@ fn bind_standard_view(key render.ViewKey, pm &PreparedMaterial, mut pass render.
 }
 
 // bind_view_fragment_block sets the per-view fragment block 6: physical
-// lighting (64 bytes), then the environment (64 bytes). Uniform block 5 is
-// free for material extensions.
+// lighting (64 bytes), then the environment and fog (112 bytes). Uniform
+// block 5 is free for material extensions.
 fn bind_view_fragment_block(key render.ViewKey, mut pass render.TrackedRenderPass) render.DrawResult {
 	st := physical_lighting_state() or { return .skip }
 	lighting := st.views[u64(key)] or { return .skip }
 	environment := environment_render.environment_uniform(key) or { return .skip }
-	if lighting.uniform.len != 64 || environment.len != 64 { return .failure }
-	mut block := [128]u8{}
+	if lighting.uniform.len != 64 || environment.len != environment_render.environment_uniform_size {
+		return .failure
+	}
+	mut block := [176]u8{}
 	unsafe {
 		vmemcpy(&block[0], lighting.uniform.data, 64)
-		vmemcpy(&block[environment_render.environment_uniform_offset], environment.data, 64)
+		vmemcpy(&block[environment_render.environment_uniform_offset], environment.data, environment_render.environment_uniform_size)
 	}
 	// Reflection probes replace the environment binding and patch the
 	// environment fields (T11s).

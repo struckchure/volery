@@ -86,13 +86,34 @@ pub mut:
 	scale_factor  f32 = 1
 }
 
-// SubCameraView is the part of a larger virtual view a camera renders
-// (Bevy's `SubCameraView`).
+// SubCameraView makes a camera render one part of a larger view (Bevy's
+// `SubCameraView`): only the part of the whole image given by `size` and
+// `offset`, relative to `full_size`, is projected to the camera's viewport.
+//
+// With four 1920x1080 monitors in a 2x2 grid, one camera per monitor and a
+// whole image of 3840x2160, the cameras use `full_size` 3840x2160, `size`
+// 1920x1080 and the offsets (0, 0), (1920, 0), (0, 1080) and (1920, 1080).
+// Only the ratios matter: `full_size` 32x18, `size` 16x9 and an offset of
+// (16, 9) give the last camera the same image.
 pub struct SubCameraView {
 pub mut:
-	full_size math.UVec2
-	offset    math.Vec2
-	size      math.UVec2
+	// full_size is the size of the entire camera view.
+	full_size math.UVec2 = math.UVec2{1, 1}
+	// offset is the sub view's top-left corner in the entire view.
+	offset math.Vec2
+	// size is the size of the sub view.
+	size math.UVec2 = math.UVec2{1, 1}
+}
+
+// same_sub_camera_view reports whether two optional sub views are equal.
+fn same_sub_camera_view(a ?SubCameraView, b ?SubCameraView) bool {
+	if x := a {
+		if y := b {
+			return x.full_size == y.full_size && x.offset == y.offset && x.size == y.size
+		}
+		return false
+	}
+	return b == none
 }
 
 // ComputedCameraValues are the values `camera_system` keeps up to date.
@@ -101,20 +122,24 @@ pub mut:
 	clip_from_view    math.Mat4 = math.mat4_identity
 	target_info       ?RenderTargetInfo
 	old_viewport_size ?math.UVec2
+	// old_sub_camera_view is the sub view `clip_from_view` was computed for.
+	old_sub_camera_view ?SubCameraView
 }
 
 // Camera is a view into the world (Bevy's `Camera` component). It requires
 // a frustum, visible entities, a transform, visibility and a render target.
 pub struct Camera {
 pub mut:
-	viewport        ?Viewport
-	order           int
-	is_active       bool = true
-	computed        ComputedCameraValues
-	output_mode     CameraOutputMode
-	msaa_writeback  MsaaWriteback
-	clear_color     ClearColorConfig
-	invert_culling  bool
+	viewport       ?Viewport
+	order          int
+	is_active      bool = true
+	computed       ComputedCameraValues
+	output_mode    CameraOutputMode
+	msaa_writeback MsaaWriteback
+	clear_color    ClearColorConfig
+	invert_culling bool
+	// sub_camera_view, when set, makes this camera a sub camera of a larger
+	// view (see `SubCameraView`).
 	sub_camera_view ?SubCameraView
 }
 
