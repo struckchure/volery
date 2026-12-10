@@ -130,7 +130,7 @@ pub fn (_ Res[H]) system_param() {}
 
 // init_param records read access to the resource.
 pub fn (mut r Res[H]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[H]()
+	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
 	meta.add_param_access(w, resource_access(id, false), 'Res<${H.name}>', field.name,
 		true)!
 }
@@ -211,7 +211,7 @@ pub fn (_ ResMut[H]) system_param() {}
 
 // init_param records write access to the resource.
 pub fn (mut r ResMut[H]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[H]()
+	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
 	meta.add_param_access(w, resource_access(id, true), 'ResMut<${H.name}>', field.name,
 		true)!
 }

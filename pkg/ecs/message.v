@@ -17,7 +17,8 @@ mut:
 	message_count int // messages written so far: the next id
 }
 
-// write appends a message and returns its id.
+// write appends a message and returns its id. `World.write_message` and
+// `MessageWriter.write` do the same steps themselves; keep them in step.
 pub fn (mut m Messages[M]) write(message M) int {
 	id := m.message_count
 	m.b << message
@@ -154,14 +155,11 @@ mut:
 // it to the update list (Bevy's `MessageRegistry::register_message`, which
 // `App::add_message` calls).
 pub fn (mut w World) add_message[M]() {
-	id := w.init_resource[Messages[M]]()
-	mut r := w.message_registry()
-	if r.updates.any(it.id == id) {
-		return
-	}
-	r.updates << RegisteredMessage{
-		id:     id
-		update: fn [M](mut w World, id ComponentId) {
+	// Not through `init_resource[Messages[M]]`: the plain `add_message_parts`
+	// does that work for every message type.
+	empty := Messages[M]{}
+	w.add_message_parts(typeof[Messages[M]]().idx, component_descriptor[Messages[M]],
+		&empty, fn [M](mut w World, id ComponentId) {
 			// As `bypass()` on the resource's `Mut`: no change tick.
 			if m := w.resource_mut_parts(id) {
 				m.reference_write.mark()
@@ -173,7 +171,25 @@ pub fn (mut w World) add_message[M]() {
 				msgs.b = []M{}
 				msgs.b_start = msgs.message_count
 			}
-		}
+		})
+}
+
+// add_message_parts is `add_message[M]` without the type: it registers the
+// `Messages[M]` component from its descriptor, inserts a copy of the empty
+// value at `empty` as the resource unless one is present, and lists
+// `update` for the per-frame buffer swap.
+fn (mut w World) add_message_parts(type_idx int, descriptor fn () ComponentDescriptor, empty voidptr, update fn (mut w World, id ComponentId)) {
+	id := w.components.register_with(type_idx, descriptor)
+	if !w.contains_resource_id(id) {
+		w.insert_resource_by_id(id, empty)
+	}
+	mut r := w.message_registry()
+	if r.updates.any(it.id == id) {
+		return
+	}
+	r.updates << RegisteredMessage{
+		id:     id
+		update: update
 	}
 }
 
@@ -184,8 +200,13 @@ pub fn (mut w World) write_message[M](message M) ?int {
 		logger.error('Unable to send message `${M.name}`\n\tMessages must be added to the app with `add_message()`\n\thttps://docs.rs/bevy/*/bevy/app/struct.App.html#method.add_message ')
 		return none
 	}
+	// `Messages.write`, written out: a message type that is only written
+	// this way does not need the method as well.
 	mut msgs := unsafe { &Messages[M](p) }
-	return msgs.write(message)
+	id := msgs.message_count
+	msgs.b << message
+	msgs.message_count++
+	return id
 }
 
 // update_messages swaps every registered message type whose messages
@@ -261,7 +282,7 @@ pub fn (_ MessageReader[M]) system_param() {}
 
 // init_param records read access to `Messages[M]`.
 pub fn (mut r MessageReader[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, false), 'MessageReader<${M.name}>',
 		field.name, true)!
 }
@@ -339,7 +360,7 @@ pub fn (_ MessageWriter[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut wr MessageWriter[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, true), 'MessageWriter<${M.name}>',
 		field.name, true)!
 }
@@ -361,7 +382,12 @@ pub fn (mut wr MessageWriter[M]) fetch_param(mut w World, meta &SystemMeta, fiel
 // write sends a message and returns its id.
 pub fn (mut wr MessageWriter[M]) write(message M) int {
 	wr.mark.set_changed()
-	return wr.msgs.write(message)
+	// `Messages.write`, written out (see `World.write_message`).
+	mut msgs := wr.msgs
+	id := msgs.message_count
+	msgs.b << message
+	msgs.message_count++
+	return id
 }
 
 // write_batch sends several messages and returns their ids.
@@ -389,7 +415,7 @@ pub fn (_ MessageMutator[M]) system_param() {}
 
 // init_param records write access to `Messages[M]`.
 pub fn (mut mm MessageMutator[M]) init_param(mut w World, mut meta SystemMeta, field FieldInfo) ! {
-	id := w.register_component[Messages[M]]()
+	id := w.components.register_with(typeof[Messages[M]]().idx, component_descriptor[Messages[M]])
 	meta.add_param_access(w, resource_access(id, true), 'MessageMutator<${M.name}>',
 		field.name, true)!
 }

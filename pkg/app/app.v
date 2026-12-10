@@ -259,15 +259,24 @@ fn (mut a App) each_plugin(f fn (e &PluginEntry, mut a App)) {
 pub fn (mut a App) add_plugins[P](plugin P) &App {
 	// The body of `try_add_plugins`, not a call to it: one specialisation
 	// per plugin type, not two.
-	a.check_plugins_can_be_added() or { panic(err) }
 	$if P is PluginGroupBuilder {
+		a.check_plugins_can_be_added() or { panic(err) }
 		plugin.finish(mut a)
 	} $else $if P is PluginGroup {
+		a.check_plugins_can_be_added() or { panic(err) }
 		plugin.build().finish(mut a)
 	} $else {
-		a.add_new_entry(plugin_entry(plugin)) or { panic(err) }
+		a.add_plugin_entry(plugin_entry(plugin))
 	}
 	return a
+}
+
+// add_plugin_entry is `add_plugins` for one erased plugin: the check, the
+// add and the two panics, kept out of the generic function so that they are
+// compiled once.
+fn (mut a App) add_plugin_entry(e PluginEntry) {
+	a.check_plugins_can_be_added() or { panic(err) }
+	a.add_new_entry(e) or { panic(err) }
 }
 
 // try_add_plugins is `add_plugins` returning the error instead of

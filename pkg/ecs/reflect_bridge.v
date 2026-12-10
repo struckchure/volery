@@ -59,7 +59,7 @@ pub fn (mut w World) register_reflect[T]() &reflect.TypeRegistration {
 	}
 	rc := &ReflectComponent{
 		register:      fn [T](mut w World) ComponentId {
-			return w.register_component[T]()
+			return w.components.register_with(typeof[T]().idx, component_descriptor[T])
 		}
 		insert:        fn [T](mut w World, e Entity, v reflect.Value) ! {
 			val := reflect.from_value[T](v)!
@@ -78,7 +78,7 @@ pub fn (mut w World) register_reflect[T]() &reflect.TypeRegistration {
 			w.remove[T](e)!
 		}
 		map_entities:  fn [T](mut w World, e Entity, mapper &EntityMapper) {
-			id := w.register_component[T]()
+			id := w.components.register_with(typeof[T]().idx, component_descriptor[T])
 			if p := w.get_by_id(e, id) {
 				mut t := unsafe { &T(p) }
 				map_entity_fields(mut t, mapper)

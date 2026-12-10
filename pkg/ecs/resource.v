@@ -313,7 +313,7 @@ pub fn (f &DefaultQueryFilters) disabling_ids() []ComponentId {
 // register_disabling_component makes queries skip entities with `C`
 // unless they mention it.
 pub fn (mut w World) register_disabling_component[K]() {
-	id := w.register_component[K]()
+	id := w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	mut filters := w.default_query_filters_mut()
 	filters.register_disabling_component(id)
 }

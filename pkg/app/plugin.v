@@ -85,13 +85,7 @@ fn plugin_entry[P](p P) PluginEntry {
 		state := &P{
 			...p
 		}
-		mut e := PluginEntry{
-			key:      type_idx_key(typeof[P]().idx)
-			name:     P.name
-			type_idx: typeof[P]().idx
-			data:     voidptr(state)
-			build_fn: plugin_build[P]
-		}
+		mut e := new_plugin_entry(typeof[P]().idx, P.name, voidptr(state), plugin_build[P])
 		$for m in P.methods {
 			$if m.name == 'ready' {
 				e.ready_fn = plugin_ready[P]
@@ -106,6 +100,18 @@ fn plugin_entry[P](p P) PluginEntry {
 			}
 		}
 		return e
+	}
+}
+
+// new_plugin_entry is the part of `plugin_entry[P]` that does not depend on
+// `P`, so that the entry literal is compiled once, not once per plugin type.
+fn new_plugin_entry(type_idx int, name string, data voidptr, build_fn fn (data voidptr, mut a App)) PluginEntry {
+	return PluginEntry{
+		key:      type_idx_key(type_idx)
+		name:     name
+		type_idx: type_idx
+		data:     data
+		build_fn: build_fn
 	}
 }
 

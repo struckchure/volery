@@ -66,26 +66,35 @@ pub fn system[S](s S) SystemConfig {
 	state := &S{
 		...s
 	}
-	mut boxed := &BoxedSystem{
-		meta:     SystemMeta{
-			name: S.name
-		}
-		type_idx: typeof[S]().idx
-		state:    voidptr(state)
-		init_fn:  system_init[S]
-		run_fn:   system_run[S]
-	}
+	cfg := box_system(S.name, typeof[S]().idx, voidptr(state), system_init[S], system_run[S])
 	// Only a system with an `In` or `On` field gets the setter for it, so
 	// the others are not specialised for one.
 	$for f in S.fields {
 		$if f.typ is PipeInput {
+			mut boxed := cfg.system
 			boxed.input_fn = set_system_input[S]
 		} $else $if f.typ is ObserverParam {
+			mut boxed := cfg.system
 			boxed.trigger_fn = set_observer_trigger[S]
 		}
 	}
+	return cfg
+}
+
+// box_system builds the boxed system and its config. It is the part of
+// `system[S]` that does not depend on `S`, kept out of it so that the two
+// struct literals are compiled once, not once per system type.
+fn box_system(name string, type_idx int, state voidptr, init_fn fn (state voidptr, mut w World, mut meta SystemMeta) !, run_fn fn (state voidptr, mut w World, meta &SystemMeta) !) SystemConfig {
 	return SystemConfig{
-		system: boxed
+		system: &BoxedSystem{
+			meta:     SystemMeta{
+				name: name
+			}
+			type_idx: type_idx
+			state:    state
+			init_fn:  init_fn
+			run_fn:   run_fn
+		}
 	}
 }
 

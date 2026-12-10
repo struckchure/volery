@@ -1,7 +1,6 @@
 module shader
 
 import crypto.sha256
-import json2
 import os
 import rand
 
@@ -162,21 +161,21 @@ fn test_variant_store_corrupt_entries_are_misses_and_can_be_repaired() {
 	variant := store_test_variant(key)
 	store.put(key, variant)!
 	text := os.read_file(store.path(key))!
-	entry := json2.decode[StoredVariant](text)!
-	for damaged in ['', '{', '{}', json2.encode(StoredVariant{
+	entry := decode_stored(text)!
+	for damaged in ['', '{', '{}', encode_stored(StoredVariant{
 		...entry
 		format: variant_cache_format + 1
-	}), json2.encode(StoredVariant{
+	}), encode_stored(StoredVariant{
 		...entry
 		identity: VariantCacheKey{ ...key, compiler_version: 'wrong' }
-	}), json2.encode(StoredVariant{
+	}), encode_stored(StoredVariant{
 		...entry
 		checksum: 'wrong'
-	}), json2.encode(StoredVariant{
+	}), encode_stored(StoredVariant{
 		...entry
 		payload:  '{'
 		checksum: sha256.hexhash('{')
-	}), json2.encode(StoredVariant{
+	}), encode_stored(StoredVariant{
 		...entry
 		payload:  '{}'
 		checksum: sha256.hexhash('{}')
@@ -185,11 +184,11 @@ fn test_variant_store_corrupt_entries_are_misses_and_can_be_repaired() {
 		assert store.get(key) == none
 	}
 	// A valid envelope must still contain a variant with the right identity
-	// and legal reflection, not merely decodable JSON with a matching hash.
+	// and legal reflection, not merely a decodable payload with a matching hash.
 	for invalid in [ShaderVariant{ ...variant, module: 'wrong' },
 		ShaderVariant{ ...variant, samplers: [ShaderSampler{ slot: 12 }] }] {
-		payload := json2.encode(invalid)
-		os.write_file(store.path(key), json2.encode(StoredVariant{
+		payload := encode_variant(invalid)
+		os.write_file(store.path(key), encode_stored(StoredVariant{
 			...entry
 			payload:  payload
 			checksum: sha256.hexhash(payload)
@@ -306,4 +305,25 @@ fn main() {
 	private_field := os.exec([@VEXE, '-nocache', '-W', '-path', vpath, '-check', path])
 	assert private_field.exit_code != 0
 	assert private_field.output.contains('not public'), private_field.output
+}
+
+// The codec reads back exactly what it wrote; a cut or extended text fails.
+fn test_variant_codec_round_trip_and_damage() {
+	key := store_test_key()
+	variant := ShaderVariant{
+		...store_test_variant(key)
+		workgroup_size: [8, 8, 1]
+	}
+	text := encode_variant(variant)
+	assert decode_variant(text)! == variant
+	for n in 0 .. text.len {
+		mut failed := false
+		decode_variant(text[..n]) or { failed = true }
+		assert failed, 'a payload cut to ${n} bytes decoded'
+	}
+	for damaged in [text + ';', text + '0;', '99999999999999999999999;', '-1;', '7;abc'] {
+		mut failed := false
+		decode_variant(damaged) or { failed = true }
+		assert failed
+	}
 }

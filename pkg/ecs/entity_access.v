@@ -154,7 +154,7 @@ mut:
 
 // deny excludes `K`.
 pub fn (mut c EntityCloner) deny[K]() {
-	c.denied << c.world.register_component[K]()
+	c.denied << c.world.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // deny_all copies nothing unless allowed.
@@ -164,7 +164,7 @@ pub fn (mut c EntityCloner) deny_all() {
 
 // allow includes `K` after `deny_all`.
 pub fn (mut c EntityCloner) allow[K]() {
-	c.allowed << c.world.register_component[K]()
+	c.allowed << c.world.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 fn (c &EntityCloner) copies(id ComponentId) bool {
