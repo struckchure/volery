@@ -85,6 +85,13 @@ pub fn (w &World) is_resource_id() ComponentId {
 // registers `R` and hands the value to `insert_resource_parts`.
 pub fn (mut w World) insert_resource[H](value H) {
 	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
+	$if debug || test {
+		// Replacing a resource went through `insert`, which gives the
+		// forgotten-bundle warning; keep it.
+		if id in w.resource_entities {
+			w.warn_unmarked_bundle(&value)
+		}
+	}
 	b := ResourceBundle[H]{
 		value: value
 		is:    IsResource{id}
