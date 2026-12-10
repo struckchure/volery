@@ -97,6 +97,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 | `2d/sprite_animation.v` | — (2026-12-10) | Sends arrow-key messages itself; checks each sprite's frame order and timing, the captured frames, their sharp borders and the help text. Metal only so far. Recipe in `ci/pending/`. |
 | `2d/sprite_flipping.v` | — (2026-12-10) | Checks the image's 64 cells at their mirrored places. Metal only so far. Recipe in `ci/pending/`. |
 | `2d/sprite_scale.v` | — (2026-12-10) | Checks texture points and empty points of all 23 sprites against the scaling modes' definitions, and that each label drew. Metal only so far. Recipe in `ci/pending/`. |
+| `2d/sprite_slice.v` | — (2026-12-10) | Checks corner sizes, side and centre colours and their repeat counts for all 12 sprites, and that each label drew. Metal only so far. Recipe in `ci/pending/`. |
 | `shader/shader_prepass.v` | 1.2 (2026-12-04) | Checks depth (cube nearer than the background), the floor's normal and that only the spinning cube moves. Passes on Metal and GL 4.1. |
 | `shader/extended_material.v` | 1.0 (2026-12-03) | Checks that the sphere is black or magenta (red copied to blue, one quantization step). Passes on Metal and GL 4.1. |
 
