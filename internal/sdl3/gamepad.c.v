@@ -26,8 +26,6 @@ fn C.volery_sdl_attach_virtual_gamepad(name &char, vendor u16, product u16) u32
 fn C.volery_sdl_detach_virtual_gamepad(id u32) bool
 fn C.volery_sdl_virtual_rumble_state(id u32, low &u16, high &u16) i32
 
-#include "@DIR/volery_sdl_virtual.c"
-
 // SDL_GamepadButton values.
 pub const gamepad_button_south = 0
 pub const gamepad_button_east = 1

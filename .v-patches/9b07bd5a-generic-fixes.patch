@@ -450,10 +450,87 @@ index 0e5601c9..31e1d642 100644
  // cached_module_function_names are the plain functions of the other modules of
  // vlib that a stage of the compiler spells in a string literal, with the name of
 diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
-index f46a6ba5..e1950281 100644
+index f46a6ba5..d159a1ae 100644
 --- a/vlib/v/driver/driver.v
 +++ b/vlib/v/driver/driver.v
-@@ -5604,6 +5604,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
+@@ -3859,6 +3859,19 @@ fn v3_parallel_c_unit_count(job_count int, building_v bool, is_bsd_host bool, pr
+ 	return job_count * v3_parallel_cc_units_per_job
+ }
+ 
++// v3_parallel_c_dev_unit_count lowers the unit count of a build without -prod
++// to one unit per job. Every unit after the first reads the whole declaration
++// header again. Without optimization that costs about as much as compiling the
++// unit's own functions, so four units per job only add work.
++// `V3_PARALLEL_CC_UNITS` sets the count for one build.
++fn v3_parallel_c_dev_unit_count(default_count int, job_count int, is_prod bool) int {
++	requested := os.getenv('V3_PARALLEL_CC_UNITS').int()
++	if requested > 0 {
++		return requested
++	}
++	return if is_prod { default_count } else { int_min(default_count, job_count) }
++}
++
+ fn (plan &V3CCompilerFlagPlan) compiler_args(output string, inputs []string, support_inputs []string) []string {
+ 	mut args := plan.before_inputs.clone()
+ 	args << ['-o', output]
+@@ -3977,8 +3990,36 @@ fn v3_include_directive_argument(line string) ?string {
+ 	return directive_text['include'.len..].trim_left(' \t')
+ }
+ 
++// v3_parallel_c_quoted_header_is_replicable tells whether every unit can read
++// a quoted include again, as it reads the angle-bracket ones. That holds for a
++// header (`"x.h"`, not a source such as `"x.c"` or `"x.m"`) that the compiler
++// can open by the path in the directive and whose own text keeps no static
++// storage and defines nothing with external linkage. What the header includes
++// stays with the C compiler, as for the generated C itself.
++fn v3_parallel_c_quoted_header_is_replicable(argument string) bool {
++	if !argument.starts_with('"') {
++		return false
++	}
++	path := argument[1..].all_before('"')
++	if !(path.ends_with('.h') || path.ends_with('.hh') || path.ends_with('.hpp'))
++		|| !os.is_abs_path(path) {
++		return false
++	}
++	source := os.read_file(path) or { return false }
++	return modulecache.c_source_is_replicable(source)
++}
++
++// v3_parallel_c_trace says, with `V3_PARALLEL_CC_TRACE` set, why a `-parallel-cc`
++// build went back to one translation unit.
++fn v3_parallel_c_trace(reason string) {
++	if os.getenv('V3_PARALLEL_CC_TRACE') != '' {
++		eprintln('parallel-cc: one unit: ${reason}')
++	}
++}
++
+ // Only generated C is inspected here. Includes stay with the C compiler; a
+-// quoted native header may own state and therefore keeps the build in one unit.
++// quoted include of a source file may own state and therefore keeps the build
++// in one unit.
+ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool) {
+ 	mut native_directives := strings.new_builder(1024)
+ 	mut in_native_directives := false
+@@ -4001,7 +4042,9 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
+ 			poll_interface := '"' + c_include_path(os.join_path(vroot, 'vlib', 'os', 'fd_poll.h')) + '"'
+ 			// A Windows path can name them with `\` as well (`D:\v\vlib\os/fd_poll.h`).
+ 			normalized := argument.replace('\\', '/')
+-			if !argument.starts_with('<') && normalized != guard && normalized != poll_interface {
++			if !argument.starts_with('<') && normalized != guard && normalized != poll_interface
++				&& !v3_parallel_c_quoted_header_is_replicable(argument) {
++				v3_parallel_c_trace('the generated C includes ${argument}, which is not a header that every unit can read again')
+ 				safe = false
+ 			}
+ 		}
+@@ -4011,6 +4054,7 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
+ 	variables, complete := modulecache.c_source_static_variable_identifiers(native_source)
+ 	if !complete || modulecache.c_source_replicated_function_has_static_storage(native_source)
+ 		|| variables.keys().any(!it.starts_with('_v3_lit_') && !it.starts_with('_str_')) {
++		v3_parallel_c_trace('the native directives of the generated C have static storage: ${variables.keys()}')
+ 		safe = false
+ 	}
+ 	return modulecache.declaration_header(prefix), safe
+@@ -5604,6 +5648,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
  	return 'out'
  }
  
@@ -490,7 +567,19 @@ index f46a6ba5..e1950281 100644
  // should_scope_prealloc_stages reports whether compiler stages can use disposable arenas.
  // Every stage that publishes data into the compilation state promotes that data before its
  // scratch arena is released, so this is safe for both self-host and user-program builds.
-@@ -12721,8 +12751,12 @@ pub fn run(args []string) {
+@@ -12593,8 +12667,9 @@ pub fn run(args []string) {
+ 	available_parallel_c_jobs := runtime.nr_jobs()
+ 	is_bsd_host := $if freebsd || openbsd || netbsd || dragonfly { true } $else { false }
+ 	parallel_c_job_count := v3_parallel_c_job_count(available_parallel_c_jobs, building_v, is_bsd_host, is_prod && parallel_cc)
+-	parallel_c_unit_count := v3_parallel_c_unit_count(parallel_c_job_count, building_v, is_bsd_host, is_prod
+-		&& parallel_cc, !no_cache)
++	parallel_c_unit_count := v3_parallel_c_dev_unit_count(v3_parallel_c_unit_count(parallel_c_job_count,
++		building_v, is_bsd_host, is_prod && parallel_cc, !no_cache), parallel_c_job_count,
++		is_prod)
+ 	if generate_c_project.len > 0 {
+ 		if backend != 'c' {
+ 			eprintln('`-generate-c-project` is currently supported only for the C backend')
+@@ -12721,8 +12796,12 @@ pub fn run(args []string) {
  	// Compiler bootstraps use the arena. A hosted C self-build can explicitly
  	// opt out of the arena and select Boehm for large imported graphs.
  	compiler_without_gc := building_v && !v3_compiler_requests_boehm(backend, gc_mode, no_prealloc)
@@ -503,7 +592,7 @@ index f46a6ba5..e1950281 100644
  	if 'no_system_libc' in user_defines {
  		// Cached hosted artifacts may include system startup or collector objects.
  		no_cache = true
-@@ -14914,6 +14948,7 @@ pub fn run(args []string) {
+@@ -14914,6 +14993,7 @@ pub fn run(args []string) {
  		&& !is_trace_calls && coverage_dir.len == 0 && dump_c_flags.len == 0 && !show_cc
  		&& !show_c_output && icon_path.len == 0 && vls_line_info == '' && !served.from_server
  		&& target.os != 'windows' && effective_c_compiler != 'msvc'
@@ -511,7 +600,7 @@ index f46a6ba5..e1950281 100644
  		&& os.getenv('V3_CACHE_DISABLE_PROGRAM_EXECUTABLE') != '1'
  	mut program_compile_values := []string{cap: compile_values.len}
  	for name, value in compile_values {
-@@ -17310,8 +17345,12 @@ pub fn run(args []string) {
+@@ -17310,8 +17390,12 @@ pub fn run(args []string) {
  		mut cc_dir_moved := false
  		mut cc_src := output_file
  		mut cc_out := ''
@@ -526,7 +615,7 @@ index f46a6ba5..e1950281 100644
  		if !c_only {
  			cc_dir = os.join_path_single(v3_output_dir(bin_file), '.${os.base(bin_file)}.v3cc.${tempname.unique_token()}')
  			// tcc.exe is not long-path aware, so a build dir near MAX_PATH cannot hold its files.
-@@ -19132,6 +19171,13 @@ Please install the corresponding development package/libraries and make sure the
+@@ -19132,6 +19216,13 @@ Please install the corresponding development package/libraries and make sure the
  			cleanup_c_build_dir(cc_dir)
  			exit(1)
  		}
@@ -540,6 +629,28 @@ index f46a6ba5..e1950281 100644
  		$if windows {
  			// MSVC's startup dbghelp.dll hangs with a long TMP in a longPathAware
  			// process, before V can shorten it, so leave its manifest unchanged.
+diff --git a/vlib/v/driver/environment_test.v b/vlib/v/driver/environment_test.v
+index d6cf407d..49e5ba9f 100644
+--- a/vlib/v/driver/environment_test.v
++++ b/vlib/v/driver/environment_test.v
+@@ -88,6 +88,17 @@ fn test_v3_parallel_c_job_count_env_override_only_raises_the_cap() {
+ 	assert v3_parallel_c_job_count(24, false, false, false) == v3_parallel_cc_max_jobs
+ }
+ 
++fn test_v3_parallel_c_dev_unit_count() {
++	os.unsetenv('V3_PARALLEL_CC_UNITS')
++	assert v3_parallel_c_dev_unit_count(32, 8, false) == 8
++	assert v3_parallel_c_dev_unit_count(32, 8, true) == 32
++	assert v3_parallel_c_dev_unit_count(2, 8, false) == 2
++	os.setenv('V3_PARALLEL_CC_UNITS', '12', true)
++	assert v3_parallel_c_dev_unit_count(32, 8, false) == 12
++	assert v3_parallel_c_dev_unit_count(32, 8, true) == 12
++	os.unsetenv('V3_PARALLEL_CC_UNITS')
++}
++
+ fn test_v3_parallel_c_unit_count() {
+ 	assert v3_parallel_c_unit_count(2, false, false, false, false) == 2 * v3_parallel_cc_units_per_job
+ 	assert v3_parallel_c_unit_count(2, true, false, true, false) == 2 * v3_parallel_cc_units_per_job
 diff --git a/vlib/v/driver/gc.v b/vlib/v/driver/gc.v
 index 6f65ba1b..13df658c 100644
 --- a/vlib/v/driver/gc.v
@@ -571,6 +682,55 @@ index 6f65ba1b..13df658c 100644
  // v3_gc_cross_builds_bundled_boehm reports whether a cross build keeps Boehm
  // by compiling the bundled collector source for its target. macOS builds Linux
  // amd64 C programs with clang against the linuxroot sysroot, and the same
+diff --git a/vlib/v/driver/native_header_cache_test.v b/vlib/v/driver/native_header_cache_test.v
+index ddc1586e..e14fe9df 100644
+--- a/vlib/v/driver/native_header_cache_test.v
++++ b/vlib/v/driver/native_header_cache_test.v
+@@ -112,7 +112,19 @@ fn test_parallel_c_generation_leaves_native_header_ownership_to_c_compiler() {
+ 	os.write_file(user_header, 'static inline int native_value(void) { return 1; }\n')!
+ 	user_prefix := '/* V3CACHE_NATIVE_DIRECTIVES_BEGIN */\n#include "${user_header}"\n/* V3CACHE_NATIVE_DIRECTIVES_END */\nvoid main__main(void);\n'
+ 	_, user_safe := v3_parallel_c_declaration_header(user_prefix, @VEXEROOT)
+-	assert !user_safe
++	// A header without static storage or external definitions is read by every unit.
++	assert user_safe
++	for text in ['static int native_state;\n', 'int native_value(void) { return 1; }\n',
++		'static inline int native_next(void) {\n\tstatic int state;\n\treturn ++state;\n}\n'] {
++		os.write_file(user_header, text)!
++		_, stateful_safe := v3_parallel_c_declaration_header(user_prefix, @VEXEROOT)
++		assert !stateful_safe, text
++	}
++	user_source := os.join_path(root, 'native.c')
++	os.write_file(user_source, 'static inline int native_value(void) { return 1; }\n')!
++	_, source_safe := v3_parallel_c_declaration_header(user_prefix.replace(user_header,
++		user_source), @VEXEROOT)
++	assert !source_safe
+ }
+ 
+ fn test_parallel_c_generation_keeps_stateless_poll_interface() {
+@@ -132,7 +144,7 @@ fn test_parallel_c_generation_keeps_shipped_headers_opaque() {
+ 	helper := os.join_path(@VEXEROOT, 'vlib', 'v', 'flat', 'flat_payload_helpers.h')
+ 	prefix := '/* V3CACHE_NATIVE_DIRECTIVES_BEGIN */\n#include "${helper}"\n#include <stdio.h>\n/* V3CACHE_NATIVE_DIRECTIVES_END */\nvoid main__main(void);\n'
+ 	header, safe := v3_parallel_c_declaration_header(prefix, @VEXEROOT)
+-	assert !safe
++	assert safe
+ 	assert header.contains('#include "${helper}"')
+ 	assert !header.contains('v_flat_payload_ptr_get')
+ 	assert header.contains('#include <stdio.h>')
+diff --git a/vlib/v/driver/parallel_cc_test.v b/vlib/v/driver/parallel_cc_test.v
+index 35d5db12..a5786735 100644
+--- a/vlib/v/driver/parallel_cc_test.v
++++ b/vlib/v/driver/parallel_cc_test.v
+@@ -206,8 +206,8 @@ fn test_v3_parallel_cc_does_not_shadow_user_parallel_header() {
+ 		os.write_file(source, '#flag -I @DIR\n#include "parallel.h"\n\nfn C.v3_user_parallel_header_value() int\n\nfn main() { println(C.v3_user_parallel_header_value()) }\n')!
+ 		build := v3_parallel_cc_test_build(source, output)
+ 		assert build.exit_code == 0, build.output
+-		assert !build.output.contains('unit_0.c'), build.output
+-		assert build.output.contains('src.c'), build.output
++		// The header keeps no state, so the units read it again and the build is split.
++		assert build.output.contains('unit_0.c'), build.output
+ 		run_result := cmdexec.run(output, [])
+ 		assert run_result.exit_code == 0, run_result.output
+ 		assert run_result.output.trim_space() == '42'
 diff --git a/vlib/v/embed_file/tests/embed_file_device_targets_test.v b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 new file mode 100644
 index 00000000..f1108ea3

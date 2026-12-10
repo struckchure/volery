@@ -32,13 +32,11 @@ fn test_raw_sokol_include_before_ours_hits_the_guard() {
 	assert res.output.contains('volery.internal.sokol_gfx: sokol_gfx.h is already included'), res.output
 }
 
-fn test_raw_sokol_include_after_ours_fails_in_c() {
-	// Our header comes first, so the guard cannot see the second copy. Its
-	// declarations are skipped (same include guard), but SOKOL_IMPL is
-	// still defined, so it compiles sokol's implementation a second time
-	// and the C compiler rejects the duplicate types. Loud, but not our
-	// message.
+fn test_raw_sokol_include_after_ours_is_skipped() {
+	// Our header comes first, so the guard cannot see the second copy, and
+	// it does not need to: the header's own include guard skips it, and the
+	// generated C does not define SOKOL_IMPL (the implementation is in the
+	// volery_sokol_<backend> object), so nothing is compiled twice.
 	res := build_fixture('clash_raw_include.v')
-	assert res.exit_code != 0
-	assert res.output.contains('redefinition'), res.output
+	assert res.exit_code == 0, res.output
 }

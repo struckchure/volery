@@ -9,7 +9,7 @@ module zstd
 
 #flag -I @DIR/../../vendor/zstd/lib
 #flag @DIR/../../vendor/bin/zstd/f8745da6/libzstd.a
-#include "zstd.h"
+#include <zstd.h>
 
 fn C.ZSTD_decompress(dst voidptr, dst_capacity uint, src voidptr, compressed_size uint) uint
 fn C.ZSTD_getFrameContentSize(src voidptr, src_size uint) u64

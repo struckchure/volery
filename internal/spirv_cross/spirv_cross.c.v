@@ -27,7 +27,7 @@ module spirv_cross
 #flag linux -lstdc++ -lm
 #flag windows -lstdc++
 
-#include "spirv_cross/spirv_cross_c.h"
+#include <spirv_cross/spirv_cross_c.h>
 #include "volery_spirv_cross.h"
 
 pub struct C.spvc_context_s {}
