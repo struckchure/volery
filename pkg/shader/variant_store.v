@@ -1,7 +1,6 @@
 module shader
 
 import crypto.sha256
-import json2
 import os
 import rand
 
@@ -34,7 +33,9 @@ pub fn VariantCacheKey.new(module string, defs []ShaderDefVal, dialect Dialect, 
 // id is a filesystem-safe digest of an unambiguous, versioned identity. It is
 // deliberately separate from ShaderVariant.key, which remains the S1 key.
 fn (k VariantCacheKey) id() string {
-	return sha256.hexhash('volery-variant-cache-1\n' + json2.encode(k))
+	mut w := FieldWriter{}
+	w.cache_key(k)
+	return sha256.hexhash('volery-variant-cache-2\n' + w.out.str())
 }
 
 // VariantStore is an optional persistent cache of complete compiled variants.
@@ -53,9 +54,10 @@ pub fn VariantStore.on_disk(dir string) VariantStore {
 }
 
 // 2: storage-image access formats and compute workgroup sizes (Phase 11 T11l).
-const variant_cache_format = 2
+// 3: entries are written by variant_codec.v, not as JSON.
+const variant_cache_format = 3
 
-// The payload checksum detects damaged entries even when they are valid JSON.
+// The payload checksum detects damaged entries even when they decode.
 // This is integrity checking for a disposable local cache, not authentication.
 struct StoredVariant {
 	format   int
@@ -65,7 +67,7 @@ struct StoredVariant {
 }
 
 fn (s &VariantStore) path(key VariantCacheKey) string {
-	return os.join_path(s.dir, key.id() + '.json')
+	return os.join_path(s.dir, key.id() + '.variant')
 }
 
 // get returns none for absent, stale, unsupported, unreadable or corrupt
@@ -73,12 +75,12 @@ fn (s &VariantStore) path(key VariantCacheKey) string {
 // Misses are never memoized: a later put (even from another store) is visible.
 pub fn (s &VariantStore) get(key VariantCacheKey) ?ShaderVariant {
 	text := os.read_file(s.path(key)) or { return none }
-	entry := json2.decode[StoredVariant](text) or { return none }
+	entry := decode_stored(text) or { return none }
 	if entry.format != variant_cache_format || entry.identity != key
 		|| entry.checksum != sha256.hexhash(entry.payload) {
 		return none
 	}
-	variant := json2.decode[ShaderVariant](entry.payload) or { return none }
+	variant := decode_variant(entry.payload) or { return none }
 	validate_cached_variant(key, variant) or { return none }
 	return variant
 }
@@ -89,7 +91,7 @@ pub fn (s &VariantStore) get(key VariantCacheKey) ?ShaderVariant {
 // on other platforms is rejected as a miss by the checksum/decoder.
 pub fn (s &VariantStore) put(key VariantCacheKey, variant ShaderVariant) ! {
 	validate_cached_variant(key, variant)!
-	payload := json2.encode(variant)
+	payload := encode_variant(variant)
 	entry := StoredVariant{
 		format:   variant_cache_format
 		identity: key
@@ -102,7 +104,7 @@ pub fn (s &VariantStore) put(key VariantCacheKey, variant ShaderVariant) ! {
 	defer {
 		os.rm(tmp) or {}
 	}
-	os.write_file(tmp, json2.encode(entry))!
+	os.write_file(tmp, encode_stored(entry))!
 	os.mv(tmp, path)!
 }
 
