@@ -78,6 +78,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`color_material.v`](2d/color_material.v) | 2D meshes with plain-colour `ColorMaterial`s (no texture); the captured colours and alpha are checked against computed values. | window |
 | [`extended_material_2d.v`](2d/extended_material_2d.v) | A red `ColorMaterial` quad extended (`ExtendedMaterial2d`) by a shader that reuses ColorMaterial's steps and paints black stripes; checks the stripes. Volery example: Bevy has none. | window, self-check |
 | [`move_sprite.v`](2d/move_sprite.v) | Bevy's 2d/move_sprite: a sprite moving left and right, turning at x = ±200; checks the turns and where two captures show it. | window |
+| [`pixel_grid_snap.v`](2d/pixel_grid_snap.v) | Bevy's 2d/pixel_grid_snap (generated sprites stand in for Bevy's): a 2D camera draws a rotating sprite and capsule into a 160x90 image, shown scaled 8x next to a full-resolution sprite; checks the canvas content is whole 8x8 blocks and the other sprite is not. | window |
 | [`mesh2d.v`](2d/mesh2d.v) | 2D meshes drawn with two variants of one `Material2d`; every checker cell's colour is checked from its UVs. | window |
 | [`sprite_sheet.v`](2d/sprite_sheet.v) | Bevy's 2d/sprite_sheet: an animated sprite stepping through atlas frames 1–6 every 0.1 s; checks the frame order and the captured frames. | window |
 | [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
