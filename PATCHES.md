@@ -42,6 +42,7 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | S | `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every small batch of specialisations pays the fixed cost of forking a worker over the whole tree | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | T | `transform/transform.v`, `types/checker_tail_stmt.v` | Each refresh of the interface implementer lists repeats the same failed method lookups for every interface | BI18, 2026-12-10, pin `9b07bd5`; local only |
 | U | `driver/driver.v` | `-parallel-cc` goes back to one C unit for any quoted `#include`, and cuts a build without `-prod` into four units per job | PF6, 2026-12-10; local only |
+| V | `transform/transform.v`, `transform/monomorphize.v` | Each interface-dispatch lookup of the generics stage walks the whole used-function map, and a map loop clones every key into the stage arena | PF8, 2026-12-10, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -442,6 +443,37 @@ The same units compiled outside V on the same machine take 0.65–0.75 s, plus 0
 **Not done.** `-parallel-cc` stays opt-in: nothing in the repo passes it yet. Units are cut by size, so a change in one function moves the borders of the units after it, and every unit includes the whole declaration header, which changes with any new function or type of the program. Both stand in the way of reusing unit objects between builds (PF7).
 
 **Upstream.** Not sent; needs the user's go-ahead.
+
+## V. Scan the used functions as a list, not as a map
+
+**Problem.** The generics stage keeps everything it allocates in one arena until the stage ends. On `examples/3d/3d_scene.v` that arena grows from 59 MB to 1,970 MB, which is the whole difference between the compiler's footprint before and after the stage (about 0.6–0.75 GB) and its peak (2.6–2.7 GB). The batch workers are not the cause: their arenas hold 60–120 MB and are released after each batch.
+
+801 MB of the 1,911 MB comes from one step, `specialize_generic_struct_methods`, which runs in every round of every pass. For each generic struct instance and each used method it calls `generic_struct_method_needed_for_interface` → `interface_dispatch_method_used`, which looks for a used function named `Iface[...].method` or `Iface_...__method` with `for used_name, used in *used_map`. The C backend clones the key of every iteration of a map loop with string keys (`k = string__clone(k)` in `gen/c/for.v`), so one lookup allocates the whole used set again: about 830 KB, 193 lookups per round, 160 MB per round, also in rounds that find nothing new. `used_generic_method_names` does the same once per call and builds a new map (4–6 MB per round).
+
+**What the patch does.**
+
+- `used_fn_names` keeps the used names as a list (`used_fn_names_list`). It is built once from the used maps; after that `record_used_fn_key`, the only place that writes `used_fns`, appends each new name (its own copy, made where the map makes its copy). The list is rebuilt when the total of the used maps no longer matches or a parent/root map was replaced. A name that was in the map with `false` and becomes used is appended without changing the count.
+- `interface_dispatch_method_used` scans that list. The same names are tested with the same conditions.
+- `used_generic_method_names` keeps its map of method names and only adds the names recorded since the last call.
+
+Workers are built field by field in `fork_worker`, so they start without a list; nothing on a worker calls these two functions today.
+
+**Result.** `examples/3d/3d_scene.v`, optimised compilers, alternating runs:
+
+| | before | after |
+|---|---|---|
+| peak memory footprint (`/usr/bin/time -l`) | 2,612–2,613 MB | 1,897–1,898 MB |
+| `monomorphize` stage peak (`-show-timings`, RSS) | 2,595–2,623 MB | 1,881–1,882 MB |
+| `monomorphize` time | 2.14–2.78 s | 1.97–2.29 s |
+| instructions (whole compiler) | 46.8–47.6 G | 44.8–45.3 G (one cold run 50.1 G) |
+
+`examples/app/headless.v`: no change (peak 542–614 MB → 554–557 MB, set by the check stage; generics stage peak 485 → 483 MB, 0.21 s both). The generated C is byte-identical for both programs.
+
+**Check.** `vlib/v/transform` passes 119 of 119 files. `examples/app/headless.v` and `examples/3d/3d_scene.v` build and run (`3D_SCENE_PASS`), `v -W test pkg/ecs` passes 32 of 32. Not run: the starter game, `demos/fps`, `vlib/v/types`, Linux and Windows.
+
+**Confirmed by the compiler lane** on the merged tree (2026-12-10): `/usr/bin/time -l v … examples/3d/3d_scene.v` peaks at 1,995 MB, against 2,744–2,754 MB with patches A–U; `vlib/v/transform` passes 119 of 119.
+
+**Upstream.** Not sent; needs the user's go-ahead. The general cause (a map loop clones each string key even when the body only reads it) is upstream's; a compiler built without those clones reaches 1,920 MB on the same program without any other change, so this patch takes nearly all of what that would give here.
 
 ## Verification
 

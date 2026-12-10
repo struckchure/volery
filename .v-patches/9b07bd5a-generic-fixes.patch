@@ -2886,7 +2886,7 @@ index 46d0d881..fe5aa655 100644
  		base := flat.source_type_name(base_source_id)
  		if params.len != 1 { continue }
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 2b49a1ef..07bb6efe 100644
+index 2b49a1ef..98e4eacb 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -1516,23 +1516,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
@@ -2930,23 +2930,75 @@ index 2b49a1ef..07bb6efe 100644
  			operator_name := '${spec}.${method}'
  			add_lowered_generic_struct_operator_use(mut uses, operator_name, operator_name)
  			add_lowered_generic_struct_operator_use(mut uses, c_name(operator_name), operator_name)
-@@ -1963,10 +1972,14 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
+@@ -1722,22 +1731,23 @@ fn (t &Transformer) generic_struct_interfaces_by_method() map[string][]u32 {
+ 	return interfaces_by_method
+ }
+ 
+-fn (t &Transformer) used_generic_method_names() map[string]bool {
+-	mut methods := map[string]bool{}
+-	for used_map in t.used_fn_maps() {
+-		for name, used in *used_map {
+-			if !used || name.len == 0 {
+-				continue
+-			}
+-			if name.contains('.') {
+-				methods[name.all_after_last('.')] = true
+-			}
+-			if name.contains('__') {
+-				methods[name.all_after_last('__')] = true
+-			}
++fn (mut t Transformer) used_generic_method_names() map[string]bool {
++	names := t.used_fn_names()
++	// Only the names recorded since the last call are new to the set.
++	for i in t.used_fn_names_methods_done .. names.len {
++		name := names[i]
++		if name.len == 0 {
++			continue
++		}
++		if name.contains('.') {
++			t.used_fn_names_methods[name.all_after_last('.')] = true
++		}
++		if name.contains('__') {
++			t.used_fn_names_methods[name.all_after_last('__')] = true
+ 		}
+ 	}
+-	return methods
++	t.used_fn_names_methods_done = names.len
++	return t.used_fn_names_methods
+ }
+ 
+ fn (mut t Transformer) specialize_generic_struct_methods(specs map[u32]u32, decls map[string]GenericFnDecl, methods_by_receiver map[u32][]GenericFnDecl, method_level_params map[string]bool, interfaces_by_method map[string][]u32, mut interface_impl_cache map[u64]bool, mut emitted GenericFnSpecBoolMap) bool {
+@@ -1955,7 +1965,7 @@ fn (mut t Transformer) generic_struct_method_needed_for_interface(spec_id u32, m
+ 	return false
+ }
+ 
+-fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method string) bool {
++fn (mut t Transformer) interface_dispatch_method_used(iface_name_id u32, method string) bool {
+ 	iface_name := flat.source_type_name(iface_name_id)
+ 	name := '${iface_name}.${method}'
+ 	if t.used_interface_dispatch_key(name) {
+@@ -1963,12 +1973,15 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
  	}
  	semantic_prefix := '${iface_name}['
  	c_prefix := '${c_name(iface_name)}_'
+-	for used_map in t.used_fn_maps() {
+-		for used_name, used in *used_map {
+-			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with('.${method}'))
+-				|| (used_name.starts_with(c_prefix) && used_name.ends_with('__${method}'))) {
+-				return true
+-			}
 +	// Build the suffixes outside the used-function scan. Interpolating here
 +	// once per lookup avoids repeating the same work for matching prefixes.
 +	semantic_suffix := '.${method}'
 +	c_suffix := '__${method}'
- 	for used_map in t.used_fn_maps() {
- 		for used_name, used in *used_map {
--			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with('.${method}'))
--				|| (used_name.starts_with(c_prefix) && used_name.ends_with('__${method}'))) {
-+			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with(semantic_suffix))
-+				|| (used_name.starts_with(c_prefix) && used_name.ends_with(c_suffix))) {
- 				return true
- 			}
++	// The list holds the used names without cloning each one per lookup.
++	for used_name in t.used_fn_names() {
++		if (used_name.starts_with(semantic_prefix) && used_name.ends_with(semantic_suffix))
++			|| (used_name.starts_with(c_prefix) && used_name.ends_with(c_suffix)) {
++			return true
  		}
+ 	}
+ 	if decl_key := t.tc.interface_method_signature_key(iface_name_id, method) {
 @@ -3812,6 +3825,22 @@ fn (mut t Transformer) collect_generic_struct_spec_from_type(typ_id u32, module_
  		&& !flat.source_type_syntax(typ_id).underscored() {
  		return
@@ -3093,7 +3145,7 @@ index 0f5532b7..ab5d9f50 100644
  	for arg in ['int', 'string'] {
  		t.request_generic_fn_specialization(decl, flat.TypeTextList.from_names([arg]).ids)
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index 1d703a75..0e5484cb 100644
+index 1d703a75..a261f798 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
 @@ -262,6 +262,9 @@ mut:
@@ -3126,7 +3178,27 @@ index 1d703a75..0e5484cb 100644
  	// Mutable schema metadata belongs to this worker and is absent until a
  	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
  	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
-@@ -719,6 +735,9 @@ mut:
+@@ -679,6 +695,19 @@ mut:
+ 	// and, under -gc none, were never freed).
+ 	used_fns_log        []string
+ 	used_fns_log_active bool
++	// used_fn_names_list is the used set as a list, for the scans that test every
++	// used name: a `for name, _ in map` loop clones each key, and under -prealloc
++	// those clones stay until the stage arena is released. Once built, the list
++	// follows used_fns through record_used_fn_key (see used_fn_names).
++	// used_fn_names_methods holds the method names of its first
++	// used_fn_names_methods_done entries.
++	used_fn_names_list         []string
++	used_fn_names_methods      map[string]bool
++	used_fn_names_methods_done int
++	used_fn_names_ready        bool
++	used_fn_names_count        int
++	used_fn_names_parent       voidptr
++	used_fn_names_root         voidptr
+ 	// transformed_fns[i] is set when the fn_decl at node id i has had its body
+ 	// transformed (main pass, any thread — worker chunks are marked at merge).
+ 	// The late-used-fn-bodies pass excludes these candidates: lowered bodies
+@@ -719,6 +748,9 @@ mut:
  	ignored_state IgnoredNodesState
  	// direct_monomorph_specs counts the specializations the master emitted itself.
  	direct_monomorph_specs int
@@ -3136,7 +3208,56 @@ index 1d703a75..0e5484cb 100644
  	// Shared-base (clone-free) parallel transform: all threads operate on views
  	// of the master arrays, appending into pre-partitioned capacity regions.
  	// While base_write_intercept is set, in-place writes to base-range node
-@@ -3293,6 +3312,18 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3112,9 +3144,48 @@ fn (mut t Transformer) record_used_fn_key(key string) {
+ 	if t.used_fns_log_active {
+ 		t.used_fns_log << key
+ 	}
++	if t.used_fn_names_ready {
++		// Keep the list of used names in step. It owns a copy made where the map
++		// makes its own, so the copy lives as long as the map's key. A name that
++		// was present but not used adds no map entry.
++		entries := t.used_fns.len
++		t.used_fns[key] = true
++		t.used_fn_names_list << key.clone()
++		t.used_fn_names_count += t.used_fns.len - entries
++		return
++	}
+ 	t.used_fns[key] = true
+ }
+ 
++// used_fn_names returns every name that used_fn_contains_name accepts, as a list
++// that is built once and then follows the names this transformer records. It is
++// built again when the total no longer matches (a parent's set grew) or a used
++// set was replaced.
++fn (mut t Transformer) used_fn_names() []string {
++	count := t.used_fn_count()
++	if t.used_fn_names_ready && t.used_fn_names_count == count
++		&& t.used_fn_names_parent == voidptr(t.used_fns_parent)
++		&& t.used_fn_names_root == voidptr(t.used_fns_root) {
++		return t.used_fn_names_list
++	}
++	mut names := []string{cap: count + count / 4}
++	for used_map in t.used_fn_maps() {
++		for name, used in *used_map {
++			if used {
++				names << name
++			}
++		}
++	}
++	t.used_fn_names_list = names
++	t.used_fn_names_methods = map[string]bool{}
++	t.used_fn_names_methods_done = 0
++	t.used_fn_names_ready = true
++	t.used_fn_names_count = count
++	t.used_fn_names_parent = voidptr(t.used_fns_parent)
++	t.used_fn_names_root = voidptr(t.used_fns_root)
++	return names
++}
++
+ // used_fn_maps lists every map used_fn_contains_name consults. Scans over the
+ // whole used set must walk all of them: a worker keeps only its own discoveries
+ // in used_fns and reads the rest through its parent and root snapshots.
+@@ -3293,6 +3364,18 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  		return
  	}
  	mut refreshed := t.interface_impl_indexes.clone()
@@ -3155,7 +3276,7 @@ index 1d703a75..0e5484cb 100644
  	for iface_name_source_id in t.tc.interface_names.keys() {
  		iface_id := iface_name_source_id
  		if t.is_builtin_ierror_interface_name(iface_id) {
-@@ -3310,15 +3341,13 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3310,15 +3393,13 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  			seen[name_source_id] = true
  		}
  		mut added := []u32{}
@@ -3177,7 +3298,7 @@ index 1d703a75..0e5484cb 100644
  		}
  		added.sort_with_compare(compare_helper_source_types)
  		impls << added
-@@ -3327,6 +3356,7 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3327,6 +3408,7 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  			ids:   types.stable_interface_type_ids_preserving_prefix(old_index.names.ids, impls)
  		}
  	}
@@ -3185,7 +3306,7 @@ index 1d703a75..0e5484cb 100644
  	t.interface_impl_indexes = refreshed.move()
  }
  
-@@ -6876,11 +6906,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
+@@ -6876,11 +6958,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
  // distance the block moved. `items` lists the function indices this worker owned, so
  // their rewritten top-level nodes can be copied into place.
  fn (mut t Transformer) merge_worker(w &Transformer, items []FnWorkItem, base_nodes int, base_children int, clear_node_caches bool) {
@@ -3217,7 +3338,7 @@ index 1d703a75..0e5484cb 100644
  	}
  	// Absorbed regions were written straight into the master arrays, which are
  	// already grown to their final length, so the shifts come from the absorb
-@@ -13695,6 +13740,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -13695,6 +13792,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value

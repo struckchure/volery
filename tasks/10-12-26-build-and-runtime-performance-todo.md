@@ -14,7 +14,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 - [x] PF5: C shims as separate objects
 - [x] PF6: generated C split into units, compiled in parallel (`-parallel-cc`, patch U; opt-in)
 - [ ] PF7: per-unit content cache
-- [ ] PF8: generics-stage memory
+- [x] PF8: generics-stage memory (patch V: peak 2.7 GB -> 2.0 GB on 3d_scene)
 - [ ] PF9: module cache scoping (go/no-go)
 - [ ] PF10: module cache fixes (after a go)
 
