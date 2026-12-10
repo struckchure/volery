@@ -94,6 +94,7 @@ All of these built under the limit and exited 0 on 2026-12-02 (before the memory
 | `camera/pan_orbit_camera_cad.v` | 4.6 | Same as above. |
 | `2d/extended_material_2d.v` | 1.4 (2026-12-03) | Checks red and black stripes across the quad. Passes on Metal and GL 4.1. |
 | `2d/sprite.v` | — (2026-12-10) | Checks the image's 64 cells in the capture and the background around the sprite. Metal only so far. Recipe in `ci/pending/`. |
+| `2d/sprite_animation.v` | — (2026-12-10) | Sends arrow-key messages itself; checks each sprite's frame order and timing, the captured frames, their sharp borders and the help text. Metal only so far. Recipe in `ci/pending/`. |
 | `shader/shader_prepass.v` | 1.2 (2026-12-04) | Checks depth (cube nearer than the background), the floor's normal and that only the spinning cube moves. Passes on Metal and GL 4.1. |
 | `shader/extended_material.v` | 1.0 (2026-12-03) | Checks that the sphere is black or magenta (red copied to blue, one quantization step). Passes on Metal and GL 4.1. |
 
