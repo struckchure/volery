@@ -415,7 +415,7 @@ fn (mut s BloomSetup) run() ! {
 	s.commands.spawn(camera.Camera3d{})
 		.insert(render.Tonemapping.tony_mc_mapface)
 		.insert(transform.from_xyz(-2, 2.5, 5).looking_at(math.Vec3{}, math.vec3_y))
-		.insert(post_process.Bloom{ enabled: true, threshold: 0 })
+		.insert(post_process.Bloom.natural())
 		.insert(scoped(sc))
 	mut materials := s.materials.get_mut()
 	// Volery keeps Bevy's `emissive_exposure_weight` (default 0) in the
