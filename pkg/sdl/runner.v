@@ -58,6 +58,12 @@ mut:
 	quit_done        bool
 	settings_id      ecs.ComponentId
 	has_settings_id  bool
+	// Bench mode (`VOLERY_BENCH_SECS`): bench_on is read once; a quit
+	// request still ends a bench run early.
+	bench_on       bool
+	bench          BenchRun
+	bench_finished bool
+	quit_requested bool
 }
 
 // Runner.new prepares a runner for `a`; `init` starts it.
@@ -69,6 +75,13 @@ pub fn Runner.new(mut a app.App, settings SdlSettings, surfaces bool, script ?Sc
 		st:       &SdlState{
 			surfaces: surfaces
 			gamepads: gamepads
+		}
+	}
+	bench := window.bench_config()
+	if bench.enabled() {
+		r.bench_on = true
+		r.bench = BenchRun{
+			config: bench
 		}
 	}
 	if !interactive() {
@@ -188,7 +201,12 @@ fn (mut r Runner) current_settings() SdlSettings {
 pub fn (mut r Runner) iterate() ?app.AppExit {
 	mut a := r.a
 	focused := r.st.conv.focused.values().contains(true) || r.st.conv.focused.len == 0
-	mode := r.current_settings().update_mode(focused)
+	// Bench windows are rarely frontmost: bench mode always updates.
+	mode := if r.bench_on {
+		UpdateMode(UpdateContinuous{})
+	} else {
+		r.current_settings().update_mode(focused)
+	}
 	if !same_mode(mode, r.mode) {
 		// Bevy: a mode change forces an update and restarts the schedule.
 		r.redraw_requested = true
@@ -214,6 +232,7 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 		if r.st.conv.quit {
 			w.write_message(app.AppExit.success())
 			r.st.conv.quit = false
+			r.quit_requested = true
 		}
 		r.redraw_requested = false
 		r.device_event = false
@@ -232,6 +251,14 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 			r.scheduled_start = if next < now { now } else { next }
 		}
 		r.wait_elapsed = false
+		if r.bench_on {
+			if done := r.bench_update() {
+				return done
+			}
+			r.frame++
+			r.prepare()
+			return none
+		}
 		if r.scripted && r.script.exit_after > 0 && r.frame + 1 >= r.script.exit_after {
 			return a.should_exit() or { app.AppExit.success() }
 		}
@@ -241,6 +268,27 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 		r.frame++
 	}
 	r.prepare()
+	return none
+}
+
+// bench_update counts one update of a bench run. It returns the exit once
+// the measurement is done, after printing the result line. Until then an
+// `AppExit` the app wrote is ignored (examples end their probe runs after a
+// fixed number of frames), except an error, a quit request, or when no
+// window is left.
+fn (mut r Runner) bench_update() ?app.AppExit {
+	now := window.bench_now()
+	if res := r.bench.tick(now, window.bench_display_wait()) {
+		eprintln(res.line())
+		r.bench_finished = true
+		return app.AppExit.success()
+	}
+	if code := r.a.should_exit() {
+		if code.is_error() || r.quit_requested || r.st.natives.len == 0 {
+			eprintln(r.bench.aborted_line(now))
+			return code
+		}
+	}
 	return none
 }
 
@@ -348,8 +396,14 @@ fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput
 		for sdl3.poll_event(mut ev) {
 			r.event(&ev)
 		}
-		if exit := r.iterate() {
-			return exit
+		if code := r.iterate() {
+			if r.bench_finished {
+				// The result is printed: end here with status 0, whatever
+				// the app would check or report after `run`.
+				r.quit()
+				exit(0)
+			}
+			return code
 		}
 	}
 	return app.AppExit.success()

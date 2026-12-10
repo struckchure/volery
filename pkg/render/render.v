@@ -523,7 +523,15 @@ fn (d &RenderDevice) swapchain(w ExtractedWindow) sg.Swapchain {
 	}
 	match st.handles {
 		window.MetalSurface {
-			sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
+			// The call blocks until the layer has a free drawable: the
+			// bench mode counts that as waiting for the display.
+			if window.bench_enabled() {
+				t := window.bench_now()
+				sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
+				window.bench_add_display_wait(t)
+			} else {
+				sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
+			}
 			sc.metal.depth_stencil_texture = sg.metal_surface_depth_texture(st.native)
 		}
 		window.D3d11Surface {
@@ -545,6 +553,13 @@ fn (d &RenderDevice) swapchain(w ExtractedWindow) sg.Swapchain {
 // they do not wait in turn.
 fn (d &RenderDevice) present(w ExtractedWindow, vsync bool) {
 	st := d.surfaces[w.entity.to_bits()] or { return }
+	bench := window.bench_enabled()
+	t := if bench { window.bench_now() } else { u64(0) }
+	defer {
+		if bench {
+			window.bench_add_display_wait(t)
+		}
+	}
 	match st.handles {
 		window.MetalSurface {}
 		window.D3d11Surface {

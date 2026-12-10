@@ -47,6 +47,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | `VOLERY_SINGLE_THREADED=1` | Run systems on one thread |
 | `-d volery_gl` (build flag) | GL instead of Metal (macOS) or D3D11 (Windows) |
 | `VOLERY_PROBE_NO_VSYNC=1` | Render examples: present without vsync |
+| `VOLERY_BENCH_SECS=<n>`, `VOLERY_BENCH_WARMUP=<n>` (default 5) | Window examples: bench mode. No vsync, updates without focus, no script or automatic exit; after the warm-up, counts frames for n seconds, prints `VOLERY_BENCH fps=… frames=… secs=… wait_secs=… frame_ms=… work_ms=…` to stderr (`wait_secs`: time blocked on the display; `work_ms` excludes it) and exits with status 0. `v run tools/bench.vsh examples` runs it over many examples |
 | `VOLERY_PROBE_MSAA=off\|4`, `VOLERY_PROBE_HDR=1` | Render examples: the target's MSAA and HDR |
 | `VOLERY_SHADOW_KIND=0\|1\|2` | `3d/shadow_biases`: directional, point or spot light |
 | `VOLERY_SHADOW_FILTER=0\|1`, `VOLERY_SHADOW_CASCADES=1..4`, `VOLERY_SHADOW_CONTROL=no_caster\|no_receiver\|mask` | `3d/shadow_biases`: filter, cascades, participation case |

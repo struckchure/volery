@@ -199,6 +199,11 @@ fn (s &SdlState) pixel_size(id u32) (f32, f32) {
 // create_native opens the OS window for a `Window` component and returns
 // it with the component updated to the real size and scale factor.
 fn (mut s SdlState) create_native(mut win window.Window) ?&NativeWindow {
+	if window.bench_enabled() && win.present_mode !in [.auto_no_vsync, .immediate] {
+		// Bench mode measures the app, not the display: no vsync. Written
+		// to the component, so the render side presents the same way.
+		win.present_mode = .auto_no_vsync
+	}
 	mut flags := sdl3.window_high_pixel_density
 	if win.resizable {
 		flags |= sdl3.window_resizable

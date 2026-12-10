@@ -2,12 +2,13 @@ module sdl
 
 import os
 import volery.pkg.input
+import volery.pkg.window
 
 // Scripted input (spec §3.8): synthetic SDL events pushed through
 // `SDL_PushEvent` at given frames, so input examples run headless in CI
 // with deterministic output. The script goes through the same SDL queue
 // and conversion as real input. Set `VOLERY_INTERACTIVE=1` to ignore
-// scripts and use the real devices.
+// scripts and use the real devices; the bench mode ignores them too.
 
 // ScriptKey presses or releases a key. `key` overrides the logical key's
 // text; by default it follows a US layout and the scripted shift keys.
@@ -122,9 +123,14 @@ pub fn key_press(frame int, code input.KeyCode) []ScriptStep {
 	})]
 }
 
-// interactive reports whether scripts are switched off by
-// `VOLERY_INTERACTIVE`.
+// interactive reports whether scripts are switched off: by
+// `VOLERY_INTERACTIVE`, or by the bench mode (`VOLERY_BENCH_SECS`), which
+// measures the app as a user would run it. Examples also skip their own
+// probe checks and bounded exit when it is true.
 pub fn interactive() bool {
+	if window.bench_enabled() {
+		return true
+	}
 	v := os.getenv('VOLERY_INTERACTIVE')
 	return v != '' && v != '0'
 }
