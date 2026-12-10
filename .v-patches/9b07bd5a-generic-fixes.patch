@@ -2726,7 +2726,7 @@ index 46d0d881..fe5aa655 100644
  		base := flat.source_type_name(base_source_id)
  		if params.len != 1 { continue }
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 2b49a1ef..b70127d9 100644
+index 2b49a1ef..07bb6efe 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -1516,23 +1516,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
@@ -2840,7 +2840,17 @@ index 2b49a1ef..b70127d9 100644
  		return none
  	}
  	if module_name != '' && module_name != 'main' && module_name != 'builtin' {
-@@ -8347,6 +8392,12 @@ fn (mut t Transformer) generic_call_specialization(id flat.NodeId, node flat.Nod
+@@ -5785,6 +5830,9 @@ fn (mut t Transformer) register_specialized_fn_signature_value(decl GenericFnDec
+ 	t.active_specialization_args = flat.TypeTextList{ ids: concrete_args_source_ids.clone() }
+ 	mut caller_main_types := t.specialization_main_type_closure(concrete_args_source_ids)
+ 	if old_module in ['', 'main'] {
++		// The closure is cached per argument list and shared with every later
++		// specialization of the same arguments: add the caller's names to a copy.
++		caller_main_types = caller_main_types.clone()
+ 		for arg_source_id in concrete_args_source_ids {
+ 			arg_source_id_6 := arg_source_id
+ 
+@@ -8347,6 +8395,12 @@ fn (mut t Transformer) generic_call_specialization(id flat.NodeId, node flat.Nod
  		t.tc.cur_module = old_tc_module
  		t.tc.cur_file = old_tc_file
  	}
@@ -2853,7 +2863,7 @@ index 2b49a1ef..b70127d9 100644
  	decl_key := t.generic_call_decl_key(id, node, module_name, decls) or { return none }
  	decl := decls[decl_key] or { return none }
  	if t.call_has_source_generic_args(node) || t.call_is_normalized_explicit_generic_call(node) {
-@@ -9441,7 +9492,46 @@ fn (mut t Transformer) infer_generic_call_args(decl GenericFnDecl, _id flat.Node
+@@ -9441,7 +9495,46 @@ fn (mut t Transformer) infer_generic_call_args(decl GenericFnDecl, _id flat.Node
  }
  
  fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl, id flat.NodeId, node flat.Node, call_module string, explicit_ids []u32) ?[]u32 {
@@ -2901,7 +2911,7 @@ index 2b49a1ef..b70127d9 100644
  	param_names := t.generic_fn_param_names(decl.node, decl.module)
  	mut method_explicit := explicit.clone()
  	mut method_param_count := 0
-@@ -9495,7 +9585,7 @@ fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl,
+@@ -9495,7 +9588,7 @@ fn (mut t Transformer) infer_generic_call_args_with_explicit(decl GenericFnDecl,
  	if explicit_idx != method_explicit.len {
  		return none
  	}
@@ -2910,8 +2920,20 @@ index 2b49a1ef..b70127d9 100644
  }
  
  fn (mut t Transformer) infer_generic_call_args_seeded(decl GenericFnDecl, _id flat.NodeId, node flat.Node, call_module string, mut inferred map[string]u32) ?[]u32 {
+diff --git a/vlib/v/transform/scoped_merge_notd_v3_no_parallel_test.v b/vlib/v/transform/scoped_merge_notd_v3_no_parallel_test.v
+index 0f5532b7..ab5d9f50 100644
+--- a/vlib/v/transform/scoped_merge_notd_v3_no_parallel_test.v
++++ b/vlib/v/transform/scoped_merge_notd_v3_no_parallel_test.v
+@@ -413,6 +413,7 @@ fn test_serial_scoped_monomorphization_preserves_lifted_callback_signatures() {
+ 	t.scoped_monomorphize = true
+ 	// Exhaust direct emission so the drain exercises its scoped batch path.
+ 	t.direct_monomorph_specs = direct_monomorph_spec_budget
++	t.direct_monomorph_small_specs = direct_monomorph_small_budget
+ 	t.defer_nested_generic_emissions = true
+ 	for arg in ['int', 'string'] {
+ 		t.request_generic_fn_specialization(decl, flat.TypeTextList.from_names([arg]).ids)
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index 1d703a75..a78f0328 100644
+index 1d703a75..34096c6a 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
 @@ -262,6 +262,9 @@ mut:
@@ -2944,7 +2966,17 @@ index 1d703a75..a78f0328 100644
  	// Mutable schema metadata belongs to this worker and is absent until a
  	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
  	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
-@@ -6876,11 +6892,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
+@@ -719,6 +735,9 @@ mut:
+ 	ignored_state IgnoredNodesState
+ 	// direct_monomorph_specs counts the specializations the master emitted itself.
+ 	direct_monomorph_specs int
++	// direct_monomorph_small_specs counts those of them that came in batches of at
++	// most direct_monomorph_small_batch.
++	direct_monomorph_small_specs int
+ 	// Shared-base (clone-free) parallel transform: all threads operate on views
+ 	// of the master arrays, appending into pre-partitioned capacity regions.
+ 	// While base_write_intercept is set, in-place writes to base-range node
+@@ -6876,11 +6895,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
  // distance the block moved. `items` lists the function indices this worker owned, so
  // their rewritten top-level nodes can be copied into place.
  fn (mut t Transformer) merge_worker(w &Transformer, items []FnWorkItem, base_nodes int, base_children int, clear_node_caches bool) {
@@ -2976,7 +3008,7 @@ index 1d703a75..a78f0328 100644
  	}
  	// Absorbed regions were written straight into the master arrays, which are
  	// already grown to their final length, so the shifts come from the absorb
-@@ -13695,6 +13726,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -13695,6 +13729,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value
@@ -2987,10 +3019,36 @@ index 1d703a75..a78f0328 100644
  	old_fn_literal_count := t.fn_literal_count
  	t.fn_literal_owner = if t.cur_module in ['', 'main'] { '' } else { fn_node.value }
 diff --git a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-index b5efc62b..ace0414f 100644
+index b5efc62b..3e4e77e7 100644
 --- a/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
 +++ b/vlib/v/transform/transform_parallel_notd_v3_no_parallel.v
-@@ -2290,8 +2290,11 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -115,9 +115,24 @@ const scoped_monomorph_specs_threshold = 1
+ // the whole tree.
+ const direct_monomorph_spec_budget = 32
+ 
++// direct_monomorph_small_batch is the largest batch that the master also emits
++// itself after that budget is spent. Nested discoveries arrive in waves, most
++// of them small: a program with 6,900 specializations drains them in 118
++// batches with a median of 21, and every scoped batch pays the fixed share
++// again. direct_monomorph_small_budget bounds what those batches may leave in
++// the stage arena over the whole stage.
++const direct_monomorph_small_batch = 64
++const direct_monomorph_small_budget = 16384
++
+ // emits_directly reports whether the master emits `specs` itself, and counts
+-// them against direct_monomorph_spec_budget when it does.
++// them against direct_monomorph_spec_budget or direct_monomorph_small_budget
++// when it does.
+ fn (mut t Transformer) emits_directly(specs []PendingGenericFnSpec) bool {
++	if specs.len <= direct_monomorph_small_batch
++		&& t.direct_monomorph_small_specs + specs.len <= direct_monomorph_small_budget {
++		t.direct_monomorph_small_specs += specs.len
++		return true
++	}
+ 	if t.direct_monomorph_specs + specs.len > direct_monomorph_spec_budget {
+ 		return false
+ 	}
+@@ -2290,8 +2305,11 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  			// write them detaches its own copy first.
  			t.call_param_types_decl_shared = true
  		}
@@ -3003,7 +3061,7 @@ index b5efc62b..ace0414f 100644
  		wast.specialized_fn_nodes = map[int]bool{}
  		mut wtc := t.tc.fork_for_parallel_transform(wast)
  		wtc.ensure_private_transform_signatures()
-@@ -2301,12 +2304,17 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -2301,12 +2319,17 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  		mut w := if t.retain_worker_results {
  			t.fork_worker(wast, wtc)
  		} else {
@@ -3022,7 +3080,7 @@ index b5efc62b..ace0414f 100644
  		if param_types_owned && w.call_param_types_decl_shared {
  			// Every specialization registers its declaration, so the worker detaches
  			// the lent declaration parameter maps on its first write. Make that
-@@ -2387,7 +2395,12 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
+@@ -2387,7 +2410,12 @@ fn (mut t Transformer) run_scoped_monomorphize_specs(specs []PendingGenericFnSpe
  		// also lift function literals. Publish those additional signatures before
  		// releasing its scope; the merge skips existing entries and owns its copies.
  		t.merge_worker_used_fns(w)
@@ -3035,7 +3093,7 @@ index b5efc62b..ace0414f 100644
  		// Interface conversions discovered in this batch drive method specialization
  		// in later rounds. Source spelling pair IDs outlive the worker's arena.
  		for key, boxed in w.interface_boxed_types {
-@@ -3642,6 +3655,13 @@ fn shared_transform_job_count(n_runtime_jobs int, n_items int, building_v bool)
+@@ -3642,6 +3670,13 @@ fn shared_transform_job_count(n_runtime_jobs int, n_items int, building_v bool)
  // .nogrow turns a region overflow into a loud panic instead of a realloc that
  // would free the master's live block.
  fn shared_region_view(a &flat.FlatAst, nstart int, nend int, cstart int, cend int) &flat.FlatAst {
@@ -3049,7 +3107,7 @@ index b5efc62b..ace0414f 100644
  	mut nodes := []flat.Node{}
  	mut children := []flat.NodeId{}
  	unsafe {
-@@ -3678,7 +3698,11 @@ fn shared_region_view(a &flat.FlatAst, nstart int, nend int, cstart int, cend in
+@@ -3678,7 +3713,11 @@ fn shared_region_view(a &flat.FlatAst, nstart int, nend int, cstart int, cend in
  	}
  	unsafe {
  		mut master := a

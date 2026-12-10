@@ -38,6 +38,8 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | O | `transform/comptime.v`, `transform/fn.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Each batch of specialisations re-indexes the arena and copies the recorded type arguments; each attributes loop scans for its enclosing function | BI8, 2026-12-07; upstream PR vlang/v#33465 (open) |
 | P | `gen/c/struct.v` | The default value of a C struct names a member spelled with a V keyword (`@type`) as `_v_type`, which is not a member of the C struct | 2026-12-07, pin `9b07bd5`; local only |
 | Q | `flat/flat.v`, `flat/parents_verify.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every batch of specialisations rebuilds the tree's parent index for the whole program | 2026-12-07, pin `9b07bd5`; local only |
+| R | `transform/monomorphize.v` | Registering a specialisation's signature from the program module adds the caller's type names to a cached set that every later specialisation with the same type arguments shares | BI17, 2026-12-10, pin `9b07bd5`; local only |
+| S | `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every small batch of specialisations pays the fixed cost of forking a worker over the whole tree | BI17, 2026-12-10, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -366,6 +368,30 @@ checks above; they were not proven.
 **Result.** Starter: 72.0 G instructions and 3.87 GB, against 77.3 G and 4.20 GB before, and the generics stage is back to about 4.2 s; the pin now costs the same as `49692e6`. The index is kept in 115 of 117 batches. The generated C is unchanged.
 
 **Check.** `vlib/v/flat/parents_verify.v` computes the index from the nodes alone (`fresh_parents`) and compares every `parent()` answer with it (`verify_parents`). A compiler built with `-d v3_verify_parents` runs that after every batch; it reports no difference in all 117 batches of the starter and of `examples/3d/3d_scene.v`. `vlib/v/flat/parents_verify_test.v` covers the two functions and the reset cases. Four of its tests record cases where upstream's own in-place maintenance differs from a rebuild (a node listed by two parents, a self-edge); they do not depend on this patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## R. Do not write caller names into the shared main-type set
+
+**Problem.** `specialization_main_type_closure` caches, per list of type arguments, the set of bare type names that belong to the program module. `register_specialized_fn_signature_value` takes that set and, when it runs from the program module (or with no module, as the batch loop does), adds the bare names of the arguments to it with `collect_caller_main_type_names`. The set is the cached map itself, so the names stay for every later specialisation with the same arguments. A bare `DiagnosticsStore` that belongs to module `diagnostic` is then treated as a program type: `lock_colliding_main_generic_type_text` rewrites it to `main.DiagnosticsStore`, and a nested call asks for `World.insert_resource[main.DiagnosticsStore]`, a function that nothing emits.
+
+A batch worker does not see the damage, because it starts from a fresh cache. The main transformer does, as soon as it emits a specialisation itself after a batch registered signatures for the same arguments. Upstream only emits the first 32 specialisations itself, before any batch, so the bug is latent there; S makes it reachable.
+
+**What the patch does.** The signature registration adds the caller's names to a copy of the cached set.
+
+**Check.** `examples/app/headless.v` fails to compile with S and without R (`unknown type name 'ecs__ResourceBundle_main__DiagnosticsStore'`, undeclared `ecs__World_DiagnosticsStore__insert_resource`) and builds and runs with both. A small program that reproduces it without Volery has not been found yet.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## S. Emit small batches of specialisations without a worker
+
+**Problem.** After its first 32 specialisations the generics stage sends every batch to a forked worker. A fork copies the checker's signature tables, method indexes and declaration caches, and its results are merged and published afterwards: a fixed cost per batch that does not depend on its size. Nested calls are discovered in waves, and most waves are small. The starter game drains 6,870 specialisations in 118 batches with a median of 21; 87 batches have 64 specialisations or fewer and hold 1,374 of them.
+
+**What the patch does.** `emits_directly` also lets the main transformer emit a batch of at most 64 specialisations itself (`direct_monomorph_small_batch`), up to 16,384 over the stage (`direct_monomorph_small_budget`), which bounds what those batches may leave in the stage arena. Larger batches take the worker path as before.
+
+**Result.** Starter game, alternating runs: generics stage 3.46–3.58 s → 2.99–3.08 s, whole build 7.18–7.32 s → 6.59–6.66 s, 67.0–67.5 G → 61.4–61.6 G instructions, peak memory unchanged (2.5–2.8 GB). The generated C is the same.
+
+**Check.** `vlib/v/transform` passes (119 files); `scoped_merge_notd_v3_no_parallel_test.v` spends the new budget too, so that it still exercises the worker path. Needs R.
 
 **Upstream.** Not sent; needs the user's go-ahead.
 
