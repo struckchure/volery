@@ -75,6 +75,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | Example | What it does | Runs as |
 |---|---|---|
 | [`2d_shapes.v`](2d/2d_shapes.v) | Bevy's 2D primitive shapes gallery, drawn in the three 2D alpha phases, with each shape's pixels checked. | window |
+| [`bloom_2d.v`](2d/bloom_2d.v) | Bevy's 2d/bloom_2d (a generated disc for the bird logo; settings printed to the terminal instead of on-screen text): a bright sprite, circle and hexagon with HDR bloom on a `Camera2d`; keys change every `Bloom` setting and the tonemapping. Checks that each shape's colour glows onto the black background only with bloom. | window |
 | [`color_material.v`](2d/color_material.v) | 2D meshes with plain-colour `ColorMaterial`s (no texture); the captured colours and alpha are checked against computed values. | window |
 | [`extended_material_2d.v`](2d/extended_material_2d.v) | A red `ColorMaterial` quad extended (`ExtendedMaterial2d`) by a shader that reuses ColorMaterial's steps and paints black stripes; checks the stripes. Volery example: Bevy has none. | window, self-check |
 | [`move_sprite.v`](2d/move_sprite.v) | Bevy's 2d/move_sprite: a sprite moving left and right, turning at x = ±200; checks the turns and where two captures show it. | window |
