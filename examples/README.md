@@ -86,6 +86,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`sprite_slice.v`](2d/sprite_slice.v) | Bevy's 2d/sprite_slice: 9-slice scaling and tiling on two textures, six sprites each, with `Text2d` labels (generated textures); checks where corners, sides and centre are and how often they repeat. | window |
 | [`transparency_2d.v`](2d/transparency_2d.v) | Bevy's 2d/transparency_2d: three overlapping sprites of one image, opaque, blue at 70% and green at 30% (Volery's test image stands in for Bevy's icon); checks the blended pixels where one, two and three sprites overlap. | window |
 | [`rotation.v`](2d/rotation.v) | Bevy's 2d/rotation: a ship steered with the arrow keys in `FixedUpdate`, two enemies that snap to face it and two that turn towards it at a limited speed (generated arrowhead images); checks the ship's path, the enemies' turning and a capture. | window |
+| [`rotate_to_cursor.v`](2d/rotate_to_cursor.v) | Bevy's 2d/rotate_to_cursor: a sprite that turns to face the mouse cursor, through `viewport_to_world_2d` (generated arrowhead image); checks its heading and the captures for three cursor positions. | window |
 | [`sprite_sheet.v`](2d/sprite_sheet.v) | Bevy's 2d/sprite_sheet: an animated sprite stepping through atlas frames 1–6 every 0.1 s; checks the frame order and the captured frames. | window |
 | [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
 
