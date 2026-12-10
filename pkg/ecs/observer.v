@@ -222,14 +222,16 @@ pub fn (mut o On[E]) propagate(should bool) {
 	}
 }
 
-fn set_observer_trigger[S](mut s S, ctx voidptr) bool {
+// set_observer_trigger gives the `On` field of the system state `state`
+// points at (an `S`) its trigger. It is a `BoxedSystem.trigger_fn`.
+fn set_observer_trigger[S](state voidptr, ctx voidptr) {
+	mut s := unsafe { &S(state) }
 	$for f in S.fields {
 		$if f.typ is ObserverParam {
 			s.$(f.name).set_trigger(ctx)
-			return true
+			return
 		}
 	}
-	return false
 }
 
 // ObserverState is the component of an observer entity.

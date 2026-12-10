@@ -30,16 +30,16 @@ pub fn (mut i In[T]) set_input(p voidptr) {
 	}
 }
 
-// set_system_input sets the `In` field of system state `s` (if any) from
-// `p`; it reports whether there was one.
-fn set_system_input[S](mut s S, p voidptr) bool {
+// set_system_input sets the `In` field of the system state `state` points
+// at (an `S`) from `p`. It is a `BoxedSystem.input_fn`.
+fn set_system_input[S](state voidptr, p voidptr) {
+	mut s := unsafe { &S(state) }
 	$for f in S.fields {
 		$if f.typ is PipeInput {
 			s.$(f.name).set_input(p)
-			return true
+			return
 		}
 	}
-	return false
 }
 
 // pipe runs `a`, then `b` with `a`'s result as `b`'s `In` field (Bevy's
@@ -111,7 +111,7 @@ fn pipe_run[A, B](state voidptr, mut w World, meta &SystemMeta) ! {
 	mb.last_run, mb.this_run = meta.last_run, meta.this_run
 	fetch_params(mut sa, mut w, ma, '')!
 	out := sa.run()!
-	set_system_input(mut sb, &out)
+	set_system_input[B](sb, &out)
 	fetch_params(mut sb, mut w, mb, '')!
 	sb.run()!
 }

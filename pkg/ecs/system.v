@@ -5,7 +5,8 @@ import volery.pkg.log as vlog
 // Type-erased systems. `ecs.system(S{})` keeps a heap copy of the system
 // struct and four plain generic functions that take it, which are the only
 // generic code per system type: `init` (classify fields, record access),
-// `run` (fetch params, call `run()`), and setting an `In` or `On` field.
+// `run` (fetch params, call `run()`), and, for a system that has one,
+// setting its `In` or `On` field.
 // Everything else (ticks, error handling, the executor) is shared code.
 // No closures: on wasm32 each live closure holds one slot of a fixed pool
 // (PATCHES.md G), and systems live as long as the program.
@@ -65,40 +66,57 @@ pub fn system[S](s S) SystemConfig {
 	state := &S{
 		...s
 	}
+	mut boxed := &BoxedSystem{
+		meta:     SystemMeta{
+			name: S.name
+		}
+		type_idx: typeof[S]().idx
+		state:    voidptr(state)
+		init_fn:  system_init[S]
+		run_fn:   system_run[S]
+	}
+	// Only a system with an `In` or `On` field gets the setter for it, so
+	// the others are not specialised for one.
+	$for f in S.fields {
+		$if f.typ is PipeInput {
+			boxed.input_fn = set_system_input[S]
+		} $else $if f.typ is ObserverParam {
+			boxed.trigger_fn = set_observer_trigger[S]
+		}
+	}
 	return SystemConfig{
-		system: &BoxedSystem{
-			meta:       SystemMeta{
-				name: S.name
-			}
-			type_idx:   typeof[S]().idx
-			state:      voidptr(state)
-			init_fn:    system_init[S]
-			run_fn:     system_run[S]
-			input_fn:   system_input[S]
-			trigger_fn: system_trigger[S]
+		system: boxed
+	}
+}
+
+// system_init is `init_params` for the system itself, written out here so
+// that a system type costs one function, not a wrapper and a helper; keep
+// the two in step.
+fn system_init[S](state voidptr, mut w World, mut meta SystemMeta) ! {
+	mut s := unsafe { &S(state) }
+	$for f in S.fields {
+		info := field_info(f.name, f.is_mut, f.attrs)
+		$if f.typ is SystemParam {
+			s.$(f.name).init_param(mut w, mut meta, info)!
+		} $else $if f.typ is $struct {
+			init_group(mut s.$(f.name), mut w, mut meta, info.name + '.')!
 		}
 	}
 }
 
-fn system_init[S](state voidptr, mut w World, mut meta SystemMeta) ! {
-	mut sp := unsafe { &S(state) }
-	init_params(mut sp, mut w, mut meta, '')!
-}
-
+// system_run is `fetch_params` for the system itself (see `system_init`),
+// then its `run()`.
 fn system_run[S](state voidptr, mut w World, meta &SystemMeta) ! {
-	mut sp := unsafe { &S(state) }
-	fetch_params(mut sp, mut w, meta, '')!
-	sp.run()!
-}
-
-fn system_input[S](state voidptr, p voidptr) {
-	mut sp := unsafe { &S(state) }
-	set_system_input(mut sp, p)
-}
-
-fn system_trigger[S](state voidptr, p voidptr) {
-	mut sp := unsafe { &S(state) }
-	set_observer_trigger(mut sp, p)
+	mut s := unsafe { &S(state) }
+	$for f in S.fields {
+		$if f.typ is SystemParam {
+			info := field_info(f.name, f.is_mut, f.attrs)
+			s.$(f.name).fetch_param(mut w, meta, info)!
+		} $else $if f.typ is $struct {
+			fetch_params(mut s.$(f.name), mut w, meta, f.name + '.')!
+		}
+	}
+	s.run()!
 }
 
 // initialize classifies the system's params and records its access; it

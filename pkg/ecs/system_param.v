@@ -62,7 +62,9 @@ fn field_info(name string, write bool, attrs []string) FieldInfo {
 	}
 }
 
-// init_params classifies the fields of a system (or param group) `S`.
+// init_params classifies the fields of a param group `S` (or of a system
+// held by a pipe, condition or `SystemState`). `system_init` does the same
+// for a boxed system's own fields.
 fn init_params[S](mut s S, mut w World, mut meta SystemMeta, prefix string) ! {
 	$for f in S.fields {
 		info := field_info(prefix + f.name, f.is_mut, f.attrs)
@@ -75,6 +77,15 @@ fn init_params[S](mut s S, mut w World, mut meta SystemMeta, prefix string) ! {
 	}
 }
 
+// init_group is what `init_params` does with a struct field that is not a
+// param. `system_init` calls it because the pinned V loses a `$for`
+// variable after a call to another generic function that has a `$for`, so
+// it cannot make the two calls itself.
+fn init_group[G](mut g G, mut w World, mut meta SystemMeta, prefix string) ! {
+	init_params(mut g, mut w, mut meta, prefix)!
+	init_local(mut g, mut w)
+}
+
 // init_local runs `from_world` on a local of type `L` when it has one.
 fn init_local[L](mut l L, mut w World) {
 	$for m in L.methods {
@@ -84,7 +95,8 @@ fn init_local[L](mut l L, mut w World) {
 	}
 }
 
-// fetch_params fetches every param of `S` before a run.
+// fetch_params fetches every param of `S` before a run (`system_run` does
+// the same for a boxed system's own fields).
 fn fetch_params[S](mut s S, mut w World, meta &SystemMeta, prefix string) ! {
 	$for f in S.fields {
 		$if f.typ is SystemParam {
