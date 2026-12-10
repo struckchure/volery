@@ -154,14 +154,11 @@ mut:
 // it to the update list (Bevy's `MessageRegistry::register_message`, which
 // `App::add_message` calls).
 pub fn (mut w World) add_message[M]() {
-	id := w.init_resource[Messages[M]]()
-	mut r := w.message_registry()
-	if r.updates.any(it.id == id) {
-		return
-	}
-	r.updates << RegisteredMessage{
-		id:     id
-		update: fn [M](mut w World, id ComponentId) {
+	// Not through `init_resource[Messages[M]]`: the plain `add_message_parts`
+	// does that work for every message type.
+	empty := Messages[M]{}
+	w.add_message_parts(typeof[Messages[M]]().idx, component_descriptor[Messages[M]],
+		&empty, fn [M](mut w World, id ComponentId) {
 			// As `bypass()` on the resource's `Mut`: no change tick.
 			if m := w.resource_mut_parts(id) {
 				m.reference_write.mark()
@@ -173,7 +170,25 @@ pub fn (mut w World) add_message[M]() {
 				msgs.b = []M{}
 				msgs.b_start = msgs.message_count
 			}
-		}
+		})
+}
+
+// add_message_parts is `add_message[M]` without the type: it registers the
+// `Messages[M]` component from its descriptor, inserts a copy of the empty
+// value at `empty` as the resource unless one is present, and lists
+// `update` for the per-frame buffer swap.
+fn (mut w World) add_message_parts(type_idx int, descriptor fn () ComponentDescriptor, empty voidptr, update fn (mut w World, id ComponentId)) {
+	id := w.components.register_with(type_idx, descriptor)
+	if !w.contains_resource_id(id) {
+		w.insert_resource_by_id(id, empty)
+	}
+	mut r := w.message_registry()
+	if r.updates.any(it.id == id) {
+		return
+	}
+	r.updates << RegisteredMessage{
+		id:     id
+		update: update
 	}
 }
 
