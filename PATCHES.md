@@ -40,6 +40,7 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | Q | `flat/flat.v`, `flat/parents_verify.v`, `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every batch of specialisations rebuilds the tree's parent index for the whole program | 2026-12-07, pin `9b07bd5`; local only |
 | R | `transform/monomorphize.v` | Registering a specialisation's signature from the program module adds the caller's type names to a cached set that every later specialisation with the same type arguments shares | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | S | `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every small batch of specialisations pays the fixed cost of forking a worker over the whole tree | BI17, 2026-12-10, pin `9b07bd5`; local only |
+| T | `transform/transform.v`, `types/checker_tail_stmt.v` | Each refresh of the interface implementer lists repeats the same failed method lookups for every interface | BI18, 2026-12-10, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -392,6 +393,24 @@ A batch worker does not see the damage, because it starts from a fresh cache. Th
 **Result.** Starter game, alternating runs: generics stage 3.46–3.58 s → 2.99–3.08 s, whole build 7.18–7.32 s → 6.59–6.66 s, 67.0–67.5 G → 61.4–61.6 G instructions, peak memory unchanged (2.5–2.8 GB). The generated C is the same.
 
 **Check.** `vlib/v/transform` passes (119 files); `scoped_merge_notd_v3_no_parallel_test.v` spends the new budget too, so that it still exercises the worker path. Needs R.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## T. Do not repeat failed method lookups inside one interface refresh
+
+**Problem.** `refresh_interface_impl_indexes_for_generic_specs` asks, for every interface and every new generic struct instance, whether the type implements the interface. The starter game does that in 7 refreshes with about 206,000 checks. Nearly every check is a negative that fails on the interface's first method, after three method lookups that build ten candidate spellings each. The lookups read the type and the method only, so the next interface that requires the same method repeats them, and the candidate list of each instance was rebuilt for every interface.
+
+**What the patch does.**
+
+- The candidate list (each instance and its C name) is built once per refresh.
+- `begin_interface_impl_checks` opens an `InterfaceImplMemo` for the loop of one refresh without the receiver index of every declared signature, which is what makes `begin_interface_impl_queries` cost more than it saves here. The loop registers nothing and stays in one module and file, the condition upstream states for that memo. The memo is closed at the end of the refresh.
+- Within the memo, a (type, method) pair for which all three lookups found nothing is remembered (`memo_note_no_receiver_method`), and the spelling stems of a type are kept (`generic_method_signature_stems`).
+
+Nothing is kept across refreshes: an answer can change when signatures are registered between them, and no cheap proof was found that it cannot.
+
+**Result.** Starter game: 59.7 G → 58.0 G instructions (ranges do not overlap over seven alternating runs), peak memory footprint 3.38 GB → 3.20 GB. The generated C is byte-identical for the starter game, `examples/app/headless.v` and `examples/3d/3d_scene.v`.
+
+**Check.** `vlib/v/transform` and `vlib/v/types` pass 371 of 371 files with and without the patch.
 
 **Upstream.** Not sent; needs the user's go-ahead.
 

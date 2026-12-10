@@ -2933,7 +2933,7 @@ index 0f5532b7..ab5d9f50 100644
  	for arg in ['int', 'string'] {
  		t.request_generic_fn_specialization(decl, flat.TypeTextList.from_names([arg]).ids)
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index 1d703a75..34096c6a 100644
+index 1d703a75..0e5484cb 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
 @@ -262,6 +262,9 @@ mut:
@@ -2976,7 +2976,56 @@ index 1d703a75..34096c6a 100644
  	// Shared-base (clone-free) parallel transform: all threads operate on views
  	// of the master arrays, appending into pre-partitioned capacity regions.
  	// While base_write_intercept is set, in-place writes to base-range node
-@@ -6876,11 +6895,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
+@@ -3293,6 +3312,18 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+ 		return
+ 	}
+ 	mut refreshed := t.interface_impl_indexes.clone()
++	// The candidates of a specialisation, its spelling and its C name, are the
++	// same for every interface.
++	mut candidates := []u32{cap: specs.len * 2}
++	for spec, _ in specs {
++		candidates << spec
++		candidates << flat.source_type_id(c_name(flat.source_type_name(spec)))
++	}
++	// The loop below only asks the checker; it registers nothing and stays in
++	// one module and file, so what a check looked up for a type holds for the
++	// next interface (see begin_interface_impl_checks). The memo ends with the
++	// loop: signatures registered before the next refresh can change an answer.
++	memo_opened := t.tc.begin_interface_impl_checks()
+ 	for iface_name_source_id in t.tc.interface_names.keys() {
+ 		iface_id := iface_name_source_id
+ 		if t.is_builtin_ierror_interface_name(iface_id) {
+@@ -3310,15 +3341,13 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+ 			seen[name_source_id] = true
+ 		}
+ 		mut added := []u32{}
+-		for spec, _ in specs {
+-			for candidate_id in [spec, flat.source_type_id(c_name(flat.source_type_name(spec)))] {
+-				if candidate_id == 0 || seen[candidate_id]
+-					|| !t.tc.named_type_implements_interface(candidate_id, iface_id) {
+-					continue
+-				}
+-				seen[candidate_id] = true
+-				added << candidate_id
++		for candidate_id in candidates {
++			if candidate_id == 0 || seen[candidate_id]
++				|| !t.tc.named_type_implements_interface(candidate_id, iface_id) {
++				continue
+ 			}
++			seen[candidate_id] = true
++			added << candidate_id
+ 		}
+ 		added.sort_with_compare(compare_helper_source_types)
+ 		impls << added
+@@ -3327,6 +3356,7 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+ 			ids:   types.stable_interface_type_ids_preserving_prefix(old_index.names.ids, impls)
+ 		}
+ 	}
++	t.tc.end_interface_impl_queries(memo_opened)
+ 	t.interface_impl_indexes = refreshed.move()
+ }
+ 
+@@ -6876,11 +6906,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
  // distance the block moved. `items` lists the function indices this worker owned, so
  // their rewritten top-level nodes can be copied into place.
  fn (mut t Transformer) merge_worker(w &Transformer, items []FnWorkItem, base_nodes int, base_children int, clear_node_caches bool) {
@@ -3008,7 +3057,7 @@ index 1d703a75..34096c6a 100644
  	}
  	// Absorbed regions were written straight into the master arrays, which are
  	// already grown to their final length, so the shifts come from the absorb
-@@ -13695,6 +13729,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -13695,6 +13740,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value
@@ -3167,10 +3216,189 @@ index 2ef05414..827068d0 100644
  					tc.flag_enums[qn_id] = true
  				}
 diff --git a/vlib/v/types/checker_tail_stmt.v b/vlib/v/types/checker_tail_stmt.v
-index 3c951d97..e4d8a66a 100644
+index 3c951d97..85ffaf52 100644
 --- a/vlib/v/types/checker_tail_stmt.v
 +++ b/vlib/v/types/checker_tail_stmt.v
-@@ -23158,7 +23158,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
+@@ -13444,6 +13444,9 @@ fn named_type_implements_interface_guarded(tc &TypeChecker, concrete_name_id u32
+ 				}
+ 				continue
+ 			}
++			// None of the three lookups depends on the interface: the next
++			// interface that requires `method` need not repeat them.
++			tc.memo_note_no_receiver_method(concrete_name_id, method)
+ 		}
+ 		if method == 'str' && tc.interface_method_is_str_requirement(expected_key)
+ 			&& tc.type_has_implicit_str_method(concrete_name_id) {
+@@ -14576,6 +14579,16 @@ fn (tc &TypeChecker) ierror_impls_among(candidates []u32) []u32 {
+ // key has. Almost every candidate fails the first method of an interface that
+ // way; the lookups would build and probe several keys first.
+ fn (tc &TypeChecker) memo_proves_no_receiver_method(concrete_name_id u32, method string) bool {
++	mut memo := tc.interface_impl_memo
++	if !isnil(memo) && memo.checks_only {
++		// Without the receiver index, only what an earlier check of this
++		// memo found out (memo_note_no_receiver_method).
++		if memo.missing_methods.len == 0 {
++			return false
++		}
++		method_id := memo.checked_method_ids[method] or { return false }
++		return ((u64(method_id) << 32) | u64(concrete_name_id)) in memo.missing_methods
++	}
+ 	method_idx := tc.memo_required_method_index(method)
+ 	return method_idx >= 0 && tc.memo_lacks_required_method(concrete_name_id, method_idx)
+ }
+@@ -14584,7 +14597,7 @@ fn (tc &TypeChecker) memo_proves_no_receiver_method(concrete_name_id u32, method
+ // interfaces require, or -1 without an active InterfaceImplMemo.
+ fn (tc &TypeChecker) memo_required_method_index(method string) int {
+ 	mut memo := tc.interface_impl_memo
+-	if isnil(memo) {
++	if isnil(memo) || memo.checks_only {
+ 		return -1
+ 	}
+ 	if !memo.method_keys_ready {
+@@ -14593,6 +14606,26 @@ fn (tc &TypeChecker) memo_required_method_index(method string) int {
+ 	return memo.required_methods[method] or { -1 }
+ }
+ 
++// memo_note_no_receiver_method records, in a memo of begin_interface_impl_checks,
++// that resolve_generic_struct_method, concrete_method_signature_key and
++// resolve_generic_sum_method all found no `method` for `concrete_name_id`.
++// The three read the type and the method alone, never the interface that
++// requires the method, and no declaration changes while the memo is open: they
++// find none again for every later interface of the same loop, which is what
++// memo_proves_no_receiver_method then answers without running them.
++fn (tc &TypeChecker) memo_note_no_receiver_method(concrete_name_id u32, method string) {
++	mut memo := tc.interface_impl_memo
++	if isnil(memo) || !memo.checks_only {
++		return
++	}
++	method_id := memo.checked_method_ids[method] or {
++		id := memo.checked_method_ids.len
++		memo.checked_method_ids[method] = id
++		id
++	}
++	memo.missing_methods[(u64(method_id) << 32) | u64(concrete_name_id)] = true
++}
++
+ // memo_lacks_required_method is memo_proves_no_receiver_method for the method
+ // with the index `method_idx` (see memo_required_method_index).
+ fn (tc &TypeChecker) memo_lacks_required_method(concrete_name_id u32, method_idx int) bool {
+@@ -15015,19 +15048,65 @@ pub fn (tc &TypeChecker) concrete_generic_method_signature_candidates(concrete_n
+ 	if !syntax.application_valid() || syntax.application_args().len == 0 || method == '' {
+ 		return []string{}
+ 	}
++	stems := tc.memo_generic_method_signature_stems(concrete_name_id)
++	c_method := tc.cached_c_name(method)
++	mut candidates := []string{cap: 10}
++	for i in 0 .. 2 {
++		bracketed := stems.bracketed[i] + method
++		mangled := stems.mangled[i] + method
++		candidates << bracketed
++		candidates << mangled
++		candidates << tc.cached_c_name(bracketed)
++		candidates << tc.cached_c_name(mangled)
++		candidates << stems.c_mangled[i] + c_method
++	}
++	return candidates
++}
++
++// GenericMethodSignatureStems is what the spellings of
++// concrete_generic_method_signature_candidates have before the method name,
++// for the qualified and the unqualified base of a generic application:
++// `<receiver>[<short args>].`, `<receiver>_<suffix>.` and
++// `<c_name(receiver)>_<suffix>__`.
++@[heap]
++struct GenericMethodSignatureStems {
++mut:
++	bracketed [2]string
++	mangled   [2]string
++	c_mangled [2]string
++}
++
++// memo_generic_method_signature_stems is generic_method_signature_stems(concrete_name_id),
++// which only reads the spelling: an open InterfaceImplMemo keeps it for the
++// other methods that are looked up for the same type.
++fn (tc &TypeChecker) memo_generic_method_signature_stems(concrete_name_id u32) &GenericMethodSignatureStems {
++	mut memo := tc.interface_impl_memo
++	if isnil(memo) {
++		return tc.generic_method_signature_stems(concrete_name_id)
++	}
++	if stems := memo.generic_method_stems[concrete_name_id] {
++		return stems
++	}
++	stems := tc.generic_method_signature_stems(concrete_name_id)
++	memo.generic_method_stems[concrete_name_id] = stems
++	return stems
++}
++
++// generic_method_signature_stems builds the stems of a generic application
++// with arguments (see concrete_generic_method_signature_candidates).
++fn (tc &TypeChecker) generic_method_signature_stems(concrete_name_id u32) &GenericMethodSignatureStems {
++	syntax := flat.source_type_syntax(concrete_name_id)
+ 	short_args := generic_type_args_short_for_signature(syntax.application_args())
+ 	suffix := generic_type_suffix_for_signature(syntax.application_args())
+ 	base := flat.source_type_name(syntax.application_base())
+ 	short_base := flat.source_type_name(flat.source_type_syntax(syntax.application_base()).unqualified())
+-	mut candidates := []string{}
+-	for receiver in [base, short_base] {
+-		candidates << '${receiver}[${short_args}].${method}'
+-		candidates << '${receiver}_${suffix}.${method}'
+-		candidates << tc.cached_c_name('${receiver}[${short_args}].${method}')
+-		candidates << tc.cached_c_name('${receiver}_${suffix}.${method}')
+-		candidates << '${tc.cached_c_name(receiver)}_${suffix}__${tc.cached_c_name(method)}'
++	mut stems := &GenericMethodSignatureStems{}
++	for i, receiver in [base, short_base] {
++		stems.bracketed[i] = '${receiver}[${short_args}].'
++		stems.mangled[i] = '${receiver}_${suffix}.'
++		stems.c_mangled[i] = '${tc.cached_c_name(receiver)}_${suffix}__'
+ 	}
+-	return candidates
++	return stems
+ }
+ 
+ fn generic_type_args_short_for_signature(args []u32) string {
+@@ -15990,6 +16069,15 @@ mut:
+ 	receiver_parts       map[u32]bool
+ 	method_receivers     map[u64]bool
+ 	receiver_lookups     map[u32]ReceiverMethodLookup
++	// A memo of begin_interface_impl_checks (see there) builds none of the
++	// above: it keeps the (method, type) pairs for which the method lookups
++	// found nothing (memo_note_no_receiver_method), the method by its index
++	// in checked_method_ids.
++	checks_only        bool
++	checked_method_ids map[string]int
++	missing_methods    map[u64]bool
++	// The spelling stems of memo_generic_method_signature_stems.
++	generic_method_stems map[u32]&GenericMethodSignatureStems
+ }
+ 
+ // ReceiverMethodLookup is what memo_proves_no_receiver_method knows of a
+@@ -16016,6 +16104,25 @@ pub fn (tc &TypeChecker) begin_interface_impl_queries() bool {
+ 	return true
+ }
+ 
++// begin_interface_impl_checks opens an InterfaceImplMemo for a caller's loop of
++// named_type_implements_interface calls, under the same condition as
++// begin_interface_impl_queries: no declaration of the checker changes during
++// the loop, and its file and module stay the same. Unlike that one it never
++// indexes the receivers of every declared signature, which costs more than a
++// loop over a few hundred types saves when the signatures change between the
++// loops: memo_proves_no_receiver_method only repeats what a check of this
++// loop found. Pass the result to end_interface_impl_queries.
++pub fn (tc &TypeChecker) begin_interface_impl_checks() bool {
++	if !isnil(tc.interface_impl_memo) {
++		return false
++	}
++	mut writable := unsafe { tc }
++	writable.interface_impl_memo = &InterfaceImplMemo{
++		checks_only: true
++	}
++	return true
++}
++
+ // begin_interface_impl_queries_sharing is begin_interface_impl_queries with the
+ // method-receiver index of `shared` (see memo_index_method_receivers), which
+ // only reads the declared signatures and is read-only once built, in place of
+@@ -23158,7 +23265,7 @@ fn (tc &TypeChecker) c_type_uncached(t &Type) string {
  		return naming.c_name(t.name())
  	}
  	if t is Enum {
@@ -3179,7 +3407,7 @@ index 3c951d97..e4d8a66a 100644
  	}
  	if t is SumType {
  		return naming.c_name(t.name())
-@@ -23217,6 +23217,40 @@ fn (tc &TypeChecker) c_tagged_aggregate_type_name(name_id u32, raw string) strin
+@@ -23217,6 +23324,40 @@ fn (tc &TypeChecker) c_tagged_aggregate_type_name(name_id u32, raw string) strin
  	return 'struct ${raw}'
  }
  
