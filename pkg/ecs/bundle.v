@@ -94,7 +94,7 @@ fn bundle_field[K](mut w World, v &K, base u64, mut parts []BundlePart) {
 			return
 		}
 	}
-	id := w.components.register_component[K]()
+	id := w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	parts << BundlePart{
 		id:     id
 		offset: int(u64(voidptr(v)) - base)
@@ -106,21 +106,33 @@ fn bundle_field[K](mut w World, v &K, base u64, mut parts []BundlePart) {
 // component), building it on first use from the value `b`. A component that
 // appears twice is an error here: V cannot compare two field types at
 // compile time, so the check runs once per bundle type, at its first use.
+//
+// Whether `K` is a bundle is decided at compile time, so the field walk
+// (`bundle_parts`, and `bundle_field` for each field type) is specialised
+// for bundles only, not for every component that is inserted on its own.
 pub fn (mut w World) bundle_info[K](b &K) !&BundleInfo {
 	idx := typeof[K]().idx
 	if id := w.bundles.by_type[idx] {
 		return w.bundles.infos[id]
 	}
 	mut parts := []BundlePart{}
-	if is_bundle[K]() {
-		bundle_parts(mut w, b, u64(voidptr(b)), mut parts)
-	} else {
-		w.warn_unmarked_bundle(b)
-		id := w.components.register_component[K]()
-		parts << BundlePart{
-			id:   id
-			size: w.components.info(id).size
+	$for a in K.attributes {
+		// Matched by type and by name; see is_bundle.
+		$if a is Bundle {
+			bundle_parts(mut w, b, u64(voidptr(b)), mut parts)
+			return w.register_bundle(K.name, idx, parts)
+		} $else $if a.name == 'Bundle' {
+			bundle_parts(mut w, b, u64(voidptr(b)), mut parts)
+			return w.register_bundle(K.name, idx, parts)
 		}
+	}
+	$if debug || test {
+		w.warn_unmarked_bundle(b)
+	}
+	id := w.components.register_with(idx, component_descriptor[K])
+	parts << BundlePart{
+		id:   id
+		size: w.components.info(id).size
 	}
 	return w.register_bundle(K.name, idx, parts)
 }
@@ -171,26 +183,27 @@ fn (mut w World) component_bundle_info(component ComponentId) &BundleInfo {
 // when a struct spawned as one component looks like a bundle: two or more
 // fields, all registered component types. A forgotten `@[volery.ecs.Bundle]`
 // otherwise fails silently (D10).
+//
+// The caller asks for it inside `$if debug || test`, so other builds do not
+// specialise it.
 fn (mut w World) warn_unmarked_bundle[K](v &K) {
-	$if debug || test {
-		idx := typeof[K]().idx
-		if idx in w.warned {
-			return
+	idx := typeof[K]().idx
+	if idx in w.warned {
+		return
+	}
+	w.warned[idx] = true
+	mut fields := 0
+	mut registered := 0
+	$for f in K.fields {
+		fields++
+		if field_type_idx(unsafe { &v.$(f.name) }) in w.components.by_type {
+			registered++
 		}
-		w.warned[idx] = true
-		mut fields := 0
-		mut registered := 0
-		$for f in K.fields {
-			fields++
-			if field_type_idx(unsafe { &v.$(f.name) }) in w.components.by_type {
-				registered++
-			}
-		}
-		if fields >= 2 && registered == fields {
-			msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[volery.ecs.Bundle]?'
-			w.warnings << msg
-			logger.warn(msg)
-		}
+	}
+	if fields >= 2 && registered == fields {
+		msg := '${K.name} is spawned as one component, but all its fields are components; did you forget @[volery.ecs.Bundle]?'
+		w.warnings << msg
+		logger.warn(msg)
 	}
 }
 

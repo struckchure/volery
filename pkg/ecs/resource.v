@@ -28,25 +28,51 @@ struct ResourceBundle[H] {
 	is    IsResource
 }
 
-fn (mut w World) resource_bundle_info[H](b &ResourceBundle[H]) &BundleInfo {
-	idx := typeof[ResourceBundle[H]]().idx
-	if id := w.bundles.by_type[idx] {
-		return w.bundles.infos[id]
+// ResourceBundleLayout describes one `ResourceBundle[H]` to the non-generic
+// resource code: its type, and where its two fields are.
+struct ResourceBundleLayout {
+	type_idx     int
+	name         string
+	value_offset int
+	is_offset    int
+}
+
+// resource_bundle_info returns the cached bundle info of the resource bundle
+// `layout`, whose resource component is `id`.
+fn (mut w World) resource_bundle_info(layout ResourceBundleLayout, id ComponentId) &BundleInfo {
+	if bundle := w.bundles.by_type[layout.type_idx] {
+		return w.bundles.infos[bundle]
 	}
-	base := u64(voidptr(b))
 	parts := [
 		BundlePart{
-			id:     b.is.component_id
-			offset: int(u64(voidptr(&b.value)) - base)
-			size:   w.components.info(b.is.component_id).size
+			id:     id
+			offset: layout.value_offset
+			size:   w.components.info(id).size
 		},
 		BundlePart{
 			id:     w.is_resource
-			offset: int(u64(voidptr(&b.is)) - base)
+			offset: layout.is_offset
 			size:   w.components.info(w.is_resource).size
 		},
 	]
-	return w.register_bundle(typeof[ResourceBundle[H]]().name, idx, parts) or { panic(err) }
+	return w.register_bundle(layout.name, layout.type_idx, parts) or { panic(err) }
+}
+
+// insert_resource_parts is the non-generic body of `insert_resource`.
+// `bundle` points to a `ResourceBundle` of the resource `id`, laid out as
+// `layout` says. A resource that has its entity is replaced there, as a
+// single component; a new one is spawned with the bundle.
+fn (mut w World) insert_resource_parts(id ComponentId, bundle voidptr, layout ResourceBundleLayout) {
+	if e := w.resource_entities[id] {
+		info := w.component_bundle_info(id)
+		w.insert_parts(e, info, unsafe { &u8(bundle) + layout.value_offset }) or {
+			panic('ecs: resource entity of ${w.components.info(id).name} is gone: ${err}')
+		}
+		return
+	}
+	info := w.resource_bundle_info(layout, id)
+	e := w.allocator.alloc()
+	w.spawn_at_parts(e, info, bundle)
 }
 
 // is_resource_id returns the component id of `IsResource` (registered
@@ -55,20 +81,21 @@ pub fn (w &World) is_resource_id() ComponentId {
 	return w.is_resource
 }
 
-// insert_resource inserts or replaces resource `R`.
+// insert_resource inserts or replaces resource `R`. It is a shim: it
+// registers `R` and hands the value to `insert_resource_parts`.
 pub fn (mut w World) insert_resource[H](value H) {
-	id := w.components.register_component[H]()
-	if e := w.resource_entities[id] {
-		w.insert(e, value) or { panic('ecs: resource entity of ${H.name} is gone: ${err}') }
-		return
-	}
+	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
 	b := ResourceBundle[H]{
 		value: value
 		is:    IsResource{id}
 	}
-	info := w.resource_bundle_info(&b)
-	e := w.allocator.alloc()
-	w.spawn_at_parts(e, info, &b)
+	base := u64(voidptr(&b))
+	w.insert_resource_parts(id, &b, ResourceBundleLayout{
+		type_idx:     typeof[ResourceBundle[H]]().idx
+		name:         typeof[ResourceBundle[H]]().name
+		value_offset: int(u64(voidptr(&b.value)) - base)
+		is_offset:    int(u64(voidptr(&b.is)) - base)
+	})
 }
 
 // init_resource inserts `R{}` (V's field defaults are Bevy's `Default`) if
@@ -76,7 +103,7 @@ pub fn (mut w World) insert_resource[H](value H) {
 // method `from_world(mut w World)`, it is called on the new value first
 // (Bevy's `FromWorld`).
 pub fn (mut w World) init_resource[H]() ComponentId {
-	id := w.components.register_component[H]()
+	id := w.components.register_with(typeof[H]().idx, component_descriptor[H])
 	if w.contains_resource_id(id) {
 		return id
 	}
