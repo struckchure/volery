@@ -201,17 +201,33 @@ pub fn (g ClusterGrid) assign_lights_flat(lights []camera.Sphere) !ClusterAssign
 	for s in lights {
 		validate_sphere(s)!
 	}
+	// The lights as f64 once, not once per cell.
+	mut spheres := []f64{cap: lights.len * 4}
+	for s in lights {
+		spheres << [f64(s.center.x), f64(s.center.y), f64(s.center.z), f64(s.radius)]
+	}
 	mut offsets := []int{len: g.cells.len + 1}
-	mut indices := []int{cap: lights.len * 8}
+	// Room for one light in every cell: a light with a long range reaches
+	// most of the grid, and growing the list by doubling copies it ten times.
+	mut indices := []int{cap: if lights.len > 0 { g.cells.len } else { 0 }}
 	for i, cell in g.cells {
-		if !cell.min.is_finite() || !cell.max.is_finite()
-			|| cell.min.x > cell.max.x || cell.min.y > cell.max.y
-			|| cell.min.z > cell.max.z {
+		lo := cell.min
+		hi := cell.max
+		// `x - x` is zero only for a finite x: the bounds are finite and
+		// ordered when every one of these holds.
+		if !(lo.x - lo.x == 0 && lo.y - lo.y == 0 && lo.z - lo.z == 0 && hi.x - hi.x == 0
+			&& hi.y - hi.y == 0 && hi.z - hi.z == 0 && lo.x <= hi.x && lo.y <= hi.y && lo.z <= hi.z) {
 			return error('light: cluster bounds must be finite and ordered')
 		}
 		offsets[i] = indices.len
-		for j, sphere in lights {
-			if cell.intersects(sphere) {
+		for j in 0 .. lights.len {
+			// `ClusterBounds.intersects` written out: this loop runs once
+			// per cell and light (3,456 cells in the default grid), and
+			// the calls cost more than the arithmetic in a build that
+			// does not inline.
+			if sphere_touches_box(spheres[j * 4], spheres[j * 4 + 1], spheres[j * 4 + 2],
+				spheres[j * 4 + 3], lo, hi)
+			{
 				indices << j
 			}
 		}
@@ -224,16 +240,55 @@ pub fn (g ClusterGrid) assign_lights_flat(lights []camera.Sphere) !ClusterAssign
 }
 
 fn (b ClusterBounds) intersects(s camera.Sphere) bool {
-	c := math.dvec3(f64(s.center.x), f64(s.center.y), f64(s.center.z))
-	closest := c.clamp(b.min, b.max)
+	return sphere_touches_box(f64(s.center.x), f64(s.center.y), f64(s.center.z), f64(s.radius),
+		b.min, b.max)
+}
+
+// sphere_touches_box reports whether the sphere at (cx, cy, cz) with radius
+// `r` touches the box from `lo` to `hi`: the distance from the centre to
+// the box's closest point is at most `r`.
+@[inline]
+fn sphere_touches_box(cx f64, cy f64, cz f64, r f64, lo math.DVec3, hi math.DVec3) bool {
+	// The distance to the box along each axis, zero inside its span.
+	dx := if cx < lo.x {
+		lo.x - cx
+	} else if cx > hi.x {
+		cx - hi.x
+	} else {
+		0.0
+	}
+	dy := if cy < lo.y {
+		lo.y - cy
+	} else if cy > hi.y {
+		cy - hi.y
+	} else {
+		0.0
+	}
+	dz := if cz < lo.z {
+		lo.z - cz
+	} else if cz > hi.z {
+		cz - hi.z
+	} else {
+		0.0
+	}
 	// A scaled distance test also handles externally constructed f64 bounds
 	// near their finite maximum, without squaring them into infinity.
-	delta := (c - closest).abs()
-	scale := stdmath.max(f64(s.radius), delta.max_element())
+	mut scale := r
+	if dx > scale {
+		scale = dx
+	}
+	if dy > scale {
+		scale = dy
+	}
+	if dz > scale {
+		scale = dz
+	}
 	if scale == 0 {
 		return true
 	}
-	v := delta.div_scalar(scale)
-	r := f64(s.radius) / scale
-	return v.length_squared() <= r * r
+	vx := dx / scale
+	vy := dy / scale
+	vz := dz / scale
+	rr := r / scale
+	return vx * vx + vy * vy + vz * vz <= rr * rr
 }

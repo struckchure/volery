@@ -6,6 +6,10 @@ import volery.pkg.window
 // `volery.window`'s bench.v): count the updates of the measured span and
 // print the result line.
 
+// bench_top_systems is how many systems the `VOLERY_BENCH_SYSTEMS` line
+// lists unless the variable of the same name asks for another number.
+const bench_top_systems = 16
+
 // BenchRun counts frames: a warm-up from the first update, then
 // `config.secs` seconds of measurement.
 struct BenchRun {
@@ -17,6 +21,30 @@ mut:
 	measure_start u64
 	wait_start    u64
 	frames        u64
+	// cpu_start is the process's CPU counters when the warm-up ended.
+	cpu_start BenchCpu
+	// top_systems is how many systems the systems line lists.
+	top_systems int = bench_top_systems
+	// hidden_frames counts the measured updates with an occluded window,
+	// unfocused_frames those with no focused window (see `state_fields`).
+	hidden_frames    u64
+	unfocused_frames u64
+}
+
+// state_fields says how much of the run the windows were out of sight, as
+// `key=value` fields: `hidden` is the share of frames with an occluded
+// window, `unfocused` the share with no focused window. Both should be 0.00
+// for figures to compare: macOS holds a window it does not show to one
+// frame per refresh, and a process that mostly waits is run on the slower
+// cores at a low clock, so its work takes two to four times as long. A
+// window that was never shown (the user is in another Space) gets no
+// occlusion event and reports only `unfocused`.
+fn (b &BenchRun) state_fields() string {
+	if b.frames == 0 {
+		return ''
+	}
+	n := f64(b.frames)
+	return ' hidden=${f64(b.hidden_frames) / n:.2f} unfocused=${f64(b.unfocused_frames) / n:.2f}'
 }
 
 // BenchResult is one finished measurement.

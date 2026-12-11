@@ -42,7 +42,7 @@ pub fn (t Target) span_at(level Level, name string) Span {
 	stack << name
 	log_state.spans[tid] = stack
 	log_mu.unlock()
-	traced := tracing()
+	traced := trace_recording()
 	mut zone := tracy.Zone{}
 	if traced {
 		$if volery_trace_tracy ? {

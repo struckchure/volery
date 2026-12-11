@@ -6,6 +6,7 @@ import volery.pkg.app
 import volery.pkg.ecs
 import volery.internal.sdl3
 import volery.pkg.window
+import volery.pkg.log as vlog
 import log
 
 // EventClass is what an SDL event counts as for `UpdateReactive`.
@@ -83,6 +84,18 @@ pub fn Runner.new(mut a app.App, settings SdlSettings, surfaces bool, script ?Sc
 		r.bench = BenchRun{
 			config: bench
 		}
+		// Time the frame's stages too (`VOLERY_BENCH_STAGES`); with
+		// `VOLERY_BENCH_SYSTEMS=<n>` every system as well, the n slowest
+		// listed (1 lists `bench_top_systems`).
+		systems := os.getenv('VOLERY_BENCH_SYSTEMS').int()
+		if systems > 0 {
+			r.bench.top_systems = if systems == 1 { bench_top_systems } else { systems }
+		}
+		vlog.set_bench_spans(if systems > 0 {
+			vlog.BenchSpanLevel.systems
+		} else {
+			vlog.BenchSpanLevel.stages
+		})
 	}
 	if !interactive() {
 		if s := script {
@@ -278,10 +291,30 @@ pub fn (mut r Runner) iterate() ?app.AppExit {
 // window is left.
 fn (mut r Runner) bench_update() ?app.AppExit {
 	now := window.bench_now()
+	was_measuring := r.bench.measuring
+	if was_measuring {
+		if true in r.st.conv.occluded.values() {
+			r.bench.hidden_frames++
+		}
+		if true !in r.st.conv.focused.values() {
+			r.bench.unfocused_frames++
+		}
+	}
 	if res := r.bench.tick(now, window.bench_display_wait()) {
 		eprintln(res.line())
+		times := vlog.bench_span_times()
+		eprintln(vlog.bench_stages_line(times, res.frames) + r.bench.state_fields() +
+			bench_cpu_fields(r.bench.cpu_start, bench_cpu_now(), res.frames))
+		if times.any(it.system) {
+			eprintln(vlog.bench_systems_line(times, res.frames, r.bench.top_systems))
+		}
 		r.bench_finished = true
 		return app.AppExit.success()
+	}
+	if r.bench.measuring && !was_measuring {
+		// The warm-up just ended: the stage totals start with the count.
+		vlog.reset_bench_spans()
+		r.bench.cpu_start = bench_cpu_now()
 	}
 	if code := r.a.should_exit() {
 		if code.is_error() || r.quit_requested || r.st.natives.len == 0 {

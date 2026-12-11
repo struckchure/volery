@@ -2,6 +2,7 @@ module render
 
 import volery.pkg.camera
 import volery.pkg.ecs
+import volery.pkg.log as vlog
 import volery.pkg.shader
 import volery.internal.sokol_gfx as sg
 
@@ -365,14 +366,21 @@ fn (mut ctx RenderContext) draw_windows(windows []ExtractedWindow) ! {
 			sg.metal_pool_pop(pool)
 		}
 	}
+	// The `vlog.bench_span`s time the frame's parts for the bench mode's
+	// `VOLERY_BENCH_STAGES` line; they are empty otherwise.
+	image_span := vlog.bench_span('image_targets')
 	ctx.draw_image_targets()!
+	image_span.end()
 	primary := primary_window(windows)
 	mut shots := []WindowShot{}
 	for w in windows {
 		swap_color := color_format(w.handles)
+		views_span := vlog.bench_span('render_views')
 		targets := ctx.render_views(ctx.views_of(w.entity), w.width, w.height)!
+		views_span.end()
 		// Upscaling: composite the main textures onto the window.
 		sc := dev.swapchain(w)
+		swap_span := vlog.bench_span('swapchain_pass')
 		mut pass := sg.Pass{
 			swapchain: sc
 		}
@@ -380,6 +388,7 @@ fn (mut ctx RenderContext) draw_windows(windows []ExtractedWindow) ! {
 		sg.begin_pass(&pass)
 		ctx.composite(targets, swap_color, .depth_stencil, true, true)!
 		sg.end_pass()
+		swap_span.end()
 		paths := ctx.take_screenshot_paths(w.entity, w.entity == primary)
 		if paths.len > 0 {
 			shots << WindowShot{
@@ -390,7 +399,12 @@ fn (mut ctx RenderContext) draw_windows(windows []ExtractedWindow) ! {
 			}
 		}
 	}
+	commit_span := vlog.bench_span('commit')
+	if metal && vlog.bench_spans_on() {
+		bench_track_gpu()
+	}
 	sg.commit()
+	commit_span.end()
 	if ctx.diagnostics != unsafe { nil } {
 		mut r := unsafe { ctx.diagnostics }
 		r.end_gpu_frame(dev.frame_end_dependency(windows))

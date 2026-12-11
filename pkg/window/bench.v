@@ -16,6 +16,24 @@ import time
 // continuously with or without focus, input scripts are off, and an
 // `AppExit` the app writes itself (an example's bounded probe run) is
 // ignored until the measurement is done. See `tools/bench.vsh`.
+//
+// A second line, `VOLERY_BENCH_STAGES frames=<n> <key>=<ms> ...`, says where
+// the frame went: the mean milliseconds per frame of each schedule
+// (`schedule.<label>`), of extraction (`extract.<sub-app>`), of the render
+// stages (`prepare_view`, `main_pass`, each post-processing stage,
+// `render_views`, `swapchain_pass`, `commit`), of the waits (`drawable_wait`
+// for the display, `frame_wait` for the GPU to finish an older frame) and
+// of the GPU itself (`gpu`, Metal only). Times are inclusive: `frame` is
+// all of `App.update`, a schedule contains its systems. Then `hidden` and
+// `unfocused`, the shares of frames with an occluded window and without a
+// focused one, and on macOS the process's CPU counters per frame: `cpu_ms`
+// (all threads), `minstr` and `mcycles` (millions of instructions and
+// cycles), `ghz` (mean clock) and `pcore` (share on performance cores).
+// macOS holds a window it does not show to the refresh rate, and a process
+// that mostly waits is run on the slower cores at a low clock: `work_ms` of
+// such a run is two to four times a visible one's, `minstr` is the same.
+// `VOLERY_BENCH_SYSTEMS=<n>` adds a `VOLERY_BENCH_SYSTEMS` line with the n
+// slowest systems (1 lists 16). The spans are `volery.log`'s bench_spans.v.
 
 // BenchConfig is the bench mode's settings; `secs == 0` means off.
 pub struct BenchConfig {

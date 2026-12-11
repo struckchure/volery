@@ -25,7 +25,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## D: run time
 
-- [ ] PF13: base frame cost explained
+- [x] PF13: base frame cost explained ([report](10-12-26-frame-cost-report.md))
 - [ ] PF14: macOS presentation wait
 - [ ] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
 - [ ] PF16: `solari` memory

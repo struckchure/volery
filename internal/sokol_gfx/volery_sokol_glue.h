@@ -21,6 +21,9 @@ void volery_mtl_surface_destroy(void* handle);
 void* volery_mtl_pool_push(void);
 void volery_mtl_pool_pop(void* pool);
 void volery_mtl_shutdown(void);
+void volery_mtl_bench_frame_wait(void);
+void volery_mtl_bench_track_gpu(void);
+uint64_t volery_mtl_bench_gpu(uint64_t* frames);
 
 // glue_d3d11.c, glue_d3d11_stub.c
 bool volery_d3d11_device_create(void);
