@@ -159,7 +159,7 @@ fn test_standard_generated_stage_view_mirror_and_lighting_abi() {
 		assert vertex_view[0].stage == .vertex && fragment_view[0].stage == .fragment
 		assert vertex_view[0].size == 784 && fragment_view[0].size == vertex_view[0].size
 		assert variant.uniform_blocks.any(it.slot == shader.ub_material_first && it.size == 688)
-		assert variant.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 128)
+		assert variant.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 176)
 		assert !variant.uniform_blocks.any(it.slot == 5)
 		assert variant.views.any(it.slot == physical_light_view_slot && it.sample_type == .unfilterable_float)
 		assert variant.samplers.any(it.slot == physical_light_sampler_slot && it.sampler_type == .nonfiltering)
