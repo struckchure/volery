@@ -117,26 +117,18 @@ fn (mut s Setup) run() ! {
 	earth := media.add(light.ScatteringMedium.earth(256, 256))
 	s.probe.get_mut().medium = media.retain(earth)!
 	s.commands.spawn(light.Atmosphere.earth(earth))
-	no := os.getenv('ATMO_NO')
-	mut cam := s.commands.spawn(camera.Camera3d{})
-	cam.insert(transform.from_xyz(-2.8, 0.045, 0).looking_at(math.Vec3{}, math.vec3_y))
+	s.probe.get_mut().camera = s.commands.spawn(camera.Camera3d{})
+		.insert(transform.from_xyz(-2.8, 0.045, 0).looking_at(math.Vec3{}, math.vec3_y))
+		.insert(pbr.AtmosphereSettings{})
+		.insert(light.AtmosphereEnvironmentMapLight{})
 		.insert(camera.Exposure{ ev100: 13 })
 		.insert(render.Tonemapping.aces_fitted)
+		.insert(post_process.Bloom{ enabled: true })
 		.insert(render.Msaa.off)
-		.insert(camera.Camera{ clear_color: camera.clear_custom(color.color_black) })
-	if !no.contains('settings') {
-		cam.insert(pbr.AtmosphereSettings{})
-	}
-	if !no.contains('env') {
-		cam.insert(light.AtmosphereEnvironmentMapLight{})
-	}
-	if !no.contains('bloom') {
-		cam.insert(post_process.Bloom{ enabled: true })
-	}
-	s.probe.get_mut().camera = cam.id()
+		.insert(camera.Camera{ clear_color: camera.clear_custom(color.color_black) }).id()
 	// The sun, low over the horizon.
 	s.probe.get_mut().sun = s.commands.spawn(light.DirectionalLight{
-		shadow_maps_enabled: !no.contains('shadow')
+		shadow_maps_enabled: true
 		illuminance:         raw_sunlight
 	})
 		.insert(transform.from_xyz(1, 0.4, 0).looking_at(math.Vec3{}, math.vec3_y))
@@ -189,10 +181,6 @@ fn (mut s Cycle) run() ! {
 		return
 	}
 	p := s.probe.get()
-	hold := os.getenv('ATMO_HOLD').int()
-	if hold > 0 && s.frames.get().count > u32(hold) {
-		return
-	}
 	match s.frames.get().count {
 		10 {
 			ctx := render.context()

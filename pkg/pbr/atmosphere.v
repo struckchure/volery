@@ -33,7 +33,6 @@ import volery.pkg.render
 import volery.pkg.shader
 import volery.pkg.transform
 import log
-import os
 
 // AtmosphereMode is how the sky is rendered (Bevy's `AtmosphereMode`).
 pub enum AtmosphereMode {
@@ -356,7 +355,6 @@ mut:
 	compute      map[string]render.CachedComputePipelineId
 	linear       ?render.Sampler
 	warned       map[string]bool
-	dbg_frames   int
 }
 
 __global atmosphere_state_ptr = unsafe { nil }
@@ -668,13 +666,8 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 		[groups(s.sky_view_lut_size.x), groups(s.sky_view_lut_size.y), 1],
 		[groups(s.aerial_view_lut_size.x), groups(s.aerial_view_lut_size.y), 1],
 	]
-	skip := os.getenv('ATMO_SKIP')
-	st.dbg_frames++
 	mut pass := render.ComputePass.begin('atmosphere_luts')
 	for i, id in ids {
-		if st.dbg_frames > 8 && skip.contains('tmsa'[i..i + 1]) {
-			continue
-		}
 		pass.clear_bindings()
 		pass.set_cached_pipeline(cache, id)
 		pass.set_uniforms(atmosphere_params_block, params)
@@ -696,9 +689,6 @@ fn (mut st AtmosphereState) run_luts(key u64, record AtmosphereRecord, view &ren
 		pass.dispatch(d[0], d[1], d[2])
 	}
 	pass.end()
-	if st.dbg_frames > 8 && skip.contains('e') {
-		return
-	}
 	if size := st.env_sizes[key] {
 		st.render_environment(key, size, params, light_texture, nearest, medium, luts,
 			linear, mut ctx)!
