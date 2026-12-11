@@ -153,6 +153,8 @@ pub fn (p &MeshPipeline) specialize(key u64, layout &mesh.MeshVertexBufferLayout
 		primitive:     render.PrimitiveState{
 			topology:     k.primitive_topology()
 			index_format: k.index_format()
+			// Bevy's `INVERT_CULLING`: the view swaps front faces.
+			front_face:   if k & mesh_key_invert_culling != mesh_key_none { .cw } else { .ccw }
 			cull_mode:    render.Face.back
 		}
 		depth_stencil: depth
@@ -216,8 +218,9 @@ fn storage_dialect() bool {
 pub fn mesh_view_key(v &render.ExtractedView) MeshPipelineKey {
 	// An orthographic projection has w_axis.w == 1 (Bevy's check).
 	perspective := v.clip_from_view.w_axis.w != 1
+	invert := if v.invert_culling { mesh_key_invert_culling } else { mesh_key_none }
 	return MeshPipelineKey(u64(key_from_view(v.format, perspective)) | u64(key_from_tonemapping(v.hdr,
-		v.tonemapping, v.deband)))
+		v.tonemapping, v.deband)) | u64(invert))
 }
 
 // render_mesh_instance returns the visible mesh instance of a main entity

@@ -860,7 +860,13 @@ fn (st &MeshMaterialState) pipeline_descriptor(mut ctx render.RenderContext, cor
 			primitive:     render.PrimitiveState{
 				...base.primitive
 				cull_mode:  raster.cull_mode
-				front_face: if mirrored { .cw } else { .ccw }
+				// A mirrored transform and an inverted view each swap the
+				// front faces; both together cancel out.
+				front_face: if mirrored != (key & mesh_key_invert_culling != mesh_key_none) {
+					.cw
+				} else {
+					.ccw
+				}
 			}
 			depth_stencil: depth
 		}

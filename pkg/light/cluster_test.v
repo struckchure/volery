@@ -132,12 +132,19 @@ fn test_invalid_cluster_inputs_fail_without_partial_results() {
 		camera.PerspectiveProjection{ aspect_ratio: math.f32_nan },
 		camera.PerspectiveProjection{ fov: 0 },
 		camera.PerspectiveProjection{ fov: 4 },
-		camera.PerspectiveProjection{ near_clip_plane: math.vec4(1, 0, -1, -0.1) },
+		camera.PerspectiveProjection{ near_clip_plane: math.vec4(math.f32_nan, 0, -1, -0.1) },
 	] {
 		if _ := cluster_grid(camera.Projection.from_perspective(p), ClusterDimensions{}) {
 			assert false
 		}
 	}
+	// An oblique near plane (a mirror camera's) gives the ordinary grid.
+	oblique := cluster_grid(camera.Projection.from_perspective(camera.PerspectiveProjection{
+		near_clip_plane: math.vec4(0.6, 0, -0.8, -5)
+	}), ClusterDimensions{}) or { panic(err) }
+	plain := cluster_grid(camera.Projection.from_perspective(camera.PerspectiveProjection{}),
+		ClusterDimensions{}) or { panic(err) }
+	assert oblique.cells == plain.cells
 	if _ := cluster_grid(camera.Projection{ kind: .custom }, ClusterDimensions{}) {
 		assert false
 	}

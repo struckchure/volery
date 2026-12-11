@@ -36,7 +36,8 @@ pub:
 }
 
 // cluster_grid builds a finite CPU grid; no GPU buffers or shader layouts.
-// Custom and oblique projections are explicitly unsupported. Orthographic
+// Custom projections are explicitly unsupported; an oblique near plane is
+// ignored. Orthographic
 // depths may include zero/negative values (behind the eye).
 pub fn cluster_grid(projection camera.Projection, dimensions ClusterDimensions) !ClusterGrid {
 	validate_dimensions(dimensions)!
@@ -55,9 +56,12 @@ pub fn cluster_grid(projection camera.Projection, dimensions ClusterDimensions) 
 				|| !finite(p.aspect_ratio) || p.aspect_ratio <= 0 {
 				return error('light: invalid finite perspective cluster volume')
 			}
-			if !p.near_clip_plane.is_finite() || p.near_clip_plane.x != 0
-				|| p.near_clip_plane.y != 0 || p.near_clip_plane.z != -1 {
-				return error('light: oblique cluster projections are unsupported')
+			// An oblique near plane (`near_clip_plane`, a mirror camera's)
+			// only clips more of the frustum, and it leaves the x and y rows
+			// of the projection alone, so the grid ignores it as Bevy's
+			// clustering does.
+			if !p.near_clip_plane.is_finite() {
+				return error('light: invalid perspective near clip plane')
 			}
 			near, far = f64(p.near), f64(p.far)
 			top = stdmath.tan(f64(p.fov) / 2)

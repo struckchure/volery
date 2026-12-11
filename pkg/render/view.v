@@ -65,6 +65,10 @@ pub mut:
 	temporal_jitter ?math.Vec2
 	// mip_bias is the camera's `camera.MipBias` (0 without one).
 	mip_bias f32
+	// invert_culling is the camera's `invert_culling`: meshes are drawn with
+	// their front faces swapped (a mirror camera's reflection flips every
+	// triangle's winding).
+	invert_culling bool
 }
 
 // jittered_clip_from_view returns the projection with the view's temporal
@@ -271,6 +275,7 @@ fn extract_views(mut main ecs.World, mut ctx RenderContext) {
 			clear:           clear
 			temporal_jitter: jitter
 			mip_bias:        mip_bias
+			invert_culling:  cam.invert_culling
 		}
 	}
 	views.sort(a.order < b.order)
