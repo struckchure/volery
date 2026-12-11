@@ -52,9 +52,15 @@ pub fn (p SpriteRenderPlugin) build(mut a app.App) {
 	a.init_resource[SpriteMaterialCache]()
 	install_sprite_instances(mut a)
 	install_quad_instances(mut a)
+	// Before the SpriteMaterial asset events: a material added here is then
+	// announced, extracted and drawn the same frame. A sprite whose material
+	// changes every frame (a tiled sprite being resized) was otherwise never
+	// drawn, its new material always one frame behind.
 	a.add_systems(app.post_update, ecs.system(SyncSprites{})
 		.before(ecs.system_set[sprite.CalculateSpriteBounds]())
-		.before(ecs.set(transform.TransformSystems.propagate)))
+		.before(ecs.set(transform.TransformSystems.propagate))
+		.before(ecs.system_set[asset.AssetEvents[SpriteMaterial]]())
+		.before(ecs.system_set[asset.AssetEvents[mesh.Mesh]]()))
 }
 
 fn sprite_material_asset_key(component voidptr) string {
