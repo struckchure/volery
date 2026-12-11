@@ -450,10 +450,18 @@ index 0e5601c9..31e1d642 100644
  // cached_module_function_names are the plain functions of the other modules of
  // vlib that a stage of the compiler spells in a string literal, with the name of
 diff --git a/vlib/v/driver/driver.v b/vlib/v/driver/driver.v
-index f46a6ba5..d159a1ae 100644
+index f46a6ba5..d8f4be10 100644
 --- a/vlib/v/driver/driver.v
 +++ b/vlib/v/driver/driver.v
-@@ -3859,6 +3859,19 @@ fn v3_parallel_c_unit_count(job_count int, building_v bool, is_bsd_host bool, pr
+@@ -3834,6 +3834,7 @@ mut:
+ 	dependencies   CObjectDependencies
+ 	cache_object   string
+ 	cacheable      bool
++	unit_name      string
+ }
+ 
+ fn v3_parallel_c_job_count(available_jobs int, building_v bool, is_bsd_host bool, prod_parallel_cc bool) int {
+@@ -3859,6 +3860,19 @@ fn v3_parallel_c_unit_count(job_count int, building_v bool, is_bsd_host bool, pr
  	return job_count * v3_parallel_cc_units_per_job
  }
  
@@ -473,7 +481,7 @@ index f46a6ba5..d159a1ae 100644
  fn (plan &V3CCompilerFlagPlan) compiler_args(output string, inputs []string, support_inputs []string) []string {
  	mut args := plan.before_inputs.clone()
  	args << ['-o', output]
-@@ -3977,8 +3990,36 @@ fn v3_include_directive_argument(line string) ?string {
+@@ -3977,8 +3991,53 @@ fn v3_include_directive_argument(line string) ?string {
  	return directive_text['include'.len..].trim_left(' \t')
  }
  
@@ -496,12 +504,29 @@ index f46a6ba5..d159a1ae 100644
 +	return modulecache.c_source_is_replicable(source)
 +}
 +
-+// v3_parallel_c_trace says, with `V3_PARALLEL_CC_TRACE` set, why a `-parallel-cc`
-+// build went back to one translation unit.
++// v3_parallel_c_trace says why a `-parallel-cc` build goes back to one translation
++// unit. The build then makes its C a second time, so it is slower than one without
++// the option, and whoever asked for the option should see what to change.
 +fn v3_parallel_c_trace(reason string) {
++	eprintln('parallel-cc: compiling as one unit: ${reason}')
++}
++
++// v3_parallel_c_trace_unit says, with `V3_PARALLEL_CC_TRACE` set, whether the
++// object of a unit was compiled or taken from the cache.
++fn v3_parallel_c_trace_unit(name string, state string) {
 +	if os.getenv('V3_PARALLEL_CC_TRACE') != '' {
-+		eprintln('parallel-cc: one unit: ${reason}')
++		eprintln('parallel-cc: unit ${name}: ${state}')
 +	}
++}
++
++// v3_parallel_c_stable_units_enabled tells whether a `-parallel-cc` build cuts its
++// units so that the objects of library code serve the next build: see
++// parallel_cc_units.v. `V3_PARALLEL_CC_STABLE=0` turns it off for one build.
++fn v3_parallel_c_stable_units_enabled(is_prod bool, is_shared bool, building_v bool) bool {
++	if is_prod || is_shared || building_v {
++		return false
++	}
++	return os.getenv('V3_PARALLEL_CC_STABLE') != '0'
 +}
 +
  // Only generated C is inspected here. Includes stay with the C compiler; a
@@ -511,7 +536,7 @@ index f46a6ba5..d159a1ae 100644
  fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool) {
  	mut native_directives := strings.new_builder(1024)
  	mut in_native_directives := false
-@@ -4001,7 +4042,9 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
+@@ -4001,7 +4060,9 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
  			poll_interface := '"' + c_include_path(os.join_path(vroot, 'vlib', 'os', 'fd_poll.h')) + '"'
  			// A Windows path can name them with `\` as well (`D:\v\vlib\os/fd_poll.h`).
  			normalized := argument.replace('\\', '/')
@@ -522,7 +547,7 @@ index f46a6ba5..d159a1ae 100644
  				safe = false
  			}
  		}
-@@ -4011,6 +4054,7 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
+@@ -4011,6 +4072,7 @@ fn v3_parallel_c_declaration_header(prefix string, vroot string) (string, bool)
  	variables, complete := modulecache.c_source_static_variable_identifiers(native_source)
  	if !complete || modulecache.c_source_replicated_function_has_static_storage(native_source)
  		|| variables.keys().any(!it.starts_with('_v3_lit_') && !it.starts_with('_str_')) {
@@ -530,7 +555,206 @@ index f46a6ba5..d159a1ae 100644
  		safe = false
  	}
  	return modulecache.declaration_header(prefix), safe
-@@ -5604,6 +5648,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
+@@ -4227,14 +4289,21 @@ fn compile_v3_macos_linux_cross(c_compiler string, c_flag_plan &V3CCompilerFlagP
+ 	return cmdexec.run_in(linker, linker_args, build_dir)
+ }
+ 
+-fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3CCompilerFlagPlan, large_c_flag_plan &V3CCompilerFlagPlan, native_support_inputs []string, cached_objects []string, cached_dev_dylib string, objective_c bool, build_dir string, output_name string, show_command bool, job_count int, unit_count int, is_shared bool, cache_objects bool, target pref.Target, vroot string, mut cache_stats CObjectCacheStats) os.Result {
+-	source := os.read_file(source_path) or {
++fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3CCompilerFlagPlan, large_c_flag_plan &V3CCompilerFlagPlan, native_support_inputs []string, cached_objects []string, cached_dev_dylib string, objective_c bool, build_dir string, output_name string, show_command bool, job_count int, unit_count int, is_shared bool, cache_objects bool, stable_units bool, target pref.Target, vroot string, mut cache_stats CObjectCacheStats) os.Result {
++	mut source := os.read_file(source_path) or {
+ 		return os.Result{
+ 			exit_code: 1
+ 			output:    'failed to read generated C source ${source_path}: ${err.msg()}'
+ 		}
+ 	}
+-	prefix, bodies := split_v3_parallel_c_source(source, unit_count) or {
++	if stable_units {
++		source = v3_parallel_c_stable_literal_names(source)
++	}
++	prefix, mut bodies := split_v3_parallel_c_source(source, if stable_units {
++		1
++	} else {
++		unit_count
++	}) or {
+ 		return os.Result{
+ 			exit_code: 1
+ 			output:    'failed to split generated C source: ${err.msg()}'
+@@ -4263,7 +4332,48 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 			use_object_cache = false
+ 		}
+ 	}
+-	if use_object_cache {
++	mut unit_names := []string{}
++	mut unit_cache_paths := []string{}
++	if stable_units {
++		// Each unit carries the declarations that it needs: see parallel_cc_units.v.
++		index := v3_parallel_c_header_index(header)
++		mut units := [
++			V3ParallelCStableUnit{
++				name:   'owner'
++				source: v3_parallel_c_unit_source('', prefix, true, is_shared)
++			},
++		]
++		units << v3_parallel_c_stable_unit_bodies(&index, bodies.join(''))
++		mut render_tasks := []&V3ParallelCStableUnitTask{cap: units.len}
++		mut render_work := []workers.Task{cap: units.len}
++		for i in 0 .. units.len {
++			render_task := &V3ParallelCStableUnitTask{
++				index:      &index
++				is_shared:  is_shared
++				cache_root: if use_object_cache { cache_root } else { '' }
++				unit:       unsafe { &units[i] }
++			}
++			render_tasks << render_task
++			render_work << workers.Task{
++				run: run_v3_parallel_c_stable_unit_task
++				arg: voidptr(render_task)
++			}
++		}
++		mut render_pool := workers.new(job_count)
++		render_pool.run(render_work)
++		render_pool.close()
++		for unit in units {
++			if unit.failure.len > 0 {
++				return os.Result{
++					exit_code: 1
++					output:    'failed to prepare parallel C cache unit ${unit.name}: ${unit.failure}'
++				}
++			}
++		}
++		bodies = units[1..].map(it.source)
++		unit_names = units.map(it.name)
++		unit_cache_paths = units.map(it.cache_path)
++	} else if use_object_cache {
+ 		cached_header_path = os.join_path(cache_root, 'headers', '${sha256.hexhash(header)}.h')
+ 		publish_v3_parallel_c_cache_source(cached_header_path, header) or {
+ 			return os.Result{
+@@ -4285,7 +4395,10 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 		owner := unit_index == 0
+ 		mut unit_path := os.join_path_single(build_dir, source_name)
+ 		mut rendered_source := ''
+-		if use_object_cache {
++		if stable_units && use_object_cache {
++			// The units were hashed and published together, each by a worker.
++			unit_path = unit_cache_paths[unit_index]
++		} else if use_object_cache {
+ 			rendered_source = v3_parallel_c_unit_source('', unit_source, owner, is_shared)
+ 			unit_path = v3_parallel_c_cached_source_path(cache_root, rendered_source, owner)
+ 			publish_v3_parallel_c_cache_source(unit_path, rendered_source) or {
+@@ -4294,6 +4407,13 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 					output:    'failed to prepare parallel C cache unit ${source_name}: ${err.msg()}'
+ 				}
+ 			}
++		} else if stable_units && !owner {
++			os.write_file(unit_path, unit_source) or {
++				return os.Result{
++					exit_code: 1
++					output:    'failed to write parallel C unit ${source_name}: ${err.msg()}'
++				}
++			}
+ 		} else {
+ 			write_v3_parallel_c_source(unit_path, header_name, unit_source, owner, is_shared) or {
+ 				return os.Result{
+@@ -4302,13 +4422,20 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 				}
+ 			}
+ 		}
+-		unit_is_large := v3_parallel_c_unit_is_large(os.file_size(unit_path), u64(header.len), owner)
++		// A stable unit has its declarations in its own text.
++		unit_is_large := v3_parallel_c_unit_is_large(os.file_size(unit_path), u64(header.len),
++			owner || stable_units)
+ 		mut compile_args := if unit_is_large {
+ 			large_compile_flags.clone()
+ 		} else {
+ 			small_compile_flags.clone()
+ 		}
+-		if use_object_cache && !owner {
++		if stable_units && !owner {
++			// A declaration that the unit needs and did not get must stop the build.
++			if '-Werror=implicit-function-declaration' !in compile_args {
++				compile_args << '-Werror=implicit-function-declaration'
++			}
++		} else if use_object_cache && !owner {
+ 			compile_args << ['-include', cached_header_path]
+ 		}
+ 		compile_args << ['-x', if objective_c { 'objective-c' } else { 'c' }]
+@@ -4319,6 +4446,13 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 			source_path:     unit_path
+ 			object_name:     object_name
+ 			object_index:    objects.len
++			unit_name:       if owner {
++				'owner'
++			} else if stable_units {
++				unit_names[unit_index]
++			} else {
++				'unit_${unit_index}'
++			}
+ 		}
+ 		objects << object_name
+ 		if use_object_cache {
+@@ -4326,8 +4460,14 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 			task.cacheable = true
+ 			task.request_object = unit_path.all_before_last('.c') + '.o'
+ 			task.manifest_path = c_object_manifest_path(cache_root, task.request_object, c_compiler, compile_args, target, mut cache_stats)
++			if stable_units {
++				// A unit in use is not old: see trim_v3_parallel_c_cache.
++				mark_c_dependency_manifest_used(os.dir(unit_path))
++			}
+ 			if cached_object := valid_c_object_manifest(task.manifest_path, mut cache_stats) {
+ 				objects[task.object_index] = cached_object
++				mark_c_dependency_manifest_used(task.manifest_path)
++				v3_parallel_c_trace_unit(task.unit_name, 'cached')
+ 				if show_command {
+ 					mut cached_args := compile_args.clone()
+ 					cached_args << ['-c', '-o', cached_object, unit_path]
+@@ -4373,6 +4513,7 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 			if show_command {
+ 				println('  > ${cmdexec.display(c_compiler, task.args)} (cached)')
+ 			}
++			v3_parallel_c_trace_unit(task.unit_name, 'cached')
+ 			task.args = []
+ 			continue
+ 		}
+@@ -4386,6 +4527,7 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 		if show_command {
+ 			println('  > ${cmdexec.display(c_compiler, task.args)}')
+ 		}
++		v3_parallel_c_trace_unit(task.unit_name, 'compiled')
+ 		work << workers.Task{
+ 			run: run_v3_parallel_c_compile_task
+ 			arg: voidptr(task)
+@@ -4408,6 +4550,19 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 	if failed {
+ 		output := errors.str()
+ 		pool.close()
++		if stable_units && v3_c_output_reports_source_error(output) {
++			// The units with their own declarations did not compile: a declaration
++			// was cut wrongly, or left out. The units with all declarations are slower
++			// and always whole.
++			eprintln('parallel-cc: the units with pruned declarations did not compile; compiling again with all declarations in each unit')
++			if os.getenv('V3_PARALLEL_CC_TRACE') != '' {
++				eprintln(output)
++			}
++			return compile_v3_parallel_c(source_path, c_compiler, c_flag_plan, large_c_flag_plan,
++				native_support_inputs, cached_objects, cached_dev_dylib, objective_c, build_dir,
++				output_name, show_command, job_count, unit_count, is_shared, cache_objects, false,
++				target, vroot, mut cache_stats)
++		}
+ 		return os.Result{
+ 			exit_code: 1
+ 			output:    output
+@@ -4435,6 +4590,9 @@ fn compile_v3_parallel_c(source_path string, c_compiler string, c_flag_plan &V3C
+ 		objects[task.object_index] = task.cache_object
+ 		write_c_object_manifest(task.manifest_path, task.cache_object, &task.dependencies, mut cache_stats) or {}
+ 	}
++	if stable_units && use_object_cache {
++		trim_v3_parallel_c_cache(cache_root)
++	}
+ 	mut link_inputs := objects.clone()
+ 	link_inputs << native_support_inputs
+ 	if cached_dev_dylib.len > 0 {
+@@ -5604,6 +5762,36 @@ fn c_compiler_output_name_for_target(target_os string, is_shared bool, is_o bool
  	return 'out'
  }
  
@@ -567,7 +791,7 @@ index f46a6ba5..d159a1ae 100644
  // should_scope_prealloc_stages reports whether compiler stages can use disposable arenas.
  // Every stage that publishes data into the compilation state promotes that data before its
  // scratch arena is released, so this is safe for both self-host and user-program builds.
-@@ -12593,8 +12667,9 @@ pub fn run(args []string) {
+@@ -12593,8 +12781,9 @@ pub fn run(args []string) {
  	available_parallel_c_jobs := runtime.nr_jobs()
  	is_bsd_host := $if freebsd || openbsd || netbsd || dragonfly { true } $else { false }
  	parallel_c_job_count := v3_parallel_c_job_count(available_parallel_c_jobs, building_v, is_bsd_host, is_prod && parallel_cc)
@@ -579,7 +803,7 @@ index f46a6ba5..d159a1ae 100644
  	if generate_c_project.len > 0 {
  		if backend != 'c' {
  			eprintln('`-generate-c-project` is currently supported only for the C backend')
-@@ -12721,8 +12796,12 @@ pub fn run(args []string) {
+@@ -12721,8 +12910,12 @@ pub fn run(args []string) {
  	// Compiler bootstraps use the arena. A hosted C self-build can explicitly
  	// opt out of the arena and select Boehm for large imported graphs.
  	compiler_without_gc := building_v && !v3_compiler_requests_boehm(backend, gc_mode, no_prealloc)
@@ -592,7 +816,7 @@ index f46a6ba5..d159a1ae 100644
  	if 'no_system_libc' in user_defines {
  		// Cached hosted artifacts may include system startup or collector objects.
  		no_cache = true
-@@ -14914,6 +14993,7 @@ pub fn run(args []string) {
+@@ -14914,6 +15107,7 @@ pub fn run(args []string) {
  		&& !is_trace_calls && coverage_dir.len == 0 && dump_c_flags.len == 0 && !show_cc
  		&& !show_c_output && icon_path.len == 0 && vls_line_info == '' && !served.from_server
  		&& target.os != 'windows' && effective_c_compiler != 'msvc'
@@ -600,7 +824,7 @@ index f46a6ba5..d159a1ae 100644
  		&& os.getenv('V3_CACHE_DISABLE_PROGRAM_EXECUTABLE') != '1'
  	mut program_compile_values := []string{cap: compile_values.len}
  	for name, value in compile_values {
-@@ -17310,8 +17390,12 @@ pub fn run(args []string) {
+@@ -17310,8 +17504,12 @@ pub fn run(args []string) {
  		mut cc_dir_moved := false
  		mut cc_src := output_file
  		mut cc_out := ''
@@ -615,7 +839,25 @@ index f46a6ba5..d159a1ae 100644
  		if !c_only {
  			cc_dir = os.join_path_single(v3_output_dir(bin_file), '.${os.base(bin_file)}.v3cc.${tempname.unique_token()}')
  			// tcc.exe is not long-path aware, so a build dir near MAX_PATH cannot hold its files.
-@@ -19132,6 +19216,13 @@ Please install the corresponding development package/libraries and make sure the
+@@ -18912,7 +19110,16 @@ pub fn run(args []string) {
+ 					is_shared)
+ 			} else if use_parallel_c_compilation && cached_program_main_object.len == 0
+ 				&& fallback_source == 'src.c' {
+-				result = compile_v3_parallel_c(cc_src, c_compiler, &c_flag_plan, &large_c_flag_plan, native_support_inputs, cached_objects, cached_dev_dylib, needs_objective_c, cc_dir, cc_output_name, verbose || show_cc, parallel_c_job_count, parallel_c_unit_count, is_shared, building_v && is_bsd_host && is_prod && !no_cache && !is_shared, prefs.target, prefs.vroot, mut c_object_cache_stats)
++				parallel_c_stable_units := v3_parallel_c_stable_units_enabled(is_prod, is_shared,
++					building_v)
++				// The object of a unit is kept by the text of the unit, the command that
++				// compiles it and the headers that it reads. What turns the module cache
++				// off for a program, as a library that it links, changes none of them.
++				// `-nocache` turns off the module cache, whose objects stand for code
++				// that may have changed; a unit object stands for its own text, so it
++				// stays (`V3_PARALLEL_CC_STABLE=0` turns it off).
++				parallel_c_cache_units := parallel_c_stable_units && native_compiler_cacheable
++				result = compile_v3_parallel_c(cc_src, c_compiler, &c_flag_plan, &large_c_flag_plan, native_support_inputs, cached_objects, cached_dev_dylib, needs_objective_c, cc_dir, cc_output_name, verbose || show_cc, parallel_c_job_count, parallel_c_unit_count, is_shared, parallel_c_cache_units || (building_v && is_bsd_host && is_prod && !no_cache && !is_shared), parallel_c_stable_units, prefs.target, prefs.vroot, mut c_object_cache_stats)
+ 			} else {
+ 				mut cc_args := c_flag_plan.compiler_args(cc_output_name, compiler_inputs, [])
+ 				if effective_tcc {
+@@ -19132,6 +19339,13 @@ Please install the corresponding development package/libraries and make sure the
  			cleanup_c_build_dir(cc_dir)
  			exit(1)
  		}
@@ -717,10 +959,32 @@ index ddc1586e..e14fe9df 100644
  	assert !header.contains('v_flat_payload_ptr_get')
  	assert header.contains('#include <stdio.h>')
 diff --git a/vlib/v/driver/parallel_cc_test.v b/vlib/v/driver/parallel_cc_test.v
-index 35d5db12..a5786735 100644
+index 35d5db12..d09e48b4 100644
 --- a/vlib/v/driver/parallel_cc_test.v
 +++ b/vlib/v/driver/parallel_cc_test.v
-@@ -206,8 +206,8 @@ fn test_v3_parallel_cc_does_not_shadow_user_parallel_header() {
+@@ -29,7 +29,11 @@ fn v3_parallel_cc_test_build(source string, output string, extra ...string) os.R
+ 	}
+ 	flags << extra
+ 	flags << ['-nocache', '-showcc', '-o', output, source]
+-	return cmdexec.run(v3_parallel_cc_test_compiler(), flags)
++	// These tests check the split by size; parallel_cc_units_test.v checks the
++	// stable split that development builds use.
++	return cmdexec.run_in_merged_with_env(v3_parallel_cc_test_compiler(), flags, '', {
++		'V3_PARALLEL_CC_STABLE': '0'
++	})
+ }
+ 
+ fn test_merge_v3_parallel_c_units_bounds_and_preserves_source() {
+@@ -134,7 +138,7 @@ fn test_v3_parallel_cc_compiles_and_runs_a_split_c_fixture() {
+ 		}
+ 		mut stats := CObjectCacheStats{}
+ 		build := compile_v3_parallel_c(source, 'cc', &plan, &plan, []string{}, []string{}, '',
+-			false, build_dir, output, false, 2, 2, false, false, pref.host_target(), @VEXEROOT, mut
++			false, build_dir, output, false, 2, 2, false, false, false, pref.host_target(), @VEXEROOT, mut
+ 			stats)
+ 		assert build.exit_code == 0, build.output
+ 		assert os.is_file(os.join_path(build_dir, 'unit_0.c'))
+@@ -206,8 +210,8 @@ fn test_v3_parallel_cc_does_not_shadow_user_parallel_header() {
  		os.write_file(source, '#flag -I @DIR\n#include "parallel.h"\n\nfn C.v3_user_parallel_header_value() int\n\nfn main() { println(C.v3_user_parallel_header_value()) }\n')!
  		build := v3_parallel_cc_test_build(source, output)
  		assert build.exit_code == 0, build.output
@@ -731,6 +995,1084 @@ index 35d5db12..a5786735 100644
  		run_result := cmdexec.run(output, [])
  		assert run_result.exit_code == 0, run_result.output
  		assert run_result.output.trim_space() == '42'
+diff --git a/vlib/v/driver/parallel_cc_units.v b/vlib/v/driver/parallel_cc_units.v
+new file mode 100644
+index 00000000..b856abef
+--- /dev/null
++++ b/vlib/v/driver/parallel_cc_units.v
+@@ -0,0 +1,790 @@
++module driver
++
++import os
++import strings
++import time
++
++// Stable units for `-parallel-cc` builds without -prod.
++//
++// The plain split cuts the generated functions into units by size and gives every
++// unit the whole declaration header. Both change with nearly every edit of the
++// program: a function that grows moves the border of each unit after it, and a new
++// function, type or string literal adds a line to the header. So no unit object
++// can be used again by the next build.
++//
++// Here a function goes to a unit by what it is, not by where it stands:
++// - the functions of the program module, and every function whose text names
++//   something of that module (a specialization for one of its types), to `program`;
++// - `_vinit` and what else depends on the whole program to `support`;
++// - the other specializations to one of a few units by the hash that names them;
++// - the functions of each other module to one of a few units by the module's name.
++// Each unit gets only the declarations that its functions lead to, by name, and the
++// string literals are named after their contents instead of a running number.
++// A unit of library code then has the same text in the next build, whatever was
++// edited in the program, and its object is taken from the cache.
++
++const v3_parallel_c_program_prefix = 'main__'
++const v3_parallel_c_module_marker = '/* V3CACHE_MODULE '
++const v3_parallel_c_fn_marker = '/* V3CACHE_FN_BEGIN '
++const v3_parallel_c_support_module = '__v3_program_support'
++const v3_parallel_c_specializations_module = '__v3_program_specializations'
++const v3_parallel_c_specialization_units = 4
++const v3_parallel_c_module_units = 6
++const v3_parallel_c_unit_defines = '#define V3CACHE_PROGRAM_UNIT 1\n#define V_PARALLEL_CC 1\n#define _VPARALLELCC 1\n'
++
++// The words of C that name no declaration.
++const v3_parallel_c_keywords = ['typedef', 'struct', 'union', 'enum', 'static', 'inline', 'extern',
++	'const', 'volatile', 'void', 'int', 'char', 'short', 'long', 'unsigned', 'signed', 'float',
++	'double', '_Bool', 'bool', 'sizeof', 'return', 'if', 'else', 'for', 'while', 'do', 'switch',
++	'case', 'default', 'break', 'continue', 'goto', '__attribute__', '__inline__', '__inline',
++	'_Noreturn', 'register', 'restrict', '__restrict', '_Alignas', '_Atomic', '__extension__',
++	'__asm__', 'asm', '__declspec']
++
++// V3ParallelCHeaderItem is one file-scope item of the declaration header: a
++// preprocessor line, a declaration or a definition.
++struct V3ParallelCHeaderItem {
++	text string
++	// always is set for an item that every unit keeps: a preprocessor line, and
++	// anything whose names could not be told.
++	always bool
++	// program is set for an item that names something of the program module.
++	program bool
++	// defines are the names that lead to the item; refs are all the names in it.
++	defines []string
++	refs    []string
++}
++
++struct V3ParallelCHeaderIndex {
++mut:
++	items []V3ParallelCHeaderItem
++	// defs has, for a name, the items that it leads to.
++	defs        map[string][]int
++	always_refs []string
++	// program_names are the names whose declarations name something of the program
++	// module, directly or through another such name: `QueryIter_Moving` for a
++	// generic struct over a type of the program. A function that uses one of them
++	// cannot stand in a unit of library code.
++	program_names map[string]bool
++}
++
++// V3ParallelCStableUnit is one translation unit of a stable split, complete with
++// its declarations.
++struct V3ParallelCStableUnit {
++	name string
++mut:
++	body   string
++	source string
++	// cache_path is where the unit stands in the object cache, when the build has one.
++	cache_path string
++	failure    string
++}
++
++@[inline]
++fn v3_c_identifier_start(c u8) bool {
++	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || c == `_`
++}
++
++@[inline]
++fn v3_c_identifier_byte(c u8) bool {
++	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || c == `_` || (c >= `0` && c <= `9`)
++}
++
++// v3_c_tokens appends the tokens of C text that tell declarations apart:
++// identifiers, and with `punctuation` also each other character that is not
++// blank. Comments are left out; a literal counts as one `"`. The tokens point
++// into `text`.
++@[direct_array_access]
++fn v3_c_tokens(text string, punctuation bool, mut out []string) {
++	mut i := 0
++	n := text.len
++	for i < n {
++		c := text[i]
++		if v3_c_identifier_start(c) {
++			start := i
++			i++
++			for i < n && v3_c_identifier_byte(text[i]) {
++				i++
++			}
++			out << unsafe { tos(text.str + start, i - start) }
++			continue
++		}
++		if c >= `0` && c <= `9` {
++			// A number with its suffix is no name: `0x1F`, `10ULL`, `1e5`.
++			i++
++			for i < n && (v3_c_identifier_byte(text[i]) || text[i] == `.`) {
++				i++
++			}
++			continue
++		}
++		if c == `"` || c == `'` {
++			if punctuation {
++				out << '"'
++			}
++			i = v3_c_skip_literal(text, i)
++			continue
++		}
++		if c == `/` {
++			after := v3_c_skip_comment(text, i)
++			if after != i {
++				i = after
++				continue
++			}
++		}
++		if punctuation && c != ` ` && c != `\t` && c != `\n` && c != `\r` {
++			out << unsafe { tos(text.str + i, 1) }
++		}
++		i++
++	}
++}
++
++fn v3_c_token_is_name(token string) bool {
++	return token.len > 0 && v3_c_identifier_start(token[0]) && token !in v3_parallel_c_keywords
++}
++
++// v3_c_token_is_macro_name tells whether a name is spelled as macros are: with
++// letters, and none of them small.
++fn v3_c_token_is_macro_name(token string) bool {
++	mut letters := false
++	for c in token {
++		if c >= `a` && c <= `z` {
++			return false
++		}
++		if c >= `A` && c <= `Z` {
++			letters = true
++		}
++	}
++	return letters
++}
++
++fn v3_c_names_of(tokens []string, mut names []string) {
++	for token in tokens {
++		if v3_c_token_is_name(token) && token !in names {
++			names << token
++		}
++	}
++}
++
++// v3_parallel_c_item_defines returns the names that lead to a file-scope item, and
++// false when they cannot be told, in which case every unit keeps the item. More
++// names than the item declares are harmless: the item is then kept more often.
++// A missing name is not: a unit that needs the item would not get it.
++fn v3_parallel_c_item_defines(tokens []string) ([]string, bool) {
++	mut names := []string{}
++	if tokens.len == 0 || '#' in tokens {
++		return names, false
++	}
++	first := tokens[0]
++	open := tokens.index('{')
++	if first == 'typedef' && open < 0 {
++		paren := tokens.index('(')
++		if paren >= 0 {
++			// `typedef void (*name)(int);`
++			if paren + 2 < tokens.len && tokens[paren + 1] == '*'
++				&& v3_c_token_is_name(tokens[paren + 2]) {
++				return [tokens[paren + 2]], true
++			}
++			return names, false
++		}
++		if tokens.len >= 3 && tokens.last() == ';' && v3_c_token_is_name(tokens[tokens.len - 2]) {
++			return [tokens[tokens.len - 2]], true
++		}
++		return names, false
++	}
++	if first in ['typedef', 'struct', 'union', 'enum'] {
++		if open >= 0 {
++			// A type with its members: the tag, the names after the body, and
++			// for an enum its values.
++			close := tokens.last_index('}')
++			if close < open {
++				return names, false
++			}
++			v3_c_names_of(tokens[..open], mut names)
++			v3_c_names_of(tokens[close..], mut names)
++			if 'enum' in tokens[..open] {
++				v3_c_names_of(tokens[open..close], mut names)
++			}
++			return names, names.len > 0
++		}
++		if tokens.len == 3 && tokens[2] == ';' && v3_c_token_is_name(tokens[1]) {
++			return [tokens[1]], true
++		}
++	}
++	if tokens.len > 1 && tokens[1] == '(' && v3_c_token_is_name(first)
++		&& v3_c_token_is_macro_name(first) {
++		// A macro at file scope, as `_SL(_str_1, "text", 4);`: every name in it.
++		v3_c_names_of(tokens[1..], mut names)
++		return names, names.len > 0
++	}
++	for i, token in tokens {
++		if token == '(' {
++			// A function: the name before its parameters.
++			if i > 0 && v3_c_token_is_name(tokens[i - 1]) && !v3_c_token_is_macro_name(tokens[i - 1]) {
++				return [tokens[i - 1]], true
++			}
++			return names, false
++		}
++		if token in ['=', '[', ';'] {
++			// A variable.
++			if i > 0 && v3_c_token_is_name(tokens[i - 1]) {
++				return [tokens[i - 1]], true
++			}
++			return names, false
++		}
++	}
++	return names, false
++}
++
++// v3_parallel_c_line_shape reads one line of code outside a comment: by how much
++// it changes the brace depth, its last character that is code, whether it has a
++// `(` before any `{`, and whether it ends inside a block comment.
++@[direct_array_access]
++fn v3_parallel_c_line_shape(line string) (int, u8, bool, bool) {
++	mut delta := 0
++	mut last := u8(0)
++	mut paren_first := false
++	mut seen_brace := false
++	mut i := 0
++	for i < line.len {
++		c := line[i]
++		if c == `"` || c == `'` {
++			i = v3_c_skip_literal(line, i)
++			last = `"`
++			continue
++		}
++		if c == `/` && i + 1 < line.len {
++			if line[i + 1] == `/` {
++				break
++			}
++			if line[i + 1] == `*` {
++				after := v3_c_skip_comment(line, i)
++				if after >= line.len && !line.ends_with('*/') {
++					return delta, last, paren_first, true
++				}
++				i = after
++				continue
++			}
++		}
++		if c == `{` {
++			delta++
++			seen_brace = true
++		} else if c == `}` {
++			delta--
++		} else if c == `(` && !seen_brace {
++			paren_first = true
++		}
++		if c != ` ` && c != `\t` && c != `\r` {
++			last = c
++		}
++		i++
++	}
++	return delta, last, paren_first, false
++}
++
++fn (mut index V3ParallelCHeaderIndex) add_item(text string, always bool) {
++	if text.len == 0 {
++		return
++	}
++	mut refs := []string{}
++	v3_c_tokens(text, false, mut refs)
++	mut defines := []string{}
++	mut keep_always := always
++	if !keep_always {
++		mut tokens := []string{cap: refs.len * 2}
++		v3_c_tokens(text, true, mut tokens)
++		names, known := v3_parallel_c_item_defines(tokens)
++		defines = names.clone()
++		keep_always = !known
++	}
++	id := index.items.len
++	index.items << V3ParallelCHeaderItem{
++		text:    text
++		always:  keep_always
++		program: text.contains(v3_parallel_c_program_prefix)
++		defines: defines
++		refs:    refs
++	}
++	if keep_always {
++		index.always_refs << refs
++		return
++	}
++	for name in defines {
++		index.defs[name] << id
++	}
++}
++
++// v3_parallel_c_header_index cuts the declaration header into its file-scope items.
++// The items are slices of `header`, in its order, and together they are all of it.
++fn v3_parallel_c_header_index(header string) V3ParallelCHeaderIndex {
++	mut index := V3ParallelCHeaderIndex{
++		items: []V3ParallelCHeaderItem{cap: 32768}
++	}
++	mut item_start := 0
++	// open: the item has code. item_paren, item_brace and item_type are what its
++	// code up to here shows: a `(` before the first `{`, a `{`, a type keyword first.
++	mut open := false
++	mut item_paren := false
++	mut item_brace := false
++	mut item_type := false
++	mut depth := 0
++	mut directive_continues := false
++	mut directive_alone := false
++	mut in_comment := false
++	mut pos := 0
++	for pos < header.len {
++		mut line_end := pos
++		for line_end < header.len && header[line_end] != `\n` {
++			line_end++
++		}
++		next := if line_end < header.len { line_end + 1 } else { line_end }
++		line := unsafe { tos(header.str + pos, line_end - pos) }
++		pos = next
++		if directive_continues {
++			directive_continues = line.trim_right(' \t\r').ends_with('\\')
++			if !directive_continues && directive_alone {
++				index.add_item(header[item_start..next], true)
++				item_start = next
++			}
++			continue
++		}
++		if in_comment {
++			in_comment = !line.contains('*/')
++			continue
++		}
++		trimmed := line.trim_left(' \t')
++		if trimmed.len == 0 {
++			continue
++		}
++		if trimmed[0] == `#` {
++			directive_continues = line.trim_right(' \t\r').ends_with('\\')
++			directive_alone = !open
++			if !open && !directive_continues {
++				index.add_item(header[item_start..next], true)
++				item_start = next
++			}
++			// Inside an item the directive stays with it, and every unit keeps
++			// the item: v3_parallel_c_item_defines sees the `#`.
++			continue
++		}
++		delta, last, paren_first, opens_comment := v3_parallel_c_line_shape(line)
++		in_comment = opens_comment
++		if last == 0 {
++			continue
++		}
++		if !open {
++			open = true
++			item_paren = false
++			item_brace = false
++			item_type = trimmed.starts_with('typedef') || trimmed.starts_with('struct ')
++				|| trimmed.starts_with('union ') || trimmed.starts_with('enum ')
++				|| trimmed.starts_with('enum{')
++		}
++		if !item_brace && paren_first {
++			item_paren = true
++		}
++		if delta != 0 || line.contains('{') {
++			item_brace = true
++		}
++		depth += delta
++		if depth > 0 || in_comment {
++			continue
++		}
++		depth = 0
++		// A declaration ends with `;`. A function ends with its body.
++		if last == `;` || (last == `}` && item_paren && !item_type) {
++			index.add_item(header[item_start..next], false)
++			item_start = next
++			open = false
++		}
++	}
++	if item_start < header.len {
++		index.add_item(header[item_start..], true)
++	}
++	index.mark_program_names()
++	return index
++}
++
++// mark_program_names collects program_names: the names of the items that name
++// something of the program module, then of the items that use those names, until
++// no item adds one.
++fn (mut index V3ParallelCHeaderIndex) mark_program_names() {
++	mut marked := []bool{len: index.items.len}
++	for {
++		mut grew := false
++		for id, item in index.items {
++			if marked[id] || item.always {
++				continue
++			}
++			mut tainted := item.program
++			if !tainted {
++				for ref in item.refs {
++					if ref in index.program_names && ref !in item.defines {
++						tainted = true
++						break
++					}
++				}
++			}
++			if !tainted {
++				continue
++			}
++			marked[id] = true
++			for name in item.defines {
++				if name !in index.program_names {
++					index.program_names[name] = true
++					grew = true
++				}
++			}
++		}
++		if !grew {
++			break
++		}
++	}
++}
++
++// names_program tells whether the text of a function uses a name of the program.
++fn (index &V3ParallelCHeaderIndex) names_program(segment string) bool {
++	if index.program_names.len == 0 {
++		return false
++	}
++	mut names := []string{cap: segment.len / 8}
++	v3_c_tokens(segment, false, mut names)
++	for name in names {
++		if name in index.program_names {
++			return true
++		}
++	}
++	return false
++}
++
++// declarations_for returns the items of the header that the names in `body` lead
++// to, in the order of the header. A unit of library code (`library`) takes no item
++// that names something of the program module: its functions name nothing of it.
++fn (index &V3ParallelCHeaderIndex) declarations_for(body string, library bool) string {
++	mut names := []string{cap: body.len / 8}
++	v3_c_tokens(body, false, mut names)
++	mut seen := map[string]bool{}
++	mut work := []string{cap: 4096}
++	for name in names {
++		if name !in seen {
++			seen[name] = true
++			work << name
++		}
++	}
++	for name in index.always_refs {
++		if name !in seen {
++			seen[name] = true
++			work << name
++		}
++	}
++	mut kept := []bool{len: index.items.len}
++	for work.len > 0 {
++		name := work.pop()
++		ids := index.defs[name] or { continue }
++		for id in ids {
++			if kept[id] {
++				continue
++			}
++			item := &index.items[id]
++			if library && item.program {
++				continue
++			}
++			kept[id] = true
++			for ref in item.refs {
++				if ref !in seen {
++					seen[ref] = true
++					work << ref
++				}
++			}
++		}
++	}
++	mut out := strings.new_builder(body.len / 2)
++	for id, item in index.items {
++		if item.always || kept[id] {
++			out.write_string(item.text)
++		}
++	}
++	return out.str()
++}
++
++fn v3_parallel_c_fnv(text string) u64 {
++	mut hash := u64(1469598103934665603)
++	for c in text {
++		hash = (hash ^ u64(c)) * u64(1099511628211)
++	}
++	return hash
++}
++
++// v3_parallel_c_offset_in_literal tells whether `offset` is inside a string or
++// character literal or a comment of its line, which begins at `line_start`.
++@[direct_array_access]
++fn v3_parallel_c_offset_in_literal(text string, line_start int, offset int) bool {
++	mut i := line_start
++	for i < offset {
++		c := text[i]
++		if c == `"` || c == `'` {
++			i = v3_c_skip_literal(text, i)
++			continue
++		}
++		if c == `/` {
++			after := v3_c_skip_comment(text, i)
++			if after != i {
++				i = after
++				continue
++			}
++		}
++		i++
++	}
++	return i > offset
++}
++
++// v3_parallel_c_stable_literal_names renames the string literals of generated C,
++// `_str_<number>` in the order of their first use, after their contents:
++// `_str_h<hash>`. A literal that the program gains or loses then leaves the names
++// of the others as they were.
++@[direct_array_access]
++fn v3_parallel_c_stable_literal_names(source string) string {
++	definition := '\n_SL(_str_'
++	mut names := []string{}
++	mut taken := map[string]int{}
++	mut pos := 0
++	for {
++		at := source.index_after(definition, pos) or { break }
++		start := at + definition.len
++		mut end := start
++		for end < source.len && source[end] >= `0` && source[end] <= `9` {
++			end++
++		}
++		line_end := source.index_after('\n', end) or { source.len }
++		pos = line_end
++		if end == start || end >= source.len || source[end] != `,` {
++			continue
++		}
++		number := source[start..end].int()
++		mut name := '_str_h${v3_parallel_c_fnv(source[end..line_end]):016x}'
++		taken[name]++
++		if taken[name] > 1 {
++			name += '_${taken[name]}'
++		}
++		for names.len <= number {
++			names << ''
++		}
++		if names[number].len == 0 {
++			names[number] = name
++		}
++	}
++	if names.len == 0 {
++		return source
++	}
++	use := '_str_'
++	mut out := strings.new_builder(source.len + source.len / 32)
++	mut copied := 0
++	mut line_start := 0
++	mut line_scanned := 0
++	pos = 0
++	for {
++		at := source.index_after(use, pos) or { break }
++		mut end := at + use.len
++		for end < source.len && source[end] >= `0` && source[end] <= `9` {
++			end++
++		}
++		pos = end
++		if end == at + use.len || (end < source.len && v3_c_identifier_byte(source[end]))
++			|| (at > 0 && v3_c_identifier_byte(source[at - 1])) {
++			continue
++		}
++		number := source[at + use.len..end].int()
++		if number >= names.len || names[number].len == 0 {
++			continue
++		}
++		// The same text inside a literal of the program is not a name.
++		for line_scanned < at {
++			if source[line_scanned] == `\n` {
++				line_start = line_scanned + 1
++			}
++			line_scanned++
++		}
++		if v3_parallel_c_offset_in_literal(source, line_start, at) {
++			continue
++		}
++		out.write_string(source[copied..at])
++		out.write_string(names[number])
++		copied = end
++	}
++	out.write_string(source[copied..])
++	return out.str()
++}
++
++// v3_parallel_c_stable_unit_name returns the unit of one function segment of the
++// generated body: `module_name` is what its marker says and `segment` its text.
++fn v3_parallel_c_stable_unit_name(index &V3ParallelCHeaderIndex, module_name string, segment string) string {
++	if module_name == v3_parallel_c_support_module {
++		return 'support'
++	}
++	if module_name == 'main' || segment.contains(v3_parallel_c_program_prefix)
++		|| index.names_program(segment) {
++		return 'program'
++	}
++	if module_name == v3_parallel_c_specializations_module {
++		// The marker of a function carries a hash that names it.
++		mut hash := u64(0)
++		if segment.starts_with(v3_parallel_c_fn_marker) {
++			end := segment.index_after(' ', v3_parallel_c_fn_marker.len) or { segment.len }
++			hash = v3_parallel_c_fnv(segment[v3_parallel_c_fn_marker.len..end])
++		}
++		return 'spec${hash % u64(v3_parallel_c_specialization_units)}'
++	}
++	return 'mod${v3_parallel_c_fnv(module_name) % u64(v3_parallel_c_module_units)}'
++}
++
++// v3_parallel_c_stable_unit_bodies sorts the function segments of the generated
++// body into their units. The units come in a fixed order, and a unit keeps its
++// segments in the order of the body.
++fn v3_parallel_c_stable_unit_bodies(index &V3ParallelCHeaderIndex, body string) []V3ParallelCStableUnit {
++	mut order := ['support', 'program']
++	for i in 0 .. v3_parallel_c_specialization_units {
++		order << 'spec${i}'
++	}
++	for i in 0 .. v3_parallel_c_module_units {
++		order << 'mod${i}'
++	}
++	mut builders := map[string]&strings.Builder{}
++	for name in order {
++		mut builder := strings.new_builder(body.len / 8)
++		builders[name] = &builder
++	}
++	unit_marker := v3_parallel_cc_unit_marker + '\n'
++	mut segment_starts := []int{cap: 8192}
++	mut pos := 0
++	for {
++		at := if pos == 0 && body.starts_with(v3_parallel_c_module_marker) {
++			0
++		} else {
++			found := body.index_after('\n' + v3_parallel_c_module_marker, pos) or { break }
++			found + 1
++		}
++		segment_starts << at
++		pos = at + v3_parallel_c_module_marker.len
++	}
++	// What stands before the first function belongs to the whole program.
++	first := if segment_starts.len > 0 { segment_starts[0] } else { body.len }
++	mut support := builders['support'] or { panic('missing unit') }
++	support.write_string(body[..first].replace(unit_marker, ''))
++	for i, start in segment_starts {
++		end := if i + 1 < segment_starts.len { segment_starts[i + 1] } else { body.len }
++		name_start := start + v3_parallel_c_module_marker.len
++		line_end := body.index_after('\n', name_start) or { end }
++		module_name := body[name_start..line_end].all_before(' */').trim_space()
++		text_start := if line_end < end { line_end + 1 } else { end }
++		mut segment := body[text_start..end]
++		if segment.contains(unit_marker) {
++			segment = segment.replace(unit_marker, '')
++		}
++		mut builder := builders[v3_parallel_c_stable_unit_name(index, module_name, segment)] or {
++			panic('missing unit')
++		}
++		builder.write_string(segment)
++		if !segment.ends_with('\n') {
++			builder.write_u8(`\n`)
++		}
++	}
++	mut units := []V3ParallelCStableUnit{cap: order.len}
++	for name in order {
++		mut builder := builders[name] or { continue }
++		text := builder.str()
++		if text.trim_space().len == 0 {
++			continue
++		}
++		units << V3ParallelCStableUnit{
++			name: name
++			body: text
++		}
++	}
++	return units
++}
++
++struct V3ParallelCStableUnitTask {
++	index     &V3ParallelCHeaderIndex
++	is_shared bool
++	// cache_root is the object cache, or '' for a build without one.
++	cache_root string
++mut:
++	unit &V3ParallelCStableUnit
++}
++
++// run_v3_parallel_c_stable_unit_task gives one unit its declarations, and puts its
++// text in the object cache under the hash of that text. The unit that owns the
++// declarations comes with its text ready.
++fn run_v3_parallel_c_stable_unit_task(raw_task voidptr) voidptr {
++	mut task := unsafe { &V3ParallelCStableUnitTask(raw_task) }
++	owner := task.unit.name == 'owner'
++	if !owner {
++		library := task.unit.name !in ['support', 'program']
++		declarations := task.index.declarations_for(task.unit.body, library)
++		mut source := strings.new_builder(declarations.len + task.unit.body.len + 256)
++		source.write_string(v3_parallel_c_unit_defines)
++		source.write_string(declarations)
++		if !declarations.ends_with('\n') {
++			source.write_u8(`\n`)
++		}
++		source.writeln(if task.is_shared {
++			'void _vinit(int, void*);'
++		} else {
++			'void _vinit(void);'
++		})
++		source.writeln('void _vcleanup(void);')
++		source.write_string(task.unit.body)
++		task.unit.source = source.str()
++	}
++	if task.cache_root.len > 0 {
++		task.unit.cache_path = v3_parallel_c_cached_source_path(task.cache_root, task.unit.source,
++			owner)
++		publish_v3_parallel_c_cache_source(task.unit.cache_path, task.unit.source) or {
++			task.unit.failure = err.msg()
++		}
++	}
++	return unsafe { nil }
++}
++
++// trim_v3_parallel_c_cache removes, at most once a day, what no build used for
++// c_dependency_manifest_unused_days: the records of unit objects, the objects that
++// no record names any more, and the unit sources. Every edit of a program leaves a
++// new `program` unit behind, so without this the cache only grows.
++fn trim_v3_parallel_c_cache(cache_root string) {
++	marker := os.join_path_single(cache_root, 'units.trim')
++	now := time.utc().unix()
++	if os.is_file(marker) && now - os.file_last_mod_unix(marker) < c_dependency_manifest_trim_seconds {
++		return
++	}
++	os.write_file(marker, '') or { return }
++	cutoff := now - c_dependency_manifest_unused_days * 24 * 3600
++	entries := os.ls(cache_root) or { return }
++	mut retained := map[string]bool{}
++	for entry in entries {
++		if !entry.ends_with('.manifest') {
++			continue
++		}
++		path := os.join_path_single(cache_root, entry)
++		if os.file_last_mod_unix(path) < cutoff {
++			os.rm(path) or {}
++			continue
++		}
++		lines := os.read_lines(path) or { continue }
++		if lines.len > 1 && lines[1].starts_with('object=') {
++			retained[os.base(lines[1].all_after('object='))] = true
++		}
++	}
++	for entry in entries {
++		path := os.join_path_single(cache_root, entry)
++		if (entry.ends_with('.o') && entry !in retained) || entry.contains('.tmp.') {
++			if os.file_last_mod_unix(path) < cutoff {
++				os.rm(path) or {}
++			}
++		}
++	}
++	sources := os.join_path_single(cache_root, 'sources')
++	for entry in os.ls(sources) or { return } {
++		path := os.join_path_single(sources, entry)
++		if os.file_last_mod_unix(path) < cutoff {
++			os.rmdir_all(path) or {}
++		}
++	}
++}
+diff --git a/vlib/v/driver/parallel_cc_units_test.v b/vlib/v/driver/parallel_cc_units_test.v
+new file mode 100644
+index 00000000..f6dc4fb3
+--- /dev/null
++++ b/vlib/v/driver/parallel_cc_units_test.v
+@@ -0,0 +1,276 @@
++module driver
++
++import os
++import time
++import v.cmdexec
++
++fn test_v3_parallel_c_stable_literal_names_follow_the_contents() {
++	first := 'int x;\n_SL(_str_0, "alpha", 5);\n_SL(_str_1, "beta", 4);\nvoid f(void) { use(_str_1); use(_str_0); }\n'
++	// The same program with one more literal ahead of the others.
++	second := 'int x;\n_SL(_str_0, "new", 3);\n_SL(_str_1, "alpha", 5);\n_SL(_str_2, "beta", 4);\nvoid f(void) { use(_str_2); use(_str_1); }\n'
++	renamed_first := v3_parallel_c_stable_literal_names(first)
++	renamed_second := v3_parallel_c_stable_literal_names(second)
++	assert !renamed_first.contains('_str_0')
++	assert !renamed_first.contains('_str_1')
++	assert renamed_first.all_after('void f') == renamed_second.all_after('void f')
++	assert renamed_first.count('_str_h') == 4
++	assert renamed_second.count('_str_h') == 5
++}
++
++fn test_v3_parallel_c_stable_literal_names_leave_text_and_other_names() {
++	source := 'int x;\n_SL(_str_0, "says _str_0", 11);\n_SL(_str_1, "says _str_0", 11);\nvoid f(void) { puts("_str_0 // _str_1"); use(my_str_0, _str_0x, _str_7); /* _str_1 */ use(_str_1); }\n'
++	renamed := v3_parallel_c_stable_literal_names(source)
++	assert renamed.contains('"says _str_0"')
++	assert renamed.contains('puts("_str_0 // _str_1")')
++	assert renamed.contains('use(my_str_0, _str_0x, _str_7)')
++	assert renamed.contains('/* _str_1 */')
++	// Two literals with the same contents keep two names.
++	names := renamed.split_into_lines().filter(it.starts_with('_SL(')).map(it.all_after('_SL(').all_before(','))
++	assert names.len == 2
++	assert names[0] != names[1]
++	assert renamed.contains('use(${names[1]}); }')
++	assert v3_parallel_c_stable_literal_names('int x;\n') == 'int x;\n'
++}
++
++fn test_v3_parallel_c_stable_units_keep_the_program_apart() {
++	body := '/* before */\n/* V3CACHE_MODULE os */\n/* V3PARALLEL_CC_UNIT */\nvoid os__a(void) {}\n/* V3CACHE_MODULE main */\nvoid main__run(void) {}\n/* V3CACHE_MODULE __v3_program_specializations */\n/* V3CACHE_FN_BEGIN 12ab */\nvoid Array_int_push(void) {}\n/* V3CACHE_MODULE __v3_program_specializations */\n/* V3CACHE_FN_BEGIN 77cd */\nvoid Array_main__Item_push(void) {}\n/* V3CACHE_MODULE __v3_program_support */\nvoid _vinit(void) {}\n/* V3CACHE_MODULE os */\nvoid os__b(void) {}\n'
++	empty := V3ParallelCHeaderIndex{}
++	units := v3_parallel_c_stable_unit_bodies(&empty, body)
++	mut by_name := map[string]string{}
++	for unit in units {
++		by_name[unit.name] = unit.body
++	}
++	assert units[0].name == 'support'
++	assert units[1].name == 'program'
++	assert by_name['support'] == '/* before */\nvoid _vinit(void) {}\n'
++	assert by_name['program'] == 'void main__run(void) {}\n/* V3CACHE_FN_BEGIN 77cd */\nvoid Array_main__Item_push(void) {}\n'
++	os_unit := v3_parallel_c_stable_unit_name(&empty, 'os', '')
++	assert by_name[os_unit] == 'void os__a(void) {}\nvoid os__b(void) {}\n'
++	spec_unit := v3_parallel_c_stable_unit_name(&empty, '__v3_program_specializations', '/* V3CACHE_FN_BEGIN 12ab */\n')
++	assert spec_unit.starts_with('spec')
++	assert by_name[spec_unit].contains('Array_int_push')
++	// The unit of a function does not depend on what else the program holds.
++	other := v3_parallel_c_stable_unit_bodies(&empty, '/* V3CACHE_MODULE os */\nvoid os__a(void) {}\n/* V3CACHE_MODULE os */\nvoid os__b(void) {}\n')
++	assert other.len == 1
++	assert other[0].name == os_unit
++	assert other[0].body == by_name[os_unit]
++}
++
++fn test_v3_parallel_c_stable_units_follow_program_names() {
++	// A generic struct over a type of the program, and a library function that
++	// only names that struct: the function goes with the program.
++	header := 'typedef struct main__Item main__Item;\nstruct main__Item {\n\tint x;\n};\nstruct ecs__Iter_Item {\n\tmain__Item base;\n};\necs__Iter_Item ecs__Query_Item__iter(void);\nint os__plain(void);\n'
++	index := v3_parallel_c_header_index(header)
++	assert 'ecs__Iter_Item' in index.program_names
++	assert 'ecs__Query_Item__iter' in index.program_names
++	assert 'os__plain' !in index.program_names
++	assert v3_parallel_c_stable_unit_name(&index, 'ecs', 'ecs__Iter_Item ecs__Query_Item__iter(void) {}\n') == 'program'
++	assert v3_parallel_c_stable_unit_name(&index, 'ecs', 'void ecs__run(void) { ecs__Query_Item__iter(); }\n') == 'program'
++	assert v3_parallel_c_stable_unit_name(&index, 'os', 'int os__plain(void) { return 1; }\n').starts_with('mod')
++}
++
++const v3_parallel_c_test_header = '#include <stdio.h>
++typedef struct os__File os__File;
++typedef int (*os__Callback)(os__File* file);
++struct os__File {
++	int fd;
++	os__Callback on_close;
++};
++typedef enum {
++	os__Mode__read = 0,
++	os__Mode__write = 1,
++} os__Mode;
++#define OS_LIMIT 4
++_SL(_str_ha, "a", 1);
++_SL(_str_hb, "b", 1);
++extern int os__counter;
++static const int os__table[2] = {1, 2};
++int os__open(os__File* file, os__Mode mode);
++void os__unused(void);
++VV_LOC void os__local(int x);
++static inline int os__twice(int x) {
++	return os__helper(x) * 2;
++}
++int os__helper(int x);
++typedef struct main__Item main__Item;
++struct main__Item {
++	int id;
++};
++typedef struct {
++	main__Item* data;
++	int len;
++} Array_main__Item;
++void os__takes_program_type(Array_main__Item items);
++struct math__Vec {
++#if defined(OS_LIMIT)
++	float x;
++#endif
++};
++'
++
++fn test_v3_parallel_c_header_index_keeps_every_byte_in_order() {
++	index := v3_parallel_c_header_index(v3_parallel_c_test_header)
++	assert index.items.map(it.text).join('') == v3_parallel_c_test_header
++	mut defines := map[string]bool{}
++	for item in index.items {
++		for name in item.defines {
++			defines[name] = true
++		}
++	}
++	for name in ['os__File', 'os__Callback', 'os__Mode', 'os__Mode__write', '_str_ha', 'os__counter',
++		'os__table', 'os__open', 'os__unused', 'os__local', 'os__twice', 'os__helper', 'main__Item',
++		'Array_main__Item', 'os__takes_program_type'] {
++		assert defines[name], name
++	}
++	// Each of these is an item of its own.
++	for text in ['void os__unused(void);\n', 'int os__helper(int x);\n', '_SL(_str_hb, "b", 1);\n',
++		'struct main__Item {\n\tint id;\n};\n'] {
++		assert index.items.any(it.text == text), text
++	}
++	// Every unit keeps the preprocessor lines, and an item with one inside.
++	assert index.items.any(it.always && it.text == '#define OS_LIMIT 4\n')
++	assert index.items.any(it.always && it.text.starts_with('struct math__Vec {'))
++}
++
++fn test_v3_parallel_c_declarations_follow_the_names_of_a_unit() {
++	index := v3_parallel_c_header_index(v3_parallel_c_test_header)
++	declarations := index.declarations_for('int os__main(void) { return os__twice(os__table[0]); }\n',
++		true)
++	assert declarations.contains('#include <stdio.h>')
++	assert declarations.contains('static inline int os__twice(int x)')
++	// What a kept declaration names is kept with it.
++	assert declarations.contains('int os__helper(int x);')
++	assert declarations.contains('os__table[2]')
++	assert declarations.contains('struct math__Vec')
++	assert !declarations.contains('os__unused')
++	assert !declarations.contains('os__open')
++	assert !declarations.contains('_str_ha')
++	assert !declarations.contains('main__Item')
++	// A name inside a literal or a comment asks for nothing.
++	quiet := index.declarations_for('void f(void) { puts("os__unused"); /* os__open */ }\n', true)
++	assert !quiet.contains('os__unused')
++	assert !quiet.contains('os__open')
++	with_types := index.declarations_for('void f(void) { os__open(0, os__Mode__read); use(_str_hb); }\n',
++		true)
++	assert with_types.contains('typedef struct os__File os__File;')
++	assert with_types.contains('struct os__File {')
++	assert with_types.contains('os__Callback')
++	assert with_types.contains('os__Mode__read = 0')
++	assert with_types.contains('_SL(_str_hb, "b", 1);')
++	assert !with_types.contains('_str_ha')
++	// The order of the header stays.
++	assert with_types.index('typedef struct os__File')? < with_types.index('struct os__File {')?
++}
++
++fn test_v3_parallel_c_library_units_take_nothing_of_the_program() {
++	index := v3_parallel_c_header_index(v3_parallel_c_test_header)
++	body := 'void f(void) { os__takes_program_type(items); }\n'
++	library := index.declarations_for(body, true)
++	assert !library.contains('main__Item')
++	program := index.declarations_for(body, false)
++	assert program.contains('void os__takes_program_type(Array_main__Item items);')
++	assert program.contains('struct main__Item {')
++	assert program.contains('} Array_main__Item;')
++}
++
++fn v3_parallel_cc_units_test_compiler() string {
++	shared_v3 := os.getenv('V3_TEST_UNIT_SHARED_V3')
++	if shared_v3.len > 0 {
++		return shared_v3
++	}
++	return @VEXE
++}
++
++fn v3_parallel_cc_units_test_build(source string, output string, cache string, extra ...string) (os.Result, []string) {
++	mut flags := ['-parallel-cc', '-cc', 'cc']
++	flags << extra
++	flags << ['-o', output, source]
++	result := cmdexec.run_in_merged_with_env(v3_parallel_cc_units_test_compiler(), flags, '', {
++		'V3CACHE':               cache
++		'V3_PARALLEL_CC_TRACE':  '1'
++		'V3_PARALLEL_CC_STABLE': ''
++	})
++	compiled := result.output.split_into_lines().filter(it.starts_with('parallel-cc: unit ')
++		&& it.ends_with(': compiled')).map(it.all_after('unit ').all_before(':'))
++	return result, compiled
++}
++
++fn test_v3_parallel_cc_compiles_only_the_program_unit_after_an_edit() {
++	$if bsd || linux {
++		root := os.join_path(os.vtmp_dir(), 'v3_parallel_cc_stable_${os.getpid()}')
++		os.rmdir_all(root) or {}
++		os.mkdir_all(root)!
++		defer {
++			os.rmdir_all(root) or {}
++		}
++		cache := os.join_path_single(root, 'cache')
++		source := os.join_path_single(root, 'main.v')
++		output := os.join_path_single(root, 'main')
++		os.write_file(source, 'import os\n\nfn twice(value int) int { return value * 2 }\nfn main() { println(os.base("a/first")); println(twice(21)) }\n')!
++		first, first_compiled := v3_parallel_cc_units_test_build(source, output, cache)
++		assert first.exit_code == 0, first.output
++		assert !first.output.contains('compiling again'), first.output
++		assert 'owner' in first_compiled
++		assert 'program' in first_compiled
++		assert first_compiled.len > 3, first.output
++		assert cmdexec.run(output, []).output.trim_space() == 'first\n42'
++		// The same program again compiles nothing.
++		again, again_compiled := v3_parallel_cc_units_test_build(source, output, cache)
++		assert again.exit_code == 0, again.output
++		assert again_compiled.len == 0, again.output
++		// A change inside a function of the program.
++		os.write_file(source, 'import os\n\nfn twice(value int) int { return value * 3 }\nfn main() { println(os.base("a/first")); println(twice(21)) }\n')!
++		edited, edited_compiled := v3_parallel_cc_units_test_build(source, output, cache)
++		assert edited.exit_code == 0, edited.output
++		assert edited_compiled == ['program'], edited.output
++		assert cmdexec.run(output, []).output.trim_space() == 'first\n63'
++		// A new function, a new type and a new literal change the declarations of
++		// the program, and still no unit of library code.
++		os.write_file(source, 'import os\n\nstruct Extra {\n\tname string\n}\n\nfn extra() Extra { return Extra{ name: "more" } }\nfn twice(value int) int { return value * 3 }\nfn main() { println(os.base("a/first")); println(twice(21)); println(extra().name) }\n')!
++		grown, grown_compiled := v3_parallel_cc_units_test_build(source, output, cache)
++		assert grown.exit_code == 0, grown.output
++		assert !grown.output.contains('compiling again'), grown.output
++		for name in grown_compiled {
++			assert name in ['owner', 'support', 'program'], grown.output
++		}
++		assert cmdexec.run(output, []).output.trim_space() == 'first\n63\nmore'
++		// `-nocache` turns off the module cache only: a unit object stands for its
++		// own text, so the units still come from the cache.
++		uncached, uncached_compiled := v3_parallel_cc_units_test_build(source, output, cache,
++			'-nocache')
++		assert uncached.exit_code == 0, uncached.output
++		assert uncached_compiled.len == 0, uncached.output
++		assert cmdexec.run(output, []).output.trim_space() == 'first\n63\nmore'
++	}
++}
++
++fn test_trim_v3_parallel_c_cache_removes_what_no_build_used() {
++	root := os.join_path(os.vtmp_dir(), 'v3_parallel_cc_trim_${os.getpid()}')
++	os.rmdir_all(root) or {}
++	os.mkdir_all(os.join_path(root, 'sources', 'old'))!
++	os.mkdir_all(os.join_path(root, 'sources', 'new'))!
++	defer {
++		os.rmdir_all(root) or {}
++	}
++	old := int(time.utc().unix() - (c_dependency_manifest_unused_days + 1) * 24 * 3600)
++	for name in ['old.o', 'kept.o', 'new.o', 'request_old.manifest', 'request_kept.manifest'] {
++		os.write_file(os.join_path_single(root, name), 'format\nobject=${os.join_path_single(root, 'kept.o')}\n')!
++	}
++	for name in ['old.o', 'kept.o', 'request_old.manifest'] {
++		os.utime(os.join_path_single(root, name), old, old)!
++	}
++	os.utime(os.join_path(root, 'sources', 'old'), old, old)!
++	trim_v3_parallel_c_cache(root)
++	assert !os.exists(os.join_path_single(root, 'old.o'))
++	assert !os.exists(os.join_path_single(root, 'request_old.manifest'))
++	assert !os.exists(os.join_path(root, 'sources', 'old'))
++	// An old object that a record in use names stays, and so does what is new.
++	assert os.exists(os.join_path_single(root, 'kept.o'))
++	assert os.exists(os.join_path_single(root, 'new.o'))
++	assert os.exists(os.join_path_single(root, 'request_kept.manifest'))
++	assert os.exists(os.join_path(root, 'sources', 'new'))
++	// The next trim waits a day.
++	os.utime(os.join_path_single(root, 'new.o'), old, old)!
++	trim_v3_parallel_c_cache(root)
++	assert os.exists(os.join_path_single(root, 'new.o'))
++}
 diff --git a/vlib/v/embed_file/tests/embed_file_device_targets_test.v b/vlib/v/embed_file/tests/embed_file_device_targets_test.v
 new file mode 100644
 index 00000000..f1108ea3
@@ -2886,7 +4228,7 @@ index 46d0d881..fe5aa655 100644
  		base := flat.source_type_name(base_source_id)
  		if params.len != 1 { continue }
 diff --git a/vlib/v/transform/monomorphize.v b/vlib/v/transform/monomorphize.v
-index 2b49a1ef..07bb6efe 100644
+index 2b49a1ef..98e4eacb 100644
 --- a/vlib/v/transform/monomorphize.v
 +++ b/vlib/v/transform/monomorphize.v
 @@ -1516,23 +1516,32 @@ fn (mut t Transformer) generic_struct_specs(struct_decls map[u32]GenericStructDe
@@ -2930,23 +4272,75 @@ index 2b49a1ef..07bb6efe 100644
  			operator_name := '${spec}.${method}'
  			add_lowered_generic_struct_operator_use(mut uses, operator_name, operator_name)
  			add_lowered_generic_struct_operator_use(mut uses, c_name(operator_name), operator_name)
-@@ -1963,10 +1972,14 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
+@@ -1722,22 +1731,23 @@ fn (t &Transformer) generic_struct_interfaces_by_method() map[string][]u32 {
+ 	return interfaces_by_method
+ }
+ 
+-fn (t &Transformer) used_generic_method_names() map[string]bool {
+-	mut methods := map[string]bool{}
+-	for used_map in t.used_fn_maps() {
+-		for name, used in *used_map {
+-			if !used || name.len == 0 {
+-				continue
+-			}
+-			if name.contains('.') {
+-				methods[name.all_after_last('.')] = true
+-			}
+-			if name.contains('__') {
+-				methods[name.all_after_last('__')] = true
+-			}
++fn (mut t Transformer) used_generic_method_names() map[string]bool {
++	names := t.used_fn_names()
++	// Only the names recorded since the last call are new to the set.
++	for i in t.used_fn_names_methods_done .. names.len {
++		name := names[i]
++		if name.len == 0 {
++			continue
++		}
++		if name.contains('.') {
++			t.used_fn_names_methods[name.all_after_last('.')] = true
++		}
++		if name.contains('__') {
++			t.used_fn_names_methods[name.all_after_last('__')] = true
+ 		}
+ 	}
+-	return methods
++	t.used_fn_names_methods_done = names.len
++	return t.used_fn_names_methods
+ }
+ 
+ fn (mut t Transformer) specialize_generic_struct_methods(specs map[u32]u32, decls map[string]GenericFnDecl, methods_by_receiver map[u32][]GenericFnDecl, method_level_params map[string]bool, interfaces_by_method map[string][]u32, mut interface_impl_cache map[u64]bool, mut emitted GenericFnSpecBoolMap) bool {
+@@ -1955,7 +1965,7 @@ fn (mut t Transformer) generic_struct_method_needed_for_interface(spec_id u32, m
+ 	return false
+ }
+ 
+-fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method string) bool {
++fn (mut t Transformer) interface_dispatch_method_used(iface_name_id u32, method string) bool {
+ 	iface_name := flat.source_type_name(iface_name_id)
+ 	name := '${iface_name}.${method}'
+ 	if t.used_interface_dispatch_key(name) {
+@@ -1963,12 +1973,15 @@ fn (t &Transformer) interface_dispatch_method_used(iface_name_id u32, method str
  	}
  	semantic_prefix := '${iface_name}['
  	c_prefix := '${c_name(iface_name)}_'
+-	for used_map in t.used_fn_maps() {
+-		for used_name, used in *used_map {
+-			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with('.${method}'))
+-				|| (used_name.starts_with(c_prefix) && used_name.ends_with('__${method}'))) {
+-				return true
+-			}
 +	// Build the suffixes outside the used-function scan. Interpolating here
 +	// once per lookup avoids repeating the same work for matching prefixes.
 +	semantic_suffix := '.${method}'
 +	c_suffix := '__${method}'
- 	for used_map in t.used_fn_maps() {
- 		for used_name, used in *used_map {
--			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with('.${method}'))
--				|| (used_name.starts_with(c_prefix) && used_name.ends_with('__${method}'))) {
-+			if used && ((used_name.starts_with(semantic_prefix) && used_name.ends_with(semantic_suffix))
-+				|| (used_name.starts_with(c_prefix) && used_name.ends_with(c_suffix))) {
- 				return true
- 			}
++	// The list holds the used names without cloning each one per lookup.
++	for used_name in t.used_fn_names() {
++		if (used_name.starts_with(semantic_prefix) && used_name.ends_with(semantic_suffix))
++			|| (used_name.starts_with(c_prefix) && used_name.ends_with(c_suffix)) {
++			return true
  		}
+ 	}
+ 	if decl_key := t.tc.interface_method_signature_key(iface_name_id, method) {
 @@ -3812,6 +3825,22 @@ fn (mut t Transformer) collect_generic_struct_spec_from_type(typ_id u32, module_
  		&& !flat.source_type_syntax(typ_id).underscored() {
  		return
@@ -3093,7 +4487,7 @@ index 0f5532b7..ab5d9f50 100644
  	for arg in ['int', 'string'] {
  		t.request_generic_fn_specialization(decl, flat.TypeTextList.from_names([arg]).ids)
 diff --git a/vlib/v/transform/transform.v b/vlib/v/transform/transform.v
-index 1d703a75..0e5484cb 100644
+index 1d703a75..a261f798 100644
 --- a/vlib/v/transform/transform.v
 +++ b/vlib/v/transform/transform.v
 @@ -262,6 +262,9 @@ mut:
@@ -3126,7 +4520,27 @@ index 1d703a75..0e5484cb 100644
  	// Mutable schema metadata belongs to this worker and is absent until a
  	// declaration actually uses `@[attribute]`. Forks start with a nil registry.
  	comptime_attribute_schema_state &ComptimeAttributeSchemaState = unsafe { nil }
-@@ -719,6 +735,9 @@ mut:
+@@ -679,6 +695,19 @@ mut:
+ 	// and, under -gc none, were never freed).
+ 	used_fns_log        []string
+ 	used_fns_log_active bool
++	// used_fn_names_list is the used set as a list, for the scans that test every
++	// used name: a `for name, _ in map` loop clones each key, and under -prealloc
++	// those clones stay until the stage arena is released. Once built, the list
++	// follows used_fns through record_used_fn_key (see used_fn_names).
++	// used_fn_names_methods holds the method names of its first
++	// used_fn_names_methods_done entries.
++	used_fn_names_list         []string
++	used_fn_names_methods      map[string]bool
++	used_fn_names_methods_done int
++	used_fn_names_ready        bool
++	used_fn_names_count        int
++	used_fn_names_parent       voidptr
++	used_fn_names_root         voidptr
+ 	// transformed_fns[i] is set when the fn_decl at node id i has had its body
+ 	// transformed (main pass, any thread — worker chunks are marked at merge).
+ 	// The late-used-fn-bodies pass excludes these candidates: lowered bodies
+@@ -719,6 +748,9 @@ mut:
  	ignored_state IgnoredNodesState
  	// direct_monomorph_specs counts the specializations the master emitted itself.
  	direct_monomorph_specs int
@@ -3136,7 +4550,56 @@ index 1d703a75..0e5484cb 100644
  	// Shared-base (clone-free) parallel transform: all threads operate on views
  	// of the master arrays, appending into pre-partitioned capacity regions.
  	// While base_write_intercept is set, in-place writes to base-range node
-@@ -3293,6 +3312,18 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3112,9 +3144,48 @@ fn (mut t Transformer) record_used_fn_key(key string) {
+ 	if t.used_fns_log_active {
+ 		t.used_fns_log << key
+ 	}
++	if t.used_fn_names_ready {
++		// Keep the list of used names in step. It owns a copy made where the map
++		// makes its own, so the copy lives as long as the map's key. A name that
++		// was present but not used adds no map entry.
++		entries := t.used_fns.len
++		t.used_fns[key] = true
++		t.used_fn_names_list << key.clone()
++		t.used_fn_names_count += t.used_fns.len - entries
++		return
++	}
+ 	t.used_fns[key] = true
+ }
+ 
++// used_fn_names returns every name that used_fn_contains_name accepts, as a list
++// that is built once and then follows the names this transformer records. It is
++// built again when the total no longer matches (a parent's set grew) or a used
++// set was replaced.
++fn (mut t Transformer) used_fn_names() []string {
++	count := t.used_fn_count()
++	if t.used_fn_names_ready && t.used_fn_names_count == count
++		&& t.used_fn_names_parent == voidptr(t.used_fns_parent)
++		&& t.used_fn_names_root == voidptr(t.used_fns_root) {
++		return t.used_fn_names_list
++	}
++	mut names := []string{cap: count + count / 4}
++	for used_map in t.used_fn_maps() {
++		for name, used in *used_map {
++			if used {
++				names << name
++			}
++		}
++	}
++	t.used_fn_names_list = names
++	t.used_fn_names_methods = map[string]bool{}
++	t.used_fn_names_methods_done = 0
++	t.used_fn_names_ready = true
++	t.used_fn_names_count = count
++	t.used_fn_names_parent = voidptr(t.used_fns_parent)
++	t.used_fn_names_root = voidptr(t.used_fns_root)
++	return names
++}
++
+ // used_fn_maps lists every map used_fn_contains_name consults. Scans over the
+ // whole used set must walk all of them: a worker keeps only its own discoveries
+ // in used_fns and reads the rest through its parent and root snapshots.
+@@ -3293,6 +3364,18 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  		return
  	}
  	mut refreshed := t.interface_impl_indexes.clone()
@@ -3155,7 +4618,7 @@ index 1d703a75..0e5484cb 100644
  	for iface_name_source_id in t.tc.interface_names.keys() {
  		iface_id := iface_name_source_id
  		if t.is_builtin_ierror_interface_name(iface_id) {
-@@ -3310,15 +3341,13 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3310,15 +3393,13 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  			seen[name_source_id] = true
  		}
  		mut added := []u32{}
@@ -3177,7 +4640,7 @@ index 1d703a75..0e5484cb 100644
  		}
  		added.sort_with_compare(compare_helper_source_types)
  		impls << added
-@@ -3327,6 +3356,7 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
+@@ -3327,6 +3408,7 @@ fn (mut t Transformer) refresh_interface_impl_indexes_for_generic_specs(specs ma
  			ids:   types.stable_interface_type_ids_preserving_prefix(old_index.names.ids, impls)
  		}
  	}
@@ -3185,7 +4648,7 @@ index 1d703a75..0e5484cb 100644
  	t.interface_impl_indexes = refreshed.move()
  }
  
-@@ -6876,11 +6906,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
+@@ -6876,11 +6958,26 @@ fn (mut t Transformer) absorb_region_into(node_start int, node_end int, child_st
  // distance the block moved. `items` lists the function indices this worker owned, so
  // their rewritten top-level nodes can be copied into place.
  fn (mut t Transformer) merge_worker(w &Transformer, items []FnWorkItem, base_nodes int, base_children int, clear_node_caches bool) {
@@ -3217,7 +4680,7 @@ index 1d703a75..0e5484cb 100644
  	}
  	// Absorbed regions were written straight into the master arrays, which are
  	// already grown to their final length, so the shifts come from the absorb
-@@ -13695,6 +13740,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
+@@ -13695,6 +13792,9 @@ fn (mut t Transformer) transform_fn_body(fn_idx int) {
  		t.transformed_fns[fn_idx] = true
  	}
  	t.cur_fn_name = fn_node.value
