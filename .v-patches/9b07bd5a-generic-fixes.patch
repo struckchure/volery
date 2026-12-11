@@ -5071,3 +5071,123 @@ index 3c951d97..85ffaf52 100644
  fn (tc &TypeChecker) c_struct_type_name(name_id u32) string {
  	syntax := flat.source_type_syntax(name_id)
  	if !syntax.application_valid() {
+diff --git a/vlib/v/types/type_index.v b/vlib/v/types/type_index.v
+index 607d31d7..73215c46 100644
+--- a/vlib/v/types/type_index.v
++++ b/vlib/v/types/type_index.v
+@@ -23,7 +23,7 @@ pub fn (tc &TypeChecker) type_index(name_id u32) int {
+ 	} else if isnil(tc) {
+ 		stable_type_index(base_id)
+ 	} else {
+-		tc.runtime_type_indexes[base_id] or { stable_type_index(base_id) }
++		tc.runtime_type_indexes[base_id] or { tc.canonical_runtime_type_index(base_id) }
+ 	}
+ 	return index | int(u32(indirections) << 16)
+ }
+@@ -60,3 +60,106 @@ pub fn builtin_type_index(name_id u32) int {
+ 		else { 0 }
+ 	}
+ }
++
++// canonical_runtime_type_index is the index of a spelling that has no
++// registered runtime index. A generic argument can keep the import-local
++// module qualifier of the file that wrote it (`asset.AssetEvent[main.T]`
++// instantiated inside a module that does not import `asset`), while the
++// same type spelled in its own module is fully qualified. Both must hash to
++// one index, or `typeof[T]().idx` differs between modules for one type.
++fn (tc &TypeChecker) canonical_runtime_type_index(name_id u32) int {
++	canonical := tc.canonical_runtime_type_key(name_id)
++	if canonical != name_id {
++		return tc.runtime_type_indexes[canonical] or { stable_type_index(canonical) }
++	}
++	return stable_type_index(name_id)
++}
++
++// canonical_runtime_type_key replaces each import-local module qualifier in
++// `name_id` (generic arguments, array, pointer, option and map parts
++// included) by the full module path, when the type's short name is unique.
++fn (tc &TypeChecker) canonical_runtime_type_key(name_id u32) u32 {
++	id := trimmed_source_type_id(name_id)
++	if id == 0 || builtin_type_index(id) > 0 {
++		return id
++	}
++	shape := flat.source_type_shape(id)
++	syntax := flat.source_type_syntax(id)
++	if shape.has(.optional) {
++		kind := if shape.has(.option_type) {
++			flat.SourceTypeComposition.option
++		} else {
++			flat.SourceTypeComposition.result
++		}
++		base := syntax.raw_base()
++		key := tc.canonical_runtime_type_key(base)
++		return if key == trimmed_source_type_id(base) {
++			id
++		} else {
++			flat.source_type_composition_one(kind, key)
++		}
++	}
++	if shape.has(.pointer) {
++		base := syntax.raw_base()
++		key := tc.canonical_runtime_type_key(base)
++		return if key == trimmed_source_type_id(base) {
++			id
++		} else {
++			flat.source_type_composition_one(.pointer, key)
++		}
++	}
++	if shape.has(.array_type) {
++		base := syntax.raw_base()
++		key := tc.canonical_runtime_type_key(base)
++		return if key == trimmed_source_type_id(base) {
++			id
++		} else {
++			flat.source_type_composition_one(.array, key)
++		}
++	}
++	if shape.has(.map_type) && syntax.bracket_closed() && syntax.raw_base() != 0 {
++		k := syntax.bracket_raw_inner()
++		v := syntax.raw_base()
++		ck := tc.canonical_runtime_type_key(k)
++		cv := tc.canonical_runtime_type_key(v)
++		if ck == trimmed_source_type_id(k) && cv == trimmed_source_type_id(v) {
++			return id
++		}
++		return flat.source_type_composition_two(.map, ck, cv)
++	}
++	if flat.source_type_query(id).has(.bracket_suffix) && syntax.bracket_closed()
++		&& syntax.bracket_suffix() == 0 && syntax.generic_base() != 0 {
++		base := syntax.generic_base()
++		mut changed := false
++		cbase := tc.canonical_runtime_type_key(base)
++		if cbase != trimmed_source_type_id(base) {
++			changed = true
++		}
++		mut parts := [cbase]
++		for arg in flat.source_type_syntax(syntax.bracket_raw_inner()).reflection_parts() {
++			carg := tc.canonical_runtime_type_key(arg)
++			if carg != trimmed_source_type_id(arg) {
++				changed = true
++			}
++			parts << carg
++		}
++		return if changed { flat.source_type_composition(.generic, parts) } else { id }
++	}
++	if !shape.has(.dotted) {
++		return id
++	}
++	name := flat.source_type_name(id)
++	full_id := tc.canonical_qualified_type_name(id) or { return id }
++	full := flat.source_type_name(full_id)
++	if full == name {
++		return id
++	}
++	// Only widen a module qualifier to the module path ending in it
++	// (`asset.X` -> `volery.pkg.asset.X`), never move a type to another module.
++	short_mod := name.all_before_last('.')
++	full_mod := full.all_before_last('.')
++	if name.all_after_last('.') != full.all_after_last('.') || !full_mod.ends_with('.' + short_mod) {
++		return id
++	}
++	return full_id
++}

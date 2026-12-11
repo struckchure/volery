@@ -427,14 +427,6 @@ fn (mut s Store) take_events() []RawAssetEvent {
 pub struct Assets[A] {
 pub mut:
 	store &Store = unsafe { nil }
-mut:
-	// event_type is never used. It names `AssetEvent[A]` here, in its own
-	// module, before other modules name it: on V 9b07bd5, when `A` is a
-	// `main` type and the first use is `asset.AssetEvent[A]` in another
-	// module (render's `MessageReader`), the compiler makes a second,
-	// differently named copy of the type, so readers find no `Messages`
-	// and crash (examples/2d/mesh2d, shader/shader_material).
-	event_type []AssetEvent[A]
 }
 
 // Assets.new returns empty storage for `A`.

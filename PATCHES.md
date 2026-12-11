@@ -43,6 +43,8 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | T | `transform/transform.v`, `types/checker_tail_stmt.v` | Each refresh of the interface implementer lists repeats the same failed method lookups for every interface | BI18, 2026-12-10, pin `9b07bd5`; local only |
 | U | `driver/driver.v` | `-parallel-cc` goes back to one C unit for any quoted `#include`, and cuts a build without `-prod` into four units per job | PF6, 2026-12-10; local only |
 | V | `transform/transform.v`, `transform/monomorphize.v` | Each interface-dispatch lookup of the generics stage walks the whole used-function map, and a map loop clones every key into the stage arena | PF8, 2026-12-10, pin `9b07bd5`; local only |
+| W | `driver/driver.v`, `driver/parallel_cc_units.v` | `-parallel-cc` units change with every edit, so no unit object serves the next build | PF7, 2026-12-10, pin `9b07bd5`; local only |
+| X | `types/type_index.v` | `typeof[T]().idx` differs between modules when a generic argument keeps another file's import alias (`asset.AssetEvent[main.T]` inside `ecs`) | 2026-12-11, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -500,6 +502,18 @@ Workers are built field by field in `fork_worker`, so they start without a list;
 Two builds at the same time, each after an edit of its program: 1.8–2.0 s of C and 5.2–5.3 s per build without `-parallel-cc`, 0.45–0.60 s and 4.1–4.7 s with it. Two cold builds at the same time (empty cache) are slower with it: 2.6–2.9 s of C, 6.3–6.5 s per build. Between two examples (`3d_scene`, then `2d/move_sprite`) nothing is reused (0 of 13): each program emits only the engine functions it uses, so every module unit differs.
 
 **Check.** `vlib/v/driver/parallel_cc_units_test.v` (new) and `parallel_cc_test.v` pass; the latter pins `V3_PARALLEL_CC_STABLE=0`, as it checks the split by size. `examples/app/headless.v`, `examples/3d/3d_scene.v` (`3D_SCENE_PASS`) and `examples/2d/move_sprite.v` build and run with and without `-parallel-cc`.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## X. One runtime type index for a type spelled with another file's import alias
+
+**Problem.** `typeof[T]().idx` is the registered runtime index of `T`'s spelling, or, when the spelling is not registered (generic specialisations are not), a hash of the spelling. A generic argument can keep the import alias of the file that wrote it. `render` declares `events ecs.MessageReader[asset.AssetEvent[A]]`; with `A` a type of `main` (`main.PatternMaterial`), the monomorphizer keeps the argument as written. It returns early for arguments that belong to the program module, before the generic-app path (which copies the base as written anyway, see the dropped B). Inside `ecs`, which does not import `asset`, `Messages[M]` is then `volery.pkg.ecs.Messages[asset.AssetEvent[main.PatternMaterial]]`, while `asset.init_asset[A]` registers `volery.pkg.ecs.Messages[volery.pkg.asset.AssetEvent[main.PatternMaterial]]`. The two hash to different indexes (922799533 and 1241537326), so the reader's `World.get_resource[Messages[M]]` finds no resource. Every user material crashed on its first frame (`examples/2d/mesh2d.v`, `examples/shader/shader_material.v`). Engine types were not hit: their arguments are not `main` types. Before SC8 (2026-12-11) the typed `Store[A]` had a `[]AssetEvent[A]` field, which happened to give the full spelling first.
+
+**What the patch does.** When a spelling has no registered index, `type_index` builds a canonical key first (`canonical_runtime_type_key`). It walks generic arguments, arrays, pointers, options and maps. For each dotted name it asks the checker for the unique full name of the short type name (`canonical_qualified_type_name`). It takes that only when the full module path ends in the written qualifier (`asset` → `volery.pkg.asset`) and the type name is the same; an ambiguous or unknown name stays as written. A spelling that is already full gives the same key, so its index does not change.
+
+**Not fixed.** The two spellings still give two C names for the same specialisation (`Messages_asset__AssetEvent_PatternMaterial` beside `Messages_volery__pkg__asset__AssetEvent_PatternMaterial`): duplicate but equal code. Fixing that at the source means qualifying generic-app bases in `canonical_generic_specialization_arg`, the change B made and dropped.
+
+**Check.** With the patch, `bi-cuts4` (SC8) and `build-iteration` without the engine workaround of d11d066 builds `examples/2d/mesh2d.v` and runs it; the probe printed the short spelling mapping to the full one with the same index. `vlib/v/gen/c/names_test.v`, the 18 tests under `vlib/v/tests` that read `typeof(...).idx`, and `vlib/v/tests/generics` pass. Volery: `mesh2d`, `shader_material`, `extended_material`, `extended_material_2d`, `sprites`, `custom_asset`, `wireframe`, `clustered_decals` and `animate_shader` run. No reduced reproducer: a 60-line program with the same module shape gets the full spelling on both sides.
 
 **Upstream.** Not sent; needs the user's go-ahead.
 
