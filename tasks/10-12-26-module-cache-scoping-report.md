@@ -193,3 +193,90 @@ Recommendation: no-go. Put the time into:
 - Any example other than `headless` and `3d_scene`.
 - Adding a component type or a system to `3d_scene` on a warm cache (the
   simpler edits already fail).
+
+## PF10: the function-level incremental cache (probe, 11-12-26)
+
+Answer: no-go. Nothing was committed to the compiler.
+
+### What it caches and what it keys on
+
+- It is part of the module cache, not a separate path. It needs the cache
+  on (no `-nocache`), clang (not TinyCC, not the bridge), macOS, a dev build.
+  Engine modules are still built as module objects with interfaces, so all
+  PF9 blockers apply to it.
+- Entry key: the program's own source files (`main` only), a signature of
+  their declarations, the generation settings and the dependency stamps
+  (every module interface and object, the engine's included).
+- Content: one function manifest (a hash per function of the user files),
+  the specialisation list, the used-function set, and the generated C of the
+  program unit (prefix, declarations, body with `V3CACHE_FN_BEGIN/END`
+  markers per function).
+- On a hit (only function bodies in `main` changed), it checks only the
+  changed functions, reuses the cached specialisation list, monomorphizes
+  only what the changed functions need (none when they use no generics),
+  generates C for the changed functions and splices them into the cached
+  body.
+- Invalidation: an engine edit changes a dependency stamp and a declaration
+  change in `main` changes the signature; both miss and build in full.
+  Coarse but sound in design.
+
+### Numbers (3d_scene, unoptimised compiler, so V stages are ~5x a `-prod` one)
+
+| Stage | Today (`-nocache -parallel-cc`), edit rebuild | Incremental hit, body edit in `main` |
+| --- | --- | --- |
+| check | 1.65 s | 0.43 s |
+| markused | 0.35 s | 0.33 s |
+| transform | 0.76 s | 3.79 s |
+| monomorphize | 7.66 s | 0.0006 s |
+| cgen | 1.09 s | 0.82 s |
+| C | 1.04 s (13 units, 1 recompiled) | one program object with every specialisation: 3.7 s |
+| total | 13.0 s | never completed (below) |
+
+Warm with no change: 0.31 s. That is the module cache's stored
+executable, not the incremental cache. Cold through the cache: 30-45 s.
+
+The skip works where it was meant to: no generics stage. But the program
+unit is one clang object holding every specialisation, so each edit
+recompiles about 7 MB of C (3.7 s, the same with a `-prod` compiler). Today
+an edit recompiles one of 13 units (0.5-0.7 s). Even with the V stages at
+zero, an edit rebuild would be slower than today's 3.4-3.8 s.
+
+### Correctness
+
+Here is what each build did. Hacks used: an environment switch on the
+three native-input gates, `-cflags -Wno-error=implicit-function-declaration`
+and `-ldflags -Wl,-undefined,dynamic_lookup` (PF9 blocker 4, plus a missing
+`RenderAssetPlugin[ExtendedMaterial[...ForwardDecalMaterialExt]].build`
+specialisation at link).
+
+1. Cold: builds, `3D_SCENE_PASS`.
+2. One-line body edit in `luma` in `main`: incremental hit, then the merge
+   ran the compiler to its 10 GB memory limit.
+   `incremental_c_function_sections` slices `source[offset..]` three times
+   per function, and every slice copies the rest of the ~10 MB body. With
+   `index_after` (probe only) the merge finishes. Clang then rejects the
+   merged unit: `unknown type name 'volery__pkg__math__Vec2'` in a restored
+   forward declaration (`image.Image.size`). The compiler falls back to a
+   full build against the cached modules. That binary segfaults in
+   `app.RunMain.run`.
+3. Body edit in an engine file (`pkg/color` `fmax`): the incremental cache
+   misses as it should (full check and generics). The warm rebuild of the
+   `color` module object then fails with the same unknown `math.Vec2`, so
+   the build fails.
+4. A generic's body changed, and a type used by a cached function changed:
+   not tried. Every warm path already failed at 2 or 3.
+
+### Why not
+
+- It does not avoid the module cache: PF9's blockers and wrong warm
+  builds come with it (2 and 3 above are new cases of PF9 items 9-12).
+- Its C side is one unit with all specialisations. It cannot reuse the
+  PF7 unit cache, so every edit costs more C time than the whole stage
+  saves.
+- Making it work means the module-cache fixes PF9 sized at 15-32 h, plus
+  the merge bugs above, plus splitting the program unit for `-parallel-cc`.
+  That is the same upstream-sized work PF9 turned down.
+
+The generics stage stays with PF11/PF12-style specialisation cuts. The probe
+diff is in the compiler lane's scratch folder (`pf10/probe.diff`), not in
+`.v-patches/`.
