@@ -49,6 +49,51 @@ pub fn (p PerspectiveProjection) get_clip_from_view() math.Mat4 {
 	return m
 }
 
+// get_clip_from_view_for_sub is the projection matrix for a `SubCameraView`:
+// the frustum of the whole view (its aspect ratio is `full_size`'s, not
+// `aspect_ratio`), cut down to the sub view.
+pub fn (p PerspectiveProjection) get_clip_from_view_for_sub(sub SubCameraView) math.Mat4 {
+	full_width := f32(sub.full_size.x)
+	full_height := f32(sub.full_size.y)
+	sub_width := f32(sub.size.x)
+	sub_height := f32(sub.size.y)
+	offset_x := sub.offset.x
+	// The offset's y axis increases from top to bottom.
+	offset_y := full_height - (sub.offset.y + sub_height)
+
+	full_aspect := full_width / full_height
+
+	// The whole view's frustum on the near plane
+	top := p.near * ops.tan(0.5 * p.fov)
+	bottom := -top
+	right := top * full_aspect
+	left := -right
+
+	width := right - left
+	height := top - bottom
+
+	// The sub view's frustum
+	left_prime := left + (width * offset_x) / full_width
+	right_prime := left + (width * (offset_x + sub_width)) / full_width
+	bottom_prime := bottom + (height * offset_y) / full_height
+	top_prime := bottom + (height * (offset_y + sub_height)) / full_height
+
+	// An off-centre reverse-Z infinite perspective
+	x := (2 * p.near) / (right_prime - left_prime)
+	y := (2 * p.near) / (top_prime - bottom_prime)
+	a := (right_prime + left_prime) / (right_prime - left_prime)
+	b := (top_prime + bottom_prime) / (top_prime - bottom_prime)
+
+	mut m := math.Mat4{
+		x_axis: math.vec4(x, 0, 0, 0)
+		y_axis: math.vec4(0, y, 0, 0)
+		z_axis: math.vec4(a, b, 0, -1)
+		w_axis: math.vec4(0, 0, p.near, 0)
+	}
+	p.adjust_for_clip_plane(mut m)
+	return m
+}
+
 fn (p PerspectiveProjection) adjust_for_clip_plane(mut m math.Mat4) {
 	c := p.near_clip_plane
 	if c.x == 0 && c.y == 0 && c.z == -1 {
@@ -140,6 +185,44 @@ pub fn OrthographicProjection.default_3d() OrthographicProjection {
 pub fn (o OrthographicProjection) get_clip_from_view() math.Mat4 {
 	return proj.orthographic(o.area.min.x, o.area.max.x, o.area.min.y, o.area.max.y,
 		o.far, o.near)
+}
+
+// get_clip_from_view_for_sub is the projection matrix for a `SubCameraView`.
+// The whole view keeps the area's height and centre; its width follows
+// `full_size`'s aspect ratio.
+pub fn (o OrthographicProjection) get_clip_from_view_for_sub(sub SubCameraView) math.Mat4 {
+	full_width := f32(sub.full_size.x)
+	full_height := f32(sub.full_size.y)
+	offset_x := sub.offset.x
+	offset_y := sub.offset.y
+	sub_width := f32(sub.size.x)
+	sub_height := f32(sub.size.y)
+
+	full_aspect := full_width / full_height
+
+	// Base the vertical size on the area and adjust the horizontal size.
+	top := o.area.max.y
+	bottom := o.area.min.y
+	ortho_height := top - bottom
+	ortho_width := ortho_height * full_aspect
+
+	// Centre the whole view horizontally.
+	center_x := (o.area.max.x + o.area.min.x) / 2
+	left := center_x - ortho_width / 2
+	right := center_x + ortho_width / 2
+
+	scale_w := (right - left) / full_width
+	scale_h := (top - bottom) / full_height
+
+	// The sub view's bounds
+	left_prime := left + scale_w * offset_x
+	right_prime := left_prime + scale_w * sub_width
+	top_prime := top - scale_h * offset_y
+	bottom_prime := top_prime - scale_h * sub_height
+
+	// Near and far are swapped for reverse-Z, as in `get_clip_from_view`.
+	return proj.orthographic(left_prime, right_prime, bottom_prime, top_prime, o.far,
+		o.near)
 }
 
 // update recomputes the area from the viewport size and scaling mode.
@@ -259,6 +342,18 @@ pub fn (p &Projection) get_clip_from_view() math.Mat4 {
 				math.mat4_identity
 			}
 		}
+	}
+}
+
+// get_clip_from_view_for_sub returns the projection matrix for a
+// `SubCameraView`. A custom projection has no sub-view matrix (Bevy's trait
+// makes every projection supply one; `CameraProjection` here does not), so
+// it returns its plain matrix.
+pub fn (p &Projection) get_clip_from_view_for_sub(sub SubCameraView) math.Mat4 {
+	return match p.kind {
+		.perspective { p.perspective.get_clip_from_view_for_sub(sub) }
+		.orthographic { p.orthographic.get_clip_from_view_for_sub(sub) }
+		.custom { p.get_clip_from_view() }
 	}
 }
 

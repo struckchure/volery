@@ -352,7 +352,10 @@ fn (c &Ctx) probe(args []string) !string {
 fn reuse_compile_args(o Opts) []string {
 	// Use the Xcode launcher so clang resolves the active SDK for native
 	// objects too. The underlying clang and SDK are fingerprinted above.
-	mut args := ['-nocache', '-cc', '/usr/bin/clang']
+	// -parallel-cc compiles the C in units and keeps each unit's object by its
+	// text, so after an edit of the program only the units that changed are
+	// compiled again (3d_scene: C stage 1.8 s -> 0.5-0.7 s).
+	mut args := ['-nocache', '-cc', '/usr/bin/clang', '-parallel-cc']
 	if o.gl {
 		args << ['-d', 'volery_gl']
 	}

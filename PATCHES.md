@@ -41,6 +41,8 @@ Checked on macOS arm64: the patch's nine V test files pass, `v -W test pkg/ecs p
 | R | `transform/monomorphize.v` | Registering a specialisation's signature from the program module adds the caller's type names to a cached set that every later specialisation with the same type arguments shares | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | S | `transform/transform.v`, `transform/transform_parallel_notd_v3_no_parallel.v` | Every small batch of specialisations pays the fixed cost of forking a worker over the whole tree | BI17, 2026-12-10, pin `9b07bd5`; local only |
 | T | `transform/transform.v`, `types/checker_tail_stmt.v` | Each refresh of the interface implementer lists repeats the same failed method lookups for every interface | BI18, 2026-12-10, pin `9b07bd5`; local only |
+| U | `driver/driver.v` | `-parallel-cc` goes back to one C unit for any quoted `#include`, and cuts a build without `-prod` into four units per job | PF6, 2026-12-10; local only |
+| V | `transform/transform.v`, `transform/monomorphize.v` | Each interface-dispatch lookup of the generics stage walks the whole used-function map, and a map loop clones every key into the stage arena | PF8, 2026-12-10, pin `9b07bd5`; local only |
 
 ## A. Generic types resolved in the writing file's scope
 
@@ -411,6 +413,93 @@ Nothing is kept across refreshes: an answer can change when signatures are regis
 **Result.** Starter game: 59.7 G → 58.0 G instructions (ranges do not overlap over seven alternating runs), peak memory footprint 3.38 GB → 3.20 GB. The generated C is byte-identical for the starter game, `examples/app/headless.v` and `examples/3d/3d_scene.v`.
 
 **Check.** `vlib/v/transform` and `vlib/v/types` pass 371 of 371 files with and without the patch.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## U. `-parallel-cc` for programs with quoted headers, one unit per job
+
+**Problem.** `-parallel-cc` cuts the generated C into units: the first owns the declarations and the native `#include`s, the others read a declaration header and compile a share of the functions. The driver refuses the split, and starts the whole build again as one unit, when the native directives hold any quoted include other than two of V's own headers: the file might be a source with state, and every unit would get a copy. Volery's bindings include their headers with quotes, so every `-parallel-cc` build ran twice (15 s against 8.5 s for the starter game on 2026-12-08). When the split did happen, a build without `-prod` was cut into 32 units (four per job, eight jobs). Each unit reads the 2.3 MB declaration header again, about 0.1 s, which is as much as compiling its own functions without optimisation: 8.6 s of CPU and 1.4 s for the C compile, against 2.2 s of CPU in one unit.
+
+**What the patch does.**
+
+- `v3_parallel_c_quoted_header_is_replicable`: a quoted include no longer forces one unit when it names a header (`.h`, `.hh`, `.hpp`) by an absolute path that the driver can read, and `modulecache.c_source_is_replicable` says the header's own text keeps no static storage and defines nothing with external linkage. That is the test upstream already applies to native inputs of cached modules. What the header includes is left to the C compiler, as for the generated C itself. A quoted source (`"x.c"`, `"x.m"`), a header the driver cannot open (a path relative to an `-I` directory), and a header with a static variable, a function-local static or an external definition keep the build in one unit, as before.
+- `v3_parallel_c_dev_unit_count`: a build without `-prod` gets one unit per job instead of four. `-prod` builds keep four, where optimising a unit costs far more than reading the header. `V3_PARALLEL_CC_UNITS=<n>` sets the count for one build.
+- `V3_PARALLEL_CC_TRACE=1` prints why a build went back to one unit (`parallel-cc: one unit: …`).
+
+**What Volery needs for it (PF5, PF6).** No source file may reach the generated C through `#include`: sokol's implementation and glue, the SDL platform code and `volery_sysinfo` are objects V builds from the source beside the `#flag @DIR/<name>.o` line. Headers of vendored libraries are included with angle brackets (`#include <zstd.h>`), because the driver cannot open a quoted path that is relative to an `-I` directory. A binding that breaks either rule does not fail: the build silently takes twice as long. Check with `V3_PARALLEL_CC_TRACE=1 v -parallel-cc …`.
+
+**Result.** `examples/3d/3d_scene.v`, M4 with 10 cores, another agent building at the same time (load average 6), alternating runs:
+
+| | C compile and link | clang, largest process |
+|---|---|---|
+| Before PF5 (shim sources in the generated C) | 2.1 s | about 400 MB |
+| After PF5, one unit | 1.8–2.2 s here; 1.7 s on the quieter machine | about 330 MB |
+| After PF5, `-parallel-cc` with U | 1.1–1.6 s, median 1.4 s | about 140 MB each, 9 processes |
+
+The same units compiled outside V on the same machine take 0.65–0.75 s, plus 0.05–0.15 s for the header and 0.1 s for the link, so about 1.0 s is expected on an idle machine; it has not been measured on one. CPU time rises from 2.2 s to 4.3 s, because eight units read the header. Unit counts of 6 to 12 gave the same time within noise; 16 and 32 were slower. A precompiled declaration header was tried outside V: writing it costs 0.22 s before any unit can start, as much as the units save.
+
+**Check.** `vlib/v/driver/native_header_cache_test.v`, `parallel_cc_test.v` and `environment_test.v` pass. Three expectations changed: a header with only `static inline` functions is now split (two cases in the first file, one in the second); new cases pin that a header with a static variable, a function-local static or an external definition, and a quoted `.c`, still give one unit. Upstream's tests that a stateful header prints `1` then `2` after `-parallel-cc` pass unchanged. `3d_scene`, `examples/app/headless.v` (also with `-prod`) and `examples/gltf/load_gltf.v` build with `-parallel-cc`; the first two run.
+
+**Not done.** `-parallel-cc` stays opt-in: nothing in the repo passes it yet. Units are cut by size, so a change in one function moves the borders of the units after it, and every unit includes the whole declaration header, which changes with any new function or type of the program. Both stand in the way of reusing unit objects between builds (PF7).
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
+## V. Scan the used functions as a list, not as a map
+
+**Problem.** The generics stage keeps everything it allocates in one arena until the stage ends. On `examples/3d/3d_scene.v` that arena grows from 59 MB to 1,970 MB, which is the whole difference between the compiler's footprint before and after the stage (about 0.6–0.75 GB) and its peak (2.6–2.7 GB). The batch workers are not the cause: their arenas hold 60–120 MB and are released after each batch.
+
+801 MB of the 1,911 MB comes from one step, `specialize_generic_struct_methods`, which runs in every round of every pass. For each generic struct instance and each used method it calls `generic_struct_method_needed_for_interface` → `interface_dispatch_method_used`, which looks for a used function named `Iface[...].method` or `Iface_...__method` with `for used_name, used in *used_map`. The C backend clones the key of every iteration of a map loop with string keys (`k = string__clone(k)` in `gen/c/for.v`), so one lookup allocates the whole used set again: about 830 KB, 193 lookups per round, 160 MB per round, also in rounds that find nothing new. `used_generic_method_names` does the same once per call and builds a new map (4–6 MB per round).
+
+**What the patch does.**
+
+- `used_fn_names` keeps the used names as a list (`used_fn_names_list`). It is built once from the used maps; after that `record_used_fn_key`, the only place that writes `used_fns`, appends each new name (its own copy, made where the map makes its copy). The list is rebuilt when the total of the used maps no longer matches or a parent/root map was replaced. A name that was in the map with `false` and becomes used is appended without changing the count.
+- `interface_dispatch_method_used` scans that list. The same names are tested with the same conditions.
+- `used_generic_method_names` keeps its map of method names and only adds the names recorded since the last call.
+
+Workers are built field by field in `fork_worker`, so they start without a list; nothing on a worker calls these two functions today.
+
+**Result.** `examples/3d/3d_scene.v`, optimised compilers, alternating runs:
+
+| | before | after |
+|---|---|---|
+| peak memory footprint (`/usr/bin/time -l`) | 2,612–2,613 MB | 1,897–1,898 MB |
+| `monomorphize` stage peak (`-show-timings`, RSS) | 2,595–2,623 MB | 1,881–1,882 MB |
+| `monomorphize` time | 2.14–2.78 s | 1.97–2.29 s |
+| instructions (whole compiler) | 46.8–47.6 G | 44.8–45.3 G (one cold run 50.1 G) |
+
+`examples/app/headless.v`: no change (peak 542–614 MB → 554–557 MB, set by the check stage; generics stage peak 485 → 483 MB, 0.21 s both). The generated C is byte-identical for both programs.
+
+**Check.** `vlib/v/transform` passes 119 of 119 files. `examples/app/headless.v` and `examples/3d/3d_scene.v` build and run (`3D_SCENE_PASS`), `v -W test pkg/ecs` passes 32 of 32. Not run: the starter game, `demos/fps`, `vlib/v/types`, Linux and Windows.
+
+**Confirmed by the compiler lane** on the merged tree (2026-12-10): `/usr/bin/time -l v … examples/3d/3d_scene.v` peaks at 1,995 MB, against 2,744–2,754 MB with patches A–U; `vlib/v/transform` passes 119 of 119.
+
+**Upstream.** Not sent; needs the user's go-ahead. The general cause (a map loop clones each string key even when the body only reads it) is upstream's; a compiler built without those clones reaches 1,920 MB on the same program without any other change, so this patch takes nearly all of what that would give here.
+
+## W. `-parallel-cc` units that the next build can reuse
+
+**Problem.** After U, a `-parallel-cc` build cuts the functions into units by size and gives every unit the whole declaration header. A function that grows moves the borders of the units after it, and a new function, type or string literal of the program changes the header, so no unit object could serve the next build: an edit of the example recompiled all of the C (1.7–1.8 s on `3d_scene`).
+
+**What the patch does** (new file `vlib/v/driver/parallel_cc_units.v`, used from `compile_v3_parallel_c`).
+
+- Builds without `-prod`, `-shared` or self-builds of V cut by what a function is, not where it stands: functions of `main`, and every function whose text names something of the program, go to `program`; `_vinit` and what else belongs to the whole program to `support`; other specialisations to `spec0`–`spec3` by the hash in their marker; the functions of every other module to `mod0`–`mod5` by the module's name. With `owner` that is 13 units.
+- "Names something of the program" is followed through the header: a declaration that names `main__…` marks the names it declares, and any declaration that uses a marked name marks its own (`V3ParallelCHeaderIndex.program_names`). So `ecs.Query[Moving].cursor`, whose text only says `QueryIter_Moving`, goes to `program` with the struct it returns.
+- Each unit gets only the declarations its functions lead to by name, in header order; a library unit takes no declaration of the program. String literals are named after their contents instead of a running number.
+- The object of each unit is kept in the object cache under the hash of its text (with the command and the headers it reads, as before). `-nocache` turns off the module cache only, not these objects: a unit object stands for its own text. `V3_PARALLEL_CC_STABLE=0` goes back to the split by size for one build; `V3_PARALLEL_CC_TRACE=1` prints `unit <name>: compiled|cached`. Unit sources and objects that no build used for `c_dependency_manifest_unused_days` are removed, at most once a day.
+
+**Result.** `examples/3d/3d_scene.v` with `-nocache -cc /usr/bin/clang -parallel-cc` (the `volery` CLI's flags), M4, other agents building at the same time:
+
+| | C compile and link | whole build |
+|---|---|---|
+| without `-parallel-cc` | 1.70–1.80 s | 4.5–4.7 s |
+| `-parallel-cc`, empty unit cache | 1.40–1.57 s | 4.1–4.8 s |
+| `-parallel-cc`, same program again | 0.26–0.30 s (13 of 13 units cached) | 3.0–3.1 s |
+| `-parallel-cc`, edit inside `main` | 0.50–0.69 s (`program` compiled, 12 cached) | 3.4–3.8 s |
+| `-parallel-cc`, new string literal in `main` | 0.54 s (`owner`, `program` compiled) | 3.3 s |
+| `-parallel-cc`, edit of one engine function (`pkg/window`) | 1.02 s (`mod1` compiled) | 4.8 s |
+
+Two builds at the same time, each after an edit of its program: 1.8–2.0 s of C and 5.2–5.3 s per build without `-parallel-cc`, 0.45–0.60 s and 4.1–4.7 s with it. Two cold builds at the same time (empty cache) are slower with it: 2.6–2.9 s of C, 6.3–6.5 s per build. Between two examples (`3d_scene`, then `2d/move_sprite`) nothing is reused (0 of 13): each program emits only the engine functions it uses, so every module unit differs.
+
+**Check.** `vlib/v/driver/parallel_cc_units_test.v` (new) and `parallel_cc_test.v` pass; the latter pins `V3_PARALLEL_CC_STABLE=0`, as it checks the split by size. `examples/app/headless.v`, `examples/3d/3d_scene.v` (`3D_SCENE_PASS`) and `examples/2d/move_sprite.v` build and run with and without `-parallel-cc`.
 
 **Upstream.** Not sent; needs the user's go-ahead.
 

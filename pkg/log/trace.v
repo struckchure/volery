@@ -54,11 +54,28 @@ pub:
 	tid  u64
 	open bool
 	zone tracy.Zone
+	// bench_start is the span's start on the bench clock while span
+	// totals are on (bench_spans.v), else 0.
+	bench_start u64
 }
 
-// tracing reports whether trace events are being recorded.
+// tracing reports whether spans are wanted: trace events are being
+// recorded, or the bench mode is timing spans (bench_spans.v). Callers use
+// it to skip building a span's arguments.
 @[inline]
 pub fn tracing() bool {
+	$if volery_trace_tracy ? {
+		return true
+	} $else $if volery_trace ?|| volery_trace_chrome ? {
+		return stdatomic.load_u64(&trace_active) != 0
+	} $else {
+		return bench_span_level != 0
+	}
+}
+
+// trace_recording reports whether trace events are being recorded.
+@[inline]
+fn trace_recording() bool {
 	$if volery_trace_tracy ? {
 		return true
 	} $else $if volery_trace ?|| volery_trace_chrome ? {
@@ -82,15 +99,18 @@ pub fn trace_span(name string, cat string, arg string) TraceSpan {
 		}
 		tid := sync.thread_id()
 		record(true, tid, name, cat, arg)
-		return TraceSpan{name, cat, arg, tid, true, zone}
+		return TraceSpan{name, cat, arg, tid, true, zone, 0}
 	} $else $if volery_trace ?|| volery_trace_chrome ? {
 		if stdatomic.load_u64(&trace_active) == 0 {
 			return TraceSpan{}
 		}
 		tid := sync.thread_id()
 		record(true, tid, name, cat, arg)
-		return TraceSpan{name, cat, arg, tid, true, tracy.Zone{}}
+		return TraceSpan{name, cat, arg, tid, true, tracy.Zone{}, 0}
 	} $else {
+		if bench_span_level != 0 {
+			return bench_span_begin(name, cat, arg)
+		}
 		return TraceSpan{}
 	}
 }
@@ -104,6 +124,9 @@ pub fn (s TraceSpan) end() {
 		if s.open {
 			record(false, s.tid, s.name, s.cat, s.arg)
 		}
+	}
+	if s.bench_start != 0 {
+		bench_span_end(s)
 	}
 }
 

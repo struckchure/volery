@@ -101,7 +101,7 @@ fn component_hooks[K]() ComponentHooks {
 // register_component_hooks returns `K`'s hooks for setting closures
 // (Bevy's `World::register_component_hooks`).
 pub fn (mut w World) register_component_hooks[K]() &ComponentHooks {
-	id := w.register_component[K]()
+	id := w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	return &w.components.infos[id].hooks
 }
 
@@ -453,7 +453,7 @@ pub fn (_ RemovedComponents[K]) system_param() {}
 
 // init_param registers `K`.
 pub fn (mut r RemovedComponents[K]) init_param(mut w World, mut _ SystemMeta, _ FieldInfo) ! {
-	r.id = w.register_component[K]()
+	r.id = w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // fetch_param keeps the world for `read`.

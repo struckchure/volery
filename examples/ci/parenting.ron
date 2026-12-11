@@ -1,0 +1,9 @@
+(
+    setup: (
+        fixed_frame_time: Some(0.016666668),
+    ),
+    events: [
+        (12, NamedScreenshot("parenting")),
+        (16, AppExit),
+    ],
+)

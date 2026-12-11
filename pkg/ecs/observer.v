@@ -90,7 +90,7 @@ pub fn (e Add[K]) lifecycle_kind() LifecycleKind {
 
 // component_key returns the id of `K`.
 pub fn (e Add[K]) component_key(mut w World) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // lifecycle_event marks `Insert` as LifecycleEvent; it is never called.
@@ -103,7 +103,7 @@ pub fn (e Insert[K]) lifecycle_kind() LifecycleKind {
 
 // component_key returns the id of `K`.
 pub fn (e Insert[K]) component_key(mut w World) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // lifecycle_event marks `Discard` as LifecycleEvent; it is never called.
@@ -116,7 +116,7 @@ pub fn (e Discard[K]) lifecycle_kind() LifecycleKind {
 
 // component_key returns the id of `K`.
 pub fn (e Discard[K]) component_key(mut w World) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // lifecycle_event marks `Remove` as LifecycleEvent; it is never called.
@@ -129,7 +129,7 @@ pub fn (e Remove[K]) lifecycle_kind() LifecycleKind {
 
 // component_key returns the id of `K`.
 pub fn (e Remove[K]) component_key(mut w World) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // lifecycle_event marks `Despawn` as LifecycleEvent; it is never called.
@@ -142,7 +142,7 @@ pub fn (e Despawn[K]) lifecycle_kind() LifecycleKind {
 
 // component_key returns the id of `K`.
 pub fn (e Despawn[K]) component_key(mut w World) ComponentId {
-	return w.register_component[K]()
+	return w.components.register_with(typeof[K]().idx, component_descriptor[K])
 }
 
 // TriggerCtx is what an observer run receives.

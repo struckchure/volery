@@ -11,6 +11,9 @@ fn C.volery_mtl_surface_destroy(surface voidptr)
 fn C.volery_mtl_pool_push() voidptr
 fn C.volery_mtl_pool_pop(pool voidptr)
 fn C.volery_mtl_shutdown()
+fn C.volery_mtl_bench_frame_wait()
+fn C.volery_mtl_bench_track_gpu()
+fn C.volery_mtl_bench_gpu(frames &u64) u64
 
 // metal_device returns the MTLDevice shared by every window, creating it on
 // first use, for `Environment.metal.device`.
@@ -58,4 +61,26 @@ pub fn metal_pool_pop(pool voidptr) {
 // metal_shutdown releases the shared device; destroy every surface first.
 pub fn metal_shutdown() {
 	C.volery_mtl_shutdown()
+}
+
+// metal_bench_frame_wait blocks until sokol may start another frame: fewer
+// than SG_NUM_INFLIGHT_FRAMES frames are still running on the GPU. sokol
+// does the same wait in the frame's first pass; the bench mode calls this
+// first to time the wait by itself.
+pub fn metal_bench_frame_wait() {
+	C.volery_mtl_bench_frame_wait()
+}
+
+// metal_bench_track_gpu makes the frame being recorded report its GPU
+// execution time when it completes. Call it before `commit`.
+pub fn metal_bench_track_gpu() {
+	C.volery_mtl_bench_track_gpu()
+}
+
+// metal_bench_gpu returns the summed GPU time, in nanoseconds, and the
+// number of tracked frames that have completed so far.
+pub fn metal_bench_gpu() (u64, u64) {
+	frames := u64(0)
+	ns := C.volery_mtl_bench_gpu(&frames)
+	return ns, frames
 }

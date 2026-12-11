@@ -119,11 +119,18 @@ pub fn texture_format_code(f render.TextureFormat) u64 {
 		.rgba8_unorm { 4 }
 		.rgba8_unorm_srgb { 5 }
 		.bgra8_unorm { 7 }
+		.r16_float { 11 }
+		.rg16_float { 12 }
 		.rgba16_float { 15 }
 		.r32_float { 18 }
 		.rgba32_float { 20 }
 		.rg11b10_float { 22 }
-		.depth32_float, .depth24_plus_stencil8 { 31 } // not colour targets
+		// Bevy has no code for these (its `texture_format_to_code` returns
+		// None); none of them is a view's colour target.
+		.r8_uint, .r32_uint, .rgba32_uint, .rgb9e5_ufloat, .depth32_float,
+		.depth24_plus_stencil8 {
+			31
+		}
 	}
 }
 
@@ -133,6 +140,8 @@ fn texture_format_from_code(c u64) render.TextureFormat {
 		2 { .rg8_unorm }
 		4 { .rgba8_unorm }
 		7 { .bgra8_unorm }
+		11 { .r16_float }
+		12 { .rg16_float }
 		15 { .rgba16_float }
 		18 { .r32_float }
 		20 { .rgba32_float }

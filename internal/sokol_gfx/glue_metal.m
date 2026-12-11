@@ -85,6 +85,38 @@ void volery_mtl_surface_destroy(void* handle) {
     s.layer = nil;
 }
 
+// Bench mode only (pkg/render bench_frame.v). sokol lets
+// SG_NUM_INFLIGHT_FRAMES frames be in flight and blocks in the frame's first
+// pass or upload until the oldest has finished on the GPU.
+// volery_mtl_bench_frame_wait does that wait ahead of sokol (take the
+// semaphore, give it back), so the caller can time it by itself.
+void volery_mtl_bench_frame_wait(void) {
+    dispatch_semaphore_wait(_sg.mtl.sem, DISPATCH_TIME_FOREVER);
+    dispatch_semaphore_signal(_sg.mtl.sem);
+}
+
+static _Atomic uint64_t volery_mtl_bench_gpu_ns_;
+static _Atomic uint64_t volery_mtl_bench_gpu_frames_;
+
+// volery_mtl_bench_track_gpu makes the open frame command buffer add its
+// GPU execution time to the totals when it completes. Call before
+// sg_commit.
+void volery_mtl_bench_track_gpu(void) {
+    if (_sg.mtl.cmd_buffer == nil) { return; }
+    [_sg.mtl.cmd_buffer addCompletedHandler:^(id<MTLCommandBuffer> cb) {
+        double secs = cb.GPUEndTime - cb.GPUStartTime;
+        if (secs > 0) { volery_mtl_bench_gpu_ns_ += (uint64_t)(secs * 1e9); }
+        volery_mtl_bench_gpu_frames_ += 1;
+    }];
+}
+
+// volery_mtl_bench_gpu returns the GPU time of the frames completed so far,
+// in nanoseconds, and their count.
+uint64_t volery_mtl_bench_gpu(uint64_t* frames) {
+    if (frames != NULL) { *frames = volery_mtl_bench_gpu_frames_; }
+    return volery_mtl_bench_gpu_ns_;
+}
+
 void* volery_mtl_pool_push(void) {
     return objc_autoreleasePoolPush();
 }

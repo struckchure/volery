@@ -11,22 +11,22 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 ## B: build, compiler side
 
-- [ ] PF5: C shims as separate objects
-- [ ] PF6: generated C split into units, compiled in parallel
-- [ ] PF7: per-unit content cache
-- [ ] PF8: generics-stage memory
-- [ ] PF9: module cache scoping (go/no-go)
+- [x] PF5: C shims as separate objects
+- [x] PF6: generated C split into units, compiled in parallel (`-parallel-cc`, patch U; opt-in)
+- [x] PF7: per-unit content cache (patch W; `-parallel-cc` is the CLI default)
+- [x] PF8: generics-stage memory (patch V: peak 2.7 GB -> 2.0 GB on 3d_scene)
+- [x] PF9: module cache scoping (go/no-go): no-go, see [the report](10-12-26-module-cache-scoping-report.md)
 - [ ] PF10: module cache fixes (after a go)
 
 ## C: build, engine side
 
-- [ ] PF11: rank the remaining specialisation families
-- [ ] PF12: two rounds of cuts
+- [x] PF11: rank the remaining specialisation families ([plan](archive/10-12-26-specialisation-cuts-round-3-plan.md))
+- [ ] PF12: two rounds of cuts (round 3 done: 7,844 → 7,387 C functions; about 6,000 is not reachable cheaply, see the plan's "Why not 6,000")
 
 ## D: run time
 
-- [ ] PF13: base frame cost explained
-- [ ] PF14: macOS presentation wait
+- [x] PF13: base frame cost explained ([report](10-12-26-frame-cost-report.md))
+- [x] PF14: macOS presentation wait ([report](10-12-26-frame-cost-report.md))
 - [ ] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
 - [ ] PF16: `solari` memory
 - [ ] PF17: multi-threading scoping (go/no-go)

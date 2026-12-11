@@ -79,7 +79,7 @@ pub fn (_ With[K]) query_term() {}
 pub fn (_ With[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .with
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -99,7 +99,7 @@ pub fn (_ Without[K]) query_term() {}
 pub fn (_ Without[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .without
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -119,7 +119,7 @@ pub fn (_ Added[K]) query_term() {}
 pub fn (_ Added[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .added
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -140,7 +140,7 @@ pub fn (_ Changed[K]) query_term() {}
 pub fn (_ Changed[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .changed
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -223,7 +223,7 @@ pub fn (_ Has[K]) query_term() {}
 pub fn (_ Has[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .has
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }
 
@@ -256,6 +256,6 @@ pub fn (_ Allow[K]) query_term() {}
 pub fn (_ Allow[K]) term(mut w World, write bool) Term {
 	return Term{
 		kind: .allow
-		id:   w.register_component[K]()
+		id:   w.components.register_with(typeof[K]().idx, component_descriptor[K])
 	}
 }

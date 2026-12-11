@@ -93,7 +93,7 @@ fn test_contact_shadows_standard_material_variants() {
 		assert !v.views.any(it.slot == prepass_view_slots[1])
 		assert v.views.filter(it.kind == .texture && it.stage == .fragment).len == 12
 		assert v.uniform_blocks.any(it.slot == shader.ub_globals && it.stage == .fragment)
-		assert v.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 128)
+		assert v.uniform_blocks.any(it.slot == physical_light_uniform_slot && it.size == 176)
 		// Contact shadows alone (no depth prepass) add nothing.
 		no_depth := defs.filter(it.name != 'DEPTH_PREPASS')
 		w := t.get('pbr::render::standard_material', d, no_depth) or { panic('${d}: ${err}') }

@@ -16,7 +16,7 @@ $if volery_exr ? {
 	#flag darwin -lc++
 	#flag linux -lstdc++
 	#flag windows -lstdc++
-	#include "tinyexr.h"
+	#include <tinyexr.h>
 }
 
 fn C.LoadEXRFromMemory(out_rgba &&f32, width &int, height &int, memory &u8, size uint, err &&char) int

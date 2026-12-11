@@ -165,14 +165,34 @@ pub fn pack_physical_lighting_into(data PhysicalLighting, mut values []f32) ![16
 			values.grow_len(rows * 4096)
 			vmemset(&values[base], 0, rows * 4096 * 4)
 		}
-		for cell in 0 .. cells {
-			for id in clusters.assignment.cell(cell) {
-				if id < 0 || id >= clusters.local_ids.len {
-					return error('pbr: local cluster light index out of range')
+		// A flat assignment (what extraction makes) is read through its
+		// offsets: a slice per cell costs more than the cell's work.
+		a := clusters.assignment
+		if a.offsets.len == cells + 1 {
+			if a.offsets[0] < 0 || a.offsets[cells] > a.indices.len {
+				return error('pbr: cluster assignment does not match dimensions')
+			}
+			for cell in 0 .. cells {
+				for k in a.offsets[cell] .. a.offsets[cell + 1] {
+					id := a.indices[k]
+					if id < 0 || id >= clusters.local_ids.len {
+						return error('pbr: local cluster light index out of range')
+					}
+					global := clusters.local_ids[id]
+					w := base + cell * 16 + global / 16
+					values[w] = f32(u32(values[w]) | (u32(1) << u32(global % 16)))
 				}
-				global := clusters.local_ids[id]
-				w := base + cell * 16 + global / 16
-				values[w] = f32(u32(values[w]) | (u32(1) << u32(global % 16)))
+			}
+		} else {
+			for cell in 0 .. cells {
+				for id in a.cell(cell) {
+					if id < 0 || id >= clusters.local_ids.len {
+						return error('pbr: local cluster light index out of range')
+					}
+					global := clusters.local_ids[id]
+					w := base + cell * 16 + global / 16
+					values[w] = f32(u32(values[w]) | (u32(1) << u32(global % 16)))
+				}
 			}
 		}
 		uniform[4], uniform[5], uniform[6], uniform[7] = f32(d.x), f32(d.y), f32(d.z), 1

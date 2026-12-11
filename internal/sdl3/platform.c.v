@@ -4,7 +4,11 @@ module sdl3
 
 #flag darwin -lobjc
 #flag linux -ldl
-#include "@DIR/volery_sdl_platform.c"
+#flag -I @DIR
+// Built by V as their own objects; the generated C sees only the header.
+#flag @DIR/volery_sdl_platform.o
+#flag @DIR/volery_sdl_virtual.o
+#include "volery_sdl_platform.h"
 
 fn C.volery_sdl_drag_move(window &C.SDL_Window) bool
 fn C.volery_sdl_drag_resize(window &C.SDL_Window, direction i32) bool

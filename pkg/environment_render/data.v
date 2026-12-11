@@ -19,16 +19,30 @@ pub:
 	fog               ?environment.DistanceFog
 }
 
-// EnvironmentParams is the fragment UB5 ABI, exactly four std140 vec4s.
+// EnvironmentParams is the environment part of the per-view fragment block
+// (uniform block 6, after physical lighting): seven std140 vec4s. The fog
+// fields are Bevy's `GpuFog`, spread over vec4s.
 pub struct EnvironmentParams {
 pub:
 	rotation  [4]f32
 	map_info  [4]f32
 	fog_color [4]f32
-	fog_info  [4]f32
+	// fog_info is the mode (0 off, 1 linear, 2 exponential, 3 exponential
+	// squared, 4 atmospheric), start, end and density.
+	fog_info [4]f32
+	// fog_directional_light_color is linear RGB and the effect's strength.
+	fog_directional_light_color [4]f32
+	// fog_extinction is the atmospheric extinction and, in w, the
+	// directional light exponent.
+	fog_extinction [4]f32
+	// fog_inscattering is the atmospheric inscattering; w is unused.
+	fog_inscattering [4]f32
 }
 
-// bytes copies the four-vec4 fragment UB5 metadata into owned binding bytes.
+// environment_uniform_size is `EnvironmentParams`' size in bytes.
+pub const environment_uniform_size = 112
+
+// bytes copies the seven vec4s into owned binding bytes.
 pub fn (p &EnvironmentParams) bytes() []u8 {
 	return unsafe { (&u8(p)).vbytes(int(sizeof(EnvironmentParams))).clone() }
 }
@@ -51,18 +65,29 @@ pub fn (view &EnvironmentView) params(mips int, enabled bool) !EnvironmentParams
 	inverse_rotation(view.skybox_rotation)!
 	mut fog_color := [4]f32{}
 	mut fog_info := [4]f32{}
+	mut fog_directional := [4]f32{}
+	mut fog_extinction := [4]f32{}
+	mut fog_inscattering := [4]f32{}
 	if fog := view.fog {
 		fog.validate()!
 		c := fog.color.to_linear()
 		fog_color = [c.red, c.green, c.blue, c.alpha]!
 		fog_info = [f32(int(fog.falloff) + 1), fog.start, fog.end, fog.density]!
+		d := fog.directional_light_color.to_linear()
+		fog_directional = [d.red, d.green, d.blue, d.alpha]!
+		fog_extinction = [fog.extinction.x, fog.extinction.y, fog.extinction.z,
+			fog.directional_light_exponent]!
+		fog_inscattering = [fog.inscattering.x, fog.inscattering.y, fog.inscattering.z, 0]!
 	}
 	return EnvironmentParams{
-		rotation:  inverse_rotation(view.rotation)!
-		map_info:  [view.intensity, f32(if mips > 0 { mips - 1 } else { 0 }),
+		rotation:                    inverse_rotation(view.rotation)!
+		map_info:                    [view.intensity, f32(if mips > 0 { mips - 1 } else { 0 }),
 			if enabled { f32(1) } else { f32(0) }, 0]!
-		fog_color: fog_color
-		fog_info:  fog_info
+		fog_color:                   fog_color
+		fog_info:                    fog_info
+		fog_directional_light_color: fog_directional
+		fog_extinction:              fog_extinction
+		fog_inscattering:            fog_inscattering
 	}
 }
 

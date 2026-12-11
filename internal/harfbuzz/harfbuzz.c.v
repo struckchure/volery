@@ -19,7 +19,7 @@ module harfbuzz
 #flag linux -lstdc++ -lpthread -lm
 #flag windows -lstdc++
 
-#include "hb.h"
+#include <hb.h>
 
 @[typedef]
 struct C.hb_blob_t {}

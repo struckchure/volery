@@ -361,9 +361,13 @@ fn build_ios(b BuildPaths, device bool, debug bool, bundle_id_arg string) !Artif
 		mut a := cc.clone()
 		a << opt
 		a << '-w'
-		a << f.compile.filter(it != '-fobjc-arc')
 		if src.ends_with('.m') {
+			// Objective-C glue is written for ARC
+			// (internal/sokol_gfx/volery_sokol_metal.m).
+			a << f.compile
 			a << ['-x', 'objective-c']
+		} else {
+			a << f.compile.filter(it != '-fobjc-arc')
 		}
 		a << ['-c', src, '-o', obj]
 		run(a)!

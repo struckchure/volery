@@ -15,6 +15,7 @@ import volery.pkg.extract
 import volery.internal.sokol_gfx as sg
 import volery.pkg.time as vtime
 import volery.pkg.window
+import volery.pkg.log as vlog
 import log
 
 // render_app labels the render sub-app (Bevy's `RenderApp`).
@@ -251,6 +252,11 @@ pub fn (p RenderPlugin) build(mut a app.App) {
 	sub.add_systems(render_schedule, ecs.system(UpdateTextureCache{
 		ctx: ctx_ptr
 	}).in_set(ecs.set(RenderSystems.cleanup)))
+	if window.bench_enabled() {
+		sub.add_systems(render_schedule, ecs.system(BenchFrameWait{
+			ctx: ctx_ptr
+		}).in_set(ecs.set(RenderSystems.extract_commands)))
+	}
 	sub.add_systems(extract.extract_schedule, ecs.system(ExtractGlobals{
 		ctx: ctx_ptr
 	}))
@@ -529,6 +535,7 @@ fn (d &RenderDevice) swapchain(w ExtractedWindow) sg.Swapchain {
 				t := window.bench_now()
 				sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
 				window.bench_add_display_wait(t)
+				vlog.bench_add('drawable_wait', window.bench_now() - t)
 			} else {
 				sc.metal.current_drawable = sg.metal_surface_next_drawable(st.native)
 			}

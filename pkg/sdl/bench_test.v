@@ -55,3 +55,53 @@ fn test_interactive_is_off_by_default() {
 	// Neither VOLERY_INTERACTIVE nor VOLERY_BENCH_SECS is set in tests.
 	assert !interactive()
 }
+
+fn test_bench_state_fields() {
+	b := BenchRun{
+		frames:           200
+		hidden_frames:    50
+		unfocused_frames: 200
+	}
+	assert b.state_fields() == ' hidden=0.25 unfocused=1.00'
+	assert BenchRun{}.state_fields() == ''
+}
+
+fn test_bench_cpu_fields() {
+	a := BenchCpu{
+		ok:           true
+		cpu_ns:       1_000_000
+		instructions: 10_000_000
+		cycles:       5_000_000
+		p_cycles:     1_000_000
+	}
+	b := BenchCpu{
+		ok:           true
+		cpu_ns:       201_000_000
+		instructions: 1_210_000_000
+		cycles:       605_000_000
+		p_cycles:     301_000_000
+	}
+	// 100 frames: 2 ms of CPU, 12 M instructions and 6 M cycles each, at
+	// 3 GHz, half of it on performance cores.
+	assert bench_cpu_fields(a, b, 100) == ' cpu_ms=2.000 minstr=12.000 mcycles=6.000 ghz=3.00 pcore=0.50'
+	// No counters on this platform, or nothing measured: no fields.
+	assert bench_cpu_fields(BenchCpu{}, b, 100) == ''
+	assert bench_cpu_fields(a, b, 0) == ''
+}
+
+fn test_bench_cpu_counters_advance() {
+	$if macos {
+		a := bench_cpu_now()
+		assert a.ok
+		mut sum := u64(0)
+		for i in 0 .. 200_000 {
+			sum += u64(i) * 3
+		}
+		assert sum > 0
+		b := bench_cpu_now()
+		assert b.instructions > a.instructions
+		assert b.cycles > a.cycles
+	} $else {
+		assert !bench_cpu_now().ok
+	}
+}

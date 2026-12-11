@@ -173,18 +173,35 @@ void environment_transmitted_light(vec3 position, vec3 n, vec3 t, float pr, out 
     specular = 0.2*radiance;
 }
 
-float environment_fog_visibility(float distance) {
-    float d = max(distance,0.0);
+// Distance fog (Bevy's `fog.wesl`; formulas from the Direct3D 9 fog
+// formulas, Catlike Coding's rendering part 14 and Inigo Quilez's
+// "Atmospheric Fog and Scattering"). Call after surface lighting/emission
+// exposure, before tone/alpha finishing. Fog changes RGB, never surface
+// opacity. Same path covers runtime unlit.
+//
+// `scattering` is the directional lights' glow along the view direction
+// (the caller sums it; zero when the fog's directional light colour is
+// off). As in Bevy, the fog colour is mixed with the exposed colour as it
+// is: it is not scaled by the exposure.
+vec3 environment_apply_fog(vec3 exposed_rgb, float distance, vec3 scattering) {
     float mode = physical_lighting.environment_fog_info.x;
-    if (mode < 0.5) return 1.0;
-    if (mode < 1.5) return clamp((physical_lighting.environment_fog_info.z-d)/(physical_lighting.environment_fog_info.z-physical_lighting.environment_fog_info.y),0.0,1.0);
-    float optical_depth = physical_lighting.environment_fog_info.w*d;
-    return mode < 2.5 ? exp(-optical_depth) : exp(-optical_depth*optical_depth);
-}
-
-// Call after surface lighting/emission exposure, before tone/alpha finishing.
-// Fog changes RGB, never surface opacity. Same path covers runtime unlit.
-vec3 environment_apply_fog(vec3 exposed_rgb, float distance, float exposure) {
-    float amount = (1.0-environment_fog_visibility(distance))*clamp(physical_lighting.environment_fog_color.a,0.0,1.0);
-    return mix(exposed_rgb,physical_lighting.environment_fog_color.rgb*exposure,amount);
+    if (mode < 0.5) return exposed_rgb;
+    float d = max(distance,0.0);
+    vec4 fog_color = physical_lighting.environment_fog_color;
+    vec4 directional = physical_lighting.environment_fog_directional_light_color;
+    if (directional.a > 0.0) fog_color.rgb += scattering*directional.rgb*directional.a;
+    if (mode > 3.5) {
+        // Atmospheric: separate extinction and inscattering per channel.
+        vec3 extinction_factor = 1.0-1.0/exp(d*physical_lighting.environment_fog_extinction.xyz);
+        vec3 inscattering_factor = 1.0-1.0/exp(d*physical_lighting.environment_fog_inscattering.xyz);
+        return exposed_rgb*(1.0-extinction_factor*fog_color.a)+fog_color.rgb*inscattering_factor*fog_color.a;
+    }
+    float amount;
+    if (mode < 1.5) {
+        amount = 1.0-clamp((physical_lighting.environment_fog_info.z-d)/(physical_lighting.environment_fog_info.z-physical_lighting.environment_fog_info.y),0.0,1.0);
+    } else {
+        float optical_depth = physical_lighting.environment_fog_info.w*d;
+        amount = 1.0-1.0/exp(mode < 2.5 ? optical_depth : optical_depth*optical_depth);
+    }
+    return mix(exposed_rgb,fog_color.rgb,amount*fog_color.a);
 }

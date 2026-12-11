@@ -114,9 +114,15 @@ void volery_sdl_set_layer_opaque(void* layer, bool opaque) {
     ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setOpaque:"), opaque ? YES : NO);
 }
 
+// Without display sync the layer also gets two drawables instead of the
+// default three: one on screen, one being drawn. With three, a finished
+// frame can queue behind another; the window server then takes the queued
+// frames one per refresh and nextDrawable holds the app to the refresh
+// rate (measured: 120-150 fps with three, 400-500 with two, same scene).
 void volery_sdl_set_layer_display_sync(void* layer, bool sync) {
     if (!layer) { return; }
     ((volery_msg_void_bool)objc_msgSend)(VOLERY_ID(layer), sel_registerName("setDisplaySyncEnabled:"), sync ? YES : NO);
+    ((void (*)(id, SEL, unsigned long))objc_msgSend)(VOLERY_ID(layer), sel_registerName("setMaximumDrawableCount:"), sync ? 3UL : 2UL);
 }
 
 #elif defined(_WIN32)

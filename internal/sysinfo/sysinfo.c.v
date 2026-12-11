@@ -1,7 +1,7 @@
 // volery.internal.sysinfo: the operating-system queries behind
 // `diagnostic.SystemInformationDiagnosticsPlugin` and `SystemInfo` (Bevy
 // uses the `sysinfo` crate): system and process CPU time, OS version, CPU
-// brand and physical cores, through the header-only volery_sysinfo.h
+// brand and physical cores, through volery_sysinfo.c
 // (macOS: mach `host_statistics`, `getrusage`, `sysctlbyname`; Windows:
 // `GetSystemTimes`, `GetProcessTimes`, the registry; Linux: `/proc`).
 // Memory comes from vlib's `runtime`. Only `diagnostic` may import this
@@ -13,6 +13,7 @@ import runtime
 import time
 
 #flag -I @DIR
+#flag @DIR/volery_sysinfo.o
 #flag windows -ladvapi32
 #include "volery_sysinfo.h"
 

@@ -17,8 +17,7 @@ Status: approved 2026-12-10. PF1 is done; the rest runs in agent lanes
 | --- | --- | --- |
 | Rebuild after touching an example, median | 5.6 s | 2.9 s |
 | Fresh build, no cache | 5.5 s | 1 min 48 s – 2 min 0 s |
-| Largest build process, median | 2.6 GB (clang) | 3.2 GB |
-| V compiler peak (generics stage) | 1.5 GB | — |
+| Largest build process, median | 2.6 GB (the V compiler, generics stage; clang is 0.3–0.4 GB) | 3.2 GB |
 | Fps, light 3D scene | 120–340 | 75–125 |
 | Run-time memory, typical | 290–350 MB | 380–500 MB |
 

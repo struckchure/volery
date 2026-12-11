@@ -12,9 +12,9 @@ module unibreak
 #flag -I @DIR/../../vendor/libunibreak/src
 #flag @DIR/../../vendor/bin/libunibreak/ff24f284/libunibreak.a
 
-#include "linebreak.h"
-#include "wordbreak.h"
-#include "graphemebreak.h"
+#include <linebreak.h>
+#include <wordbreak.h>
+#include <graphemebreak.h>
 
 fn C.init_linebreak()
 fn C.init_wordbreak()
