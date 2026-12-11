@@ -90,36 +90,53 @@ struct Labeled {
 // add_labeled_asset adds a sub-asset reachable as `path#label`.
 // Empty labels return the default handle, never a root self-claim.
 pub fn (mut c LoadContext) add_labeled_asset[B](label string, value B) Handle[B] {
+	idx := c.reserve_label(label, typeof[B]().idx) or { return Handle[B]{} }
+	mut p := &B{
+		...value
+	}
+	c.labeled << Labeled{label, typeof[B]().idx, voidptr(p), idx}
+	return Handle[B]{AssetId[B]{
+		index: idx
+	}}
+}
+
+// reserve_label reserves the index of the sub-asset `path#label` of type
+// `type_idx` and holds it for this request; none when the request is no
+// longer live or the label is empty.
+fn (mut c LoadContext) reserve_label(label string, type_idx int) ?AssetIndex {
 	if label == '' {
-		return Handle[B]{}
+		return none
 	}
 	sub := AssetPath{c.path.source, c.path.path, label}
 	mut st := c.server
 	st.mu.lock()
 	if !st.request_live_locked(c.path.str(), c.request) {
 		st.mu.unlock()
-		return Handle[B]{}
+		return none
 	}
 	if sub.str() !in st.paths && !st.request_live_mode_locked(c.path.str(), c.request, false) {
 		st.mu.unlock()
-		return Handle[B]{}
+		return none
 	}
 	mut idx := AssetIndex{}
 	for {
-		idx = st.reserve_path_locked(sub.str(), typeof[B]().idx)
-		entry := st.types[typeof[B]().idx] or { panic('asset: label type unregistered') }
+		idx = st.reserve_path_locked(sub.str(), type_idx)
+		entry := st.types[type_idx] or { panic('asset: label type unregistered') }
 		mut allocator := entry.alloc
 		if hold := allocator.hold(idx) {
 			st.publish_pending_locked(PendingDependency{
 				parent:  c.path.str()
 				request: c.request
-				id:      UntypedAssetId{ type_idx: typeof[B]().idx, index: idx }
+				id:      UntypedAssetId{
+					type_idx: type_idx
+					index:    idx
+				}
 				hold:    hold
 			})
 			break
 		}
 		st.paths.delete(sub.str())
-		st.index_paths.delete('${typeof[B]().idx}:${idx.to_bits()}')
+		st.index_paths.delete('${type_idx}:${idx.to_bits()}')
 	}
 	mut info := st.paths[sub.str()]
 	if info.producer != c.request {
@@ -128,11 +145,7 @@ pub fn (mut c LoadContext) add_labeled_asset[B](label string, value B) Handle[B]
 	info.producer = c.request
 	st.paths[sub.str()] = info
 	st.mu.unlock()
-	mut p := &B{ ...value }
-	c.labeled << Labeled{label, typeof[B]().idx, voidptr(p), idx}
-	return Handle[B]{AssetId[B]{
-		index: idx
-	}}
+	return idx
 }
 
 // read_asset_bytes reads another asset's bytes, inline (Bevy's nested
@@ -404,18 +417,23 @@ fn (mut st ServerState) reserve_path_locked(path string, type_idx int) AssetInde
 }
 
 fn (mut st ServerState) load_typed[A](path string) Handle[A] {
-	type_idx := typeof[A]().idx
+	return Handle[A]{AssetId[A]{
+		index: st.load_index(path, typeof[A]().idx)
+	}}
+}
+
+// load_index starts loading `path` as an asset of type `type_idx` (once per
+// path) and returns its index; zero for an empty path.
+fn (mut st ServerState) load_index(path string, type_idx int) AssetIndex {
 	st.mu.lock()
 	if info := st.paths[path] {
 		assert info.type_idx == type_idx, 'asset: path requested with a different asset type'
 		st.mu.unlock()
-		return Handle[A]{AssetId[A]{
-			index: info.index
-		}}
+		return info.index
 	}
 	st.mu.unlock()
 	if path == '' {
-		return Handle[A]{}
+		return AssetIndex{}
 	}
 	idx := st.reserve_path(path, type_idx)
 	parsed := AssetPath.parse(path)
@@ -423,9 +441,7 @@ fn (mut st ServerState) load_typed[A](path string) Handle[A] {
 		st.spawn_load(path, type_idx, idx)
 	} else {
 		parent_path := AssetPath{parsed.source, parsed.path, ''}.str()
-		loader := st.find_loader(parsed, -1, none) or {
-			return Handle[A]{ id: AssetId[A]{ index: idx } }
-		}
+		loader := st.find_loader(parsed, -1, none) or { return idx }
 		parent_index := st.reserve_path(parent_path, loader.type_idx)
 		st.mu.lock()
 		running := parent_path in st.jobs
@@ -440,9 +456,7 @@ fn (mut st ServerState) load_typed[A](path string) Handle[A] {
 		st.paths[path] = info
 		st.mu.unlock()
 	}
-	return Handle[A]{AssetId[A]{
-		index: idx
-	}}
+	return idx
 }
 
 fn (st &ServerState) file_path(p AssetPath) string {
