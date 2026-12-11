@@ -21,7 +21,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 ## C: build, engine side
 
 - [x] PF11: rank the remaining specialisation families ([plan](archive/10-12-26-specialisation-cuts-round-3-plan.md))
-- [ ] PF12: two rounds of cuts (round 3 done: 7,844 → 7,387 C functions; about 6,000 is not reachable cheaply, see the plan's "Why not 6,000")
+- [x] PF12: two rounds of cuts (round 3: 7,844 → 7,387 C functions; round 4, a non-generic asset store core: 7,425 → 7,157, compiler instructions -8%; see the plan's "Round 4")
 
 ## D: run time
 

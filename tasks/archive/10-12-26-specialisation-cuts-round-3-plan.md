@@ -204,3 +204,54 @@ and work in the compiler.
 - **Run time, seen in passing.** `system_run[S]` calls `field_info(name, is_mut, attrs)` for every param on
   every run, and `get_resource_mut[H]` looks the component id up in a map on every call. Neither was
   changed here.
+
+## Round 4: a non-generic asset store core
+
+Measured 2026-12-11 on `bi-cuts4`, baseline `686170c` (the pin with patches V and W, `-prod`) and final
+`SC9` with the same compiler binary, the same scripts as round 3, while other lanes were building. The
+baseline's starter game is 7,425 functions, not round 3's 7,387: the sources moved on (merged lanes).
+Compiler-only instructions are two runs each, the baseline rerun right after the final runs.
+
+| | Starter game, before | after | `3d_scene`, before | after | `headless`, before | after |
+|---|---|---|---|---|---|---|
+| C functions | 7,425 | 7,157 (-268) | 7,412 | 7,144 (-268) | 1,954 | 1,954 |
+| Generated C | 8.93 MB | 8.49 MB (-5.0%) | 9.64 MB | 9.13 MB (-5.3%) | 2.03 MB | 2.03 MB |
+| Instructions retired, compiler only | 38.95–39.22 G | 35.72–36.21 G (-8%) | 40.02–40.20 G | 36.61–36.72 G (-8.6%) | 9.43–9.44 G | 9.40–9.44 G |
+| Instructions retired, whole build | 42.5 G | 36.4 G | 43.2 G | 36.9 G | 10.9 G | 9.4 G |
+| Peak memory, whole build | 1.90 GB | 1.75 GB | 1.94 GB | 1.78 GB | 0.60 GB | 0.60 GB |
+| Generics stage | 1.80 s | 1.53 s | 1.80 s | 1.57 s | 0.34 s | 0.20 s |
+
+`examples/gltf/load_gltf.v` (13 asset types and loaders): 8,606 → 8,039 functions, 11.38 → 10.30 MB of C.
+In the starter game the asset families went from 311 functions (315 KB) to 122 (62 KB); most of the rest
+of the drop is the 14 closures `bind_store` made per asset type.
+
+What changed:
+
+- **SC8.** `Store` is no longer generic. Values are `elem_size` bytes each in one buffer from
+  `vcalloc_heap` (scanned by the GC, not a scoped arena), UUID assets are one such allocation each, ids
+  and events are untyped records with the fields of `AssetId[A]` / `AssetEvent[A]` in the same order (so
+  `ids()` hands its array over as typed). The one typed thing a store needs, the asset handles inside a
+  value, is a descriptor function `dependency_ids_of[A]` set by `Assets.new[A]`. Lifetime, ownership,
+  leases, dependency and loader-dependency claims, revisions and audits run once for all asset types;
+  `AssetLease` is untyped and is the claim data itself. The server's `AssetType` holds the store and has
+  methods instead of 14 closures per type. `Assets[A]` and `StrongHandle[A]` are casts over this.
+  `Assets.get` / `get_mut` stay a direct index into the buffer (no map lookup, no allocation).
+- **SC9.** `ServerState.load_typed`, `load_dependency` and `LoadContext.add_labeled_asset` are one-line
+  typed shims over `load_index`, `load_dependency_index` and `reserve_label`, which take the type id.
+
+API: `asset.Store[A]` is now the non-generic `asset.Store`; its typed methods are gone (they were only
+used inside `pkg/asset`). `Assets[A].store` is `&Store`, so `Assets[A]{ store: other.store }` still
+works. Everything else on `Assets[A]`, `Handle[A]`, `StrongHandle[A]`, `AssetServer` and the events is
+unchanged.
+
+Checked: `pkg/asset` (14 files), `pkg/ecs` (32), `pkg/world_serialization`; `app/headless`, `3d/3d_scene`
+(`3D_SCENE_PASS`), `2d/sprite_sheet`, `gltf/load_gltf` (`PENDING_GLTF_PASS`, also with
+`VOLERY_ASSET_AUDIT=1`), `gltf/gltf_materials` (`GLTF_MATERIALS_PASS`) built and ran on macOS.
+Not checked: other platforms; the web build (`vcalloc_heap` and the store's buffer have no
+platform-specific code); run-time cost of `get`/`get_mut` was not timed, only kept to the same work.
+
+What is left of the asset families is the per-type part that has to stay: `append_dependencies` (one
+per field type), `dependency_ids_of`, `init_asset`, `AssetEvents.run` and the `Assets`/`Handle` methods
+the ECS interfaces call (`component_claim`, `reference_source_*`). The ECS side of an asset type
+(`Res[Assets[A]]`, `MessageWriter[AssetEvent[A]]` params, `Messages` accessors) is about as large again
+and belongs to the message and resource families above.
