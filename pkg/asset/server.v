@@ -238,24 +238,12 @@ struct LoaderEntry {
 	default_settings fn () reflect.Value = unsafe { nil }
 }
 
+// AssetType is a registered asset type as the server sees it: its store
+// (see the methods in dependencies.v).
 struct AssetType {
-	type_idx             int
-	store_ptr            voidptr
-	insert               fn (index AssetIndex, value voidptr)        = unsafe { nil }
-	own_dependencies     fn (index AssetIndex, ids []UntypedAssetId) = unsafe { nil }
-	alloc                &IndexAllocator = unsafe { nil }
-	retain               fn (id UntypedAssetId) ?ecs.ComponentClaim = unsafe { nil }
-	flush_dependencies   fn ()                                = unsafe { nil }
-	refresh_dependencies fn ()                                = unsafe { nil }
-	detach_dependencies  fn ()                                = unsafe { nil }
-	begin_frame          fn ()                                = unsafe { nil }
-	collect              fn () int                            = unsafe { nil }
-	cancel_pending       fn (id UntypedAssetId)               = unsafe { nil }
-	pin                  fn (id UntypedAssetId) !             = unsafe { nil }
-	unpin                fn (id UntypedAssetId) !             = unsafe { nil }
-	reference_key        fn (id UntypedAssetId) string        = unsafe { nil }
-	audit_dependencies   fn () []string                       = unsafe { nil }
-	audit_counts         fn () map[string]ReferenceAuditCount = unsafe { nil }
+	type_idx int
+	alloc    &IndexAllocator = unsafe { nil }
+	store    &Store          = unsafe { nil }
 }
 
 struct PathInfo {
@@ -880,9 +868,13 @@ pub fn (mut s AssetEvents[A]) run() ! {
 	assets := s.assets.opt() or { return }
 	mut store := assets.store
 	for ev in store.take_events() {
-		s.writer.write(ev)
+		id := AssetId[A]{
+			index: ev.id.index
+			uuid:  ev.id.uuid
+		}
+		s.writer.write(AssetEvent[A]{ev.kind, id})
 		if ev.kind == .added {
-			s.writer.write(AssetEvent[A]{.loaded_with_dependencies, ev.id})
+			s.writer.write(AssetEvent[A]{.loaded_with_dependencies, id})
 		}
 	}
 }

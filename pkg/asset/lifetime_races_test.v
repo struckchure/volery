@@ -43,7 +43,7 @@ fn test_acquisition_cas_prevents_collection_before_queue_publication() {
 	mut store := values.store
 	store.lifetime_frame++
 	store.apply_reference_deltas()
-	refs := store.pins[ownership_key(handle.id)] or { panic('missing ownership record') }
+	refs := store.pins[RawAssetId{handle.id.index, handle.id.uuid}.key()] or { panic('missing ownership record') }
 	mut state := refs.state
 	// Exact publication gap: retain won its CAS, but has not linked its node.
 	assert state.compare_and_swap(reference_active, reference_active | 1 | (u64(1) << 31))

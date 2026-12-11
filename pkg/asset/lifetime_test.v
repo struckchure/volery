@@ -70,7 +70,7 @@ fn test_one_frame_grace_manual_assets_and_reserved_slots() {
 	assert values.contains(uuid.id)
 	application.update()
 	assert values.is_empty()
-	assert store.entries[added.id.index.index].value.value == 0
+	assert unsafe { &LifetimeValue(store.slot(added.id.index.index)) }.value == 0
 	assert !values.store.allocator.is_active(reserved.id.index)
 	fresh := values.add(LifetimeValue{3})
 	store.take_events()
@@ -78,7 +78,7 @@ fn test_one_frame_grace_manual_assets_and_reserved_slots() {
 	assert store.collect() == 1
 	events := store.take_events()
 	assert events.map(it.kind) == [.unused, .removed]
-	assert events.all(it.id == fresh.id)
+	assert events.all(it.id.index == fresh.id.index && it.id.uuid == fresh.id.uuid)
 	if _ := values.try_insert(reserved.id, LifetimeValue{}) {
 		assert false, 'cancelled reservations cannot be filled'
 	}
