@@ -35,5 +35,11 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 ## E: example coverage
 
 - [x] PF19: triage the 48 missing examples
-- [ ] PF20: plain ports, in batches of five
-- [ ] PF21: examples that need engine features (planned after PF19)
+- [x] PF20: plain ports, in batches of five: every plain port in the
+  [triage](10-12-26-missing-examples-triage-report.md) is in, except `lightmaps`, blocked on
+  assets (the Cornell box and its `.zstd.ktx2` lightmaps are not in the repo)
+- [ ] PF21: examples that need engine features (planned after PF19): done are
+  `texture_atlas` (`AssetServer.load_folder`) and `mirror` (`Camera.invert_culling`, oblique
+  near planes in light clustering). Open: `meshlet`, `solari_reflections` and
+  `dynamic_mip_generation` need large missing features; `occlusion_culling` and
+  `mesh2d_manual` are not portable as written
