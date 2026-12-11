@@ -427,6 +427,14 @@ fn (mut s Store) take_events() []RawAssetEvent {
 pub struct Assets[A] {
 pub mut:
 	store &Store = unsafe { nil }
+mut:
+	// event_type is never used. It names `AssetEvent[A]` here, in its own
+	// module, before other modules name it. When `A` is generic itself
+	// (`pbr.ExtendedMaterial[B, E]` with a `main` extension) and the first
+	// use is render's `asset.AssetEvent[A]`, V 9b07bd5 with patch X still
+	// emits C code for the short spelling without declaring its type
+	// (examples/shader/extended_material, 3d/decal, 3d/mirror).
+	event_type []AssetEvent[A]
 }
 
 // Assets.new returns empty storage for `A`.
