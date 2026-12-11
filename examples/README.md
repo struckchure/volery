@@ -100,6 +100,7 @@ They build under the compiler's 10 GiB limit, except `2d/text2d.v`. [EXAMPLES.md
 | [`sprites.v`](2d/sprites.v) | Sprite features in one scene: texture atlas, flips, 9-slicing, tiling, instancing and wireframe. Writes build/phase6-sprites.png. | window |
 | [`tilemap_chunk.v`](2d/tilemap_chunk.v) | Bevy's 2d/tilemap_chunk on Volery's sparse `TilemapChunk` (batched sprites, not Bevy's array-texture mesh): a 64x64 chunk whose tiles change at random every 0.1 s, with two players over it; checks every tile and both players in two captures. | window |
 | [`tilemap_chunk_orientation.v`](2d/tilemap_chunk_orientation.v) | Bevy's 2d/tilemap_chunk_orientation: an 8×8 tilemap chunk showing the eight tile orientations (rotations and mirrors) on two tiles, with tints, alpha and an empty row (a generated arrow tileset); checks every tile's pixels against its orientation. | window |
+| [`wireframe_2d.v`](2d/wireframe_2d.v) | Bevy's 2d/wireframe_2d (keys 1–3 instead of the radio buttons): a triangle that never has a wireframe, a rectangle that follows the global setting and a circle that always has one in its own colour; checks the wireframe colours on each shape as the keys toggle the global wireframe, the global colour and the circle colour. | window |
 
 ### `3d/`
 
