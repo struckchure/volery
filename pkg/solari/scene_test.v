@@ -62,3 +62,45 @@ fn test_packing_is_little_endian() {
 	put_f32s(mut b, [f32(1)])
 	assert b == [u8(1), 2, 3, 4, 0, 0, 0x80, 0x3f]
 }
+
+// Asset ids become map keys without strings: index ids by generation and
+// index, UUID ids by a number of their own that never meets an index key.
+fn test_id_key_separates_ids() {
+	mut uuids := map[string]u64{}
+	a := asset.AssetId[mesh.Mesh]{
+		index: asset.AssetIndex{
+			generation: 1
+			index:      2
+		}
+	}
+	b := asset.AssetId[mesh.Mesh]{
+		index: asset.AssetIndex{
+			generation: 2
+			index:      1
+		}
+	}
+	u := asset.AssetId[mesh.Mesh]{
+		uuid: 'some-uuid'
+	}
+	assert id_key(a, mut uuids) != id_key(b, mut uuids)
+	ku := id_key(u, mut uuids)
+	assert ku >> 63 == 1
+	assert id_key(u, mut uuids) == ku
+}
+
+// A still instance compares equal; a moved one or a new material revision
+// does not (the scene is rebuilt only then).
+fn test_same_instance() {
+	a := InstanceSnap{
+		mesh:         1
+		material:     2
+		material_rev: 3
+		rows:         [f32(1), 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 0]!
+	}
+	assert same_instance(a, InstanceSnap{ ...a })
+	assert !same_instance(a, InstanceSnap{
+		...a
+		rows: [f32(1), 0, 0, 6, 0, 1, 0, 0, 0, 0, 1, 0]!
+	})
+	assert !same_instance(a, InstanceSnap{ ...a, material_rev: 4 })
+}

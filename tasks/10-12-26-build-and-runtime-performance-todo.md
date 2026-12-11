@@ -27,8 +27,8 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 - [x] PF13: base frame cost explained ([report](10-12-26-frame-cost-report.md))
 - [x] PF14: macOS presentation wait ([report](10-12-26-frame-cost-report.md))
-- [ ] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
-- [ ] PF16: `solari` memory
+- [x] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
+- [x] PF16: `solari` memory
 - [x] PF17: multi-threading scoping (go/no-go): no-go ([report](10-12-26-multithreading-scoping-report.md))
 - [x] PF18: on PF17's advice, a single-threaded fix instead of threads: sprite sync by change detection (2d/tilemap_chunk -prod 52 -> 178 fps)
 

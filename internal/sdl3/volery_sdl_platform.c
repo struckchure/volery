@@ -48,6 +48,19 @@ bool volery_sdl_take_gesture(int* kind, float* x, float* y) {
 #include <TargetConditionals.h>
 #endif
 
+// An autorelease pool around each frame (Apple). Nothing else drains one in
+// the SDL frame loop, so Metal's autoreleased per-frame objects (sokol's
+// command buffer, encoders, descriptors) stayed alive until exit.
+#if defined(__APPLE__)
+extern void* objc_autoreleasePoolPush(void);
+extern void objc_autoreleasePoolPop(void* pool);
+void* volery_sdl_pool_push(void) { return objc_autoreleasePoolPush(); }
+void volery_sdl_pool_pop(void* pool) { if (pool) { objc_autoreleasePoolPop(pool); } }
+#else
+void* volery_sdl_pool_push(void) { return NULL; }
+void volery_sdl_pool_pop(void* pool) { (void)pool; }
+#endif
+
 #if defined(__APPLE__) && TARGET_OS_OSX
 #include <objc/runtime.h>
 #include <objc/message.h>

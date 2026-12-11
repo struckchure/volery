@@ -14,6 +14,8 @@ fn C.volery_sdl_drag_move(window &C.SDL_Window) bool
 fn C.volery_sdl_drag_resize(window &C.SDL_Window, direction i32) bool
 fn C.volery_sdl_set_layer_opaque(layer voidptr, opaque bool)
 fn C.volery_sdl_set_layer_display_sync(layer voidptr, sync bool)
+fn C.volery_sdl_pool_push() voidptr
+fn C.volery_sdl_pool_pop(pool voidptr)
 fn C.volery_sdl_install_gesture_monitor()
 fn C.volery_sdl_push_gesture(kind i32, x f32, y f32)
 fn C.volery_sdl_take_gesture(kind &i32, x &f32, y &f32) bool
@@ -67,4 +69,15 @@ pub fn set_layer_opaque(layer voidptr, opaque bool) {
 // (macOS): false presents without waiting for the display. No-op elsewhere.
 pub fn set_layer_display_sync(layer voidptr, sync bool) {
 	C.volery_sdl_set_layer_display_sync(layer, sync)
+}
+
+// pool_push opens an autorelease pool (Apple; nil elsewhere): the runner
+// wraps each frame in one, as an AppKit run loop would.
+pub fn pool_push() voidptr {
+	return C.volery_sdl_pool_push()
+}
+
+// pool_pop drains and closes the pool `pool_push` returned.
+pub fn pool_pop(pool voidptr) {
+	C.volery_sdl_pool_pop(pool)
 }

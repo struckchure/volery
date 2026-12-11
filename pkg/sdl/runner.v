@@ -422,6 +422,9 @@ fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput
 	}
 	mut ev := sdl3.Event{}
 	for {
+		// Each frame in its own autorelease pool (macOS, iOS): Metal's
+		// autoreleased per-frame objects are freed every frame, not at exit.
+		pool := sdl3.pool_push()
 		wait := r.wait_ms()
 		if wait > 0 && sdl3.wait_event_timeout(mut ev, wait) {
 			r.event(&ev)
@@ -429,7 +432,9 @@ fn run(mut a app.App, settings SdlSettings, surfaces bool, script ?ScriptedInput
 		for sdl3.poll_event(mut ev) {
 			r.event(&ev)
 		}
-		if code := r.iterate() {
+		exit_code := r.iterate()
+		sdl3.pool_pop(pool)
+		if code := exit_code {
 			if r.bench_finished {
 				// The result is printed: end here with status 0, whatever
 				// the app would check or report after `run`.

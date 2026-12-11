@@ -15,6 +15,8 @@ bool volery_sdl_drag_resize(SDL_Window* window, int direction);
 void volery_sdl_install_gesture_monitor(void);
 void volery_sdl_set_layer_opaque(void* layer, bool opaque);
 void volery_sdl_set_layer_display_sync(void* layer, bool sync);
+void* volery_sdl_pool_push(void);
+void volery_sdl_pool_pop(void* pool);
 
 // volery_sdl_virtual.c
 SDL_JoystickID volery_sdl_attach_virtual_gamepad(const char* name, Uint16 vendor_id, Uint16 product_id);

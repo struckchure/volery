@@ -235,7 +235,16 @@ pub struct GeneratedEnvironmentOutput {
 pub:
 	storage ?render.StorageTexture
 	color   ?render.ColorArray
+	// irradiance is the compute path's six-layer `irradiance_size` diffuse
+	// map when the output is larger: filtered at Bevy's size, then spread
+	// over the output's diffuse layers.
+	irradiance ?render.StorageTexture
 }
+
+// irradiance_size is the face size the diffuse map is filtered at (Bevy's
+// 32 × 32 irradiance map). Larger outputs get it spread over their diffuse
+// layers instead of 1024 samples per output texel.
+pub const irradiance_size = 32
 
 // destroy releases the output; call while the device is alive.
 pub fn (o &GeneratedEnvironmentOutput) destroy() {
@@ -243,6 +252,9 @@ pub fn (o &GeneratedEnvironmentOutput) destroy() {
 		c.destroy()
 	}
 	if t := o.storage {
+		t.destroy()
+	}
+	if t := o.irradiance {
 		t.destroy()
 	}
 }
@@ -257,16 +269,35 @@ pub fn create_generated_environment_output(size int, mips int, raster bool) !Gen
 				12, mips, .rgba16_float)!
 		}
 	}
+	storage := render.create_layered_storage_texture(render.TextureDescriptor{
+		label:      'generated_environment_map'
+		width:      size
+		height:     size
+		layers:     12
+		mip_levels: mips
+		format:     .rgba16_float
+		dimension:  .d2_array
+	})!
+	if size <= irradiance_size {
+		return GeneratedEnvironmentOutput{
+			storage: storage
+		}
+	}
+	irradiance := render.create_layered_storage_texture(render.TextureDescriptor{
+		label:      'generated_environment_irradiance'
+		width:      irradiance_size
+		height:     irradiance_size
+		layers:     6
+		mip_levels: 1
+		format:     .rgba16_float
+		dimension:  .d2_array
+	}) or {
+		storage.destroy()
+		return err
+	}
 	return GeneratedEnvironmentOutput{
-		storage: render.create_layered_storage_texture(render.TextureDescriptor{
-			label:      'generated_environment_map'
-			width:      size
-			height:     size
-			layers:     12
-			mip_levels: mips
-			format:     .rgba16_float
-			dimension:  .d2_array
-		})!
+		storage:    storage
+		irradiance: irradiance
 	}
 }
 
@@ -290,8 +321,13 @@ pub fn filter_generated_environment_map(source_texture render.Texture, size int,
 		label:         'light_probe_radiance'
 		shader_module: 'pbr::light_probe::environment_radiance'
 	})
+	upsample_id := cache.queue_compute_pipeline(render.ComputePipelineDescriptor{
+		label:         'light_probe_irradiance_upsample'
+		shader_module: 'pbr::light_probe::environment_irradiance_upsample'
+	})
 	cache.block_on_compute_pipeline(irradiance_id)
 	cache.block_on_compute_pipeline(radiance_id)
+	cache.block_on_compute_pipeline(upsample_id)
 	irradiance := cache.get_compute_pipeline(irradiance_id) or {
 		e := cache.get_compute_pipeline_error(irradiance_id)
 		if e != '' {
@@ -306,22 +342,53 @@ pub fn filter_generated_environment_map(source_texture render.Texture, size int,
 		}
 		return render.RetryNextUpdate{}
 	}
+	upsample := cache.get_compute_pipeline(upsample_id) or {
+		e := cache.get_compute_pipeline_error(upsample_id)
+		if e != '' {
+			return error(e)
+		}
+		return render.RetryNextUpdate{}
+	}
 	sampler := ctx.default_sampler()!
 	mut pass := render.ComputePass.begin('generated_environment_map')
 	groups := fn (n int) int {
 		return (n + 7) / 8
 	}
 	// sokol storage views hold one array slice: one dispatch per face.
-	// Diffuse: layers 0-5 of mip 0.
+	// Diffuse: 1024 samples per texel of a 32 × 32 map (Bevy's size), into
+	// layers 0-5 of mip 0 directly when the output is that small, else into
+	// `output.irradiance` and then spread over layers 0-5 (16 times fewer
+	// samples at 128; the atmosphere filters every frame).
+	small := output.irradiance
+	irr_size := if small != none { irradiance_size } else { size }
 	pass.set_pipeline(irradiance)
 	for face in 0 .. 6 {
 		pass.clear_bindings()
 		pass.set_view(0, source_texture.view)
 		pass.set_sampler(0, sampler.handle)
-		pass.set_view(1, storage.storage_slice(0, face))
-		irr_params := [f32(size), f32(face), 1024, 0]!
+		if t := small {
+			pass.set_view(1, t.storage_slice(0, face))
+		} else {
+			pass.set_view(1, storage.storage_slice(0, face))
+		}
+		irr_params := [f32(irr_size), f32(face), 1024, 0]!
 		pass.set_uniforms(0, unsafe { (&u8(&irr_params[0])).vbytes(16) })
-		pass.dispatch(groups(size), groups(size), 1)
+		pass.dispatch(groups(irr_size), groups(irr_size), 1)
+	}
+	if t := small {
+		// A new pass, so the small map is written before it is read.
+		pass.end()
+		pass = render.ComputePass.begin('generated_environment_irradiance_upsample')
+		pass.set_pipeline(upsample)
+		for face in 0 .. 6 {
+			pass.clear_bindings()
+			pass.set_view(0, t.texture.view)
+			pass.set_sampler(0, sampler.handle)
+			pass.set_view(1, storage.storage_slice(0, face))
+			up_params := [f32(size), f32(face), 0, 0]!
+			pass.set_uniforms(0, unsafe { (&u8(&up_params[0])).vbytes(16) })
+			pass.dispatch(groups(size), groups(size), 1)
+		}
 	}
 	// Specular: layers 6-11 of every mip.
 	pass.set_pipeline(radiance)
