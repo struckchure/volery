@@ -54,6 +54,12 @@ Replacing a registered `Assets` resource rebinds the server's loader destination
 and dependency callbacks to the new store and rebuilds outgoing dependency
 claims. The detached store becomes explicit-only; its data is not copied.
 
+`AssetServer.load_folder(path)` loads every file under a directory that a
+loader reads, recursively, as one `LoadedFolder` asset. Its `UntypedHandle`s
+are claims like handle fields, so the folder keeps its files loaded; each
+turns into a `Handle[A]` with `typed[A]()`. Unlike Bevy, the folder is added
+only once all its files have finished loading (or failed).
+
 ## Automatic collection
 
 `AssetPlugin` tracks every registered store in `PreUpdate`. A new id from

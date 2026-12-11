@@ -568,6 +568,9 @@ fn (mut st ServerState) run_load(path string, type_idx int, idx AssetIndex, requ
 			time.sleep(2 * time.millisecond)
 		}
 	}
+	if type_idx == typeof[LoadedFolder]().idx {
+		return st.run_folder_load(path, idx, request)
+	}
 	bytes := st.read_bytes(ap) or {
 		return LoadResult{
 			path:     path
@@ -625,11 +628,22 @@ fn (mut st ServerState) apply_results() []string {
 	st.done.clear()
 	st.mu.unlock()
 	mut failed := []string{}
+	mut waiting := []LoadResult{}
+	folder_type := typeof[LoadedFolder]().idx
 	for r in results {
 		st.mu.lock()
 		requested := st.paths[r.path] or { PathInfo{} }
 		current := requested.index == r.index && requested.type_idx == r.type_idx
 			&& requested.request == r.request && r.request != 0
+		if current && r.type_idx == folder_type && r.err == '' && r.value != unsafe { nil } {
+			st.mu.unlock()
+			// A listed folder is added when its files have finished loading.
+			if st.folder_still_loading(unsafe { &LoadedFolder(r.value) }) {
+				waiting << r
+				continue
+			}
+			st.mu.lock()
+		}
 		producer_current := current || (requested.request == 0 && r.request != 0
 			&& st.jobs[r.path] == r.request)
 		st.mu.unlock()
@@ -679,6 +693,11 @@ fn (mut st ServerState) apply_results() []string {
 				st.mu.unlock()
 			}
 		}
+	}
+	if waiting.len > 0 {
+		st.mu.lock()
+		st.done.prepend(waiting)
+		st.mu.unlock()
 	}
 	return failed
 }
@@ -795,6 +814,7 @@ pub fn (p AssetPlugin) build(mut a app.App) {
 		state: state
 	}
 	a.insert_resource(server)
+	init_asset[LoadedFolder](mut a)
 	if p.mode == .processed {
 		processor := new_processor(state, root, processed_root, watch)
 		state.processor = processor
