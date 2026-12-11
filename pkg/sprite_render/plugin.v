@@ -81,29 +81,102 @@ fn sprite_quad(bounds math.Rect) mesh.Mesh {
 		.with_inserted_indices(mesh.indices_u32([u32(0), 2, 1, 0, 3, 2]))
 }
 
+// SyncSprites gives every resolvable Sprite a Mesh2d child with a cached
+// material. Like Bevy's change-detection-driven sprite extraction, a sprite
+// is only re-synced when its Sprite or draw settings changed, its image or
+// atlas assets changed, or its cached material is gone; the others keep
+// their child untouched (same change ticks, no new asset handles).
 pub struct SyncSprites {
 mut:
 	world ecs.WorldAccess
+	last  u32
+	ran   bool
+	// synced holds what each synced sprite entity last got.
+	synced map[u64]SyncedSprite
+}
+
+struct SyncedSprite {
+	key      string
+	material asset.AssetId[SpriteMaterial]
 }
 
 fn (mut s SyncSprites) run() ! {
 	mut w := s.world.get_mut()
+	this := w.change_tick()
+	last := s.last
+	first := !s.ran
+	s.ran = true
+	s.last = this
 	id := w.register_component[sprite.Sprite]()
 	marker := w.register_component[SpriteDraw]()
+	wireframe_id := w.register_component[Wireframe2d]()
+	optout_id := w.register_component[NoWireframe2d]()
+	wire_color_id := w.register_component[Wireframe2dColor]()
+	layers_id := w.register_component[camera.RenderLayers]()
+	nfc_id := w.register_component[camera.NoFrustumCulling]()
+	mut assets_changed := first
+	if t := w.resource_ticks[asset.Assets[image.Image]]() {
+		assets_changed = assets_changed || t.is_changed(last, this)
+	}
+	if t := w.resource_ticks[asset.Assets[image.TextureAtlasLayout]]() {
+		assets_changed = assets_changed || t.is_changed(last, this)
+	}
+	// Sprites whose draw settings were added, changed or removed: few, so
+	// they are found from the settings' side, not checked per sprite.
+	mut settings_dirty := map[u64]bool{}
+	for e in w.removed[Wireframe2d]() {
+		settings_dirty[e.to_bits()] = true
+	}
+	for e in w.removed[NoWireframe2d]() {
+		settings_dirty[e.to_bits()] = true
+	}
+	for e in w.removed[Wireframe2dColor]() {
+		settings_dirty[e.to_bits()] = true
+	}
+	for e in w.removed[camera.RenderLayers]() {
+		settings_dirty[e.to_bits()] = true
+	}
+	for e in w.removed[camera.NoFrustumCulling]() {
+		settings_dirty[e.to_bits()] = true
+	}
+	for sid in [wireframe_id, optout_id, wire_color_id, layers_id, nfc_id] {
+		for e in w.entities_with_id(sid) {
+			if changed_since(w, e, sid, last, this) {
+				settings_dirty[e.to_bits()] = true
+			}
+		}
+	}
 	mut cache_ref := w.resource_mut[SpriteMaterialCache]()
-	mut cache := cache_ref.get_mut()
+	// Read through get() and write through get_mut() only when something
+	// changes: a write marks the resource changed and re-walks every
+	// component that references its assets.
+	cache := cache_ref.get()
 	mut mesh_ref := w.resource_mut[asset.Assets[mesh.Mesh]]()
-	mut meshes := mesh_ref.get_mut()
+	meshes := mesh_ref.get()
 	mut material_ref := w.resource_mut[asset.Assets[SpriteMaterial]]()
-	mut materials := material_ref.get_mut()
+	materials := material_ref.get()
 	images := w.get_resource[asset.Assets[image.Image]]() or { return }
 	layouts := w.get_resource[asset.Assets[image.TextureAtlasLayout]]() or { return }
-	mut live_materials := map[string]bool{}
-	mut live_meshes := map[string]bool{}
 	// Remove adapter components when Sprite was removed or its source became
 	// unresolved; never leave a stale image drawing after an asset unload.
 	mut ready := map[u64]bool{}
+	mut synced := map[u64]SyncedSprite{}
+	mut any_dirty := false
+	gk := 'unit_quad'
 	for e in w.entities_with_id(id) {
+		bits := e.to_bits()
+		if !assets_changed && bits !in settings_dirty && !changed_since(w, e, id, last, this) {
+			if prev := s.synced[bits] {
+				if materials.contains(prev.material) {
+					if _ := w.get_by_id(e, marker) {
+						ready[bits] = true
+						synced[bits] = prev
+						continue
+					}
+				}
+			}
+		}
+		any_dirty = true
 		ptr := w.get_by_id(e, id) or { continue }
 		sp := unsafe { *(&sprite.Sprite(ptr)) }
 		im := images.get(sp.image.id) or { continue }
@@ -135,20 +208,18 @@ fn (mut s SyncSprites) run() ! {
 		u := sprite_material_uniform(&material) or { continue }
 		bytes := unsafe { (&u8(&u)).vbytes(int(sizeof(SpriteMaterialUniform))) }
 		mk := render.asset_key(sp.image.id) + ':' + hex.encode(bytes)
-		gk := 'unit_quad'
 		mut mh := asset.Handle[SpriteMaterial]{cache.materials[mk] or { asset.AssetId[SpriteMaterial]{} }}
 		if !materials.contains(mh.id) {
-			mh = materials.add(material)
-			cache.materials[mk] = mh.id
+			mh = material_ref.get_mut().add(material)
+			cache_ref.get_mut().materials[mk] = mh.id
 		}
 		mut gh := asset.Handle[mesh.Mesh]{cache.meshes[gk] or { asset.AssetId[mesh.Mesh]{} }}
 		if !meshes.contains(gh.id) {
-			gh = meshes.add(sprite_quad(math.rect(-0.5, -0.5, 0.5, 0.5)))
-			cache.meshes[gk] = gh.id
+			gh = mesh_ref.get_mut().add(sprite_quad(math.rect(-0.5, -0.5, 0.5, 0.5)))
+			cache_ref.get_mut().meshes[gk] = gh.id
 		}
-		live_materials[mk] = true
-		live_meshes[gk] = true
-		ready[e.to_bits()] = true
+		ready[bits] = true
+		synced[bits] = SyncedSprite{mk, mh.id}
 		mut child := ecs.Entity{}
 		if previous := w.get_by_id(e, marker) {
 			child = unsafe { &SpriteDraw(previous) }.child
@@ -166,19 +237,16 @@ fn (mut s SyncSprites) run() ! {
 		w.insert(child, mesh.Mesh2d{gh})!
 		w.insert(child, SpriteMaterial2d{mh})!
 		sync_draw_settings(mut w, e, child)!
-		wireframe_id := w.register_component[Wireframe2d]()
 		if wp := w.get_by_id(e, wireframe_id) {
 			w.insert(child, unsafe { *(&Wireframe2d(wp)) })!
 		} else if _ := w.get_by_id(child, wireframe_id) {
 			w.remove[Wireframe2d](child)!
 		}
-		optout_id := w.register_component[NoWireframe2d]()
 		if _ := w.get_by_id(e, optout_id) {
 			w.insert(child, NoWireframe2d{})!
 		} else if _ := w.get_by_id(child, optout_id) {
 			w.remove[NoWireframe2d](child)!
 		}
-		wire_color_id := w.register_component[Wireframe2dColor]()
 		if cp := w.get_by_id(e, wire_color_id) {
 			w.insert(child, unsafe { *(&Wireframe2dColor(cp)) })!
 		} else if _ := w.get_by_id(child, wire_color_id) {
@@ -192,16 +260,22 @@ fn (mut s SyncSprites) run() ! {
 			w.remove[SpriteDraw](e)!
 		}
 	}
-	for key, _ in cache.materials {
-		if key !in live_materials {
-			cache.materials.delete(key)
+	// The cache only needs pruning when some sprite changed or went away.
+	if any_dirty || synced.len != s.synced.len {
+		mut live_materials := map[string]bool{}
+		for _, v in synced {
+			live_materials[v.key] = true
+		}
+		for key, _ in cache.materials.clone() {
+			if key !in live_materials {
+				cache_ref.get_mut().materials.delete(key)
+			}
+		}
+		if synced.len == 0 && cache.meshes.len > 0 {
+			cache_ref.get_mut().meshes.clear()
 		}
 	}
-	for key, _ in cache.meshes {
-		if key !in live_meshes {
-			cache.meshes.delete(key)
-		}
-	}
+	s.synced = synced.move()
 }
 
 // Adapter children are implementation details, not hierarchy-based layer

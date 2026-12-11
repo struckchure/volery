@@ -2,6 +2,7 @@
 // Draws are adapted to canonical material phases, not the old MeshDraw API.
 module sprite_render
 
+import sync.stdatomic
 import math as stdmath
 import volery.pkg.app
 import volery.pkg.asset
@@ -61,7 +62,27 @@ pub fn TilemapChunk.new(texture asset.Handle[image.Image], columns int, rows int
 		|| !math.Vec2{f32(columns) * tile_size.x, f32(rows) * tile_size.y}.is_finite() {
 		return error('tilemap: grid must be positive, finite and at most 1000000 cells')
 	}
-	return TilemapChunk{ image: texture, columns: columns, rows: rows, tile_size: tile_size }
+	return TilemapChunk{
+		image:     texture
+		columns:   columns
+		rows:      rows
+		tile_size: tile_size
+		revision:  next_tile_revision()
+	}
+}
+
+// Chunk revisions come from one counter, so two chunk values with the same
+// revision hold the same tiles: a replaced chunk never looks unchanged.
+struct TileRevisions {
+mut:
+	n u64 = 1
+}
+
+const tile_revisions = &TileRevisions{}
+
+fn next_tile_revision() u64 {
+	mut r := unsafe { tile_revisions }
+	return stdatomic.add_u64(&r.n, 1)
 }
 
 fn (c TilemapChunk) index(x int, y int) !int {
@@ -87,7 +108,7 @@ pub fn (mut c TilemapChunk) set(x int, y int, tile Tile) ! {
 		}
 	}
 	c.tiles[key] = tile
-	c.revision++
+	c.revision = next_tile_revision()
 }
 
 // remove reports whether an occupied cell was removed; empty cells are no-ops.
@@ -97,7 +118,7 @@ pub fn (mut c TilemapChunk) remove(x int, y int) !bool {
 		return false
 	}
 	c.tiles.delete(key)
-	c.revision++
+	c.revision = next_tile_revision()
 	return true
 }
 
@@ -107,7 +128,8 @@ pub fn (c TilemapChunk) tile(x int, y int) ?Tile {
 	return c.tiles[key] or { return none }
 }
 
-// geometry_revision returns the local edit counter, excluding no-op mutations.
+// geometry_revision changes on every edit that changes a tile (no-op writes
+// keep it); revisions are unique across chunks.
 pub fn (c TilemapChunk) geometry_revision() u64 {
 	return c.revision
 }
