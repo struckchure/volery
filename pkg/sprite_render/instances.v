@@ -50,17 +50,25 @@ mut:
 	chunks  map[u64]ChunkSeen
 }
 
-// ChunkSeen is what a chunk's children were built from.
+// ChunkSeen is what a chunk's children were built from. `image_revision`
+// is the image asset's revision (0 while it is not loaded): the server
+// inserts loaded and reloaded images without marking `Assets[Image]`
+// changed, so the resource's change tick does not show them.
 struct ChunkSeen {
-	revision  u64
-	image     asset.AssetId[image.Image]
-	columns   int
-	rows      int
-	tile_size math.Vec2
+	revision       u64
+	image          asset.AssetId[image.Image]
+	image_revision u64
+	columns        int
+	rows           int
+	tile_size      math.Vec2
 }
 
-fn chunk_seen(c &TilemapChunk) ChunkSeen {
-	return ChunkSeen{c.revision, c.image.id, c.columns, c.rows, c.tile_size}
+fn chunk_seen(c &TilemapChunk, images ?&asset.Assets[image.Image]) ChunkSeen {
+	mut image_revision := u64(0)
+	if im := images {
+		image_revision = im.revision(c.image.id) or { u64(0) }
+	}
+	return ChunkSeen{c.revision, c.image.id, image_revision, c.columns, c.rows, c.tile_size}
 }
 
 fn (mut s SyncSpriteInstances) run() ! {
@@ -101,13 +109,15 @@ fn (mut s SyncSpriteInstances) run() ! {
 			|| changed_since(w, e, layers_id, last, this)
 			|| changed_since(w, e, nfc_id, last, this)
 		is_tile := if _ := w.get_by_id(e, batch_id) { false } else { true }
-		// A chunk marked changed only counts when its tiles or layout did:
-		// mutable query access marks it every frame.
+		// A chunk marked changed only counts when its tiles, layout or
+		// image did: mutable query access marks it every frame. A chunk
+		// whose image is not loaded yet is retried every frame.
 		mut chunk_dirty := false
-		if is_tile && changed_since(w, e, tile_id, last, this) {
+		if is_tile {
 			if p := w.get_by_id(e, tile_id) {
 				seen := s.chunks[key] or { ChunkSeen{} }
-				chunk_dirty = chunk_seen(unsafe { &TilemapChunk(p) }) != seen
+				now := chunk_seen(unsafe { &TilemapChunk(p) }, w.get_resource[asset.Assets[image.Image]]())
+				chunk_dirty = now.image_revision == 0 || now != seen
 			}
 		}
 		dirty := !has_draws || key !in s.written || settings_dirty || chunk_dirty
@@ -120,7 +130,7 @@ fn (mut s SyncSpriteInstances) run() ! {
 			values = unsafe { &SpriteInstances(p) }.instances.clone()
 		} else if p := w.get_by_id(e, tile_id) {
 			chunk := unsafe { *(&TilemapChunk(p)) }
-			s.chunks[key] = chunk_seen(&chunk)
+			s.chunks[key] = chunk_seen(&chunk, w.get_resource[asset.Assets[image.Image]]())
 			if images := w.get_resource[asset.Assets[image.Image]]() {
 				if im := images.get(chunk.image.id) {
 					if _ := chunk.validate_image_size(im.size()) {

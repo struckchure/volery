@@ -101,9 +101,25 @@ mut:
 	synced map[u64]SyncedSprite
 }
 
+// SyncedSprite also holds the revisions of the sprite's image and atlas
+// layout: the server inserts loaded and reloaded assets without marking
+// their `Assets` resource changed, so only the revisions show a hot reload.
 struct SyncedSprite {
-	key      string
-	material asset.AssetId[SpriteMaterial]
+	key             string
+	material        asset.AssetId[SpriteMaterial]
+	image_revision  u64
+	layout_revision u64
+}
+
+// sprite_asset_revisions returns the revisions of a sprite's image and atlas
+// layout, 0 for one that is absent.
+fn sprite_asset_revisions(sp &sprite.Sprite, images &asset.Assets[image.Image], layouts &asset.Assets[image.TextureAtlasLayout]) (u64, u64) {
+	image_revision := images.revision(sp.image.id) or { u64(0) }
+	mut layout_revision := u64(0)
+	if atlas := sp.texture_atlas {
+		layout_revision = layouts.revision(atlas.layout.id) or { u64(0) }
+	}
+	return image_revision, layout_revision
 }
 
 fn (mut s SyncSprites) run() ! {
@@ -171,9 +187,13 @@ fn (mut s SyncSprites) run() ! {
 	gk := 'unit_quad'
 	for e in w.entities_with_id(id) {
 		bits := e.to_bits()
+		ptr := w.get_by_id(e, id) or { continue }
+		image_revision, layout_revision := sprite_asset_revisions(unsafe { &sprite.Sprite(ptr) },
+			images, layouts)
 		if !assets_changed && bits !in settings_dirty && !changed_since(w, e, id, last, this) {
 			if prev := s.synced[bits] {
-				if materials.contains(prev.material) {
+				if prev.image_revision == image_revision && prev.layout_revision == layout_revision
+					&& materials.contains(prev.material) {
 					if _ := w.get_by_id(e, marker) {
 						ready[bits] = true
 						synced[bits] = prev
@@ -183,7 +203,6 @@ fn (mut s SyncSprites) run() ! {
 			}
 		}
 		any_dirty = true
-		ptr := w.get_by_id(e, id) or { continue }
 		sp := unsafe { *(&sprite.Sprite(ptr)) }
 		im := images.get(sp.image.id) or { continue }
 		if im.width == 0 || im.height == 0 {
@@ -225,7 +244,7 @@ fn (mut s SyncSprites) run() ! {
 			cache_ref.get_mut().meshes[gk] = gh.id
 		}
 		ready[bits] = true
-		synced[bits] = SyncedSprite{mk, mh.id}
+		synced[bits] = SyncedSprite{mk, mh.id, image_revision, layout_revision}
 		mut child := ecs.Entity{}
 		if previous := w.get_by_id(e, marker) {
 			child = unsafe { &SpriteDraw(previous) }.child

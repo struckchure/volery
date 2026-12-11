@@ -40,6 +40,9 @@ struct MaterialSnap {
 	metallic_roughness_texture string
 	normal_map_texture         string
 	revision                   u64 // the material asset's revision
+	// pending is set while a texture the material names is not loaded:
+	// the material is snapshotted again until it is.
+	pending bool
 }
 
 struct InstanceSnap {
@@ -155,17 +158,24 @@ fn (mut s SnapshotScene) run() ! {
 				a.matrix3.x_axis.y, a.matrix3.y_axis.y, a.matrix3.z_axis.y, a.translation.y,
 				a.matrix3.x_axis.z, a.matrix3.y_axis.z, a.matrix3.z_axis.z, a.translation.z]!
 		}
-		if n < snap.instances.len && same_instance(snap.instances[n], inst) {
+		had := matkey in snap.materials
+		old := snap.materials[matkey] or { MaterialSnap{} }
+		if n < snap.instances.len && same_instance(snap.instances[n], inst) && !old.pending {
 			n++
 			continue
 		}
-		old_rev := if m := snap.materials[matkey] { m.revision } else { u64(0) }
-		if matkey !in snap.materials || old_rev != rev {
+		if !had || old.revision != rev || old.pending {
 			mat := materials.get(item.material.handle.id) or { continue }
 			snap.materials[matkey] = MaterialSnap{
 				...snap.snapshot_material(mat, images)
 				revision: rev
 			}
+		}
+		if had && n < snap.instances.len && same_instance(snap.instances[n], inst)
+			&& snap.materials[matkey] == old {
+			// Still waiting for a texture: nothing to upload yet.
+			n++
+			continue
 		}
 		if n < snap.instances.len {
 			snap.instances[n] = inst
@@ -269,17 +279,34 @@ fn snapshot_mesh(m &mesh.Mesh) !MeshSnap {
 
 fn (mut snap SceneSnapshot) snapshot_material(m &pbr.StandardMaterial, images &asset.Assets[image.Image]) MaterialSnap {
 	base := m.base_color.to_linear().to_vec3()
+	base_color_texture := snap.snapshot_image(m.base_color_texture, images)
+	emissive_texture := snap.snapshot_image(m.emissive_texture, images)
+	metallic_roughness_texture := snap.snapshot_image(m.metallic_roughness_texture, images)
+	normal_map_texture := snap.snapshot_image(m.normal_map_texture, images)
 	return MaterialSnap{
 		base_color:                 base
 		emissive:                   m.emissive.to_vec3()
 		perceptual_roughness:       m.perceptual_roughness
 		metallic:                   m.metallic
 		reflectance:                m.reflectance
-		base_color_texture:         snap.snapshot_image(m.base_color_texture, images)
-		emissive_texture:           snap.snapshot_image(m.emissive_texture, images)
-		metallic_roughness_texture: snap.snapshot_image(m.metallic_roughness_texture, images)
-		normal_map_texture:         snap.snapshot_image(m.normal_map_texture, images)
+		base_color_texture:         base_color_texture
+		emissive_texture:           emissive_texture
+		metallic_roughness_texture: metallic_roughness_texture
+		normal_map_texture:         normal_map_texture
+		pending:                    texture_pending(m.base_color_texture, base_color_texture)
+			|| texture_pending(m.emissive_texture, emissive_texture)
+			|| texture_pending(m.metallic_roughness_texture, metallic_roughness_texture)
+			|| texture_pending(m.normal_map_texture, normal_map_texture)
 	}
+}
+
+// texture_pending reports whether a material names a texture whose snapshot
+// is not there yet ('' while the image is not loaded).
+fn texture_pending(t ?pbr.MaterialTexture, key string) bool {
+	if _ := t {
+		return key == ''
+	}
+	return false
 }
 
 // snapshot_image resamples a material texture to one layer (nearest texel,
