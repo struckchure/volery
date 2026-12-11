@@ -106,13 +106,13 @@ fn (mut allocator IndexAllocator) hold(index AssetIndex) ?&AssetReferences {
 	return refs
 }
 
-fn (mut store Store[A]) track(id AssetId[A]) &AssetReferences {
-	key := ownership_key(id)
+fn (mut store Store) track(id RawAssetId) &AssetReferences {
+	key := id.key()
 	if refs := store.pins[key] {
 		return refs
 	}
 	refs := if id.is_uuid() {
-		&AssetReferences{ id: id.untyped(), key: key, born: store.lifetime_frame, queue: store.allocator.queue, domain: store.allocator.domain }
+		&AssetReferences{ id: store.untyped(id), key: key, born: store.lifetime_frame, queue: store.allocator.queue, domain: store.allocator.domain }
 	} else {
 		store.allocator.reference(id.index) or { panic('asset: inactive reservation') }
 	}
@@ -121,7 +121,7 @@ fn (mut store Store[A]) track(id AssetId[A]) &AssetReferences {
 	return refs
 }
 
-fn (mut store Store[A]) sync_reservations() {
+fn (mut store Store) sync_reservations() {
 	mut allocator := store.allocator
 	allocator.mu.lock()
 	reserved := allocator.reserved.clone()
@@ -129,13 +129,13 @@ fn (mut store Store[A]) sync_reservations() {
 	allocator.mu.unlock()
 	for index in reserved {
 		if allocator.is_active(index) {
-			store.track(AssetId[A]{ index: index })
+			store.track(RawAssetId{ index: index })
 		}
 	}
 }
 
-fn (mut store Store[A]) invalidate(id AssetId[A]) {
-	key := ownership_key(id)
+fn (mut store Store) invalidate(id RawAssetId) {
+	key := id.key()
 	if refs := store.pins[key] {
 		refs.invalidate()
 	}
@@ -150,13 +150,13 @@ fn (mut store Store[A]) invalidate(id AssetId[A]) {
 	}
 	if !isnil(store.dependency_server) {
 		mut server := store.dependency_server
-		server.cancel_id(id.untyped())
+		server.cancel_id(store.untyped(id))
 	}
-	store.queued << AssetEvent[A]{.unused, id}
-	store.queued << AssetEvent[A]{.removed, id}
+	store.queued << RawAssetEvent{.unused, id}
+	store.queued << RawAssetEvent{.removed, id}
 }
 
-fn (mut store Store[A]) apply_reference_deltas() {
+fn (mut store Store) apply_reference_deltas() {
 	mut head := store.allocator.queue.head
 	mut node := head.swap(voidptr(0))
 	for node != unsafe { nil } {
@@ -167,7 +167,7 @@ fn (mut store Store[A]) apply_reference_deltas() {
 			// Token separates a UUID's old queued release from a new lifetime.
 			if current := store.pins[refs.key] {
 				if current.token == refs.token {
-					store.candidates[refs.key] = AssetId[A]{ index: refs.id.index, uuid: refs.id.uuid }
+					store.candidates[refs.key] = RawAssetId{ index: refs.id.index, uuid: refs.id.uuid }
 				}
 			}
 		}
@@ -177,7 +177,7 @@ fn (mut store Store[A]) apply_reference_deltas() {
 
 // Only queued candidates are examined. New ids survive one complete tracking
 // boundary; after grace expires a release can cascade in the same PreUpdate.
-fn (mut store Store[A]) collect() int {
+fn (mut store Store) collect() int {
 	store.apply_reference_deltas()
 	mut removed := 0
 	for key, id in store.candidates.clone() {
@@ -196,7 +196,7 @@ fn (mut store Store[A]) collect() int {
 			continue
 		}
 		if store.contains(id) {
-			store.remove(id)
+			store.remove_raw(id)
 		} else {
 			store.invalidate(id)
 		}
@@ -249,11 +249,19 @@ pub fn (server &AssetServer) unpin[A](id AssetId[A]) ! {
 // reserve allocates a handle before its value is inserted.
 // An unfilled reservation has the same grace and ownership as load.
 pub fn (mut assets Assets[A]) reserve() Handle[A] {
-	mut allocator := assets.store.allocator
-	index := allocator.reserve()
 	mut store := assets.store
-	store.track(AssetId[A]{ index: index })
-	return Handle[A]{ id: AssetId[A]{ index: index } }
+	return Handle[A]{
+		id: AssetId[A]{
+			index: store.reserve()
+		}
+	}
+}
+
+fn (mut store Store) reserve() AssetIndex {
+	mut allocator := store.allocator
+	index := allocator.reserve()
+	store.track(RawAssetId{ index: index })
+	return index
 }
 
 // try_insert inserts a value only if its indexed reservation is still active.

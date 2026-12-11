@@ -32,41 +32,54 @@ fn (mut server ServerState) drop_internal_locked(request u64, id UntypedAssetId)
 }
 
 fn (mut server ServerState) load_dependency[A](path string, parent string, request u64, owned bool) Handle[A] {
+	return Handle[A]{AssetId[A]{
+		index: server.load_dependency_index(path, typeof[A]().idx, parent, request, owned)
+	}}
+}
+
+// load_dependency_index loads `path` as an asset of type `type_idx` for the
+// running request and holds it until the request ends; zero when the path is
+// empty or the request is no longer live.
+fn (mut server ServerState) load_dependency_index(path string, type_idx int, parent string, request u64, owned bool) AssetIndex {
 	if path == '' {
-		return Handle[A]{}
+		return AssetIndex{}
 	}
 	for {
-		handle := server.load_typed[A](path)
+		index := server.load_index(path, type_idx)
 		server.mu.lock()
 		if !server.request_live_locked(parent, request) {
 			server.mu.unlock()
-			return Handle[A]{}
+			return AssetIndex{}
 		}
-		entry := server.types[typeof[A]().idx] or {
+		entry := server.types[type_idx] or {
 			server.mu.unlock()
-			return Handle[A]{}
+			return AssetIndex{}
 		}
 		info := server.paths[path] or {
 			server.mu.unlock()
 			continue
 		}
 		mut allocator := entry.alloc
-		if info.index == handle.id.index {
+		if info.index == index {
 			if hold := allocator.hold(info.index) {
+				id := UntypedAssetId{
+					type_idx: type_idx
+					index:    index
+				}
 				// Linearize the hold against collection before publication.
-				server.publish_pending_locked(PendingDependency{parent, request, handle.id.untyped(), hold})
+				server.publish_pending_locked(PendingDependency{parent, request, id, hold})
 				if owned {
-					server.pending_loader_ids[request] << handle.id.untyped()
+					server.pending_loader_ids[request] << id
 				}
 				server.mu.unlock()
-				return handle
+				return index
 			}
 			server.paths.delete(path)
 			server.index_paths.delete('${info.type_idx}:${info.index.to_bits()}')
 		}
 		server.mu.unlock()
 	}
-	return Handle[A]{}
+	return AssetIndex{}
 }
 
 // Running loaders temporarily own ctx.load dependencies. Claims transfer to

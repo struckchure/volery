@@ -12,37 +12,39 @@ pub fn (h Handle[A]) component_claim(mut world ecs.DeferredWorld) ?ecs.Component
 		return none
 	}
 	if !world.contains_resource[Assets[A]]() {
-		return unresolved_component_claim[A]()
+		return unresolved_component_claim(typeof[A]().idx)
 	}
-	mut assets := Assets[A]{ store: world.resource[Assets[A]]().store }
-	if !assets.store.source_available {
-		return unresolved_component_claim[A]()
-	}
-	owner := assets.retain_claim(h, false) or { return unresolved_component_claim[A]() }
-	return lease_claim(owner)
+	mut store := world.resource[Assets[A]]().store
+	return store.component_claim(RawAssetId{h.id.index, h.id.uuid})
 }
 
-// lease_claim is the ECS claim that releases `owner`'s lease.
-fn lease_claim[A](owner StrongHandle[A]) ecs.ComponentClaim {
+fn (mut store Store) component_claim(id RawAssetId) ecs.ComponentClaim {
+	if !store.source_available {
+		return unresolved_component_claim(store.type_idx)
+	}
+	lease := store.retain_lease(id, false) or { return unresolved_component_claim(store.type_idx) }
+	return lease_claim(lease)
+}
+
+// lease_claim is the ECS claim that releases `lease`.
+fn lease_claim(lease &AssetLease) ecs.ComponentClaim {
 	return ecs.ComponentClaim{
-		source_type: typeof[A]().idx
-		release_fn:  release_lease[A]
-		data:        &StrongHandle[A]{
-			...owner
-		}
+		source_type: lease.store.type_idx
+		release_fn:  release_lease
+		data:        lease
 	}
 }
 
 // release_lease is `lease_claim`'s release function; `data` is the
-// claim's `&StrongHandle[A]`.
-fn release_lease[A](data voidptr) {
-	owner := unsafe { &StrongHandle[A](data) }
-	owner.release() or { panic(err) }
+// claim's `&AssetLease`.
+fn release_lease(data voidptr) {
+	lease := unsafe { &AssetLease(data) }
+	lease.release() or { panic(err) }
 }
 
-fn unresolved_component_claim[A]() ecs.ComponentClaim {
+fn unresolved_component_claim(type_idx int) ecs.ComponentClaim {
 	return ecs.ComponentClaim{
-		source_type: typeof[A]().idx
+		source_type: type_idx
 	}
 }
 
@@ -57,10 +59,14 @@ pub fn (_ Assets[A]) reference_source() {}
 // reference_source_changed marks this store available and binds it to the world's asset server, if present.
 pub fn (assets Assets[A]) reference_source_changed(mut world ecs.DeferredWorld) {
 	mut store := assets.store
+	store.source_changed(mut world)
+}
+
+fn (mut store Store) source_changed(mut world ecs.DeferredWorld) {
 	store.source_available = true
 	if world.contains_resource[AssetServer]() {
 		mut server := world.resource[AssetServer]().state
-		bind_store(mut server, assets.store)
+		bind_store(mut server, store)
 	}
 }
 
@@ -70,6 +76,10 @@ pub fn (_ Assets[A]) reference_source_removal() {}
 // reference_source_removed marks this store unavailable and unbinds it from the world's asset server, if present.
 pub fn (assets Assets[A]) reference_source_removed(mut world ecs.DeferredWorld) {
 	mut store := assets.store
+	store.source_removed(mut world)
+}
+
+fn (mut store Store) source_removed(mut world ecs.DeferredWorld) {
 	store.source_available = false
 	if world.contains_resource[AssetServer]() {
 		mut server := world.resource[AssetServer]().state

@@ -41,33 +41,36 @@ fn append_dependencies[T](value T, mut ids []UntypedAssetId) {
 	}
 }
 
-fn dependency_ids[A](value &A) []UntypedAssetId {
+// dependency_ids_of is the descriptor function of `A`: the asset handles
+// in the fields of the `A` at `value`.
+fn dependency_ids_of[A](value voidptr) []UntypedAssetId {
 	mut ids := []UntypedAssetId{}
 	$if A is $struct {
+		v := unsafe { &A(value) }
 		$for field in A.fields {
-			append_dependencies(value.$(field.name), mut ids)
+			append_dependencies(v.$(field.name), mut ids)
 		}
 	}
 	return ids
 }
 
-fn (mut store Store[A]) release_dependencies(id AssetId[A]) {
-	key := ownership_key(id)
-	claims := store.dependencies[key]
+fn (mut store Store) release_dependencies(id RawAssetId) {
+	key := id.key()
+	claims := store.dependencies[key] or { []ecs.ComponentClaim{} }
 	store.dependencies.delete(key)
 	for claim in claims {
 		claim.release()
 	}
 }
 
-fn (mut store Store[A]) update_dependencies(id AssetId[A], value &A) {
+fn (mut store Store) update_dependencies(id RawAssetId, value voidptr) {
 	store.release_dependencies(id)
 	if isnil(store.dependency_server) {
 		return
 	}
 	mut server := store.dependency_server
 	mut claims := []ecs.ComponentClaim{}
-	for dependency in dependency_ids(value) {
+	for dependency in store.dependency_ids_fn(value) {
 		server.mu.lock()
 		entry := server.types[dependency.type_idx] or {
 			server.mu.unlock()
@@ -79,15 +82,16 @@ fn (mut store Store[A]) update_dependencies(id AssetId[A], value &A) {
 		}
 	}
 	if claims.len > 0 {
-		store.dependencies[ownership_key(id)] = claims
+		store.dependencies[id.key()] = claims
 	}
 }
 
-fn (mut store Store[A]) flush_dependencies() {
+fn (mut store Store) flush_dependencies() {
 	ids := store.dirty_dependencies.values()
 	store.dirty_dependencies.clear()
 	for id in ids {
-		if value := store.get(id) {
+		value := store.value_ptr(id)
+		if value != unsafe { nil } {
 			store.update_dependencies(id, value)
 		}
 	}
@@ -95,159 +99,187 @@ fn (mut store Store[A]) flush_dependencies() {
 
 // Replacement changes dependency resolution and loader destination. Refresh
 // only on storage identity changes, never as a per-frame sweep.
-fn bind_store[A](mut server ServerState, target &Store[A]) {
-	store_ptr := voidptr(target)
+fn bind_store(mut server ServerState, target &Store) {
+	type_idx := target.type_idx
 	server.mu.lock()
-	previous := server.types[typeof[A]().idx] or { AssetType{} }
-	if previous.store_ptr == store_ptr {
+	previous := server.types[type_idx] or { AssetType{} }
+	if voidptr(previous.store) == voidptr(target) {
 		server.mu.unlock()
 		return
 	}
 	server.mu.unlock()
-	mut store := target
+	mut store := unsafe { target }
 	store.dependency_server = unsafe { &server }
 	entry := AssetType{
-		type_idx:             typeof[A]().idx
-		store_ptr:            store_ptr
-		alloc:                store.allocator
-		insert:               fn [store_ptr] [A](index AssetIndex, value voidptr) {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.insert_at(index, unsafe { *&A(value) })
-		}
-		own_dependencies:     fn [store_ptr] [A](index AssetIndex, ids []UntypedAssetId) {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.set_loader_dependencies(AssetId[A]{ index: index }, ids)
-		}
-		retain:               fn [store_ptr] [A](id UntypedAssetId) ?ecs.ComponentClaim {
-			mut assets := Assets[A]{ store: unsafe { &Store[A](store_ptr) } }
-			owner := assets.retain_claim(Handle[A]{ id: AssetId[A]{ index: id.index, uuid: id.uuid } }, false) or { return none }
-			return lease_claim(owner)
-		}
-		flush_dependencies:   fn [store_ptr] [A]() {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.flush_dependencies()
-		}
-		refresh_dependencies: fn [store_ptr] [A]() {
-			mut store := unsafe { &Store[A](store_ptr) }
-			for id in store.ids() {
-				if value := store.get(id) {
-					store.update_dependencies(id, value)
-				}
-				if dependencies := store.loader_dependencies[ownership_key(id)] {
-					store.set_loader_dependencies(id, dependencies.ids)
-				}
-			}
-		}
-		detach_dependencies:  fn [store_ptr] [A]() {
-			mut store := unsafe { &Store[A](store_ptr) }
-			for id in store.ids() {
-				store.release_dependencies(id)
-				store.release_loader_dependencies(id)
-			}
-			store.dependency_server = unsafe { nil }
-			mut allocator := store.allocator
-			allocator.mu.lock()
-			records := allocator.records.values()
-			allocator.mu.unlock()
-			for refs in records {
-				id := AssetId[A]{ index: refs.id.index }
-				if !store.contains(id) {
-					store.invalidate(id)
-				}
-			}
-		}
-		begin_frame:          fn [store_ptr] [A]() {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.sync_reservations()
-			store.lifetime_frame++
-			mut allocator := store.allocator
-			allocator.mu.lock()
-			allocator.frame = store.lifetime_frame
-			allocator.mu.unlock()
-		}
-		collect:              fn [store_ptr] [A]() int {
-			mut store := unsafe { &Store[A](store_ptr) }
-			return store.collect()
-		}
-		cancel_pending:       fn [store_ptr] [A](id UntypedAssetId) {
-			mut store := unsafe { &Store[A](store_ptr) }
-			typed := AssetId[A]{ index: id.index, uuid: id.uuid }
-			if store.contains(typed) {
-				store.remove(typed)
-			} else if store.allocator.is_active(id.index) {
-				store.invalidate(typed)
-			}
-		}
-		pin:                  fn [store_ptr] [A](id UntypedAssetId) ! {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.pin(AssetId[A]{ index: id.index, uuid: id.uuid })!
-		}
-		unpin:                fn [store_ptr] [A](id UntypedAssetId) ! {
-			mut store := unsafe { &Store[A](store_ptr) }
-			store.unpin(AssetId[A]{ index: id.index, uuid: id.uuid })!
-		}
-		reference_key:        fn [store_ptr] [A](id UntypedAssetId) string {
-			store := unsafe { &Store[A](store_ptr) }
-			return store.reference_key(AssetId[A]{ index: id.index, uuid: id.uuid })
-		}
-		audit_dependencies:   fn [store_ptr] [A]() []string {
-			store := unsafe { &Store[A](store_ptr) }
-			mut keys := []string{}
-			if isnil(store.dependency_server) {
-				return keys
-			}
-			mut server := store.dependency_server
-			for id in store.ids() {
-				value := store.get(id) or { continue }
-				for dependency in dependency_ids(value) {
-					key := server.dependency_key(dependency)
-					if key != '' {
-						keys << key
-					}
-				}
-				for dependency in store.loader_dependencies[ownership_key(id)].ids {
-					key := server.dependency_key(dependency)
-					if key != '' {
-						keys << key
-					}
-				}
-			}
-			return keys
-		}
-		audit_counts:         fn [store_ptr] [A]() map[string]ReferenceAuditCount {
-			store := unsafe { &Store[A](store_ptr) }
-			mut counts := map[string]ReferenceAuditCount{}
-			mut allocator := store.allocator
-			allocator.mu.lock()
-			records := allocator.records.values()
-			allocator.mu.unlock()
-			for refs in records {
-				counts['${store.cache_identity}:${refs.token}'] = refs.snapshot()
-			}
-			for _, refs in store.pins {
-				if refs.id.uuid != '' {
-					counts['${store.cache_identity}:${refs.token}'] = refs.snapshot()
-				}
-			}
-			return counts
-		}
+		type_idx: type_idx
+		alloc:    store.allocator
+		store:    store
 	}
 	server.mu.lock()
-	server.types[typeof[A]().idx] = entry
+	server.types[type_idx] = entry
 	for _, path in server.paths {
-		if path.type_idx == typeof[A]().idx {
+		if path.type_idx == type_idx {
 			mut allocator := store.allocator
 			allocator.claim(path.index)
 		}
 	}
 	entries := server.types.values()
 	server.mu.unlock()
-	if previous.store_ptr != unsafe { nil } {
+	if !isnil(previous.store) {
 		previous.detach_dependencies()
 	}
 	for current in entries {
 		current.refresh_dependencies()
 	}
-	server.refresh_pending_claims(typeof[A]().idx)
+	server.refresh_pending_claims(type_idx)
 	server.reconcile_pending_dependencies()
+}
+
+// The server's view of a registered asset type: its store, through which
+// loads are inserted and dependencies, lifetimes and audits run.
+
+fn (t AssetType) insert(index AssetIndex, value voidptr) {
+	mut store := t.store
+	store.insert_at(index, value)
+}
+
+fn (t AssetType) own_dependencies(index AssetIndex, ids []UntypedAssetId) {
+	mut store := t.store
+	store.set_loader_dependencies(RawAssetId{ index: index }, ids)
+}
+
+fn (t AssetType) retain(id UntypedAssetId) ?ecs.ComponentClaim {
+	mut store := t.store
+	lease := store.retain_lease(RawAssetId{ index: id.index, uuid: id.uuid }, false) or {
+		return none
+	}
+	return lease_claim(lease)
+}
+
+fn (t AssetType) flush_dependencies() {
+	mut store := t.store
+	store.flush_dependencies()
+}
+
+fn (t AssetType) refresh_dependencies() {
+	mut store := t.store
+	for id in store.raw_ids() {
+		value := store.value_ptr(id)
+		if value != unsafe { nil } {
+			store.update_dependencies(id, value)
+		}
+		if dependencies := store.loader_dependencies[id.key()] {
+			store.set_loader_dependencies(id, dependencies.ids)
+		}
+	}
+}
+
+fn (t AssetType) detach_dependencies() {
+	mut store := t.store
+	for id in store.raw_ids() {
+		store.release_dependencies(id)
+		store.release_loader_dependencies(id)
+	}
+	store.dependency_server = unsafe { nil }
+	mut allocator := store.allocator
+	allocator.mu.lock()
+	records := allocator.records.values()
+	allocator.mu.unlock()
+	for refs in records {
+		id := RawAssetId{
+			index: refs.id.index
+		}
+		if !store.contains(id) {
+			store.invalidate(id)
+		}
+	}
+}
+
+fn (t AssetType) begin_frame() {
+	mut store := t.store
+	store.sync_reservations()
+	store.lifetime_frame++
+	mut allocator := store.allocator
+	allocator.mu.lock()
+	allocator.frame = store.lifetime_frame
+	allocator.mu.unlock()
+}
+
+fn (t AssetType) collect() int {
+	mut store := t.store
+	return store.collect()
+}
+
+fn (t AssetType) cancel_pending(id UntypedAssetId) {
+	mut store := t.store
+	raw := RawAssetId{
+		index: id.index
+		uuid:  id.uuid
+	}
+	if store.contains(raw) {
+		store.remove_raw(raw)
+	} else if store.allocator.is_active(id.index) {
+		store.invalidate(raw)
+	}
+}
+
+fn (t AssetType) pin(id UntypedAssetId) ! {
+	mut store := t.store
+	store.pin_raw(RawAssetId{ index: id.index, uuid: id.uuid })!
+}
+
+fn (t AssetType) unpin(id UntypedAssetId) ! {
+	mut store := t.store
+	store.unpin_raw(RawAssetId{ index: id.index, uuid: id.uuid })!
+}
+
+fn (t AssetType) reference_key(id UntypedAssetId) string {
+	return t.store.reference_key(RawAssetId{ index: id.index, uuid: id.uuid })
+}
+
+fn (t AssetType) audit_dependencies() []string {
+	store := t.store
+	mut keys := []string{}
+	if isnil(store.dependency_server) {
+		return keys
+	}
+	mut server := store.dependency_server
+	for id in store.raw_ids() {
+		value := store.value_ptr(id)
+		if value == unsafe { nil } {
+			continue
+		}
+		for dependency in store.dependency_ids_fn(value) {
+			key := server.dependency_key(dependency)
+			if key != '' {
+				keys << key
+			}
+		}
+		loader := store.loader_dependencies[id.key()] or { LoaderDependencies{} }
+		for dependency in loader.ids {
+			key := server.dependency_key(dependency)
+			if key != '' {
+				keys << key
+			}
+		}
+	}
+	return keys
+}
+
+fn (t AssetType) audit_counts() map[string]ReferenceAuditCount {
+	store := t.store
+	mut counts := map[string]ReferenceAuditCount{}
+	mut allocator := store.allocator
+	allocator.mu.lock()
+	records := allocator.records.values()
+	allocator.mu.unlock()
+	for refs in records {
+		counts['${store.cache_identity}:${refs.token}'] = refs.snapshot()
+	}
+	for _, refs in store.pins {
+		if refs.id.uuid != '' {
+			counts['${store.cache_identity}:${refs.token}'] = refs.snapshot()
+		}
+	}
+	return counts
 }

@@ -149,86 +149,185 @@ pub:
 	id   AssetId[A]
 }
 
-struct Entry[A] {
+// RawAssetId is an asset id without its type. It has the fields of
+// `AssetId[A]` in the same order, so an array of one is an array of the other.
+struct RawAssetId {
+	index AssetIndex
+	uuid  string
+}
+
+fn (id RawAssetId) is_uuid() bool {
+	return id.uuid != ''
+}
+
+// key names the id in the store's ownership maps.
+fn (id RawAssetId) key() string {
+	if id.uuid != '' {
+		return 'uuid:${id.uuid}'
+	}
+	return 'index:${id.index.to_bits()}'
+}
+
+// RawAssetEvent is `AssetEvent[A]` without its type (same layout).
+struct RawAssetEvent {
+	kind AssetEventKind
+	id   RawAssetId
+}
+
+// EntrySlot is the bookkeeping of one indexed slot; the value lives in the
+// store's value buffer at the same index.
+struct EntrySlot {
 mut:
 	generation u32
 	present    bool
-	value      A
 	revision   u64
 }
 
-// Store holds the assets of one type. `Assets[A]` (the resource) and the
-// server share it through a pointer, so the server inserts loaded assets
-// without looking the resource up by type.
+// Store holds the assets of one type without knowing the type: values are
+// `elem_size` bytes each in one buffer, and the only typed work (finding the
+// asset handles inside a value) is the `dependency_ids_fn` of its descriptor.
+// `Assets[A]` (the resource) and the server share it through a pointer, so
+// the server inserts loaded assets without looking the resource up by type.
+// The typed API is `Assets[A]`, a thin shim that casts.
 @[heap]
-pub struct Store[A] {
+pub struct Store {
 mut:
-	entries             []Entry[A]
-	by_uuid             map[string]A
+	type_idx            int
+	elem_size           int
+	dependency_ids_fn   fn (value voidptr) []UntypedAssetId = unsafe { nil }
+	entries             []EntrySlot
+	values              &u8 = unsafe { nil }
+	capacity            int
+	by_uuid             map[string]voidptr
 	allocator           &IndexAllocator = &IndexAllocator{}
-	queued              []AssetEvent[A]
+	queued              []RawAssetEvent
 	count               int
 	uuid_revisions      map[string]u64
 	pins                map[string]&AssetReferences
 	dependency_server   &ServerState = unsafe { nil }
 	dependencies        map[string][]ecs.ComponentClaim
 	loader_dependencies map[string]LoaderDependencies
-	dirty_dependencies  map[string]AssetId[A]
+	dirty_dependencies  map[string]RawAssetId
 	cache_identity      u64 = next_asset_store_id()
 	next_revision       u64
-	candidates          map[string]AssetId[A]
+	candidates          map[string]RawAssetId
 	lifetime_frame      u64
 	source_available    bool = true
 }
 
-// add stores a new asset and returns its handle.
-pub fn (mut s Store[A]) add(value A) Handle[A] {
+// new_store returns an empty store for values of `elem_size` bytes of the
+// asset type `type_idx`.
+fn new_store(type_idx int, elem_size int, dependency_ids_fn fn (value voidptr) []UntypedAssetId) &Store {
+	return &Store{
+		type_idx:          type_idx
+		elem_size:         if elem_size > 0 { elem_size } else { 1 }
+		dependency_ids_fn: dependency_ids_fn
+	}
+}
+
+fn (s &Store) untyped(id RawAssetId) UntypedAssetId {
+	return UntypedAssetId{
+		type_idx: s.type_idx
+		index:    id.index
+		uuid:     id.uuid
+	}
+}
+
+// slot is the address of the value at `index` (which must be below entries.len).
+@[inline]
+fn (s &Store) slot(index u32) voidptr {
+	return unsafe { s.values + int(index) * s.elem_size }
+}
+
+// grow makes room for `len` slots. The buffer is scanned memory from the
+// heap (not a scoped arena), so pointers inside the values keep their
+// targets alive, as the fields of a typed array would.
+fn (mut s Store) grow(len int) {
+	if len > s.capacity {
+		mut capacity := if s.capacity < 8 { 8 } else { s.capacity * 2 }
+		for capacity < len {
+			capacity *= 2
+		}
+		values := unsafe { vcalloc_heap(capacity * s.elem_size) }
+		if s.capacity > 0 {
+			unsafe { vmemcpy(values, s.values, s.capacity * s.elem_size) }
+		}
+		s.values = values
+		s.capacity = capacity
+	}
+	for s.entries.len < len {
+		s.entries << EntrySlot{}
+	}
+}
+
+// value_ptr returns the address of a present asset, or nil. An indexed id is
+// a direct index into the buffer.
+fn (s &Store) value_ptr(id RawAssetId) voidptr {
+	if id.uuid != '' {
+		return s.by_uuid[id.uuid] or { unsafe { nil } }
+	}
+	if int(id.index.index) >= s.entries.len {
+		return unsafe { nil }
+	}
+	e := unsafe { &s.entries[id.index.index] }
+	if e.generation != id.index.generation || !e.present {
+		return unsafe { nil }
+	}
+	return s.slot(id.index.index)
+}
+
+// add_raw stores a copy of the value at `value` under a new index.
+fn (mut s Store) add_raw(value voidptr) AssetIndex {
 	mut alloc := s.allocator
 	i := alloc.reserve()
 	s.insert_at(i, value)
-	return Handle[A]{AssetId[A]{
-		index: i
-	}}
+	return i
 }
 
-fn (mut s Store[A]) insert_at(i AssetIndex, value A) {
+fn (mut s Store) insert_at(i AssetIndex, value voidptr) {
 	assert i.index != 0, 'asset: index zero is an invalid handle'
-	for s.entries.len <= int(i.index) {
-		s.entries << Entry[A]{}
-	}
+	s.grow(int(i.index) + 1)
 	if s.entries[i.index].present && s.entries[i.index].generation != i.generation {
-		old := AssetId[A]{ index: AssetIndex{s.entries[i.index].generation, i.index} }
+		old := RawAssetId{
+			index: AssetIndex{s.entries[i.index].generation, i.index}
+		}
 		s.invalidate(old)
 		s.count--
 	}
 	existed := s.entries[i.index].present && s.entries[i.index].generation == i.generation
 	s.next_revision++
-	revision := s.next_revision
-	s.entries[i.index] = Entry[A]{
+	s.entries[i.index] = EntrySlot{
 		generation: i.generation
 		present:    true
-		value:      value
-		revision:   revision
+		revision:   s.next_revision
 	}
-	id := AssetId[A]{
+	dst := s.slot(i.index)
+	unsafe { vmemcpy(dst, value, s.elem_size) }
+	id := RawAssetId{
 		index: i
 	}
 	s.release_loader_dependencies(id)
 	s.track(id)
-	s.update_dependencies(id, &value)
+	s.update_dependencies(id, dst)
 	if existed {
-		s.queued << AssetEvent[A]{.modified, id}
+		s.queued << RawAssetEvent{.modified, id}
 	} else {
 		s.count++
-		s.queued << AssetEvent[A]{.added, id}
+		s.queued << RawAssetEvent{.added, id}
 	}
 }
 
-// insert stores `value` under `id`, replacing any asset there.
-pub fn (mut s Store[A]) insert(id AssetId[A], value A) {
+// insert_raw stores a copy of the value at `value` under `id`, replacing any
+// asset there.
+fn (mut s Store) insert_raw(id RawAssetId, value voidptr) {
 	if id.is_uuid() {
 		existed := id.uuid in s.by_uuid
-		s.by_uuid[id.uuid] = value
+		mut dst := s.by_uuid[id.uuid] or { unsafe { nil } }
+		if dst == unsafe { nil } {
+			dst = unsafe { vcalloc_heap(s.elem_size) }
+			s.by_uuid[id.uuid] = dst
+		}
+		unsafe { vmemcpy(dst, value, s.elem_size) }
 		s.next_revision++
 		s.uuid_revisions[id.uuid] = s.next_revision
 		if !existed {
@@ -236,8 +335,8 @@ pub fn (mut s Store[A]) insert(id AssetId[A], value A) {
 		}
 		s.release_loader_dependencies(id)
 		s.track(id)
-		s.update_dependencies(id, &value)
-		s.queued << AssetEvent[A]{if existed { .modified } else { .added }, id}
+		s.update_dependencies(id, dst)
+		s.queued << RawAssetEvent{if existed { .modified } else { .added }, id}
 		return
 	}
 	mut allocator := s.allocator
@@ -245,96 +344,70 @@ pub fn (mut s Store[A]) insert(id AssetId[A], value A) {
 	s.insert_at(id.index, value)
 }
 
-// get returns an asset.
-pub fn (s &Store[A]) get(id AssetId[A]) ?&A {
-	if id.is_uuid() {
-		if id.uuid in s.by_uuid {
-			return unsafe { &s.by_uuid[id.uuid] }
-		}
-		return none
+// get_mut_raw returns a present asset for changing, or nil. `tracked` queues
+// `Modified` (Bevy's `AssetMut`, which queues it when written through).
+fn (mut s Store) get_mut_raw(id RawAssetId, tracked bool) voidptr {
+	p := s.value_ptr(id)
+	if p == unsafe { nil } {
+		return p
 	}
-	if int(id.index.index) >= s.entries.len {
-		return none
-	}
-	e := unsafe { &s.entries[id.index.index] }
-	if e.generation != id.index.generation || !e.present {
-		return none
-	}
-	return &e.value
-}
-
-// get_handle returns the asset of a handle.
-pub fn (s &Store[A]) get_handle(h Handle[A]) ?&A {
-	return s.get(h.id)
-}
-
-// get_mut returns an asset for changing and queues `Modified` (Bevy's
-// `AssetMut`, which queues it when written through).
-pub fn (mut s Store[A]) get_mut(id AssetId[A]) ?&A {
-	p := s.get(id)?
 	s.mark_revision(id)
-	s.dirty_dependencies[ownership_key(id)] = id
-	s.queued << AssetEvent[A]{.modified, id}
+	s.dirty_dependencies[id.key()] = id
+	if tracked {
+		s.queued << RawAssetEvent{.modified, id}
+	}
 	return p
 }
 
-// get_mut_untracked returns an asset for changing without an event.
-pub fn (mut s Store[A]) get_mut_untracked(id AssetId[A]) ?&A {
-	value := s.get(id)?
-	s.mark_revision(id)
-	s.dirty_dependencies[ownership_key(id)] = id
-	return value
+fn (s &Store) contains(id RawAssetId) bool {
+	return s.value_ptr(id) != unsafe { nil }
 }
 
-// contains reports whether an asset exists.
-pub fn (s &Store[A]) contains(id AssetId[A]) bool {
-	return s.get(id) != none
-}
-
-// remove removes an asset now and returns it; `Unused` then `Removed` are
-// queued (Bevy's `Assets::remove`).
-pub fn (mut s Store[A]) remove(id AssetId[A]) ?A {
-	p := s.get(id) or {
+// remove_raw removes an asset now (the caller has copied it out if it wants
+// it); `Unused` then `Removed` are queued (Bevy's `Assets::remove`).
+fn (mut s Store) remove_raw(id RawAssetId) bool {
+	if !s.contains(id) {
 		if !id.is_uuid() && s.allocator.is_active(id.index) {
 			s.invalidate(id)
 		}
-		return none
+		return false
 	}
-	v := *p
 	if id.is_uuid() {
 		s.by_uuid.delete(id.uuid)
 		s.uuid_revisions.delete(id.uuid)
 	} else {
 		// Do not keep removed payloads rooted until the slot is recycled.
-		s.entries[id.index.index] = Entry[A]{ generation: id.index.generation }
+		s.entries[id.index.index] = EntrySlot{
+			generation: id.index.generation
+		}
+		unsafe { vmemset(s.slot(id.index.index), 0, s.elem_size) }
 	}
 	s.invalidate(id)
 	s.count--
-	return v
+	return true
 }
 
 // len returns the number of assets.
-pub fn (s &Store[A]) len() int {
+pub fn (s &Store) len() int {
 	return s.count
 }
 
 // is_empty reports whether there are no assets.
-pub fn (s &Store[A]) is_empty() bool {
+pub fn (s &Store) is_empty() bool {
 	return s.count == 0
 }
 
-// ids returns the ids of the indexed assets.
-pub fn (s &Store[A]) ids() []AssetId[A] {
-	mut out := []AssetId[A]{}
+fn (s &Store) raw_ids() []RawAssetId {
+	mut out := []RawAssetId{}
 	for i, e in s.entries {
 		if e.present {
-			out << AssetId[A]{
+			out << RawAssetId{
 				index: AssetIndex{e.generation, u32(i)}
 			}
 		}
 	}
 	for u, _ in s.by_uuid {
-		out << AssetId[A]{
+		out << RawAssetId{
 			uuid: u
 		}
 	}
@@ -342,82 +415,109 @@ pub fn (s &Store[A]) ids() []AssetId[A] {
 }
 
 // take_events returns and clears the queued events.
-pub fn (mut s Store[A]) take_events() []AssetEvent[A] {
+fn (mut s Store) take_events() []RawAssetEvent {
 	ev := s.queued.clone()
 	s.queued.clear()
 	return ev
 }
 
 // Assets is the resource giving access to the assets of type `A` (Bevy's
-// `Assets<A>`); it shares its `Store` with the server.
+// `Assets<A>`); it shares its `Store` with the server. Its methods cast and
+// call the untyped store.
 pub struct Assets[A] {
 pub mut:
-	store &Store[A] = unsafe { nil }
+	store &Store = unsafe { nil }
 }
 
 // Assets.new returns empty storage for `A`.
 pub fn Assets.new[A]() Assets[A] {
 	return Assets[A]{
-		store: &Store[A]{}
+		store: new_store(typeof[A]().idx, int(sizeof(A)), dependency_ids_of[A])
 	}
 }
 
 // add stores a new asset and returns its handle.
 pub fn (mut a Assets[A]) add(value A) Handle[A] {
 	mut s := a.store
-	return s.add(value)
+	return Handle[A]{AssetId[A]{
+		index: s.add_raw(&value)
+	}}
 }
 
-// insert stores `value` under `id`.
+// insert stores `value` under `id`, replacing any asset there.
 pub fn (mut a Assets[A]) insert(id AssetId[A], value A) {
 	mut s := a.store
-	s.insert(id, value)
+	s.insert_raw(RawAssetId{id.index, id.uuid}, &value)
 }
 
 // get returns an asset.
 pub fn (a &Assets[A]) get(id AssetId[A]) ?&A {
-	return a.store.get(id)
+	p := a.store.value_ptr(RawAssetId{id.index, id.uuid})
+	if p == unsafe { nil } {
+		return none
+	}
+	return unsafe { &A(p) }
 }
 
 // get_handle returns the asset of a handle.
 pub fn (a &Assets[A]) get_handle(h Handle[A]) ?&A {
-	return a.store.get(h.id)
+	return a.get(h.id)
 }
 
-// get_mut returns an asset for changing and queues `Modified`.
+// get_mut returns an asset for changing and queues `Modified` (Bevy's
+// `AssetMut`, which queues it when written through).
 pub fn (mut a Assets[A]) get_mut(id AssetId[A]) ?&A {
 	mut s := a.store
-	return s.get_mut(id)
+	p := s.get_mut_raw(RawAssetId{id.index, id.uuid}, true)
+	if p == unsafe { nil } {
+		return none
+	}
+	return unsafe { &A(p) }
 }
 
 // get_mut_untracked returns an asset for changing without an event.
 pub fn (mut a Assets[A]) get_mut_untracked(id AssetId[A]) ?&A {
-	mut store := a.store
-	return store.get_mut_untracked(id)
+	mut s := a.store
+	p := s.get_mut_raw(RawAssetId{id.index, id.uuid}, false)
+	if p == unsafe { nil } {
+		return none
+	}
+	return unsafe { &A(p) }
 }
 
 // contains reports whether an asset exists.
 pub fn (a &Assets[A]) contains(id AssetId[A]) bool {
-	return a.store.contains(id)
+	return a.store.contains(RawAssetId{id.index, id.uuid})
 }
 
-// remove removes an asset now.
+// remove removes an asset now and returns it; `Unused` then `Removed` are
+// queued (Bevy's `Assets::remove`).
 pub fn (mut a Assets[A]) remove(id AssetId[A]) ?A {
 	mut s := a.store
-	return s.remove(id)
+	raw := RawAssetId{id.index, id.uuid}
+	p := s.value_ptr(raw)
+	if p == unsafe { nil } {
+		s.remove_raw(raw)
+		return none
+	}
+	v := unsafe { *&A(p) }
+	s.remove_raw(raw)
+	return v
 }
 
 // len returns the number of assets.
 pub fn (a &Assets[A]) len() int {
-	return a.store.len()
+	return a.store.count
 }
 
 // is_empty reports whether there are no assets.
 pub fn (a &Assets[A]) is_empty() bool {
-	return a.store.is_empty()
+	return a.store.count == 0
 }
 
 // ids returns every asset id.
 pub fn (a &Assets[A]) ids() []AssetId[A] {
-	return a.store.ids()
+	ids := a.store.raw_ids()
+	// RawAssetId and AssetId[A] have the same fields.
+	return unsafe { *(&[]AssetId[A](&ids)) }
 }

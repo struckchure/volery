@@ -7,11 +7,11 @@ struct ReferenceAuditCount {
 	explicit int
 }
 
-fn (store &Store[A]) reference_key(id AssetId[A]) string {
+fn (store &Store) reference_key(id RawAssetId) string {
 	if id.uuid == '' && id.index.to_bits() == 0 {
 		return ''
 	}
-	if refs := store.pins[ownership_key(id)] {
+	if refs := store.pins[id.key()] {
 		return '${store.cache_identity}:${refs.token}'
 	}
 	if !id.is_uuid() {
@@ -20,7 +20,11 @@ fn (store &Store[A]) reference_key(id AssetId[A]) string {
 			return '${store.cache_identity}:${refs.token}'
 		}
 	}
-	return 'unresolved:${typeof[A]().idx}:${ownership_key(id)}'
+	return unresolved_reference_key(store.type_idx, id)
+}
+
+fn unresolved_reference_key(type_idx int, id RawAssetId) string {
+	return 'unresolved:${type_idx}:${id.key()}'
 }
 
 // component_reference_audit marks `Handle` as ComponentReferenceAudit; it is never called.
@@ -28,13 +32,14 @@ pub fn (_ Handle[A]) component_reference_audit() {}
 
 // component_reference_key returns the handle's ownership audit key, or an empty key for a zero handle.
 pub fn (handle Handle[A]) component_reference_key(world &ecs.World) string {
+	id := RawAssetId{handle.id.index, handle.id.uuid}
 	if !world.contains_resource[Assets[A]]() {
-		if handle.id.uuid == '' && handle.id.index.to_bits() == 0 {
+		if id.uuid == '' && id.index.to_bits() == 0 {
 			return ''
 		}
-		return 'unresolved:${typeof[A]().idx}:${ownership_key(handle.id)}'
+		return unresolved_reference_key(typeof[A]().idx, id)
 	}
-	return world.resource[Assets[A]]().store.reference_key(handle.id)
+	return world.resource[Assets[A]]().store.reference_key(id)
 }
 
 fn (mut server ServerState) dependency_key(id UntypedAssetId) string {
