@@ -162,7 +162,7 @@ checkout named `volery`. For example, clone the release into V's default
 module directory:
 
 ```sh
-git clone --branch v0.1.2 --recurse-submodules https://github.com/struckchure/volery.git ~/.vmodules/volery
+git clone --branch v0.1.3 --recurse-submodules https://github.com/struckchure/volery.git ~/.vmodules/volery
 ```
 
 Then run these from your program's directory:
@@ -175,6 +175,6 @@ The CLI uses the engine checkout's patched V and writes output to your
 local `build/`. You can reuse the same checkout across projects; `volery
 deps` keeps its native libraries in that checkout. Set `VOLERY_ROOT` if
 you keep the checkout elsewhere, or use V's `VMODULES` setting. This flow
-requires CLI `v0.1.2` or later, which can find an installed engine.
+requires CLI `v0.1.3` or later, which can find an installed engine.
 `v install --git <url>` is not supported yet: VPM requires a root `v.mod`,
 and that layout trips module-resolution and compiler bugs at Volery's V pin.
