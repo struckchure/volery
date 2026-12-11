@@ -27,7 +27,7 @@ Plan: [10-12-26-build-and-runtime-performance-plan.md](10-12-26-build-and-runtim
 
 - [x] PF13: base frame cost explained ([report](10-12-26-frame-cost-report.md))
 - [x] PF14: macOS presentation wait ([report](10-12-26-frame-cost-report.md))
-- [ ] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
+- [x] PF15: slow effects (`volumetric_fog`, `atmosphere`, `scrolling_fog`, `solari`)
 - [ ] PF16: `solari` memory
 - [ ] PF17: multi-threading scoping (go/no-go)
 - [ ] PF18: multi-threading (after a go)

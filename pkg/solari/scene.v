@@ -39,12 +39,14 @@ struct MaterialSnap {
 	emissive_texture           string
 	metallic_roughness_texture string
 	normal_map_texture         string
+	revision                   u64 // the material asset's revision
 }
 
 struct InstanceSnap {
-	mesh     string
-	material string
-	rows     [12]f32 // the affine transform's 3x4 rows
+	mesh         u64
+	material     u64
+	material_rev u64
+	rows         [12]f32 // the affine transform's 3x4 rows
 }
 
 struct DirectionalSnap {
@@ -59,18 +61,37 @@ struct DirectionalSnap {
 struct SceneSnapshot {
 mut:
 	instances   []InstanceSnap
-	meshes      map[string]MeshSnap
-	materials   map[string]MaterialSnap
+	meshes      map[u64]MeshSnap
+	materials   map[u64]MaterialSnap
+	uuid_keys   map[string]u64  // keys of UUID asset ids
 	images      map[string][]u8 // rgba8 at texture_size², by image key
 	directional []DirectionalSnap
 	cameras     map[u64]bool // pathtracer cameras by entity bits: reset requested
 	geometry    int          // bumps when the mesh set changes
 	textures    int          // bumps when the image set changes
 	size        int          // texture layer size
+	// version bumps when anything the render side uploads changed; a
+	// still scene is built once, not every frame.
+	version int
 }
 
 fn asset_key[A](id asset.AssetId[A]) string {
 	return '${id.index}/${id.uuid}'
+}
+
+// id_key is an asset id as a map key without formatting a string each
+// frame: generation and index, or a number handed out per UUID (top bit
+// set, so the two never meet).
+fn id_key[A](id asset.AssetId[A], mut uuid_keys map[string]u64) u64 {
+	if !id.is_uuid() {
+		return (u64(id.index.generation) << 32) | u64(id.index.index)
+	}
+	if k := uuid_keys[id.uuid] {
+		return k
+	}
+	k := (u64(1) << 63) | u64(uuid_keys.len)
+	uuid_keys[id.uuid] = k
+	return k
 }
 
 struct RtItem {
@@ -101,34 +122,64 @@ mut:
 	images    ecs.Res[asset.Assets[image.Image]]
 }
 
+// run compares the scene with last frame's snapshot instance by instance
+// and bumps `version` only on a difference: Bevy rebuilds its TLAS and
+// binding buffers each frame on the GPU, but here a TLAS build waits for the
+// GPU and packing 8,000 instances costs milliseconds, so a still scene
+// skips both.
 fn (mut s SnapshotScene) run() ! {
 	mut snap := unsafe { &SceneSnapshot(s.state) }
-	snap.instances.clear()
 	meshes := s.meshes.get()
 	materials := s.materials.get()
 	images := s.images.get()
+	mut changed := false
+	mut n := 0
 	for item in s.items.iter() {
-		mkey := asset_key(item.rt.mesh.id)
+		mkey := id_key(item.rt.mesh.id, mut snap.uuid_keys)
 		if mkey !in snap.meshes {
 			m := meshes.get(item.rt.mesh.id) or { continue } // not loaded yet
 			snap.meshes[mkey] = snapshot_mesh(m) or {
-				logger.warn_once('RaytracingMesh3d mesh ${mkey} skipped: ${err.msg()}')
+				logger.warn_once('RaytracingMesh3d mesh ${asset_key(item.rt.mesh.id)} skipped: ${err.msg()}')
 				continue
 			}
 			snap.geometry++
 		}
-		matkey := asset_key(item.material.handle.id)
-		mat := materials.get(item.material.handle.id) or { continue }
-		snap.materials[matkey] = snap.snapshot_material(mat, images)
+		matkey := id_key(item.material.handle.id, mut snap.uuid_keys)
+		rev := materials.revision(item.material.handle.id) or { continue }
 		a := item.xf.affine
-		snap.instances << InstanceSnap{
-			mesh:     mkey
-			material: matkey
-			rows:     [a.matrix3.x_axis.x, a.matrix3.y_axis.x, a.matrix3.z_axis.x, a.translation.x,
+		inst := InstanceSnap{
+			mesh:         mkey
+			material:     matkey
+			material_rev: rev
+			rows:         [a.matrix3.x_axis.x, a.matrix3.y_axis.x, a.matrix3.z_axis.x, a.translation.x,
 				a.matrix3.x_axis.y, a.matrix3.y_axis.y, a.matrix3.z_axis.y, a.translation.y,
 				a.matrix3.x_axis.z, a.matrix3.y_axis.z, a.matrix3.z_axis.z, a.translation.z]!
 		}
+		if n < snap.instances.len && same_instance(snap.instances[n], inst) {
+			n++
+			continue
+		}
+		old_rev := if m := snap.materials[matkey] { m.revision } else { u64(0) }
+		if matkey !in snap.materials || old_rev != rev {
+			mat := materials.get(item.material.handle.id) or { continue }
+			snap.materials[matkey] = MaterialSnap{
+				...snap.snapshot_material(mat, images)
+				revision: rev
+			}
+		}
+		if n < snap.instances.len {
+			snap.instances[n] = inst
+		} else {
+			snap.instances << inst
+		}
+		n++
+		changed = true
 	}
+	if n != snap.instances.len {
+		snap.instances.trim(n)
+		changed = true
+	}
+	old_dirs := snap.directional.clone()
 	snap.directional.clear()
 	for d in s.dirs.iter() {
 		cos_theta_max := f32(stdmath.cos(sun_disk_angular_size / 2.0))
@@ -142,12 +193,30 @@ fn (mut s SnapshotScene) run() ! {
 			inverse_pdf:        solid_angle
 		}
 	}
+	if old_dirs != snap.directional {
+		changed = true
+	}
+	if changed {
+		snap.version++
+	}
 	snap.cameras.clear()
 	for mut c in s.cams.iter_mut() {
 		mut pt := c.pt.get_mut()
 		snap.cameras[c.entity.to_bits()] = pt.reset
 		pt.reset = false
 	}
+}
+
+fn same_instance(a &InstanceSnap, b &InstanceSnap) bool {
+	if a.mesh != b.mesh || a.material != b.material || a.material_rev != b.material_rev {
+		return false
+	}
+	for i in 0 .. 12 {
+		if a.rows[i] != b.rows[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // snapshot_mesh packs a triangle-list mesh: positions, normals, UVs and
@@ -256,9 +325,10 @@ struct RaytracingScene {
 mut:
 	snap     &SceneSnapshot
 	disabled bool
-	blas     map[string]render.NativeBlas
-	ranges   map[string]MeshRange
+	blas     map[u64]render.NativeBlas
+	ranges   map[u64]MeshRange
 	geometry int = -1
+	version  int = -1 // the snapshot version the TLAS and buffers hold
 	textures int = -1
 	layers   map[string]int
 	tlas     ?render.NativeTlas
@@ -335,6 +405,10 @@ fn (mut sc RaytracingScene) update() ! {
 		return
 	}
 	snap := sc.snap
+	if sc.version == snap.version && sc.tlas != none {
+		sc.ready = true
+		return
+	}
 	if sc.geometry != snap.geometry {
 		sc.rebuild_geometry()!
 		sc.geometry = snap.geometry
@@ -344,7 +418,7 @@ fn (mut sc RaytracingScene) update() ! {
 		sc.textures = snap.textures
 	}
 	// Materials, in the snapshot's key order.
-	mut mat_ids := map[string]u32{}
+	mut mat_ids := map[u64]u32{}
 	mut mats := []u8{}
 	mut keys := snap.materials.keys()
 	keys.sort()
@@ -409,6 +483,7 @@ fn (mut sc RaytracingScene) update() ! {
 	sc.directional = upload(sc.directional, dirs)!
 	sc.light_count = light_count
 	sc.ready = true
+	sc.version = snap.version
 }
 
 // rebuild_geometry concatenates every mesh into the vertex and index
@@ -489,21 +564,17 @@ fn upload(buf ?render.NativeBuffer, data []u8) !render.NativeBuffer {
 	return render.NativeBuffer.new(0, payload)!
 }
 
+// put_f32s appends `v` little-endian (every target Volery runs on is
+// little-endian, so the bytes are copied as they are).
 fn put_f32s(mut out []u8, v []f32) {
-	for x in v {
-		bits := stdmath.f32_bits(x)
-		out << u8(bits)
-		out << u8(bits >> 8)
-		out << u8(bits >> 16)
-		out << u8(bits >> 24)
+	if v.len > 0 {
+		out << unsafe { (&u8(v.data)).vbytes(v.len * 4) }
 	}
 }
 
+// put_u32s appends `v` little-endian, as put_f32s.
 fn put_u32s(mut out []u8, v []u32) {
-	for x in v {
-		out << u8(x)
-		out << u8(x >> 8)
-		out << u8(x >> 16)
-		out << u8(x >> 24)
+	if v.len > 0 {
+		out << unsafe { (&u8(v.data)).vbytes(v.len * 4) }
 	}
 }
