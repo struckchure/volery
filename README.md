@@ -18,6 +18,17 @@ A port of the [Bevy](https://bevyengine.org) game engine (0.20) to pure [V](http
 
 The Linux and Windows runs are listed in [tasks/30-11-26-non-macos-verification-todo.md](tasks/30-11-26-non-macos-verification-todo.md). [demos/fps](demos/fps/README.md) has build and run steps for the web, iOS and Android.
 
+## Volery and Bevy
+
+TL;DR, from 10 examples both engines have, on an Apple M4 (macOS, Metal), optimised builds against Bevy 0.20.1:
+
+- **Frame time:** Volery is faster in 7 of 10 examples, often 1.5–4 times (`3d_scene` 2.6 against 4.1 ms, `lighting` 1.6 against 6.8 ms). Bevy is faster in `volumetric_fog` (10.7 against 16.3 ms) and `tilemap_chunk` (3.1 against 5.7 ms); `2d_shapes` is a tie.
+- **Memory:** Volery uses less in 9 of 10, usually 30–60 % less.
+- **CPU time:** Volery uses 2–4 times less in most examples, because it runs one main thread where Bevy keeps a multi-threaded executor and a render thread busy.
+- **Builds:** a first Volery build takes about 4 s against Bevy's 2 minutes, and a development rebuild 2.8 s against Bevy's 2.9 s. Optimised rebuilds go the other way: 16–20 s for Volery, 2–5 s for Bevy.
+
+[docs/benchmark.md](docs/benchmark.md) has the full numbers, how they were measured and how to run them yourself.
+
 ## Setup
 
 Install the system tools below, then build the `volery` CLI. For a game that vendors this engine, see [Start a game](docs/start-a-game.md), which also shows how to bootstrap without the CLI.
