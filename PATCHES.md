@@ -475,6 +475,34 @@ Workers are built field by field in `fork_worker`, so they start without a list;
 
 **Upstream.** Not sent; needs the user's go-ahead. The general cause (a map loop clones each string key even when the body only reads it) is upstream's; a compiler built without those clones reaches 1,920 MB on the same program without any other change, so this patch takes nearly all of what that would give here.
 
+## W. `-parallel-cc` units that the next build can reuse
+
+**Problem.** After U, a `-parallel-cc` build cuts the functions into units by size and gives every unit the whole declaration header. A function that grows moves the borders of the units after it, and a new function, type or string literal of the program changes the header, so no unit object could serve the next build: an edit of the example recompiled all of the C (1.7–1.8 s on `3d_scene`).
+
+**What the patch does** (new file `vlib/v/driver/parallel_cc_units.v`, used from `compile_v3_parallel_c`).
+
+- Builds without `-prod`, `-shared` or self-builds of V cut by what a function is, not where it stands: functions of `main`, and every function whose text names something of the program, go to `program`; `_vinit` and what else belongs to the whole program to `support`; other specialisations to `spec0`–`spec3` by the hash in their marker; the functions of every other module to `mod0`–`mod5` by the module's name. With `owner` that is 13 units.
+- "Names something of the program" is followed through the header: a declaration that names `main__…` marks the names it declares, and any declaration that uses a marked name marks its own (`V3ParallelCHeaderIndex.program_names`). So `ecs.Query[Moving].cursor`, whose text only says `QueryIter_Moving`, goes to `program` with the struct it returns.
+- Each unit gets only the declarations its functions lead to by name, in header order; a library unit takes no declaration of the program. String literals are named after their contents instead of a running number.
+- The object of each unit is kept in the object cache under the hash of its text (with the command and the headers it reads, as before). `-nocache` turns off the module cache only, not these objects: a unit object stands for its own text. `V3_PARALLEL_CC_STABLE=0` goes back to the split by size for one build; `V3_PARALLEL_CC_TRACE=1` prints `unit <name>: compiled|cached`. Unit sources and objects that no build used for `c_dependency_manifest_unused_days` are removed, at most once a day.
+
+**Result.** `examples/3d/3d_scene.v` with `-nocache -cc /usr/bin/clang -parallel-cc` (the `volery` CLI's flags), M4, other agents building at the same time:
+
+| | C compile and link | whole build |
+|---|---|---|
+| without `-parallel-cc` | 1.70–1.80 s | 4.5–4.7 s |
+| `-parallel-cc`, empty unit cache | 1.40–1.57 s | 4.1–4.8 s |
+| `-parallel-cc`, same program again | 0.26–0.30 s (13 of 13 units cached) | 3.0–3.1 s |
+| `-parallel-cc`, edit inside `main` | 0.50–0.69 s (`program` compiled, 12 cached) | 3.4–3.8 s |
+| `-parallel-cc`, new string literal in `main` | 0.54 s (`owner`, `program` compiled) | 3.3 s |
+| `-parallel-cc`, edit of one engine function (`pkg/window`) | 1.02 s (`mod1` compiled) | 4.8 s |
+
+Two builds at the same time, each after an edit of its program: 1.8–2.0 s of C and 5.2–5.3 s per build without `-parallel-cc`, 0.45–0.60 s and 4.1–4.7 s with it. Two cold builds at the same time (empty cache) are slower with it: 2.6–2.9 s of C, 6.3–6.5 s per build. Between two examples (`3d_scene`, then `2d/move_sprite`) nothing is reused (0 of 13): each program emits only the engine functions it uses, so every module unit differs.
+
+**Check.** `vlib/v/driver/parallel_cc_units_test.v` (new) and `parallel_cc_test.v` pass; the latter pins `V3_PARALLEL_CC_STABLE=0`, as it checks the split by size. `examples/app/headless.v`, `examples/3d/3d_scene.v` (`3D_SCENE_PASS`) and `examples/2d/move_sprite.v` build and run with and without `-parallel-cc`.
+
+**Upstream.** Not sent; needs the user's go-ahead.
+
 ## Verification
 
 - On `8f7ab54` (2026-12-03): `v run tools/check.vsh` with the patched compiler; see `tasks/03-12-26-v-version-bump-todo.md`.
