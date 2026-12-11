@@ -9,9 +9,13 @@
 //
 // tasks/archive/06-12-26-volery-cli-plan.md has the design.
 import os
+import time
 
 const release_tag = $d('volery_release_tag', 'development')
 const release_commit = $d('volery_release_commit', '')
+
+// build_timestamp is when this CLI was compiled, in seconds since the Unix epoch.
+const build_timestamp = @BUILD_TIMESTAMP
 
 const usage_text = 'volery: build and run Volery games
 
@@ -38,7 +42,7 @@ Building:
   clean [<program>]    remove build output for --target
   list                 examples and demos (in the engine checkout)
   install              build this tool into --prefix (default ~/.local/bin)
-  version              show the CLI version and default engine revision
+  version              show the CLI version, default engine revision and build time
 
   --target <t>         macos, linux, windows, web, ios, android (default: host)
   --release | --debug  choose a build profile
@@ -108,6 +112,7 @@ fn dispatch(o Opts) !int {
 			if release_commit != '' {
 				println('engine ${release_commit}')
 			}
+			println('built ${time.unix(build_timestamp.i64()).format_ss()} UTC')
 			return 0
 		}
 		'install' {

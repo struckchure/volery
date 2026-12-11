@@ -66,3 +66,6 @@ imported_assets/
 
 # Mixamo files for demos/motion_matching: the licence forbids redistribution
 /demos/motion_matching/assets/mixamo/
+
+# Local build output of the motion matching demo
+/demos/motion_matching/motion_matching

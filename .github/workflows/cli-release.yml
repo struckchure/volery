@@ -89,7 +89,9 @@ jobs:
             -d "volery_engine_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
             -o "build/release/$executable" cmd/volery
           "build/release/$executable" --version | tr -d '\r' > build/release/version.txt
-          printf 'volery %s\nengine %s\n' "$RELEASE_TAG" "$commit" | diff - build/release/version.txt
+          # The third line is the build time, which is not known in advance.
+          printf 'volery %s\nengine %s\n' "$RELEASE_TAG" "$commit" | diff - <(head -n 2 build/release/version.txt)
+          grep -Eq '^built [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} UTC$' build/release/version.txt
           "build/release/$executable" new build/release-demo --no-setup --dry-run \
             > build/release/scaffold.txt
           grep -F "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" build/release/scaffold.txt
